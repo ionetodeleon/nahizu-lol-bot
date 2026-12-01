@@ -60,3 +60,9 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 22. **Overrides**: `1082` El Sello de la Oscuridad → starter (se mejora a Mejai); `3172` Grebas de Armacero → boots (viene sin tag `Boots`).
 23. **Ítems exclusivos de campeón** (`requiredChampion`: Lanza Negra de Kalista/Sylas, Efigie de Fiddlesticks) se conservan marcados;
     el motor de candidatos (fase 4) debe filtrarlos por el campeón del jugador.
+
+## Hallazgos de la primera corrida en Windows
+
+24. **Los tests no dependen de `openssl`**: la LCU falsa genera su certificado con `selfsigned` (JS puro, devDependency). En Windows no hay `openssl` en el PATH.
+25. **`DATA_DIR` relativo se ancla a la raíz del monorepo** (`findRepoRoot`: sube hasta `pnpm-workspace.yaml`), no al cwd. Antes `pnpm ddragon:sync`
+    cacheaba en `apps/server/data` y el test real buscaba en `<raíz>/data` (quedaba "skipped" sin avisar). Ahora ambos usan `loadConfig().dataDir`.

@@ -5,15 +5,14 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Item, ItemKind } from '@lolcoach/shared';
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config';
 import { auditItems, formatAudit } from '../src/ddragon/audit';
 import { normalizeItems } from '../src/ddragon/normalize';
 import { compareVersions } from '../src/ddragon/store';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(repoRoot, 'data'));
+const dataDir = loadConfig().dataDir; // misma resolución que el server y `pnpm ddragon:sync`
 const ddragonDir = path.join(dataDir, 'ddragon');
 
 function latestRealItems(): { version: string; items: Item[] } | undefined {

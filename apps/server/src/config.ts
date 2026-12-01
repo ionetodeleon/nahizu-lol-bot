@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -44,6 +45,17 @@ export interface Config {
   llmModel: string;
 }
 
+/** Sube desde `start` hasta encontrar `pnpm-workspace.yaml` (raíz del monorepo). Si no hay, devuelve `start`. */
+export function findRepoRoot(start: string = process.cwd()): string {
+  let dir = path.resolve(start);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return path.resolve(start);
+    dir = parent;
+  }
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = EnvSchema.safeParse(env);
   if (!parsed.success) {
@@ -55,7 +67,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     host: e.HOST,
     logLevel: e.LOG_LEVEL,
-    dataDir: path.resolve(e.DATA_DIR),
+    // Relativo → contra la raíz del repo (no contra el cwd, que cambia según cómo se lance el comando).
+    dataDir: path.resolve(findRepoRoot(), e.DATA_DIR),
     webOrigin: e.WEB_ORIGIN,
     mock: e.MOCK,
     lockfilePath: e.LOL_LOCKFILE_PATH,

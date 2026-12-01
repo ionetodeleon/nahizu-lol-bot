@@ -1,41 +1,20 @@
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import https from 'node:https';
 import type { AddressInfo } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
+import selfsigned from 'selfsigned';
 import { WebSocketServer, type WebSocket } from 'ws';
 
-let certCache: { key: string; cert: string } | undefined;
+let certCache: Promise<{ key: string; cert: string }> | undefined;
 
-/** Certificado autofirmado para 127.0.0.1 (como el de la LCU real). Requiere `openssl`. */
-export function selfSignedCert(): { key: string; cert: string } {
-  if (certCache) return certCache;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-lcu-cert-'));
-  const keyPath = path.join(dir, 'k.pem');
-  const certPath = path.join(dir, 'c.pem');
-  execFileSync(
-    'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-keyout',
-      keyPath,
-      '-out',
-      certPath,
-      '-days',
-      '1',
-      '-subj',
-      '/CN=127.0.0.1',
-      '-addext',
-      'subjectAltName=IP:127.0.0.1',
-    ],
-    { stdio: 'ignore' },
-  );
-  certCache = { key: fs.readFileSync(keyPath, 'utf8'), cert: fs.readFileSync(certPath, 'utf8') };
+/** Certificado autofirmado para 127.0.0.1 (como el de la LCU real). JS puro: no requiere `openssl`. */
+export function selfSignedCert(): Promise<{ key: string; cert: string }> {
+  certCache ??= selfsigned
+    .generate([{ name: 'commonName', value: '127.0.0.1' }], {
+      keySize: 2048,
+      algorithm: 'sha256',
+      notAfterDate: new Date(Date.now() + 24 * 3600 * 1000),
+      extensions: [{ name: 'subjectAltName', altNames: [{ type: 7, ip: '127.0.0.1' }] }],
+    })
+    .then((pems) => ({ key: pems.private, cert: pems.cert }));
   return certCache;
 }
 
@@ -52,7 +31,7 @@ export interface FakeLcu {
 export async function startFakeLcu(password = 'secreto123'): Promise<FakeLcu> {
   const routes = new Map<string, unknown>();
   const expected = `Basic ${Buffer.from(`riot:${password}`).toString('base64')}`;
-  const server = https.createServer(selfSignedCert(), (req, res) => {
+  const server = https.createServer(await selfSignedCert(), (req, res) => {
     if (req.headers.authorization !== expected) {
       res.writeHead(401).end();
       return;

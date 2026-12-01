@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config';
+import path from 'node:path';
+import { findRepoRoot, loadConfig } from '../src/config';
 
 describe('loadConfig', () => {
   it('aplica defaults y trata keys vacías como ausentes', () => {
@@ -36,6 +37,15 @@ describe('loadConfig', () => {
 
   it('rechaza una LLM_BASE_URL que no es URL', () => {
     expect(() => loadConfig({ LLM_BASE_URL: 'groq' })).toThrow(/LLM_BASE_URL/);
+  });
+
+  it('DATA_DIR relativo se ancla a la raíz del monorepo, sin importar el cwd', () => {
+    const root = findRepoRoot();
+    expect(path.basename(root)).not.toBe('server');
+    expect(loadConfig({}).dataDir).toBe(path.join(root, 'data'));
+    // Desde apps/server (como corre `pnpm --filter`) debe dar la misma raíz:
+    expect(findRepoRoot(path.join(root, 'apps', 'server'))).toBe(root);
+    expect(loadConfig({ DATA_DIR: path.join(root, 'otra') }).dataDir).toBe(path.join(root, 'otra'));
   });
 
   it('falla con mensaje claro ante valores inválidos', () => {
