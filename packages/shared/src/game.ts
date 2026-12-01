@@ -1,0 +1,99 @@
+import { z } from 'zod';
+
+/** Fases de gameflow de la LCU (las que nos importan; el resto cae en `Unknown`). */
+export const GameflowPhase = z.enum([
+  'None',
+  'Lobby',
+  'Matchmaking',
+  'ReadyCheck',
+  'ChampSelect',
+  'GameStart',
+  'InProgress',
+  'WaitingForStats',
+  'PreEndOfGame',
+  'EndOfGame',
+  'Reconnect',
+  'Unknown',
+]);
+export type GameflowPhase = z.infer<typeof GameflowPhase>;
+
+export const Team = z.enum(['ORDER', 'CHAOS']);
+export type Team = z.infer<typeof Team>;
+
+export const PlayerItem = z.object({
+  id: z.number().int(),
+  slot: z.number().int(),
+  count: z.number().int().default(1),
+});
+export type PlayerItem = z.infer<typeof PlayerItem>;
+
+export const LivePlayer = z.object({
+  /** Nombre visible (Riot ID). Solo existe cuando el juego ya lo muestra. */
+  name: z.string(),
+  championId: z.number().int().nullable(),
+  championName: z.string(),
+  team: Team,
+  level: z.number().int(),
+  position: z.string().default(''),
+  kills: z.number().int(),
+  deaths: z.number().int(),
+  assists: z.number().int(),
+  creepScore: z.number().int(),
+  isDead: z.boolean(),
+  items: z.array(PlayerItem),
+  spells: z.tuple([z.string(), z.string()]),
+  isBot: z.boolean().default(false),
+});
+export type LivePlayer = z.infer<typeof LivePlayer>;
+
+export const ActivePlayer = z.object({
+  name: z.string(),
+  level: z.number().int(),
+  currentGold: z.number(),
+  /** Runas activas (ids). */
+  runeIds: z.array(z.number().int()),
+  stats: z.record(z.string(), z.number()),
+});
+export type ActivePlayer = z.infer<typeof ActivePlayer>;
+
+export const GameEvent = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  time: z.number(),
+  data: z.record(z.string(), z.unknown()).default({}),
+});
+export type GameEvent = z.infer<typeof GameEvent>;
+
+/** Snapshot normalizado de la Live Client Data API. */
+export const LiveSnapshot = z.object({
+  gameTime: z.number(),
+  gameMode: z.string(),
+  mapNumber: z.number().int(),
+  activePlayer: ActivePlayer,
+  players: z.array(LivePlayer),
+  events: z.array(GameEvent),
+});
+export type LiveSnapshot = z.infer<typeof LiveSnapshot>;
+
+/** Eventos derivados del diff entre dos snapshots (se implementan en la fase 3). */
+export const DiffEvent = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('enemy_item_bought'),
+    player: z.string(),
+    championName: z.string(),
+    itemId: z.number().int(),
+    at: z.number(),
+  }),
+  z.object({
+    type: z.literal('enemy_item_sold'),
+    player: z.string(),
+    championName: z.string(),
+    itemId: z.number().int(),
+    at: z.number(),
+  }),
+  z.object({ type: z.literal('level_up'), level: z.number().int(), at: z.number() }),
+  z.object({ type: z.literal('player_died'), at: z.number() }),
+  z.object({ type: z.literal('player_respawned'), at: z.number() }),
+  z.object({ type: z.literal('back_at_base'), gold: z.number(), at: z.number() }),
+]);
+export type DiffEvent = z.infer<typeof DiffEvent>;

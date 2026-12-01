@@ -1,0 +1,161 @@
+import type {
+  Champion,
+  DdragonLocaleData,
+  Item,
+  ItemKind,
+  RuneTree,
+  SummonerSpell,
+} from '@lolcoach/shared';
+import { RawChampionFile, RawItemFile, RawRunesFile, RawSpellFile, type RawItem } from './raw';
+
+export const DDRAGON_CDN = 'https://ddragon.leagueoflegends.com/cdn';
+export const SUMMONERS_RIFT_MAP = '11';
+
+export const MIN_LEGENDARY_GOLD = 1300;
+export const MAX_STARTER_GOLD = 500;
+
+/** Correcciones puntuales cuando la heurística se equivoca (id → tipo). */
+export const ITEM_KIND_OVERRIDES: Readonly<Record<number, ItemKind>> = {};
+
+export function stripHtml(input: string): string {
+  return input
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function classifyItem(id: number, raw: RawItem): ItemKind {
+  const override = ITEM_KIND_OVERRIDES[id];
+  if (override) return override;
+  const tags = raw.tags;
+  const hasInto = (raw.into?.length ?? 0) > 0;
+  if (tags.includes('Boots')) return 'boots';
+  if (tags.includes('Trinket')) return 'trinket';
+  if (raw.consumed || tags.includes('Consumable')) return 'consumable';
+  if (tags.includes('Lane') && raw.gold.total <= MAX_STARTER_GOLD) return 'starter';
+  if (!hasInto && raw.gold.total >= MIN_LEGENDARY_GOLD) return 'legendary';
+  if (hasInto) return 'component';
+  return 'other';
+}
+
+/** ¿Se puede comprar en la Grieta del Invocador? */
+export function isSummonersRiftPurchasable(raw: RawItem): boolean {
+  return (
+    raw.maps[SUMMONERS_RIFT_MAP] === true &&
+    raw.gold.purchasable &&
+    raw.hideFromAll !== true &&
+    raw.inStore !== false
+  );
+}
+
+export function normalizeItems(json: unknown, version: string): Item[] {
+  const file = RawItemFile.parse(json);
+  const items: Item[] = [];
+  for (const [idStr, raw] of Object.entries(file.data)) {
+    const id = Number(idStr);
+    if (!Number.isInteger(id) || !isSummonersRiftPurchasable(raw)) continue;
+    items.push({
+      id,
+      name: raw.name,
+      plaintext: raw.plaintext,
+      description: stripHtml(raw.description),
+      tags: raw.tags,
+      goldBase: raw.gold.base,
+      goldTotal: raw.gold.total,
+      goldSell: raw.gold.sell,
+      from: (raw.from ?? []).map(Number),
+      into: (raw.into ?? []).map(Number),
+      kind: classifyItem(id, raw),
+      ...(raw.requiredChampion ? { requiredChampion: raw.requiredChampion } : {}),
+      stats: raw.stats,
+      icon: `${DDRAGON_CDN}/${version}/img/item/${raw.image.full}`,
+    });
+  }
+  // `into` puede apuntar a ítems no comprables en la Grieta (otros modos): se descartan.
+  const ids = new Set(items.map((i) => i.id));
+  for (const item of items) {
+    item.into = item.into.filter((x) => ids.has(x));
+    item.from = item.from.filter((x) => ids.has(x));
+  }
+  // Un ítem cuyo único destino fue descartado ya no es "componente".
+  for (const item of items) {
+    if (item.kind === 'component' && item.into.length === 0) {
+      item.kind = item.goldTotal >= MIN_LEGENDARY_GOLD ? 'legendary' : 'other';
+    }
+  }
+  return items.sort((a, b) => a.id - b.id);
+}
+
+export function normalizeChampions(json: unknown, version: string): Champion[] {
+  const file = RawChampionFile.parse(json);
+  return Object.values(file.data)
+    .map((c) => ({
+      id: c.id,
+      key: Number(c.key),
+      name: c.name,
+      title: c.title,
+      tags: c.tags,
+      partype: c.partype,
+      info: c.info,
+      icon: `${DDRAGON_CDN}/${version}/img/champion/${c.image.full}`,
+    }))
+    .sort((a, b) => a.key - b.key);
+}
+
+export function normalizeRunes(json: unknown): RuneTree[] {
+  const trees = RawRunesFile.parse(json);
+  const icon = (p: string) => `${DDRAGON_CDN}/img/${p}`;
+  return trees.map((t) => ({
+    id: t.id,
+    key: t.key,
+    name: t.name,
+    icon: icon(t.icon),
+    slots: t.slots.map((s) =>
+      s.runes.map((r) => ({
+        id: r.id,
+        key: r.key,
+        name: r.name,
+        shortDesc: stripHtml(r.shortDesc),
+        icon: icon(r.icon),
+      })),
+    ),
+  }));
+}
+
+export function normalizeSpells(json: unknown, version: string): SummonerSpell[] {
+  const file = RawSpellFile.parse(json);
+  return Object.values(file.data)
+    .map((s) => ({
+      id: s.id,
+      key: Number(s.key),
+      name: s.name,
+      description: stripHtml(s.description),
+      cooldown: Number(s.cooldownBurn),
+      modes: s.modes,
+      icon: `${DDRAGON_CDN}/${version}/img/spell/${s.image.full}`,
+    }))
+    .sort((a, b) => a.key - b.key);
+}
+
+export interface RawDdragonFiles {
+  champion: unknown;
+  item: unknown;
+  runesReforged: unknown;
+  summoner: unknown;
+}
+
+export function normalizeLocale(
+  locale: string,
+  version: string,
+  raw: RawDdragonFiles,
+): DdragonLocaleData {
+  return {
+    locale,
+    champions: normalizeChampions(raw.champion, version),
+    items: normalizeItems(raw.item, version),
+    runes: normalizeRunes(raw.runesReforged),
+    spells: normalizeSpells(raw.summoner, version),
+  };
+}

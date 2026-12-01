@@ -1,0 +1,34 @@
+{
+  "name": "lol-coach",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asistente de runas e ítems en tiempo real para League of Legends (LAS) — segundo monitor",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,magenta \"pnpm --filter @lolcoach/server dev\" \"pnpm --filter @lolcoach/web dev\"",
+    "build": "pnpm --filter @lolcoach/server build && pnpm --filter @lolcoach/web build",
+    "start": "concurrently -n server,web -c blue,magenta \"pnpm --filter @lolcoach/server start\" \"pnpm --filter @lolcoach/web start\"",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "ddragon:sync": "pnpm --filter @lolcoach/server ddragon:sync"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

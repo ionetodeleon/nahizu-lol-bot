@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { createItemIndex } from '@lolcoach/shared';
+import {
+  normalizeChampions,
+  normalizeItems,
+  normalizeRunes,
+  normalizeSpells,
+  stripHtml,
+} from '../src/ddragon/normalize';
+import { championJson, itemJson, runesJson, summonerJson } from './fixtures/ddragon';
+
+const V = '15.1.1';
+const items = normalizeItems(itemJson, V);
+const byId = (id: number) => items.find((i) => i.id === id);
+
+describe('normalizeItems', () => {
+  it('conserva solo los comprables en la Grieta (mapa 11, purchasable, no ocultos, en tienda)', () => {
+    const ids = items.map((i) => i.id);
+    expect(ids).toEqual(expect.arrayContaining([1001, 3006, 3153, 1055, 3340]));
+    for (const excluded of [3070, 9001, 9002, 9003]) expect(ids).not.toContain(excluded);
+  });
+
+  it('clasifica botas, componentes, legendarios, iniciales, consumibles y trinkets', () => {
+    expect(byId(1001)?.kind).toBe('boots');
+    expect(byId(3006)?.kind).toBe('boots');
+    expect(byId(1042)?.kind).toBe('component');
+    expect(byId(3153)?.kind).toBe('legendary');
+    expect(byId(1055)?.kind).toBe('starter');
+    expect(byId(2003)?.kind).toBe('consumable');
+    expect(byId(3340)?.kind).toBe('trinket');
+  });
+
+  it('descarta destinos `into` no comprables y reclasifica el ítem que queda sin destino', () => {
+    const rod = byId(1058);
+    expect(rod?.into).toEqual([]);
+    expect(rod?.kind).toBe('legendary'); // ya sin destino y 1400 de oro total ≥ umbral
+  });
+
+  it('guarda el árbol from/into como ids numéricos', () => {
+    expect(byId(3153)?.from).toEqual([1042, 1036]);
+    expect(byId(1042)?.into).toEqual([3006, 3153]);
+  });
+
+  it('limpia HTML de la descripción y arma el ícono con la versión', () => {
+    const d = byId(3153)?.description ?? '';
+    expect(d).not.toMatch(/[<>]/);
+    expect(d).toContain('40 de daño');
+    expect(byId(3153)?.icon).toBe(`https://ddragon.leagueoflegends.com/cdn/${V}/img/item/x.png`);
+  });
+
+  it('propaga requiredChampion', () => {
+    expect(byId(3041)?.requiredChampion).toBe('Viktor');
+  });
+});
+
+describe('índice de ítems', () => {
+  it('devuelve los componentes recursivos de un ítem', () => {
+    const idx = createItemIndex(items);
+    expect(
+      idx
+        .allComponents(3153)
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual([1036, 1042]);
+    expect(
+      idx
+        .allComponents(3006)
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual([1001, 1042]);
+    expect(idx.allComponents(99999)).toEqual([]);
+  });
+});
+
+describe('otros normalizadores', () => {
+  it('campeones: key numérica, ícono y orden', () => {
+    const champs = normalizeChampions(championJson, V);
+    expect(champs.map((c) => c.key)).toEqual([62, 777]);
+    expect(champs[1]?.name).toBe('Yone');
+    expect(champs[0]?.icon).toContain('/img/champion/MonkeyKing.png');
+  });
+
+  it('runas: slots por árbol, íconos sin versión y HTML limpio', () => {
+    const [tree] = normalizeRunes(runesJson);
+    expect(tree?.slots).toHaveLength(2);
+    expect(tree?.slots[0]?.[0]?.shortDesc).toBe('Daño adaptable');
+    expect(tree?.icon).toBe(
+      'https://ddragon.leagueoflegends.com/cdn/img/perk-images/Styles/7200_Domination.png',
+    );
+  });
+
+  it('hechizos: key y cooldown numéricos', () => {
+    const [flash] = normalizeSpells(summonerJson, V);
+    expect(flash).toMatchObject({ key: 4, cooldown: 300, name: 'Destello' });
+    expect(flash?.description).toBe('Teletransporta tu campeón.');
+  });
+
+  it('stripHtml colapsa espacios', () => {
+    expect(stripHtml('<b>a</b>  <br/> b&nbsp;c')).toBe('a b c');
+  });
+});

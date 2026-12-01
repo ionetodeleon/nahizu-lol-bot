@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { GameflowPhase, LiveSnapshot, DiffEvent } from './game';
+import { ItemRecommendation, PreGameRecommendation } from './recommendation';
+
+export const ConnectionState = z.enum(['connected', 'connecting', 'disconnected', 'disabled']);
+export type ConnectionState = z.infer<typeof ConnectionState>;
+
+export const ConnectionStatus = z.object({
+  lcu: ConnectionState,
+  liveApi: ConnectionState,
+  riotApi: ConnectionState,
+  llm: ConnectionState,
+});
+export type ConnectionStatus = z.infer<typeof ConnectionStatus>;
+
+/** Mensajes servidor → web por WebSocket. */
+export const ServerEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hello'), mock: z.boolean(), ddragonVersion: z.string().nullable() }),
+  z.object({ type: z.literal('connections'), status: ConnectionStatus }),
+  z.object({ type: z.literal('phase'), phase: GameflowPhase }),
+  z.object({ type: z.literal('snapshot'), snapshot: LiveSnapshot }),
+  z.object({ type: z.literal('diff'), events: z.array(DiffEvent) }),
+  z.object({ type: z.literal('item_recommendation'), recommendation: ItemRecommendation }),
+  z.object({ type: z.literal('pregame_recommendation'), recommendation: PreGameRecommendation }),
+]);
+export type ServerEvent = z.infer<typeof ServerEvent>;
+
+/** Mensajes web → servidor. */
+export const ClientCommand = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('recalculate') }),
+  z.object({ type: z.literal('import_runes') }),
+  z.object({ type: z.literal('set_auto_import'), enabled: z.boolean() }),
+]);
+export type ClientCommand = z.infer<typeof ClientCommand>;
