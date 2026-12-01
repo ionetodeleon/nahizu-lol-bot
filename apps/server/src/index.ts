@@ -1,7 +1,9 @@
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
+import { LcuService } from './lcu/service';
 import { createLogger } from './logger';
+import { StateStore } from './state';
 
 const config = loadConfig();
 const log = createLogger(config);
@@ -13,7 +15,22 @@ const ddragon = new DdragonService({
   log,
 });
 
-const { app } = await buildApp({ config, log, ddragon });
+const state = new StateStore(config);
+const { app } = await buildApp({ config, log, ddragon, state });
+
+// Modo mock (fase 3) reemplaza a la LCU; mientras tanto queda desactivada.
+const lcu = config.mock
+  ? undefined
+  : new LcuService({
+      lockfilePath: config.lockfilePath,
+      log,
+      handlers: {
+        onStatus: (s) => state.setConnection('lcu', s),
+        onPhase: (p) => state.setPhase(p),
+        onSummoner: (s) => state.setSummoner(s),
+        onChampSelect: (c) => state.setChampSelect(c),
+      },
+    });
 
 // Data Dragon se carga en segundo plano: el server responde desde el arranque.
 void ddragon.refresh().catch((err) => log.error({ err }, 'Data Dragon: fallo inesperado'));
@@ -25,6 +42,8 @@ try {
   process.exit(1);
 }
 
+lcu?.start();
+
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => void app.close().then(() => process.exit(0)));
+  process.on(sig, () => void Promise.all([lcu?.stop(), app.close()]).then(() => process.exit(0)));
 }

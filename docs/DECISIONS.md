@@ -27,3 +27,26 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     El árbol `from`/`into` se filtra para quedar cerrado dentro de los ítems comprables en la Grieta.
 11. **Server arranca sin esperar a Data Dragon**: `refresh()` corre en segundo plano y nunca lanza; el estado se ve en `/api/health`.
 12. **Pendiente para fase 2+**: `eslint-config-next` no se usa; el lint corre desde la raíz (flat config) y `next build` lo omite.
+
+## Cambio de proveedor LLM (pedido del usuario, aplicado en la fase 2)
+
+13. **LLM = cliente OpenAI-compatible (`openai` npm), no el SDK de Anthropic.** Env: `LLM_BASE_URL`
+    (default Groq `https://api.groq.com/openai/v1`), `LLM_API_KEY`, `LLM_MODEL` (default `openai/gpt-oss-120b`).
+    Se eliminaron `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` de config y `.env.example`. La implementación llega en la fase 5:
+    salida estructurada con `response_format: json_schema` (si el modelo/proveedor no lo soporta, JSON mode + zod con 1 reintento),
+    429 respetando `Retry-After`, y caída a la heurística si falla o no hay key. Los ids siempre se eligen de listas válidas.
+
+## Fase 2
+
+14. **LCU**: credenciales por lockfile y, si no existe, `Get-CimInstance` vía `execFile` (sin shell; solo Windows). El `undici.Agent` con
+    `rejectUnauthorized:false` vive dentro de `LcuHttp`, que solo puede apuntar a `127.0.0.1` (host no configurable); el `WebSocket`
+    usa la misma opción solo contra loopback. Hay un test que prueba que `fetch` global sigue rechazando el certificado.
+15. **Estado de conexión**: `lcu` = `disconnected` (cliente cerrado) → `connecting` (lockfile hallado) → `connected` (WS abierto + estado
+    inicial leído). Si el cliente está abierto pero sin sesión, conecta con invocador `null` y lo toma al cambiar la fase.
+16. **Champ select sin nombres**: `ChampSelectState` no incluye nombres ni summonerId de nadie (regla de Riot: no des-anonimizar).
+    Solo ids de campeón, posición y si bloqueó. El server no re-emite sesiones idénticas.
+17. **Pantalla de la UI** derivada de (`lcu`, fase) con `deriveViewState` en shared (probada). Fase `Unknown` cae en lobby.
+18. **Tests de integración de la LCU** contra una LCU falsa (HTTPS autofirmado + WAMP, requiere `openssl`; helper en `test/helpers`).
+19. **Clasificación de ítems**: regla extra "Jungle ≤ 1100 de oro → starter" (sin verificar con datos reales). `pnpm ddragon:audit` lista
+    los ítems sospechosos y el test `item-classification.real.test.ts` valida contra el `item.json` real cuando existe la caché
+    (`pnpm ddragon:sync`); se salta si no. Ajustar `ITEM_KIND_OVERRIDES` según el resultado.

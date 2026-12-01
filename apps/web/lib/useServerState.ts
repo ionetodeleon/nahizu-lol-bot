@@ -1,6 +1,12 @@
 'use client';
 
-import { ServerEvent, type ConnectionStatus, type GameflowPhase } from '@lolcoach/shared';
+import {
+  ServerEvent,
+  type ChampSelectState,
+  type ConnectionStatus,
+  type GameflowPhase,
+  type SummonerInfo,
+} from '@lolcoach/shared';
 import { useEffect, useState } from 'react';
 import { WS_URL } from './config';
 
@@ -11,6 +17,8 @@ export interface ServerState {
   ddragonVersion: string | null;
   connections: ConnectionStatus | null;
   phase: GameflowPhase;
+  summoner: SummonerInfo | null;
+  champSelect: ChampSelectState | null;
 }
 
 const INITIAL: ServerState = {
@@ -19,6 +27,8 @@ const INITIAL: ServerState = {
   ddragonVersion: null,
   connections: null,
   phase: 'None',
+  summoner: null,
+  champSelect: null,
 };
 
 /** Conecta al WS del server con reconexión automática (backoff hasta 10 s). */
@@ -47,13 +57,28 @@ export function useServerState(): ServerState {
         const parsed = ServerEvent.safeParse(json);
         if (!parsed.success) return;
         const ev = parsed.data;
-        if (ev.type === 'hello')
-          setState((s) => ({ ...s, mock: ev.mock, ddragonVersion: ev.ddragonVersion }));
-        else if (ev.type === 'connections') setState((s) => ({ ...s, connections: ev.status }));
-        else if (ev.type === 'phase') setState((s) => ({ ...s, phase: ev.phase }));
+        switch (ev.type) {
+          case 'hello':
+            setState((s) => ({ ...s, mock: ev.mock, ddragonVersion: ev.ddragonVersion }));
+            break;
+          case 'connections':
+            setState((s) => ({ ...s, connections: ev.status }));
+            break;
+          case 'phase':
+            setState((s) => ({ ...s, phase: ev.phase }));
+            break;
+          case 'summoner':
+            setState((s) => ({ ...s, summoner: ev.summoner }));
+            break;
+          case 'champ_select':
+            setState((s) => ({ ...s, champSelect: ev.state }));
+            break;
+          default:
+        }
       };
       socket.onclose = () => {
-        setState((s) => ({ ...s, serverUp: false, connections: null }));
+        // Sin server no sabemos nada del cliente: se muestra como desconectado.
+        setState((s) => ({ ...INITIAL, mock: s.mock, ddragonVersion: s.ddragonVersion }));
         if (closed) return;
         timer = setTimeout(connect, Math.min(10_000, 500 * 2 ** attempt++));
       };

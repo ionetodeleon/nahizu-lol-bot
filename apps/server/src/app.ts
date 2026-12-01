@@ -1,31 +1,27 @@
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import { ClientCommand, type ConnectionStatus } from '@lolcoach/shared';
+import { ClientCommand } from '@lolcoach/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { Config } from './config';
 import type { DdragonService } from './ddragon/service';
-import { Hub } from './hub';
+import type { Hub } from './hub';
+import { StateStore } from './state';
 
 export interface AppDeps {
   config: Config;
   log: Logger;
   ddragon: DdragonService;
+  state?: StateStore;
 }
 
-export function connectionStatus(config: Config): ConnectionStatus {
-  return {
-    lcu: config.mock ? 'disabled' : 'disconnected',
-    liveApi: config.mock ? 'disabled' : 'disconnected',
-    riotApi: config.riotApiKey ? 'connecting' : 'disabled',
-    llm: config.anthropicApiKey ? 'connecting' : 'disabled',
-  };
-}
-
-export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; hub: Hub }> {
+export async function buildApp(
+  deps: AppDeps,
+): Promise<{ app: FastifyInstance; hub: Hub; state: StateStore }> {
   const { config, log, ddragon } = deps;
   const app: FastifyInstance = Fastify({ loggerInstance: log as FastifyBaseLogger });
-  const hub = new Hub();
+  const state = deps.state ?? new StateStore(config);
+  const hub = state.hub;
 
   await app.register(cors, { origin: [config.webOrigin] });
   await app.register(websocket);
@@ -33,9 +29,11 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; h
   app.get('/api/health', async () => ({
     ok: true,
     mock: config.mock,
-    connections: connectionStatus(config),
+    connections: state.connections,
     ddragon: ddragon.status(),
   }));
+
+  app.get('/api/state', async () => state.snapshot());
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 
@@ -61,7 +59,6 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; h
   }
 
   app.get('/ws', { websocket: true }, (socket) => {
-    hub.add(socket);
     socket.send(
       JSON.stringify({
         type: 'hello',
@@ -69,7 +66,7 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; h
         ddragonVersion: ddragon.status().version,
       }),
     );
-    socket.send(JSON.stringify({ type: 'connections', status: connectionStatus(config) }));
+    hub.add(socket); // reenvía el último estado (conexiones, fase, invocador, champ select)
     socket.on('message', (raw) => {
       let json: unknown;
       try {
@@ -83,5 +80,5 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; h
     });
   });
 
-  return { app, hub };
+  return { app, hub, state };
 }

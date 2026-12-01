@@ -13,6 +13,8 @@ export const SUMMONERS_RIFT_MAP = '11';
 
 export const MIN_LEGENDARY_GOLD = 1300;
 export const MAX_STARTER_GOLD = 500;
+/** Mascotas de jungla (Hatchling, Gustwalker…) y sus upgrades: cuestan poco y llevan el tag `Jungle`. */
+export const MAX_JUNGLE_STARTER_GOLD = 1100;
 
 /** Correcciones puntuales cuando la heurística se equivoca (id → tipo). */
 export const ITEM_KIND_OVERRIDES: Readonly<Record<number, ItemKind>> = {};
@@ -35,6 +37,7 @@ export function classifyItem(id: number, raw: RawItem): ItemKind {
   if (tags.includes('Trinket')) return 'trinket';
   if (raw.consumed || tags.includes('Consumable')) return 'consumable';
   if (tags.includes('Lane') && raw.gold.total <= MAX_STARTER_GOLD) return 'starter';
+  if (tags.includes('Jungle') && raw.gold.total <= MAX_JUNGLE_STARTER_GOLD) return 'starter';
   if (!hasInto && raw.gold.total >= MIN_LEGENDARY_GOLD) return 'legendary';
   if (hasInto) return 'component';
   return 'other';

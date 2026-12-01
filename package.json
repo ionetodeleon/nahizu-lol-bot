@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Asistente de runas e ítems en tiempo real para League of Legends (LAS) — segundo monitor",
+  "description": "Asistente de runas e \u00edtems en tiempo real para League of Legends (LAS) \u2014 segundo monitor",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "ddragon:sync": "pnpm --filter @lolcoach/server ddragon:sync"
+    "ddragon:sync": "pnpm --filter @lolcoach/server ddragon:sync",
+    "ddragon:audit": "pnpm --filter @lolcoach/server ddragon:audit",
+    "lcu:check": "pnpm --filter @lolcoach/server lcu:check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

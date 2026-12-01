@@ -47,7 +47,9 @@ Flujo: `LCU WS` → fase de gameflow → (`InProgress`) → `Live Client poll 1s
 
 ### Fase 5 — Capa LLM de ítems + UI en partida
 
-- Anthropic SDK con tool use + zod, reintento, caída a heurística, debounce/cache/rate-limit, log de costo.
+- Cliente `openai` (npm) contra un endpoint OpenAI-compatible (`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`; Groq + `openai/gpt-oss-120b` por defecto).
+  Salida estructurada con `response_format: json_schema` (o JSON mode + validación zod, 1 reintento), manejo de 429 con `Retry-After`,
+  caída a heurística si falla o no hay key, debounce/cache/rate-limit, log de tokens por partida.
 - UI en partida: próximo ítem, build, motivo, enemigos, historial.
 
 ### Fase 6 — Champ select
@@ -68,3 +70,6 @@ Flujo: `LCU WS` → fase de gameflow → (`InProgress`) → `Live Client poll 1s
 
 No mostrar información oculta (CD de hechizos/ultis enemigas, des-anonimizar champ select), no automatizar inputs,
 solo recomendar. Importar runas/item sets al cliente está permitido.
+
+---
+Estado: fases 1 y 2 completas. Cambio de LLM a cliente OpenAI-compatible (Groq por defecto) aplicado en la fase 2.

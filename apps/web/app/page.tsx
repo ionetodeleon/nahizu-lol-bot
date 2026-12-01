@@ -1,32 +1,93 @@
 'use client';
 
+import { VIEW_LABEL, deriveViewState, type ViewState } from '@lolcoach/shared';
+import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { ConnectionBadge } from '@/components/ConnectionBadge';
+import { useChampions } from '@/lib/useChampions';
 import { useServerState } from '@/lib/useServerState';
+
+const STEPS: ViewState[] = ['lobby', 'champ_select', 'loading', 'in_game', 'post_game'];
+
+function Message({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <h2 className="text-4xl font-bold">{title}</h2>
+      {children && <p className="max-w-2xl text-xl text-dim">{children}</p>}
+    </div>
+  );
+}
 
 export default function HomePage() {
   const state = useServerState();
+  const champions = useChampions(state.ddragonVersion);
   const c = state.connections;
+  const view = deriveViewState(c?.lcu, state.phase);
+  const who = state.summoner ? `${state.summoner.gameName}#${state.summoner.tagLine}` : null;
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-8 p-10">
-      <header>
-        <h1 className="text-4xl font-bold tracking-tight">
-          LoL <span className="text-accent">Coach</span>
-        </h1>
-        <p className="mt-2 text-lg text-dim">
-          {state.serverUp
-            ? state.mock
-              ? 'Modo mock: reproduciendo fixtures'
-              : 'Esperando al cliente de League of Legends…'
-            : 'Conectando con el server local…'}
-        </p>
+    <main className="mx-auto flex min-h-screen max-w-6xl flex-col gap-8 p-8">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">
+            LoL <span className="text-accent">Coach</span>
+          </h1>
+          <p className="text-dim">
+            {who ?? 'Sin sesión'}
+            {state.mock ? ' · MODO MOCK' : ''}
+          </p>
+        </div>
+        <section aria-label="Conexiones" className="flex flex-wrap gap-2">
+          <ConnectionBadge name="Cliente" state={c?.lcu} />
+          <ConnectionBadge name="Partida" state={c?.liveApi} />
+          <ConnectionBadge name="Riot API" state={c?.riotApi} />
+          <ConnectionBadge name="IA" state={c?.llm} />
+        </section>
       </header>
-      <section aria-label="Conexiones" className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <ConnectionBadge name="Cliente (LCU)" state={c?.lcu} />
-        <ConnectionBadge name="Partida (Live API)" state={c?.liveApi} />
-        <ConnectionBadge name="API de Riot" state={c?.riotApi} />
-        <ConnectionBadge name="IA (LLM)" state={c?.llm} />
+
+      <nav aria-label="Etapa" className="flex gap-2 text-sm">
+        {STEPS.map((s) => (
+          <span
+            key={s}
+            className={`rounded-full border px-3 py-1 ${
+              s === view
+                ? 'border-accent bg-accent/15 font-semibold text-accent'
+                : 'border-line text-dim'
+            }`}
+          >
+            {VIEW_LABEL[s]}
+          </span>
+        ))}
+      </nav>
+
+      <section className="flex-1" aria-live="polite" data-view={view}>
+        {!state.serverUp ? (
+          <Message title="Conectando con el server local…">
+            Si esto no avanza, revisá que el server esté corriendo (<code>pnpm dev</code>).
+          </Message>
+        ) : view === 'client_closed' ? (
+          <Message title="Abrí el cliente de League of Legends">
+            {c?.lcu === 'connecting'
+              ? 'Cliente detectado, conectando…'
+              : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
+          </Message>
+        ) : view === 'lobby' ? (
+          <Message title="Estás en el lobby">
+            Cuando arranque la selección de campeones te muestro runas y hechizos.
+          </Message>
+        ) : view === 'champ_select' ? (
+          <ChampSelectPanel state={state.champSelect} champions={champions} />
+        ) : view === 'loading' ? (
+          <Message title="Cargando la partida…" />
+        ) : view === 'in_game' ? (
+          <Message title="Partida en curso">
+            Las recomendaciones de ítems en vivo llegan con la Live Client API (fases 3 a 5).
+          </Message>
+        ) : (
+          <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>
+        )}
       </section>
-      <footer className="mt-auto text-sm text-dim">
+
+      <footer className="text-sm text-dim">
         {state.serverUp ? 'Server local conectado' : 'Server local sin conexión'} · Data Dragon{' '}
         {state.ddragonVersion ?? 'sin datos'}
       </footer>

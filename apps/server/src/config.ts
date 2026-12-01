@@ -20,8 +20,9 @@ const EnvSchema = z.object({
   RIOT_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   RIOT_PLATFORM: z.string().default('la2'),
   RIOT_REGION: z.string().default('americas'),
-  ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
-  ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-5'),
+  LLM_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
+  LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
+  LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
 });
 
 export interface Config {
@@ -36,8 +37,11 @@ export interface Config {
   riotApiKey: string | undefined;
   riotPlatform: string;
   riotRegion: string;
-  anthropicApiKey: string | undefined;
-  anthropicModel: string;
+  /** Endpoint OpenAI-compatible (Groq por defecto). */
+  llmBaseUrl: string;
+  /** Sin key la app funciona solo con la heurística. */
+  llmApiKey: string | undefined;
+  llmModel: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -59,7 +63,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     riotApiKey: e.RIOT_API_KEY,
     riotPlatform: e.RIOT_PLATFORM,
     riotRegion: e.RIOT_REGION,
-    anthropicApiKey: e.ANTHROPIC_API_KEY,
-    anthropicModel: e.ANTHROPIC_MODEL,
+    llmBaseUrl: e.LLM_BASE_URL,
+    llmApiKey: e.LLM_API_KEY,
+    llmModel: e.LLM_MODEL,
   };
 }

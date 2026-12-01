@@ -1,0 +1,87 @@
+/**
+ * Valida la clasificación contra el `item.json` REAL de Data Dragon.
+ * Se salta solo si todavía no corriste `pnpm ddragon:sync` (hay que tener la caché en `data/ddragon`).
+ * Si falla, correr `pnpm ddragon:audit` y ajustar `ITEM_KIND_OVERRIDES` (src/ddragon/normalize.ts).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Item, ItemKind } from '@lolcoach/shared';
+import { describe, expect, it } from 'vitest';
+import { auditItems, formatAudit } from '../src/ddragon/audit';
+import { normalizeItems } from '../src/ddragon/normalize';
+import { compareVersions } from '../src/ddragon/store';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(repoRoot, 'data'));
+const ddragonDir = path.join(dataDir, 'ddragon');
+
+function latestRealItems(): { version: string; items: Item[] } | undefined {
+  if (!fs.existsSync(ddragonDir)) return undefined;
+  const versions = fs
+    .readdirSync(ddragonDir)
+    .filter((v) => fs.existsSync(path.join(ddragonDir, v, 'es_MX', 'item.json')))
+    .sort(compareVersions);
+  const version = versions.at(-1);
+  if (!version) return undefined;
+  const json = JSON.parse(
+    fs.readFileSync(path.join(ddragonDir, version, 'es_MX', 'item.json'), 'utf8'),
+  );
+  return { version, items: normalizeItems(json, version) };
+}
+
+const real = latestRealItems();
+
+/** Ids estables y conocidos. Si un id ya no existe en el parche se omite (no falla). */
+const KNOWN: Record<number, ItemKind> = {
+  1001: 'boots', // Botas
+  3006: 'boots', // Grebas de berserker
+  3047: 'boots', // Botas blindadas
+  3111: 'boots', // Botas de mercurio
+  1055: 'starter', // Hoja de Doran
+  1054: 'starter', // Escudo de Doran
+  1056: 'starter', // Anillo de Doran
+  2003: 'consumable', // Poción de vida
+  3340: 'trinket', // Tótem de visión
+  1036: 'component', // Espada larga
+  1038: 'component', // Espada BF
+  1042: 'component', // Daga
+  3153: 'legendary', // Hoja del rey arruinado
+  3089: 'legendary', // Sombrero mortal de Rabadon
+  3157: 'legendary', // Reloj de arena de Zhonya
+};
+
+describe.skipIf(!real)('clasificación de ítems contra item.json real', () => {
+  const { version, items } = real ?? { version: '', items: [] };
+  const byId = new Map(items.map((i) => [i.id, i]));
+
+  it('los ítems conocidos tienen el tipo esperado', () => {
+    const wrong = Object.entries(KNOWN)
+      .map(([id, kind]) => ({ item: byId.get(Number(id)), kind }))
+      .filter((x): x is { item: Item; kind: ItemKind } => !!x.item && x.item.kind !== x.kind)
+      .map((x) => `${x.item.id} ${x.item.name}: esperado ${x.kind}, salió ${x.item.kind}`);
+    expect(wrong, `parche ${version}`).toEqual([]);
+  });
+
+  it('todas las botas (incluidas tier 2 con `into`) quedan como boots', () => {
+    const bad = items
+      .filter((i) => i.tags.includes('Boots') && i.kind !== 'boots')
+      .map((i) => i.name);
+    expect(bad).toEqual([]);
+  });
+
+  it('hay una cantidad razonable de legendarios', () => {
+    const n = items.filter((i) => i.kind === 'legendary').length;
+    expect(n).toBeGreaterThanOrEqual(40);
+    expect(n).toBeLessThanOrEqual(130);
+  });
+
+  it('la auditoría no marca ítems sospechosos', () => {
+    const audit = auditItems(items);
+    expect(audit.suspicious, formatAudit(version, audit)).toEqual([]);
+  });
+});
+
+describe.skipIf(!!real)('clasificación de ítems contra item.json real (sin datos)', () => {
+  it.skip('corré `pnpm ddragon:sync` para habilitar estas pruebas', () => {});
+});

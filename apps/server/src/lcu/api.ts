@@ -1,0 +1,65 @@
+import { SummonerInfo, type ChampSelectState, type GameflowPhase } from '@lolcoach/shared';
+import { parseChampSelectSession } from './champ-select';
+import { toGameflowPhase } from './gameflow';
+import { LcuHttpError, type LcuHttp } from './http';
+
+const RawSummoner = SummonerInfo.partial({ gameName: true, tagLine: true }).extend({
+  displayName: SummonerInfo.shape.gameName.optional(),
+});
+
+/** Endpoints de lectura de la LCU que usa la app (las escrituras de runas llegan en la fase 6). */
+export class LcuApi {
+  constructor(readonly http: LcuHttp) {}
+
+  async currentSummoner(): Promise<SummonerInfo | null> {
+    try {
+      return parseSummoner(await this.http.get('/lol-summoner/v1/current-summoner'));
+    } catch (err) {
+      if (err instanceof LcuHttpError && (err.status === 404 || err.status === 500)) return null; // sin sesión todavía
+      throw err;
+    }
+  }
+
+  async gameflowPhase(): Promise<GameflowPhase> {
+    return toGameflowPhase(await this.http.get('/lol-gameflow/v1/gameflow-phase'));
+  }
+
+  gameflowSession(): Promise<unknown> {
+    return this.http.get('/lol-gameflow/v1/session');
+  }
+
+  async champSelect(): Promise<ChampSelectState | null> {
+    try {
+      return parseChampSelectSession(await this.http.get('/lol-champ-select/v1/session')) ?? null;
+    } catch (err) {
+      if (err instanceof LcuHttpError && err.status === 404) return null; // no hay champ select
+      throw err;
+    }
+  }
+
+  perkPages(): Promise<unknown> {
+    return this.http.get('/lol-perks/v1/pages');
+  }
+  currentPerkPage(): Promise<unknown> {
+    return this.http.get('/lol-perks/v1/currentpage');
+  }
+  perkInventory(): Promise<unknown> {
+    return this.http.get('/lol-perks/v1/inventory');
+  }
+  itemSets(summonerId: number): Promise<unknown> {
+    return this.http.get(`/lol-item-sets/v1/item-sets/${summonerId}/sets`);
+  }
+}
+
+export function parseSummoner(raw: unknown): SummonerInfo | null {
+  const p = RawSummoner.safeParse(raw);
+  if (!p.success) return null;
+  const r = p.data;
+  return {
+    summonerId: r.summonerId,
+    puuid: r.puuid,
+    gameName: r.gameName ?? r.displayName ?? '',
+    tagLine: r.tagLine ?? '',
+    summonerLevel: r.summonerLevel,
+  };
+}
