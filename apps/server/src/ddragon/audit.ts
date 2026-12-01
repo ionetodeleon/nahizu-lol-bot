@@ -46,6 +46,7 @@ export function auditItems(items: readonly Item[]): ItemAudit {
 
   for (const i of items) {
     counts[i.kind]++;
+    if (i.id >= 10000) flag(i, 'id fuera del rango normal (¿variante de otro modo / Ornn?)');
     if (i.kind === 'legendary') {
       if (i.goldTotal < MIN_LEGENDARY_GOLD) flag(i, 'legendario por debajo del umbral de oro');
       if (i.into.length > 0) flag(i, 'legendario que todavía se mejora a otro ítem');
@@ -78,5 +79,19 @@ export function formatAudit(version: string | null, audit: ItemAudit): string {
     lines.push(
       `  [${s.id}] ${s.name} → ${s.kind} (${s.goldTotal}g, tags: ${s.tags.join(',') || '-'}) — ${s.reason}`,
     );
+  return lines.join('\n');
+}
+
+/** Volcado completo (un ítem por línea) agrupado por tipo, para revisar a ojo. */
+export function formatAll(items: readonly Item[]): string {
+  const lines: string[] = [];
+  for (const kind of KINDS) {
+    const group = items.filter((i) => i.kind === kind);
+    lines.push('', `== ${kind} (${group.length}) ==`);
+    for (const i of group)
+      lines.push(
+        `[${i.id}] ${i.name} | ${i.goldTotal}g | ${i.tags.join(',') || '-'} | from:${i.from.length} into:${i.into.length}${i.requiredChampion ? ` | solo ${i.requiredChampion}` : ''}`,
+      );
+  }
   return lines.join('\n');
 }

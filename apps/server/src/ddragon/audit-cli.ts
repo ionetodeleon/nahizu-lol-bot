@@ -1,6 +1,6 @@
 import { loadConfig } from '../config';
 import { createLogger } from '../logger';
-import { auditItems, formatAudit } from './audit';
+import { auditItems, formatAll, formatAudit } from './audit';
 import { DdragonService } from './service';
 
 const config = loadConfig();
@@ -18,3 +18,4 @@ if (!data) {
   process.exit(1);
 }
 process.stdout.write(`${formatAudit(status.version, auditItems(data.items))}\n`);
+if (process.argv.includes('--all')) process.stdout.write(`${formatAll(data.items)}\n`);

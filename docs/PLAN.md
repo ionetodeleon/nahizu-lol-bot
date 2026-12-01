@@ -72,4 +72,5 @@ No mostrar información oculta (CD de hechizos/ultis enemigas, des-anonimizar ch
 solo recomendar. Importar runas/item sets al cliente está permitido.
 
 ---
+
 Estado: fases 1 y 2 completas. Cambio de LLM a cliente OpenAI-compatible (Groq por defecto) aplicado en la fase 2.
