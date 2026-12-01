@@ -38,6 +38,11 @@ const KNOWN: Record<number, ItemKind> = {
   3006: 'boots', // Grebas de berserker
   3047: 'boots', // Botas blindadas
   3111: 'boots', // Botas de mercurio
+  3172: 'boots', // Grebas de Armacero (sin tag Boots)
+  3168: 'boots', // Camino Inmortal (tier 3)
+  1082: 'starter', // Sello de la Oscuridad
+  2051: 'starter', // Cuerno del Guardián
+  3865: 'starter', // Mapamundi
   1055: 'starter', // Hoja de Doran
   1054: 'starter', // Escudo de Doran
   1056: 'starter', // Anillo de Doran
@@ -72,8 +77,16 @@ describe.skipIf(!real)('clasificación de ítems contra item.json real', () => {
 
   it('hay una cantidad razonable de legendarios', () => {
     const n = items.filter((i) => i.kind === 'legendary').length;
-    expect(n).toBeGreaterThanOrEqual(40);
-    expect(n).toBeLessThanOrEqual(130);
+    expect(n).toBeGreaterThanOrEqual(60);
+    expect(n).toBeLessThanOrEqual(125); // 107 en el parche 16.23 (sin mejoras de Ornn ni variantes)
+  });
+
+  it('no quedan ítems con id de variantes (>= 10000)', () => {
+    expect(items.filter((i) => i.id >= 10_000).map((i) => i.id)).toEqual([]);
+  });
+
+  it('no quedan ítems "other" (todo se clasifica o se corrige por override)', () => {
+    expect(items.filter((i) => i.kind === 'other').map((i) => `${i.id} ${i.name}`)).toEqual([]);
   });
 
   it('la auditoría no marca ítems sospechosos', () => {

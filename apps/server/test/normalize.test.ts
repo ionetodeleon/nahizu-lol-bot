@@ -17,7 +17,8 @@ describe('normalizeItems', () => {
   it('conserva solo los comprables en la Grieta (mapa 11, purchasable, no ocultos, en tienda)', () => {
     const ids = items.map((i) => i.id);
     expect(ids).toEqual(expect.arrayContaining([1001, 3006, 3153, 1055, 3340]));
-    for (const excluded of [3070, 9001, 9002, 9003]) expect(ids).not.toContain(excluded);
+    for (const excluded of [3070, 9001, 9002, 9003, 322065, 663039])
+      expect(ids).not.toContain(excluded);
   });
 
   it('clasifica botas, componentes, legendarios, iniciales, consumibles y trinkets', () => {
@@ -28,6 +29,16 @@ describe('normalizeItems', () => {
     expect(byId(1055)?.kind).toBe('starter');
     expect(byId(2003)?.kind).toBe('consumable');
     expect(byId(3340)?.kind).toBe('trinket');
+  });
+
+  it('la Espada Larga (tag Lane, con into) es componente; Doran/Guardián/Sello son iniciales', () => {
+    expect(byId(1036)?.kind).toBe('component');
+    expect(byId(2051)?.kind).toBe('starter');
+    expect(byId(1082)?.kind).toBe('starter'); // override (tiene into)
+  });
+
+  it('overrides: botas sin tag Boots', () => {
+    expect(byId(3172)?.kind).toBe('boots');
   });
 
   it('descarta destinos `into` no comprables y reclasifica el ítem que queda sin destino', () => {

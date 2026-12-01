@@ -50,3 +50,13 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 19. **Clasificación de ítems**: regla extra "Jungle ≤ 1100 de oro → starter" (sin verificar con datos reales). `pnpm ddragon:audit` lista
     los ítems sospechosos y el test `item-classification.real.test.ts` valida contra el `item.json` real cuando existe la caché
     (`pnpm ddragon:sync`); se salta si no. Ajustar `ITEM_KIND_OVERRIDES` según el resultado.
+
+## Ajustes de clasificación con el item.json real (parche 16.23.1)
+
+20. **Se descartan ítems con id ≥ 10000** (`MAX_STANDARD_ITEM_ID`): mejoras de Ornn (32xxxx, mismo ítem a más oro) y variantes de otros
+    modos (66xxxx). Bajan los legendarios de 141 a ~107. Se recomienda siempre el ítem base.
+21. **Iniciales**: tag `Lane` (o `Jungle`) **y sin `into`**, hasta 1000 de oro. Antes la Espada Larga (tag Lane, 350g) caía como inicial.
+    Cubre Doran, ítems del Guardián (950g), mapamundi de soporte y mascotas de jungla.
+22. **Overrides**: `1082` El Sello de la Oscuridad → starter (se mejora a Mejai); `3172` Grebas de Armacero → boots (viene sin tag `Boots`).
+23. **Ítems exclusivos de campeón** (`requiredChampion`: Lanza Negra de Kalista/Sylas, Efigie de Fiddlesticks) se conservan marcados;
+    el motor de candidatos (fase 4) debe filtrarlos por el campeón del jugador.

@@ -16,7 +16,7 @@ export const itemJson = {
     '3006': item({ name: 'Grebas de berserker', from: ['1001', '1042'], gold: { base: 500, purchasable: true, total: 1100, sell: 770 }, tags: ['Boots', 'AttackSpeed'] }),
     '3020': item({ name: 'Botas de hechicero', from: ['1001'], gold: { base: 800, purchasable: true, total: 1100, sell: 770 }, tags: ['Boots', 'MagicPenetration'] }),
     '1042': item({ name: 'Daga', gold: { base: 300, purchasable: true, total: 300, sell: 210 }, into: ['3006', '3153'], tags: ['AttackSpeed'] }),
-    '1036': item({ name: 'Espada larga', gold: { base: 350, purchasable: true, total: 350, sell: 245 }, into: ['3153'], tags: ['Damage'] }),
+    '1036': item({ name: 'Espada larga', gold: { base: 350, purchasable: true, total: 350, sell: 245 }, into: ['3153'], tags: ['Damage', 'Lane'] }),
     '3153': item({
       name: 'Hoja del rey arruinado',
       description: '<mainText><stats><attention>40</attention> de daño</stats><br><li>Pasiva: <passive>Niebla</passive></mainText>',
@@ -28,6 +28,13 @@ export const itemJson = {
     '1055': item({ name: 'Escudo de Doran', gold: { base: 450, purchasable: true, total: 450, sell: 180 }, tags: ['Lane', 'Health'] }),
     '2003': item({ name: 'Poción de vida', gold: { base: 50, purchasable: true, total: 50, sell: 20 }, consumed: true, tags: ['Consumable', 'HealthRegen'] }),
     '3340': item({ name: 'Tótem de visión', gold: { base: 0, purchasable: true, total: 0, sell: 0 }, tags: ['Trinket', 'Vision'] }),
+    // Como en el item.json real:
+    '2051': item({ name: 'Cuerno del Guardián', gold: { base: 950, purchasable: true, total: 950, sell: 380 }, tags: ['Health', 'Lane'] }),
+    '1082': item({ name: 'El Sello de la Oscuridad', gold: { base: 350, purchasable: true, total: 350, sell: 140 }, tags: ['Lane', 'SpellDamage'], into: ['3041'] }),
+    '3172': item({ name: 'Grebas de Armacero', from: ['1001'], gold: { base: 800, purchasable: true, total: 1100, sell: 770 }, tags: ['AttackSpeed'] }),
+    // Mejora de Ornn e ítem de otro modo (id >= 10000): se descartan.
+    '322065': item({ name: 'Canto de Guerra (Ornn)', gold: { base: 400, purchasable: true, total: 2600, sell: 1800 } }),
+    '663039': item({ name: 'Juicio de Atma', gold: { base: 2500, purchasable: true, total: 2500, sell: 1750 }, tags: ['Lane', 'Health'] }),
     // Excluidos:
     '3070': item({ name: 'Solo ARAM', gold: { base: 1000, purchasable: true, total: 2000, sell: 1400 }, maps: { '11': false, '12': true } }),
     '9001': item({ name: 'Oculto', gold: { base: 1000, purchasable: true, total: 2500, sell: 1750 }, hideFromAll: true }),

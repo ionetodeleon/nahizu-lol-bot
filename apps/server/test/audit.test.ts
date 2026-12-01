@@ -25,7 +25,7 @@ describe('auditItems', () => {
     const audit = auditItems(normalizeItems(itemJson, '15.1.1'));
     expect(audit.suspicious.map((s) => s.name)).toEqual([]);
     expect(audit.counts.legendary).toBeGreaterThan(0);
-    expect(audit.counts.boots).toBe(3);
+    expect(audit.counts.boots).toBe(4);
   });
 
   it('marca clasificaciones sospechosas', () => {

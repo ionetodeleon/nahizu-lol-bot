@@ -12,12 +12,21 @@ export const DDRAGON_CDN = 'https://ddragon.leagueoflegends.com/cdn';
 export const SUMMONERS_RIFT_MAP = '11';
 
 export const MIN_LEGENDARY_GOLD = 1300;
-export const MAX_STARTER_GOLD = 500;
+/** Iniciales de línea (Doran, Guardián, mapamundi…): tag `Lane`, sin `into`, hasta este oro. */
+export const MAX_STARTER_GOLD = 1000;
+/**
+ * Los ítems "reales" de la Grieta tienen id < 10000. Los de id mayor son mejoras de Ornn (32xxxx),
+ * variantes de otros modos (66xxxx) y similares: no son compras normales y se descartan.
+ */
+export const MAX_STANDARD_ITEM_ID = 10_000;
 /** Mascotas de jungla (Hatchling, Gustwalker…) y sus upgrades: cuestan poco y llevan el tag `Jungle`. */
 export const MAX_JUNGLE_STARTER_GOLD = 1100;
 
 /** Correcciones puntuales cuando la heurística se equivoca (id → tipo). */
-export const ITEM_KIND_OVERRIDES: Readonly<Record<number, ItemKind>> = {};
+export const ITEM_KIND_OVERRIDES: Readonly<Record<number, ItemKind>> = {
+  1082: 'starter', // El Sello de la Oscuridad: inicial aunque se mejore a Mejai
+  3172: 'boots', // Grebas de Armacero: botas sin el tag `Boots`
+};
 
 export function stripHtml(input: string): string {
   return input
@@ -36,8 +45,10 @@ export function classifyItem(id: number, raw: RawItem): ItemKind {
   if (tags.includes('Boots')) return 'boots';
   if (tags.includes('Trinket')) return 'trinket';
   if (raw.consumed || tags.includes('Consumable')) return 'consumable';
-  if (tags.includes('Lane') && raw.gold.total <= MAX_STARTER_GOLD) return 'starter';
-  if (tags.includes('Jungle') && raw.gold.total <= MAX_JUNGLE_STARTER_GOLD) return 'starter';
+  // Sin `into`: la Espada Larga (tag Lane) es un componente, no un inicial.
+  if (!hasInto && tags.includes('Lane') && raw.gold.total <= MAX_STARTER_GOLD) return 'starter';
+  if (!hasInto && tags.includes('Jungle') && raw.gold.total <= MAX_JUNGLE_STARTER_GOLD)
+    return 'starter';
   if (!hasInto && raw.gold.total >= MIN_LEGENDARY_GOLD) return 'legendary';
   if (hasInto) return 'component';
   return 'other';
@@ -58,7 +69,8 @@ export function normalizeItems(json: unknown, version: string): Item[] {
   const items: Item[] = [];
   for (const [idStr, raw] of Object.entries(file.data)) {
     const id = Number(idStr);
-    if (!Number.isInteger(id) || !isSummonersRiftPurchasable(raw)) continue;
+    if (!Number.isInteger(id) || id >= MAX_STANDARD_ITEM_ID) continue;
+    if (!isSummonersRiftPurchasable(raw)) continue;
     items.push({
       id,
       name: raw.name,
