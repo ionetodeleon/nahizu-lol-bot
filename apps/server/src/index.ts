@@ -16,6 +16,7 @@ import { MetaStore } from './meta/store';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
 import { GamePipeline } from './pipeline';
+import { ScoutingService } from './scouting/service';
 import { PreGameService } from './pregame/service';
 import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
@@ -148,6 +149,19 @@ const riot = await setupRiot({
   state,
   log,
 });
+
+// Scouting de los rivales con nombre visible (rango, maestría, partidas recientes → etiquetas). Sin key de Riot no hace nada.
+const scouting = new ScoutingService({
+  api: riot?.api,
+  state,
+  platform: () => settings.get().region,
+  champions: () => {
+    const list = ddragon.get(config.ddragonLocale)?.champions;
+    return list ? new Map(list.map((c) => [c.key, c])) : undefined;
+  },
+  log,
+});
+state.snapshotListener = (snap) => safe('Scouting', () => scouting.onSnapshot(snap));
 
 let liveClient: LiveClientService | undefined;
 let mock: MockService | undefined;

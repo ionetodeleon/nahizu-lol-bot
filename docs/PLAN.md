@@ -103,7 +103,7 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
   confirmación y cada importación automática deja un aviso visible ("Importé runas, hechizos e item set de Yone").
 - **Settings persistentes** (store de la fase 5): `flashKey`, `autoImport`, `region`, `hotkeys`.
 
-### Fase 8 — Scouting
+### Fase 8 — Scouting (implementada)
 
 - `account-v1`, `league-v4`, maestría, `match-v5`, `spectator-v5` con el `RiotClient` de la fase 5. Etiquetas (OTP, Primera vez, En racha, Smurf probable…).
   Solo con nombres visibles; nada de des-anonimizar champ select.

@@ -6,6 +6,7 @@ import {
   type HistoryEntry,
   type ImportResult,
   type PreGameRecommendation,
+  type ScoutedPlayer,
   type Settings,
   type ItemRecommendation,
   type ThreatProfile,
@@ -41,6 +42,8 @@ export interface ServerState {
   pregame: PreGameRecommendation | null;
   /** Último aviso de importación al cliente (manual o automática). */
   importResult: ImportResult | null;
+  /** Scouting de los rivales con nombre visible (se completa de a poco). */
+  scouting: ScoutedPlayer[];
   /** Cambios de recomendación ("min 14: cambió a X porque …"), el más reciente primero. */
   history: HistoryEntry[];
   /** Más reciente primero. Se borra al terminar la partida. */
@@ -61,6 +64,7 @@ const INITIAL: ServerState = {
   settings: null,
   pregame: null,
   importResult: null,
+  scouting: [],
   history: [],
   events: [],
 };
@@ -124,6 +128,9 @@ export function useServerState(): ServerState & { send: (cmd: ClientCommand) => 
             break;
           case 'pregame_recommendation':
             setState((s) => ({ ...s, pregame: ev.recommendation }));
+            break;
+          case 'scouting':
+            setState((s) => ({ ...s, scouting: ev.players }));
             break;
           case 'import_result':
             setState((s) => ({ ...s, importResult: ev.result }));

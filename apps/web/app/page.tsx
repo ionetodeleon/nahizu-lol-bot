@@ -3,6 +3,7 @@
 import { VIEW_LABEL, deriveViewState, type ViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { ConnectionBadge } from '@/components/ConnectionBadge';
+import { ScoutingPanel } from '@/components/ScoutingPanel';
 import { PreGameCard } from '@/components/PreGameCard';
 import { InGamePanel } from '@/components/InGamePanel';
 import { useDdragon } from '@/lib/useDdragon';
@@ -93,19 +94,22 @@ export default function HomePage() {
         ) : view === 'loading' ? (
           <Message title="Cargando la partida…" />
         ) : view === 'in_game' ? (
-          <InGamePanel
-            snapshot={state.snapshot}
-            events={state.events}
-            maps={maps}
-            recommendation={state.recommendation}
-            threat={state.threat}
-            history={state.history}
-            onRecalculate={
-              c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'
-                ? () => state.send({ type: 'recalculate' })
-                : undefined
-            }
-          />
+          <div className="flex flex-col gap-6">
+            <InGamePanel
+              snapshot={state.snapshot}
+              events={state.events}
+              maps={maps}
+              recommendation={state.recommendation}
+              threat={state.threat}
+              history={state.history}
+              onRecalculate={
+                c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'
+                  ? () => state.send({ type: 'recalculate' })
+                  : undefined
+              }
+            />
+            <ScoutingPanel players={state.scouting} maps={maps} riotState={c?.riotApi} />
+          </div>
         ) : (
           <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>
         )}
