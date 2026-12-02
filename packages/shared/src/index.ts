@@ -15,3 +15,4 @@ export * from './scouting';
 export * from './patch';
 export * from './meta-profile';
 export * from './profile';
+export * from './update-policy';

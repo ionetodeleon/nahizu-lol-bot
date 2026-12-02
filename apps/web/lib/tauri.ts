@@ -5,11 +5,46 @@ export const isTauri = (): boolean =>
 export interface AvailableUpdate {
   version: string;
   notes: string | null;
+  /** Descarga, frena el server local, instala y reinicia la app. */
   install: (onProgress?: (pct: number | null) => void) => Promise<void>;
+  /** "Más tarde": la app instala sola esta actualización cuando se cierre. */
+  installOnExit: () => Promise<void>;
 }
+
+/** Solo en el simulador (`pnpm dev:mock`): una actualización inventada para probar los avisos sin una app instalada. */
+interface FakeUpdate {
+  version: string;
+  notes?: string;
+}
+declare global {
+  interface Window {
+    __NAHIZU_FAKE_UPDATE__?: FakeUpdate;
+    __NAHIZU_UPDATE_LOG__?: string[];
+  }
+}
+const fakeUpdate = (): AvailableUpdate | null => {
+  if (process.env.NEXT_PUBLIC_SIM !== '1' || typeof window === 'undefined') return null;
+  const f = window.__NAHIZU_FAKE_UPDATE__;
+  if (!f) return null;
+  const log = (window.__NAHIZU_UPDATE_LOG__ ??= []);
+  return {
+    version: f.version,
+    notes: f.notes ?? null,
+    install: async (onProgress) => {
+      log.push('install');
+      for (const p of [20, 60, 100]) {
+        onProgress?.(p);
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    },
+    installOnExit: async () => void log.push('install-on-exit'),
+  };
+};
 
 /** Busca una versión nueva en el repo público de releases. `null` si no hay (o si no estamos en la app de escritorio). Nunca lanza. */
 export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  const fake = fakeUpdate();
+  if (fake) return fake;
   if (!isTauri()) return null;
   try {
     const { check } = await import('@tauri-apps/plugin-updater');
@@ -40,6 +75,10 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
         }
         const { relaunch } = await import('@tauri-apps/plugin-process');
         await relaunch();
+      },
+      installOnExit: async () => {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('set_install_on_exit', { enabled: true });
       },
     };
   } catch {

@@ -9,10 +9,12 @@ import { SidePanel } from '@/components/hud/SidePanel';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
 import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
 import { TopBar } from '@/components/TopBar';
-import { checkForUpdate, type AvailableUpdate } from '@/lib/tauri';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { contextTitle } from '@/lib/title';
+import { UpdatePrompt } from '@/components/UpdatePrompt';
+import { UpgradeRequired } from '@/components/UpgradeRequired';
 import { useAccess } from '@/lib/useAccess';
+import { useUpdater } from '@/lib/useUpdater';
 import { useDdragon } from '@/lib/useDdragon';
 import { Welcome } from '@/components/Welcome';
 import { usePersistentState } from '@/lib/usePersistentState';
@@ -34,16 +36,22 @@ export default function HomePage() {
   const [sideOpen, setSideOpen] = usePersistentState('sidePanel', true);
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
   const [dialog, setDialog] = useState<'settings' | 'about' | null>(null);
-  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
-  // Al abrir la app de escritorio se busca una versión nueva (en silencio; en el navegador no hace nada).
-  useEffect(() => void checkForUpdate().then(setUpdate), []);
   const c = state.connections;
   const view = deriveViewState(c?.lcu, state.phase);
+  // Versión nueva: se revisa al abrir y cada 2 h, nunca en medio de una partida.
+  const upd = useUpdater(
+    view === 'in_game' || view === 'loading',
+    state.serverUp && !!state.connections,
+  );
   const who = state.summoner ? `${state.summoner.gameName}#${state.summoner.tagLine}` : null;
   const title = !state.serverUp
     ? 'Conectando con el server local…'
     : contextTitle({ view, snapshot: state.snapshot, champSelect: state.champSelect, maps });
   const showSide = state.serverUp && view === 'in_game';
+
+  // Versión por debajo de la mínima del proxy: pantalla bloqueante con un solo botón.
+  if (state.serverUp && access?.mode === 'proxy' && access.blocked)
+    return <UpgradeRequired minVersion={access.minVersion} current={access.appVersion} />;
 
   // Instalador sin sesión: primero el código de invitación (se pide una sola vez).
   if (state.serverUp && access?.mode === 'proxy' && !access.signedIn)
@@ -59,8 +67,8 @@ export default function HomePage() {
         onToggleSound={() => setSoundOn(!soundOn)}
         onOpenSettings={() => setDialog('settings')}
         onOpenAbout={() => setDialog('about')}
-        updateVersion={update?.version ?? null}
-        onUpdate={() => setDialog('about')}
+        updateVersion={upd.update?.version ?? null}
+        onUpdate={upd.reopen}
       />
       {dialog === 'settings' && (
         <SettingsDialog
@@ -134,6 +142,16 @@ export default function HomePage() {
           />
         )}
       </div>
+      {upd.visible && upd.update && (
+        <UpdatePrompt
+          update={upd.update}
+          installing={upd.phase === 'installing'}
+          progress={upd.progress}
+          error={upd.error}
+          onNow={() => void upd.installNow()}
+          onLater={() => void upd.later()}
+        />
+      )}
     </div>
   );
 }

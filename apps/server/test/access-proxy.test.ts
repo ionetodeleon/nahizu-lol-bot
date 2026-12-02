@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import OpenAI from 'openai';
 import { afterEach, describe, expect, it } from 'vitest';
 import { handleChat, handleRiot, handleRedeem, type Deps } from '../../proxy/src/handlers';
+import { healthCheck } from '../../proxy/src/health';
 import { loadConfig } from '../../proxy/src/config';
 import { createInvite, revokeInvite } from '../../proxy/src/invites';
 import { memoryKV } from '../../proxy/src/kv';
@@ -45,6 +46,14 @@ async function startProxy(env: Record<string, string> = {}) {
       ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body }),
     });
     const p = new URL(request.url).pathname;
+    if (p === '/api/health') {
+      const h = await healthCheck(
+        { ...env, UPSTASH_REDIS_REST_URL: 'x', UPSTASH_REDIS_REST_TOKEN: 'y' },
+        () => kv,
+      );
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return void res.end(JSON.stringify(h));
+    }
     const handler =
       p === '/api/auth/redeem'
         ? handleRedeem
@@ -186,5 +195,50 @@ describe('app + proxy de punta a punta', () => {
       'Llegaste al límite de IA de hoy, seguís con recomendaciones del motor.',
     );
     expect((err as LlmQuotaError).retryAfterSec).toBeGreaterThan(0);
+  });
+});
+
+describe('versión mínima (actualización obligatoria)', () => {
+  it('el proxy publica minVersion en /api/health y la app instalada más vieja queda bloqueada', async () => {
+    const proxy = await startProxy({ MIN_APP_VERSION: '0.3.1' });
+    closers.push(proxy.close);
+    const viejo = new AccessStore(tmp(), 'proxy', proxy.url, fetch, '0.3.0');
+    expect(viejo.status()).toMatchObject({ blocked: false, appVersion: '0.3.0' });
+    await viejo.refreshMinVersion();
+    expect(viejo.status()).toMatchObject({ blocked: true, minVersion: '0.3.1' });
+    const actual = new AccessStore(tmp(), 'proxy', proxy.url, fetch, '0.3.1');
+    await actual.refreshMinVersion();
+    expect(actual.status().blocked).toBe(false);
+  });
+
+  it('si el proxy contesta 426, la app queda bloqueada aunque no haya consultado el health', async () => {
+    const proxy = await startProxy({ MIN_APP_VERSION: '0.3.1' });
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    // La app 0.3.1 canjea el código; después el dueño sube el mínimo a 0.4.0 y esa app recibe 426.
+    const access = new AccessStore(tmp(), 'proxy', proxy.url, fetch, '0.3.1');
+    expect(await access.redeem(inv.code)).toMatchObject({ ok: true });
+    const client = new RiotClient({
+      apiKey: 'via-proxy',
+      fetch: proxyRiotFetch(access),
+      retry: { maxServerErrors: 0, max429: 0, baseDelayMs: 1 },
+    });
+    expect(await new RiotApi(client).platformStatus('la2')).toMatchObject({ id: 'LA2' }); // 0.3.1 ≥ 0.3.1: pasa
+    const proxy2 = await startProxy({ MIN_APP_VERSION: '0.4.0' });
+    closers.push(proxy2.close);
+    const inv2 = await createInvite(proxy2.kv, { name: 'Ana' });
+    const a2 = new AccessStore(tmp(), 'proxy', proxy2.url, fetch, '0.3.1');
+    const r = await a2.redeem(inv2.code);
+    expect(r).toEqual({ ok: false, message: 'Actualizá para seguir usando Nahizu Sensei' });
+    expect(a2.status()).toMatchObject({ blocked: true, minVersion: '0.4.0' });
+  });
+
+  it('en modo local o sin versión (desarrollo) nunca se bloquea', async () => {
+    const local = new AccessStore(tmp(), 'local', 'http://127.0.0.1:1', fetch, '0.0.1');
+    await local.refreshMinVersion();
+    local.requireUpgrade('9.9.9');
+    expect(local.status().blocked).toBe(false);
+    const dev = new AccessStore(tmp(), 'proxy', 'http://127.0.0.1:1', fetch, null);
+    expect(dev.status().blocked).toBe(false);
   });
 });

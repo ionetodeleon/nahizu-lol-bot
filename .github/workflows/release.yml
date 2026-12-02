@@ -108,6 +108,26 @@ jobs:
             echo "::warning::Sin clave de firma del updater (secret TAURI_SIGNING_PRIVATE_KEY) o sin clave pública commiteada: el instalador se publica SIN auto-update."
           fi
 
+      # Novedades de ESTE release (`docs/releases/<tag>.md`); la app las muestra en el aviso de actualización. Lo de abajo de `---` es el pie fijo.
+      - name: Novedades del release
+        id: notes
+        shell: bash
+        run: |
+          f="docs/releases/$TAG.md"
+          {
+            echo 'body<<NOTES_EOF'
+            if [ -f "$f" ]; then cat "$f"; else echo "Nueva versión de Nahizu Sensei."; fi
+            echo
+            echo '---'
+            echo 'Instalador de **Nahizu Sensei** para Windows (`Nahizu Sensei_*_x64-setup.exe`).'
+            echo
+            echo '- La app no está firmada por Windows: SmartScreen puede avisar. Tocá **Más información → Ejecutar de todas formas**.'
+            echo '- Si ya tenías la app instalada, te avisa sola cuando hay una versión nueva.'
+            echo
+            echo 'Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie que esté oficialmente involucrado en la producción o la administración de League of Legends.'
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Compilar y publicar en el repo de releases
         uses: tauri-apps/tauri-action@v0
         env:
@@ -125,14 +145,7 @@ jobs:
           # El tag y el release se crean en el repo de releases: el commit de destino tiene que ser de ESE repo (por defecto tauri-action manda el SHA de este, que allá no existe).
           releaseCommitish: main
           releaseName: Nahizu Sensei ${{ env.TAG }}
-          releaseBody: |
-            Instalador de **Nahizu Sensei** para Windows (`Nahizu Sensei_*_x64-setup.exe`).
-
-            - La app no está firmada por Windows: SmartScreen puede avisar. Tocá **Más información → Ejecutar de todas formas**.
-            - Si ya tenías la app instalada, se actualiza sola (Acerca de → Buscar actualizaciones).
-            - Cómo configurar las keys (opcionales) y todo lo demás: README del repo.
-
-            Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie que esté oficialmente involucrado en la producción o la administración de League of Legends.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: ${{ steps.updater.outputs.enabled == 'true' }}

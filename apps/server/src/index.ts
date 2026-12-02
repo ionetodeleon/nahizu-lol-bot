@@ -56,7 +56,12 @@ const access = new AccessStore(
   path.join(config.dataDir, 'access.json'),
   mode,
   process.env.PROXY_URL || DEFAULT_PROXY_URL,
+  fetch,
+  process.env.NAHIZU_APP_VERSION || null,
 );
+// Versión mínima obligatoria (la publica el proxy en /api/health): al abrir y cada 2 horas.
+void access.refreshMinVersion();
+setInterval(() => void access.refreshMinVersion(), 2 * 3600_000).unref();
 
 // Un rechazo o una excepción sin atrapar se loguea y el server sigue (es una app local de uso continuo: no se cae por un fallo suelto).
 process.on('unhandledRejection', (reason) => {

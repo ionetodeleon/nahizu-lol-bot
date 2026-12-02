@@ -6,6 +6,7 @@ import { chargeQuota, dayIndex, type QuotaResult } from './quota.js';
 import { riotWindowOk } from './riot-limit.js';
 import { resolveRiot, routingOf } from './riot-routes.js';
 import { bearer, redeem, verifyToken, type Verified } from './sessions.js';
+import { belowMin } from './version.js';
 
 export interface Deps {
   kv: KV;
@@ -20,13 +21,24 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
   });
 
-/** El kill switch y la sesión: todo pedido (menos el canje del código) pasa por acá. */
+export const UPGRADE_MESSAGE = 'Actualizá para seguir usando Nahizu Sensei';
+
+/** 426 si la app que pregunta es más vieja que `MIN_APP_VERSION` (la app manda su versión en `X-Nahizu-Version`). */
+function upgradeRequired(req: Request, deps: Deps): Response | null {
+  const min = deps.cfg.minAppVersion;
+  if (!belowMin(req.headers.get('x-nahizu-version'), min)) return null;
+  return json(426, { error: 'upgrade_required', message: UPGRADE_MESSAGE, minVersion: min });
+}
+
+/** El kill switch, la versión mínima y la sesión: todo pedido (menos el canje del código) pasa por acá. */
 async function gate(req: Request, deps: Deps): Promise<Verified | Response> {
   if (deps.cfg.disabled)
     return json(503, {
       error: 'disabled',
       message: 'El acceso compartido está apagado por ahora.',
     });
+  const old = upgradeRequired(req, deps);
+  if (old) return old;
   const v = await verifyToken(deps.kv, bearer(req), deps.now?.());
   if (!v)
     return json(401, {
@@ -55,6 +67,8 @@ export async function handleRedeem(req: Request, deps: Deps): Promise<Response> 
       error: 'disabled',
       message: 'El acceso compartido está apagado por ahora.',
     });
+  const old = upgradeRequired(req, deps);
+  if (old) return old;
   const now = deps.now?.() ?? Date.now();
   const ip = (req.headers.get('x-forwarded-for') ?? 'local').split(',')[0]!.trim();
   const key = `att:${ip}:${Math.floor(now / 3_600_000)}`;

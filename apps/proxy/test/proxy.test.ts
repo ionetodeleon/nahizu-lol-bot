@@ -428,3 +428,77 @@ describe('GET /api/health', () => {
     expect(h).toMatchObject({ ok: false, disabled: true });
   });
 });
+
+describe('versión mínima de la app (426)', () => {
+  const PUUID2 = 'q'.repeat(78);
+  const riot = (deps: Deps, token: string, version?: string) =>
+    handleRiot(
+      req(`/api/riot/la2/lol/league/v4/entries/by-puuid/${PUUID2}`, token, {
+        headers: version ? { 'x-nahizu-version': version } : {},
+      }),
+      deps,
+    );
+  it('por debajo del mínimo contesta 426 con el mensaje y la versión mínima; igual o mayor pasa', async () => {
+    const s = setup({ MIN_APP_VERSION: '0.3.1' }, () => new Response(json([]), { status: 200 }));
+    const { token } = await member(s.deps);
+    const old = await riot(s.deps, token, '0.3.0');
+    expect(old.status).toBe(426);
+    expect(await old.json()).toMatchObject({
+      error: 'upgrade_required',
+      message: 'Actualizá para seguir usando Nahizu Sensei',
+      minVersion: '0.3.1',
+    });
+    expect((await riot(s.deps, token, '0.3.1')).status).toBe(200);
+    expect((await riot(s.deps, token, '0.10.0')).status).toBe(200);
+    expect(s.calls).toHaveLength(1); // lo rechazado no llegó a Riot (y el segundo aprobado salió de la caché)
+  });
+  it('las apps que no mandan versión (hasta la 0.3.0) cuentan como 0.3.0', async () => {
+    const s = setup({ MIN_APP_VERSION: '0.3.1' }, () => new Response(json([]), { status: 200 }));
+    const { token } = await member(s.deps);
+    expect((await riot(s.deps, token)).status).toBe(426);
+    const ok = setup({ MIN_APP_VERSION: '0.3.0' }, () => new Response(json([]), { status: 200 }));
+    const m = await member(ok.deps);
+    expect((await riot(ok.deps, m.token)).status).toBe(200);
+  });
+  it('sin MIN_APP_VERSION nadie se bloquea; también rige para la IA y el canje del código', async () => {
+    const free = setup({}, () => new Response(json([]), { status: 200 }));
+    const f = await member(free.deps);
+    expect((await riot(free.deps, f.token, '0.0.1')).status).toBe(200);
+    const s = setup({ MIN_APP_VERSION: '1.0.0' });
+    const { token } = await member(s.deps);
+    const chat = await handleChat(
+      req('/api/llm/v1/chat/completions', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-120b',
+          messages: [{ role: 'user', content: 'hola' }],
+        }),
+        headers: { 'x-nahizu-version': '0.9.0' },
+      }),
+      s.deps,
+    );
+    expect(chat.status).toBe(426);
+    const redeemRes = await handleRedeem(
+      new Request('https://p.test/api/auth/redeem', {
+        method: 'POST',
+        body: JSON.stringify({ code: 'NAHIZU-AAAA-BBBB', installId: 'install-aaaaaaaa' }),
+        headers: { 'x-nahizu-version': '0.9.0' },
+      }),
+      s.deps,
+    );
+    expect(redeemRes.status).toBe(426);
+  });
+  it('/api/health publica la versión mínima (la app la consulta sin sesión)', async () => {
+    const { healthCheck } = await import('../src/health.js');
+    const h = await healthCheck(
+      {
+        MIN_APP_VERSION: '0.3.1',
+        UPSTASH_REDIS_REST_URL: 'https://x',
+        UPSTASH_REDIS_REST_TOKEN: 't',
+      },
+      () => memoryKV(),
+    );
+    expect(h.minVersion).toBe('0.3.1');
+    expect((await healthCheck({})).minVersion).toBeNull();
+  });
+});

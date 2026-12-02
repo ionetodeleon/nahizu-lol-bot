@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { belowMinVersion } from '@lolcoach/shared';
 import { z } from 'zod';
 
 /** Dirección del proxy compartido (Vercel). Se cambia con `PROXY_URL`; si ponés otra, editá esta línea para que el instalador la traiga. */
@@ -31,7 +32,14 @@ export interface AccessStatus {
   signedIn: boolean;
   name: string | null;
   proxyUrl: string;
+  /** Versión de la app instalada (la pasa la app de escritorio) y la mínima que acepta el proxy. */
+  appVersion: string | null;
+  minVersion: string | null;
+  /** La app instalada es más vieja que la mínima: pantalla "Actualizá para seguir usando Nahizu Sensei". Solo en modo proxy. */
+  blocked: boolean;
 }
+
+export const UPGRADE_MESSAGE = 'Actualizá para seguir usando Nahizu Sensei';
 
 export type RedeemResult = { ok: true; name: string } | { ok: false; message: string };
 
@@ -42,12 +50,17 @@ export type RedeemResult = { ok: true; name: string } | { ok: false; message: st
 export class AccessStore {
   private data: File;
   private readonly listeners = new Set<() => void>();
+  private min: string | null = null;
+  /** El proxy contestó 426: la versión mínima que pidió. */
+  private upgrade: string | null = null;
 
   constructor(
     private readonly file: string,
     readonly mode: AccessMode,
     private readonly url: string = DEFAULT_PROXY_URL,
     private readonly doFetch: typeof fetch = fetch,
+    /** Versión de la app instalada (`NAHIZU_APP_VERSION`, la pone la app de escritorio). Sin ella (desarrollo) nunca se bloquea. */
+    readonly appVersion: string | null = null,
   ) {
     this.data = this.load();
   }
@@ -82,12 +95,51 @@ export class AccessStore {
   onChange(cb: () => void): void {
     this.listeners.add(cb);
   }
+  /** Encabezados que identifican a esta app ante el proxy (el proxy rechaza con 426 las versiones por debajo de su mínimo). */
+  versionHeaders(): Record<string, string> {
+    return this.appVersion ? { 'x-nahizu-version': this.appVersion } : {};
+  }
+
+  /** El proxy rechazó con 426 (o `/api/health` publicó una mínima mayor a la instalada). */
+  requireUpgrade(minVersion: string | null): void {
+    if (this.mode !== 'proxy') return;
+    const first = this.upgrade === null;
+    this.upgrade = minVersion ?? this.min ?? '?';
+    if (first) for (const l of this.listeners) l();
+  }
+
+  /** Pregunta la versión mínima al proxy (`GET /api/health`, sin sesión). Nunca lanza: sin red simplemente no cambia nada. */
+  async refreshMinVersion(): Promise<void> {
+    if (this.mode !== 'proxy') return;
+    try {
+      const res = await this.doFetch(`${this.proxyUrl}/api/health`, {
+        signal: AbortSignal.timeout(10_000),
+        headers: { accept: 'application/json' },
+      });
+      const body = (await res.json().catch(() => null)) as { minVersion?: string | null } | null;
+      const before = this.blocked();
+      this.min = typeof body?.minVersion === 'string' ? body.minVersion : null;
+      if (this.blocked() !== before) for (const l of this.listeners) l();
+    } catch {
+      /* sin red: se vuelve a intentar en la próxima revisión */
+    }
+  }
+
+  blocked(): boolean {
+    return (
+      this.mode === 'proxy' && (this.upgrade !== null || belowMinVersion(this.appVersion, this.min))
+    );
+  }
+
   status(): AccessStatus {
     return {
       mode: this.mode,
       signedIn: !!this.data.token,
       name: this.data.name ?? null,
       proxyUrl: this.proxyUrl,
+      appVersion: this.appVersion,
+      minVersion: this.upgrade ?? this.min,
+      blocked: this.blocked(),
     };
   }
 
@@ -96,7 +148,7 @@ export class AccessStore {
     try {
       res = await this.doFetch(`${this.proxyUrl}/api/auth/redeem`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...this.versionHeaders() },
         body: JSON.stringify({ code, installId: this.data.installId }),
         signal: AbortSignal.timeout(15_000),
       });
@@ -110,7 +162,12 @@ export class AccessStore {
       token?: string;
       name?: string;
       message?: string;
+      minVersion?: string;
     };
+    if (res.status === 426) {
+      this.requireUpgrade(body.minVersion ?? null);
+      return { ok: false, message: UPGRADE_MESSAGE };
+    }
     if (res.ok && body.token) {
       this.set({ ...this.data, token: body.token, name: body.name ?? 'Invitado' });
       return { ok: true, name: body.name ?? 'Invitado' };
@@ -149,9 +206,14 @@ export function proxyRiotFetch(access: AccessStore, doFetch: typeof fetch = fetc
     const host = u.hostname.replace(/\.api\.riotgames\.com$/, '');
     const res = await doFetch(`${access.proxyUrl}/api/riot/${host}${u.pathname}${u.search}`, {
       ...init,
-      headers: { accept: 'application/json', authorization: `Bearer ${token}` },
+      headers: {
+        accept: 'application/json',
+        authorization: `Bearer ${token}`,
+        ...access.versionHeaders(),
+      },
     });
     if (res.status === 401) access.invalidate();
+    if (res.status === 426) await noteUpgrade(access, res);
     return res;
   }) as typeof fetch;
 }
@@ -167,8 +229,18 @@ export function proxyLlmFetch(access: AccessStore, doFetch: typeof fetch = fetch
       );
     const headers = new Headers(init?.headers);
     headers.set('authorization', `Bearer ${token}`);
+    for (const [k, v] of Object.entries(access.versionHeaders())) headers.set(k, v);
     const res = await doFetch(input, { ...init, headers });
     if (res.status === 401) access.invalidate();
+    if (res.status === 426) await noteUpgrade(access, res);
     return res;
   }) as typeof fetch;
+}
+
+async function noteUpgrade(access: AccessStore, res: Response): Promise<void> {
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => null)) as { minVersion?: string } | null;
+  access.requireUpgrade(body?.minVersion ?? null);
 }

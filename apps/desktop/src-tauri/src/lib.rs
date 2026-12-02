@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, RunEvent};
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
@@ -25,6 +26,18 @@ const MAX_RESTARTS: usize = 5;
 const RESTART_WINDOW: Duration = Duration::from_secs(30);
 /// El log del server se recorta al arrancar si pasa de este tamaño.
 const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
+
+/// Estado de "instalar la actualización al cerrar la app" (el usuario eligió "Más tarde").
+#[derive(Default)]
+struct ExitInstall {
+    enabled: AtomicBool,
+    running: AtomicBool,
+}
+
+/// ¿Hay que instalar la actualización antes de salir? Solo si el usuario lo pidió y todavía no se está instalando.
+fn should_install_on_exit(enabled: bool, already_running: bool) -> bool {
+    enabled && !already_running
+}
 
 #[derive(Default)]
 struct Supervisor {
@@ -72,6 +85,7 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
         .args([script.to_string_lossy().to_string()])
         .env("NODE_ENV", "production")
         .env("NAHIZU_SUPERVISED", "1")
+        .env("NAHIZU_APP_VERSION", env!("CARGO_PKG_VERSION"))
         .env("HOST", "127.0.0.1")
         .env("PORT", SERVER_PORT.to_string())
         .env("DATA_DIR", dunce::simplified(&data_dir).to_string_lossy().to_string())
@@ -151,6 +165,12 @@ async fn prepare_update(sup: tauri::State<'_, Arc<Supervisor>>) -> Result<(), St
         .map_err(|e| e.to_string())?
 }
 
+/// "Más tarde": la actualización se instala sola cuando se cierra la app.
+#[tauri::command]
+fn set_install_on_exit(enabled: bool, state: tauri::State<'_, Arc<ExitInstall>>) {
+    state.enabled.store(enabled, Ordering::SeqCst);
+}
+
 /// Si la instalación se cancela o falla, la app sigue funcionando: se vuelve a levantar el server.
 #[tauri::command]
 fn resume_server(app: AppHandle, sup: tauri::State<'_, Arc<Supervisor>>) -> Result<(), String> {
@@ -174,10 +194,13 @@ pub fn run() {
     let supervisor = Arc::new(Supervisor::default());
     let sup_setup = supervisor.clone();
     let sup_exit = supervisor.clone();
+    let exit_install = Arc::new(ExitInstall::default());
+    let exit_flag = exit_install.clone();
 
     let app = tauri::Builder::default()
         .manage(supervisor.clone())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server])
+        .manage(exit_install.clone())
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit])
         // Una sola instancia: dos servers pelearían por el puerto 4000. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
@@ -203,9 +226,45 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("no pude iniciar Nahizu Sensei");
 
-    app.run(move |_handle, event| {
+    app.run(move |handle, event| {
+        if let RunEvent::ExitRequested { api, .. } = &event {
+            // El usuario eligió "Más tarde": al cerrar la app se instala la actualización pendiente (con el server ya frenado).
+            if should_install_on_exit(
+                exit_flag.enabled.load(Ordering::SeqCst),
+                exit_flag.running.load(Ordering::SeqCst),
+            ) {
+                exit_flag.running.store(true, Ordering::SeqCst);
+                api.prevent_exit();
+                let handle = handle.clone();
+                let sup = sup_exit.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Ok(updater) = handle.updater() {
+                        if let Ok(Some(update)) = updater.check().await {
+                            let sup2 = sup.clone();
+                            let _ = tauri::async_runtime::spawn_blocking(move || stop_server_and_wait(&sup2)).await;
+                            // En Windows la instalación cierra la app por su cuenta.
+                            let _ = update.download_and_install(|_, _| {}, || {}).await;
+                        }
+                    }
+                    handle.exit(0);
+                });
+                return;
+            }
+        }
         if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
             stop_server(&sup_exit);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::should_install_on_exit;
+
+    #[test]
+    fn se_instala_al_cerrar_solo_si_el_usuario_lo_pidio_y_no_se_esta_instalando() {
+        assert!(should_install_on_exit(true, false));
+        assert!(!should_install_on_exit(false, false)); // no eligió "Más tarde"
+        assert!(!should_install_on_exit(true, true)); // ya está instalando: el segundo pedido de salida deja salir
+    }
 }

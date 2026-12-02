@@ -11,6 +11,8 @@ export interface Health {
   disabled: boolean;
   /** Qué variables de entorno están cargadas (solo sí/no: nunca los valores). */
   configured: { riotKey: boolean; llmKey: boolean; upstash: boolean };
+  /** Versión mínima de la app que atiende el proxy (la instalada que sea menor muestra "Actualizá para seguir"). `null` = sin mínimo. */
+  minVersion: string | null;
   /** Resultado de hablar con Upstash: `ok`, `error` o `missing` (faltan las variables). */
   redis: 'ok' | 'error' | 'missing';
   /** Cosas que faltan para que ande (vacío = todo bien). */
@@ -50,6 +52,7 @@ export async function healthCheck(
     service: 'nahizu-proxy',
     version: PROXY_VERSION,
     disabled: cfg.disabled,
+    minVersion: cfg.minAppVersion ?? null,
     configured: { riotKey: !!cfg.riotApiKey, llmKey: !!cfg.llmApiKey, upstash: !!(url && token) },
     redis,
     problems,

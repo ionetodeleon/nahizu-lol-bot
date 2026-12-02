@@ -16,6 +16,8 @@ export interface ProxyConfig {
   /** Topes globales (suma de todos los códigos). */
   globalRiotPerMin: number;
   globalLlmPerDay: number;
+  /** Versión mínima de la app que atiende el proxy (`MIN_APP_VERSION`, por ejemplo `0.3.1`). Por debajo contesta 426 "Actualizá para seguir usando Nahizu Sensei". Vacío = sin mínimo. */
+  minAppVersion: string | undefined;
   /** Minutos de diferencia con UTC para decidir cuándo empieza "el día" (LAS = −180). */
   tzOffsetMin: number;
 }
@@ -55,6 +57,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     defaultLlmPerDay: num(env.DEFAULT_LLM_PER_DAY, 400),
     globalRiotPerMin: num(env.GLOBAL_RIOT_PER_MIN, 90),
     globalLlmPerDay: num(env.GLOBAL_LLM_PER_DAY, 3000),
+    minAppVersion: env.MIN_APP_VERSION?.trim() || undefined,
     tzOffsetMin:
       Number.isFinite(Number(env.QUOTA_TZ_OFFSET_MIN ?? '')) && env.QUOTA_TZ_OFFSET_MIN
         ? Number(env.QUOTA_TZ_OFFSET_MIN)

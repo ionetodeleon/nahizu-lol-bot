@@ -8,6 +8,10 @@ export interface AccessStatus {
   signedIn: boolean;
   name: string | null;
   proxyUrl: string;
+  appVersion?: string | null;
+  minVersion?: string | null;
+  /** La app instalada es más vieja que la mínima del proxy: hay que actualizar para seguir. */
+  blocked?: boolean;
 }
 
 /** Acceso al proxy compartido (código de invitación). En modo `local` no hace nada. */
