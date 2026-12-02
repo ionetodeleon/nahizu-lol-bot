@@ -11,7 +11,7 @@ pnpm site:shots    # recaptura las imágenes con el simulador (requiere pnpm dev
 ## Publicar en Vercel
 
 1. En Vercel: **Add New → Project**, importá `ionetodeleon/nahizu-lol-bot`.
-2. **Root Directory** = `apps/site`. El preset Next.js detecta `output: 'export'` solo: NO fijes `outputDirectory` en `vercel.json` (rompía el deploy con «routes-manifest.json couldn't be found»).
+2. **Root Directory** = `apps/site`. El `vercel.json` fija `framework: null` (preset «Other»), `buildCommand: pnpm build` y `outputDirectory: out`: con el preset Next.js, Vercel busca `routes-manifest.json` dentro de `out` y un export estático no lo genera («routes-manifest.json couldn't be found»). Si en Settings → Build and Deployment hay un Output Directory propio, dejalo apagado o en `out`.
 3. Variable opcional `NEXT_PUBLIC_SITE_URL` con la URL final (para Open Graph, sitemap y canonical). Por defecto `https://nahizu-lol-bot-landing.vercel.app`.
 4. Deploy. Si el nombre `nahizu-sensei` está tomado, usá otro y poné esa URL en `NEXT_PUBLIC_SITE_URL` y en `apps/web/lib/links.ts`.
 
