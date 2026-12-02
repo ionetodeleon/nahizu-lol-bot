@@ -4,7 +4,13 @@ import { maxRank, parseSkillLetters, skillAdvice, type SkillKey } from '../src';
 const ORDER = parseSkillLetters('Q>E>W');
 const START = parseSkillLetters('QEW');
 const adv = (level: number, ranks: Partial<Record<SkillKey, number>>, extra = {}) =>
-  skillAdvice({ level, ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks }, order: ORDER, start: START, ...extra });
+  skillAdvice({
+    level,
+    ranks: { Q: 0, W: 0, E: 0, R: 0, ...ranks },
+    order: ORDER,
+    start: START,
+    ...extra,
+  });
 
 describe('recordatorio de habilidad', () => {
   it('límites por nivel: R en 6/11/16, el resto ceil(nivel/2) con tope 5', () => {

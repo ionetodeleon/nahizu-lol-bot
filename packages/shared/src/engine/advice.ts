@@ -31,7 +31,14 @@ import {
 } from './build-plan';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
-import { INVENTORY_SLOTS, planPurchase, progressOf, type PurchasePlan } from './purchase';
+import {
+  CONTROL_WARD_ID,
+  HEALTH_POTION_ID,
+  INVENTORY_SLOTS,
+  planPurchase,
+  progressOf,
+  type PurchasePlan,
+} from './purchase';
 import { computeThreatProfile, emptyThreatProfile, type EngineContext } from './threat';
 
 export interface EngineInput extends EngineContext {
@@ -188,11 +195,6 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
 
   const next = llmPick ?? build.options[0] ?? candidates[0] ?? boots[0] ?? null;
   const gold = snapshot.activePlayer.currentGold;
-  const plan = next
-    ? build.stage === 'starting'
-      ? startingPlan(build, index, gold)
-      : planPurchase(next.item, ownedList, gold, index, usedSlots, capacity)
-    : null;
   // Aviso aparte de botas (nunca frena la build): con el primer legendario o pasados los 10 min.
   const bootsDue =
     boots.length > 0 &&
@@ -221,6 +223,20 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
       addToPath([...build.options, ...candidates, ...boots].find((c) => c.item.id === id)?.item);
   for (const it of build.rest) addToPath(it);
   for (const c of candidates) addToPath(c.item);
+
+  // Qué comprar ahora (búsqueda exacta, ver `planPurchase`): el resto de la build define qué NO vender y con qué seguir si sobra oro.
+  const plan = next
+    ? build.stage === 'starting'
+      ? startingPlan(build, index, gold)
+      : planPurchase(next.item, ownedList, gold, index, usedSlots, capacity, {
+          threat,
+          keepIds: path.map((p) => p.id),
+          next: path.filter((p) => p.id !== next.item.id).slice(0, 2),
+          wantWard:
+            snapshot.gameTime >= 240 && !ownedIds.has(CONTROL_WARD_ID) && role !== 'support',
+          wantPotion: snapshot.gameTime < 900 && !ownedIds.has(HEALTH_POTION_ID),
+        })
+    : null;
 
   const second =
     (next && build.options.find((c) => c !== next))?.score ??
@@ -298,6 +314,8 @@ function startingPlan(build: BuildPlan, index: ItemIndex, gold: number): Purchas
     leftover: Math.max(0, gold - total),
     inventoryFull: false,
     ownedComponents: [],
+    extras: [],
+    sell: null,
   };
 }
 
@@ -349,6 +367,9 @@ export function toItemRecommendation(
   return {
     nextItemId: advice.next.item.id,
     buyNowIds: advice.plan.buyNow.map((i) => i.id),
+    buyExtraIds: advice.plan.extras.map((i) => i.id),
+    leftover: Math.round(advice.plan.leftover),
+    sellId: advice.plan.sell?.id ?? null,
     pathIds: advice.path.map((i) => i.id),
     reason: advice.reason.slice(0, 400),
     confidence: advice.confidence,

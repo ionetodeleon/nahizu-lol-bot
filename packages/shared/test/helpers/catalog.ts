@@ -264,6 +264,7 @@ export const ITEMS: Item[] = [
   mk(3158, 'Botas Jonias de la Lucidez', 'boots', 900, ['Boots', 'CooldownReduction'], [1001]),
   // Consumible y trinket
   mk(2003, 'Poción de Vida', 'consumable', 50, ['Consumable']),
+  mk(2055, 'Guardián de Control', 'consumable', 75, ['Consumable', 'Vision']),
   mk(3340, 'Centinela Invisible', 'trinket', 0, ['Trinket']),
 ];
 export const INDEX = createItemIndex(ITEMS);

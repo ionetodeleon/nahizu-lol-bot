@@ -142,9 +142,13 @@ export function NextItemHero({
   const gold = snapshot.activePlayer.currentGold;
   const have = Math.max(0, rec.completionCost - rec.goldMissing);
   const pct = rec.completionCost > 0 ? Math.min(100, (have / rec.completionCost) * 100) : 100;
-  const buyNow = rec.buyNowIds.map((id) => ({ id, item: maps.items.get(id) }));
-  const spend = buyNow.reduce((a, b) => a + (b.item?.goldTotal ?? 0), 0);
-  const leftover = Math.max(0, gold - spend);
+  const buyNow = [...rec.buyNowIds, ...(rec.buyExtraIds ?? [])].map((id) => ({
+    id,
+    item: maps.items.get(id),
+  }));
+  // El server ya descuenta las recetas (una suma de precios acá se pasaría); sin ese dato (versión vieja), se estima.
+  const leftover =
+    rec.leftover ?? Math.max(0, gold - buyNow.reduce((a, b) => a + (b.item?.goldTotal ?? 0), 0));
   const starting = rec.stage === 'starting' && (rec.startingIds?.length ?? 0) > 0;
 
   return (
@@ -289,6 +293,11 @@ export function NextItemHero({
           <span className="num ml-auto text-base text-dim" data-testid="leftover">
             te sobran {num(leftover)}
           </span>
+          {rec.sellId != null && (
+            <p className="w-full text-base text-accent" data-testid="sell-hint">
+              Inventario lleno: vendé {itemName(maps, rec.sellId)} para hacer lugar.
+            </p>
+          )}
         </div>
       ) : (
         <div className="rounded-xl bg-raised px-5 py-3.5 text-lg text-dim">
