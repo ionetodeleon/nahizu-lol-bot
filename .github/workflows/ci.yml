@@ -53,4 +53,9 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: |
           rustc --test src/procwait.rs -o "$RUNNER_TEMP/procwait-tests"
-          "$RUNNER_TEMP/procwait-tests"
+          # Si falla, el detalle sale como anotación (así se lee sin bajar el log).
+          if ! out=$("$RUNNER_TEMP/procwait-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"
