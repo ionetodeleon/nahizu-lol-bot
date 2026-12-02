@@ -136,6 +136,27 @@ export class MetaService {
         return { winrate: base.winrate, games: base.games, reliable: false };
       },
     };
+    const g = { patch: data.resolved.patch, championId: data.championId, role: data.role };
+    // Core y iniciales: la combinación COMPLETA más ganadora con muestra suficiente (Wilson); si ninguna alcanza, la plantilla del arquetipo.
+    provider.coreBuild = () => {
+      const top = this.store.stats(g, 'first3', { limit: 1, onlyReliable: true })[0];
+      if (!top) return undefined;
+      const ids = top.key
+        .split('>')
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0);
+      return ids.length
+        ? { ids, games: top.games, winrate: top.winrate, reliable: top.reliable }
+        : undefined;
+    };
+    provider.startItems = () => {
+      const top = this.store.stats(g, 'start_items', { limit: 1, onlyReliable: true })[0];
+      const ids = top?.key
+        .split(',')
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0);
+      return ids?.length ? ids : undefined;
+    };
     const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
     return { provider, info: { patch, games, fallback, currentPatch, currentGames } };
   }

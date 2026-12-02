@@ -80,6 +80,23 @@ function MetaLine({
 
 const num = (n: number) => Math.round(n).toLocaleString('es-MX');
 
+const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
+/** Etapa de la build en la que estás: iniciales → core → botas → situacionales. */
+function stageLabel(rec: ItemRecommendation): string {
+  switch (rec.stage) {
+    case 'starting':
+      return 'Ítems iniciales';
+    case 'core': {
+      const n = rec.coreIndex ?? 1;
+      return `${ORDINAL_F[Math.min(n, 3)]} ítem core · ${rec.coreSource === 'meta' ? 'de la meta' : 'de la plantilla'}`;
+    }
+    case 'boots':
+      return 'Botas';
+    default:
+      return 'Situacional · según el equipo enemigo';
+  }
+}
+
 function NextItemCard({
   rec,
   snapshot,
@@ -103,8 +120,11 @@ function NextItemCard({
       aria-label="Próximo ítem"
     >
       <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold uppercase tracking-wide text-accent">
-          Próximo ítem
+        <div
+          className="text-sm font-semibold uppercase tracking-wide text-accent"
+          data-testid="stage-label"
+        >
+          {stageLabel(rec)}
         </div>
         <div className="flex items-center gap-3 text-sm text-dim">
           <span data-testid="source-badge">
@@ -121,6 +141,14 @@ function NextItemCard({
           )}
         </div>
       </div>
+      {rec.exception && (
+        <p
+          className="mt-2 rounded-lg border border-accent/60 bg-accent/10 px-3 py-2 text-base"
+          data-testid="exception-note"
+        >
+          {rec.exception}
+        </p>
+      )}
       {rec.note && (
         <p className="mt-2 rounded-lg bg-line/60 px-3 py-2 text-base" data-testid="deviation-note">
           {rec.note}
@@ -133,7 +161,11 @@ function NextItemCard({
           <div className="size-24 rounded-xl border border-dashed border-line" aria-hidden />
         )}
         <div>
-          <div className="text-4xl font-bold">{itemName(maps, rec.nextItemId)}</div>
+          <div className="text-4xl font-bold">
+            {rec.stage === 'starting' && (rec.startingIds?.length ?? 0) > 0
+              ? (rec.startingIds ?? []).map((id) => itemName(maps, id)).join(' + ')
+              : itemName(maps, rec.nextItemId)}
+          </div>
           <div className="mt-1 text-lg text-dim">{rec.reason}</div>
         </div>
       </div>

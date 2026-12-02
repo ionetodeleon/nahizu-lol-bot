@@ -168,6 +168,37 @@ describe('meta conectada al pipeline', () => {
     expect(plain.recs.at(-1)!.meta).toBeNull();
   });
 
+  it('el core de la meta (first3) y los iniciales reemplazan a la plantilla cuando la muestra alcanza', async () => {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    for (let i = 0; i < 40; i++)
+      store.insertMatch(
+        {
+          matchId: `c-${i}`,
+          platform: 'la2',
+          patch: '16.23',
+          queue: 420,
+          duration: 1800,
+          hasTimeline: true,
+        },
+        [row({ first3: '3071>3047>3053', startItems: '1055,2003', win: i < 30 })],
+      );
+    store.aggregateAll();
+    const meta = new MetaService(store, () => '16.23');
+    const provider = meta.forChampion(777, 'middle')!.provider;
+    const q = { championKey: 777, position: 'middle', tags: [] as const };
+    expect(provider.coreBuild?.(q)).toMatchObject({
+      ids: [3071, 3047, 3053],
+      games: 40,
+      reliable: true,
+    });
+    expect(provider.startItems?.(q)).toEqual([1055, 2003]);
+    const sc = await loadScenario(config.fixturesDir, 'yone-mid-vs-ap');
+    const withMeta = await play(sc, meta);
+    const last = withMeta.recs.at(-1)!;
+    expect(last.coreSource).toBe('meta');
+    expect(last.stage).toBe('core');
+  });
+
   it('con datos solo del parche anterior: avisa el fallback', async () => {
     const sc = await loadScenario(config.fixturesDir, 'yone-mid-vs-ap');
     const { recs } = await play(sc, new MetaService(seed('16.22', 40), () => '16.23'));

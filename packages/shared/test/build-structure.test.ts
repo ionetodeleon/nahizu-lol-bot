@@ -86,6 +86,42 @@ describe('estructura de la build: iniciales → core → botas → situacionales
   });
 });
 
+describe('core de la meta', () => {
+  const meta = (ids: number[], reliable = true) => ({
+    itemStat: () => undefined,
+    coreBuild: () => ({ ids, games: 300, winrate: 0.56, reliable }),
+    startItems: () => [1055, 2003],
+  });
+  const withMeta = (ids: number[], m: ReturnType<typeof meta>, time = 400) =>
+    buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me('Samira', ids), COMPS.ap(), { time, gold: 3000 }),
+      meta: m,
+    });
+
+  it('con muestra confiable el core sale de la meta (y manda sobre la plantilla)', () => {
+    const a = withMeta([1055], meta([3036, 3031, 3033]));
+    expect(a.build?.coreSource).toBe('meta');
+    expect(a.build?.options.map((o) => o.item.id)).toEqual([3036]);
+    const b = withMeta([3036, 3006], meta([3036, 3031, 3033]));
+    expect(b.build?.options.map((o) => o.item.id)).toEqual([3031]);
+  });
+
+  it('sin muestra confiable se usa la plantilla del arquetipo', () => {
+    const a = withMeta([1055], meta([3036, 3031, 3033], false));
+    expect(a.build?.coreSource).toBe('plantilla');
+  });
+
+  it('los iniciales de la meta mandan al minuto 0', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me('Samira'), COMPS.ap(), { time: 0, gold: 500 }),
+      meta: meta([3036, 3031, 3033]),
+    });
+    expect(a.build?.startingIds).toEqual([1055, 2003]);
+  });
+});
+
 describe('coherencia por arquetipo', () => {
   it('cada campeón de prueba cae en el arquetipo esperado', () => {
     expect(archetypeOf(C.Samira)).toBe('adc_crit');
