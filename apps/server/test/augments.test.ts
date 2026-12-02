@@ -208,6 +208,27 @@ describe('catálogo de aumentos', () => {
     const b = parseCatalog([{ id: 2, nameTRA: 'Dos', rarity: 'kGold' }]);
     expect(b[0]).toMatchObject({ id: 2, name: 'Dos', rarity: 'gold' });
     expect(parseCatalog('nada')).toEqual([]);
+    // Formas reales de CommunityDragon (verificadas con los archivos publicados).
+    const arena = parseCatalog({
+      augments: [
+        {
+          apiName: 'WarmupRoutine',
+          id: 93,
+          name: 'Rutina de Calentamiento',
+          rarity: 0,
+          desc: 'Daño <b>+2%</b> hasta @MaxStacks@%.',
+        },
+        { apiName: 'GoHLamb', id: 359, name: 'Alivio del Cordero', rarity: 4 },
+      ],
+    });
+    expect(arena[0]).toMatchObject({ id: 93, rarity: 'silver', description: 'Daño +2% hasta #%.' });
+    expect(arena[1]?.rarity).toBe('silver');
+    const cherry = parseCatalog([
+      { id: 1205, augmentNameId: 'ARAM_ADAPt', nameTRA: 'Daño Habilidoso', rarity: 'kSilver' },
+      { id: 7, nameTRA: 'Prisma', rarity: 'kPrismatic' },
+      { id: 8, nameTRA: 'Evento', rarity: 'kEventChoice' },
+    ]);
+    expect(cherry.map((a) => a.rarity)).toEqual(['silver', 'prismatic', 'silver']);
   });
 
   it('baja, guarda la caché y sin red usa la caché', async () => {

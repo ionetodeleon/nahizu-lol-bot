@@ -441,6 +441,7 @@ const { app } = await buildApp({
 
 // Cliente de Riot (meta y scouting): solo si hay key; se verifica en segundo plano.
 const riot = await setupRiot({
+  limits: config.riotLimits,
   apiKey: mode === 'proxy' ? 'via-proxy' : config.riotApiKey,
   platform: settings.get().region,
   db,

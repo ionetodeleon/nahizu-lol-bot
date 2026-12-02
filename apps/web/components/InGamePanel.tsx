@@ -98,11 +98,11 @@ export function InGamePanel({
 
   return (
     <div
-      className={`flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0 ${withAugments ? 'lg:overflow-y-auto' : ''}`}
+      className={`flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0 lg:overflow-y-auto`}
       data-testid="hud"
     >
       {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
-      <div className="order-2 flex flex-col gap-4 lg:order-none">
+      <div className="order-2 flex shrink-0 flex-col gap-4 lg:order-none">
         <DuoCard />
         {powerWindows && <PowerCard window={power.window} />}
         <ObjectivesStrip snapshot={snapshot} />
@@ -126,7 +126,7 @@ export function InGamePanel({
         )}
       </div>
       <div
-        className={`order-1 grid flex-1 grid-cols-1 gap-4 lg:order-none lg:grid-cols-[minmax(0,1fr)_28rem] ${withAugments ? 'lg:min-h-[30rem]' : 'lg:min-h-0'}`}
+        className={`order-1 grid shrink-0 grow grid-cols-1 gap-4 lg:order-none lg:grid-cols-[minmax(0,1fr)_28rem] ${withAugments ? 'lg:min-h-[30rem]' : 'lg:min-h-[24rem]'}`}
       >
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.
@@ -148,7 +148,7 @@ export function InGamePanel({
           {recommendation && <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} />}
         </div>
       </div>
-      <div className="order-3 flex flex-col gap-4 lg:order-none">
+      <div className="order-3 flex shrink-0 flex-col gap-4 lg:order-none">
         <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />
         <EnemyRow enemies={enemies} threat={threat} maps={maps} />
       </div>

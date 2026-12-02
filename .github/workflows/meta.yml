@@ -51,6 +51,8 @@ jobs:
     env:
       DATA_DIR: ${{ github.workspace }}/.nahizu-data
       RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+      # Con una Production Key: variable de repo RIOT_LIMITS (por ejemplo 450/10,27000/600). Vacía = límites de la key personal.
+      RIOT_LIMITS: ${{ vars.RIOT_LIMITS }}
       RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
       META_RUN_MINUTES: ${{ github.event.inputs.minutes || vars.META_RUN_MINUTES || '120' }}
       META_STANDARD_MIN_TIER: ${{ vars.META_STANDARD_MIN_TIER || 'EMERALD' }}

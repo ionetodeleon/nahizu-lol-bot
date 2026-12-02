@@ -19,6 +19,7 @@ export interface RiotRuntime {
 export async function setupRiot(opts: {
   apiKey: string | undefined;
   platform: Platform;
+  limits?: RiotClientOptions['limits'];
   db: Db;
   state: StateStore;
   log: RiotClientOptions['log'];
@@ -31,6 +32,7 @@ export async function setupRiot(opts: {
   }
   const client = new RiotClient({
     apiKey,
+    ...(opts.limits ? { limits: opts.limits } : {}),
     ...(log ? { log } : {}),
     cache: new SqliteCache(db),
     onStatus: (s) => state.setConnection('riotApi', s),

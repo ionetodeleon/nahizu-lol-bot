@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { DISCORD_INVITE_URL, DISCORD_USER } from '@/lib/links';
+import { CopyButton } from './ui/CopyButton';
 
 /** Primer arranque del instalador: se pega el código de invitación UNA vez y listo. */
 export function Welcome({
@@ -59,7 +61,25 @@ export function Welcome({
         >
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
-        <p className="text-sm text-dim">¿No tenés código? Pedíselo a quien te pasó la app.</p>
+        <p
+          className="flex flex-wrap items-center gap-2 text-sm text-dim"
+          data-testid="welcome-nocode"
+        >
+          ¿No tenés código? Pedilo por Discord:{' '}
+          {DISCORD_INVITE_URL ? (
+            <a
+              href={DISCORD_INVITE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-accent"
+            >
+              {DISCORD_USER}
+            </a>
+          ) : (
+            <strong className="text-ink">{DISCORD_USER}</strong>
+          )}
+          <CopyButton text={DISCORD_USER} />
+        </p>
       </form>
     </main>
   );

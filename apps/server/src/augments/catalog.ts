@@ -23,7 +23,8 @@ function rarityOf(v: unknown): AugmentRarity {
 
 const stripTags = (s: string): string =>
   s
-    .replace(/<[^>]*>/g, '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/@[^@\s]+@/g, '#') // valores calculados del juego (@MaxStacks@): no los conocemos
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -115,7 +116,10 @@ export class AugmentCatalog {
         const res = await f(url, { signal: AbortSignal.timeout(20_000) });
         if (!res.ok) continue;
         const list = parseCatalog(await res.json());
-        for (const a of list) all.set(a.id, a);
+        for (const a of list) {
+          const prev = all.get(a.id);
+          all.set(a.id, prev && !a.description ? { ...a, description: prev.description } : a);
+        }
         got += list.length;
       } catch (err) {
         this.o.log?.warn({ url, err: String(err) }, 'Aumentos: no pude bajar el catálogo');

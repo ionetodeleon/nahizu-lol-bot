@@ -37,7 +37,12 @@ if (config.meta.champions.length > 0) {
   champions = keys;
 }
 
-const client = new RiotClient({ apiKey: config.riotApiKey, cache: new SqliteCache(rt.db), log });
+const client = new RiotClient({
+  apiKey: config.riotApiKey,
+  limits: config.riotLimits,
+  cache: new SqliteCache(rt.db),
+  log,
+});
 const collectPlatforms = [
   ...new Set([...config.meta.standardPlatforms, ...config.meta.highEloPlatforms]),
 ];

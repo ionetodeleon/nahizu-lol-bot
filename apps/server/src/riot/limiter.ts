@@ -124,3 +124,26 @@ export class HostLimiter {
     return Promise.resolve();
   }
 }
+
+/**
+ * Límites de Riot desde `RIOT_LIMITS` (`pedidos/segundos,pedidos/segundos`, por ejemplo `18/1,95/120`). Con una Production Key
+ * (500/10 s y 30.000/10 min por región) alcanza con cambiar esta variable, sin tocar código. Vacío o inválido: los de la key personal.
+ */
+export function parseRiotLimits(v: string | undefined): RiotLimits {
+  const parts = (v ?? '')
+    .split(',')
+    .map((x) => x.split('/').map(Number))
+    .filter(
+      (x): x is [number, number] => x.length === 2 && x.every((n) => Number.isFinite(n) && n > 0),
+    );
+  if (parts.length === 0) return DEFAULT_LIMITS;
+  const [short, long] = [...parts].sort((a, b) => a[1] - b[1]);
+  const [ps, ss] = short!;
+  const [pl, sl] = long ?? short!;
+  return {
+    perShortWindow: ps,
+    perLongWindow: pl,
+    shortWindowMs: ss * 1000,
+    longWindowMs: sl * 1000,
+  };
+}

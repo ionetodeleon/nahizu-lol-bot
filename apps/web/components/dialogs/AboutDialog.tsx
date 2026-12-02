@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { appVersion, checkForUpdate, isTauri, type AvailableUpdate } from '@/lib/tauri';
+import { CONTACT_EMAIL, DISCORD_USER, SITE_URL } from '@/lib/links';
 import { Dialog } from './Dialog';
 
 /** Aviso legal de Riot (obligatorio para herramientas de terceros). */
@@ -57,6 +58,35 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         )}
         <p className="rounded-lg border border-line bg-raised p-4 text-dim" data-testid="legal">
           {RIOT_LEGAL}
+        </p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1" data-testid="about-links">
+          <a
+            href={`${SITE_URL}/privacidad`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent hover:underline"
+          >
+            Política de privacidad
+          </a>
+          <a
+            href={`${SITE_URL}/terminos`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent hover:underline"
+          >
+            Términos de uso
+          </a>
+          <a
+            href={SITE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-accent hover:underline"
+          >
+            Sitio web
+          </a>
+        </p>
+        <p className="text-xs text-dim">
+          Contacto: Discord {DISCORD_USER} · {CONTACT_EMAIL}
         </p>
         <p className="text-xs text-dim">
           Datos: Data Dragon y API de Riot Games. Hecho con cariño para jugar mejor, no para

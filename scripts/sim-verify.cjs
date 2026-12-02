@@ -456,9 +456,14 @@ async function layout(page, label, { vertical }) {
     await settle(pa, 1200);
     const off = pa.locator('[data-testid="augments-offered"]');
     ok(
-      '10 · Caos: las opciones de la ronda salen ordenadas con WR y n',
+      '10 · Caos: las opciones de la ronda salen con n y uso (sin WR)',
       (await off.locator('[data-testid="augment-row"]').count()) === 3 &&
         /n=\d+/.test(await off.innerText()),
+      '',
+    );
+    ok(
+      '10 · Política Riot: sin winrate, tier ni «Recomendado» en los aumentos',
+      !/Recomendado|\d\s?%\s·\sn=|Tier [SABC]/.test(await off.innerText()),
       '',
     );
     ok(

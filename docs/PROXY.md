@@ -30,7 +30,7 @@ Sirve para **compartir la app con un grupo chico de amigos sin darles tus keys**
 | `LLM_MODELS`                                         | modelos permitidos (coma)                        | `openai/gpt-oss-120b`            |
 | `LLM_MAX_TOKENS`                                     | tope de respuesta                                | `2000`                           |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Redis                                            | — (obligatorias)                 |
-| `RIOT_LIMITS`                                        | ventanas `pedidos/segundos`                      | `18/1,90/120`                    |
+| `RIOT_LIMITS`                                        | ventanas `pedidos/segundos` (con Production Key ver `docs/RIOT-PRODUCTION-KEY.md`) | `18/1,90/120`                    |
 | `DEFAULT_RIOT_PER_MIN`                               | pedidos a Riot por minuto por código             | `40`                             |
 | `DEFAULT_LLM_PER_DAY`                                | pedidos de IA por día por código                 | `400`                            |
 | `GLOBAL_RIOT_PER_MIN`                                | tope global de Riot por minuto                   | `90`                             |

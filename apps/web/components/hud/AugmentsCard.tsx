@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import {
   RARITY_NAME,
+  SHOW_AUGMENT_WINRATES,
   augmentProfileForMode,
   rankOffered,
   searchAugments,
@@ -28,14 +29,16 @@ function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
     <li
       className={`flex items-center gap-3 rounded-lg px-2 py-1.5 ${highlight ? 'border border-accent bg-accent/10' : ''}`}
       data-testid="augment-row"
-      data-recommended={r.recommended ? '1' : '0'}
+      data-recommended={SHOW_AUGMENT_WINRATES && r.recommended ? '1' : '0'}
     >
-      <span
-        className={`grid size-6 shrink-0 place-items-center rounded text-xs font-extrabold ${TIER_STYLE[r.tier]}`}
-        aria-label={`Tier ${r.tier}`}
-      >
-        {r.tier}
-      </span>
+      {SHOW_AUGMENT_WINRATES && (
+        <span
+          className={`grid size-6 shrink-0 place-items-center rounded text-xs font-extrabold ${TIER_STYLE[r.tier]}`}
+          aria-label={`Tier ${r.tier}`}
+        >
+          {r.tier}
+        </span>
+      )}
       <span
         className={`size-2.5 shrink-0 rounded-full ${RARITY_DOT[r.rarity]}`}
         title={RARITY_NAME[r.rarity]}
@@ -43,15 +46,15 @@ function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
       />
       <span className="min-w-0 flex-1 truncate font-medium" title={r.description || r.name}>
         {r.name}
-        {r.recommended && (
+        {SHOW_AUGMENT_WINRATES && r.recommended && (
           <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-bg">
             Recomendado
           </span>
         )}
       </span>
       <span className="shrink-0 tabular-nums text-sm text-dim">
-        {pct(r.winrate)}
-        {r.preliminary ? '*' : ''} · n={r.games} · uso {pct(r.pickrate)}
+        {SHOW_AUGMENT_WINRATES ? `${pct(r.winrate)}${r.preliminary ? '*' : ''} · ` : ''}n={r.games}
+        {' · '}uso {pct(r.pickrate)}
       </span>
     </li>
   );
@@ -104,7 +107,7 @@ export function AugmentsCard({
           <span className="text-xs text-dim">
             {data.source === 'champion' ? 'Tu campeón' : 'General del modo'} · {data.games} partidas
             · parche {data.patch}
-            {profile === 'arena' ? ' · WR = top 4' : ''}
+            {SHOW_AUGMENT_WINRATES && profile === 'arena' ? ' · WR = top 4' : ''}
           </span>
         )}
       </header>
@@ -128,7 +131,7 @@ export function AugmentsCard({
               <h4 className="mb-1 text-sm font-semibold text-dim">Opciones de esta ronda</h4>
               <ul className="flex flex-col gap-1">
                 {offered.options.map((r) => (
-                  <Row key={r.id} r={r} highlight={r.recommended} />
+                  <Row key={r.id} r={r} highlight={SHOW_AUGMENT_WINRATES && r.recommended} />
                 ))}
               </ul>
               {offered.unknown.length > 0 && (
@@ -136,11 +139,13 @@ export function AugmentsCard({
                   {offered.unknown.length} opción(es) sin datos de este campeón.
                 </p>
               )}
-              {!offered.options.some((r) => r.recommended) && offered.options.length > 0 && (
-                <p className="mt-1 text-xs text-dim" data-testid="augments-no-pick">
-                  Ninguna se destaca con la muestra actual: elegí la que te cierre.
-                </p>
-              )}
+              {SHOW_AUGMENT_WINRATES &&
+                offered.options.length > 0 &&
+                !offered.options.some((r) => r.recommended) && (
+                  <p className="mt-1 text-xs text-dim" data-testid="augments-no-pick">
+                    Ninguna se destaca con la muestra actual: elegí la que te cierre.
+                  </p>
+                )}
             </div>
           )}
           {chosen.length > 0 && (
@@ -178,7 +183,9 @@ export function AugmentsCard({
             )}
           </ul>
           <p className="text-xs text-dim">
-            Tier por winrate suavizado contra el promedio del campeón. * = muestra chica.
+            {SHOW_AUGMENT_WINRATES
+              ? 'Tier por winrate suavizado contra el promedio del campeón. * = muestra chica.'
+              : 'Cuánto se elige cada uno entre las partidas de la meta. La decisión es tuya.'}
           </p>
         </>
       )}
@@ -191,7 +198,7 @@ export function AugmentsCard({
               <li key={i.id} className="rounded-lg border border-line px-2 py-1 text-sm">
                 {itemName(maps, i.id)}{' '}
                 <span className="tabular-nums text-dim">
-                  {pct(i.winrate)} · n={i.games}
+                  {SHOW_AUGMENT_WINRATES ? `${pct(i.winrate)} · ` : ''}n={i.games}
                 </span>
               </li>
             ))}
@@ -206,7 +213,7 @@ export function AugmentsCard({
               <li key={p.championId} className="rounded-lg border border-line px-2 py-1 text-sm">
                 {maps.champions.get(p.championId)?.name ?? `Campeón ${p.championId}`}{' '}
                 <span className="tabular-nums text-dim">
-                  {pct(p.winrate)} · n={p.games}
+                  {SHOW_AUGMENT_WINRATES ? `${pct(p.winrate)} · ` : ''}n={p.games}
                 </span>
               </li>
             ))}

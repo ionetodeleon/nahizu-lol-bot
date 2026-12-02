@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { parseRiotLimits, type RiotLimits } from './riot/limiter';
 import path from 'node:path';
 import {
   PlatformSchema,
@@ -61,6 +62,8 @@ const EnvSchema = z.object({
   RIOT_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   RIOT_PLATFORM: PlatformSchema.default('la2'),
   RIOT_REGION: z.string().default('americas'),
+  /** Ventanas de la API de Riot: `pedidos/segundos,…` (por defecto las de la key personal con margen). */
+  RIOT_LIMITS: z.string().optional(),
   // --- Meta data (pnpm meta:collect) ---
   META_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
   META_TIERS: csv.pipe(z.array(z.enum(['challenger', 'grandmaster', 'master']))),
@@ -121,6 +124,7 @@ export interface Config {
   /** Plataforma inicial (los settings guardados la pisan). */
   riotPlatform: Platform;
   riotRegion: string;
+  riotLimits: RiotLimits;
   /** Partidas propias a bajar (build personal). */
   personalMatches: number;
   meta: {
@@ -187,6 +191,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     riotApiKey: e.RIOT_API_KEY,
     riotPlatform: e.RIOT_PLATFORM,
     riotRegion: e.RIOT_REGION,
+    riotLimits: parseRiotLimits(e.RIOT_LIMITS),
     personalMatches: e.ME_MATCHES,
     meta: {
       platforms: e.META_PLATFORMS.length > 0 ? e.META_PLATFORMS : ['la2'],

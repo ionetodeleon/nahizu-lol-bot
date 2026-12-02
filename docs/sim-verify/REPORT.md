@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T22:26:19.972Z
+Corrida: 2026-12-02T22:42:38.821Z
 
-**78/78 comprobaciones OK**
+**79/79 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -70,10 +70,10 @@ Corrida: 2026-12-02T22:26:19.972Z
 | ✅ | 10 · Arena: tarjeta de aumentos con datos del campeón | champion |
 | ✅ | 10 · Arena: sin opciones ofrecidas la Live API no inventa (hay tier list) |  |
 | ✅ | 10 · Arena: ítems de Arena y compañeros de dúo |  |
-| ✅ | 10 · Arena: el buscador ignora acentos y mayúsculas | S
-Última palabra
-69,2 % · n=13 · uso 10,8 % |
-| ✅ | 10 · Caos: las opciones de la ronda salen ordenadas con WR y n |  |
+| ✅ | 10 · Arena: el buscador ignora acentos y mayúsculas | Última palabra
+n=13 · uso 10,8 % |
+| ✅ | 10 · Caos: las opciones de la ronda salen con n y uso (sin WR) |  |
+| ✅ | 10 · Política Riot: sin winrate, tier ni «Recomendado» en los aumentos |  |
 | ✅ | 10 · Caos: UNA opción recomendada (o ninguna), nunca más |  |
 | ✅ | 10 · Caos: muestra los aumentos que ya elegiste |  |
 | ✅ | 10 · Sin muestra del campeón: tier list general con aviso |  |

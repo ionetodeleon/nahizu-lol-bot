@@ -30,6 +30,13 @@ export interface AugmentStat {
   wins: number;
 }
 
+/**
+ * Política de Riot para LoL (Developer API Policy → "Unapproved Use Cases"): los productos no pueden mostrar winrates de aumentos
+ * ni de ítems del modo Arena. Por eso la app NO los muestra (ni el tier ni el «Recomendado», que salen de ese winrate): solo
+ * el nombre, la rareza, la descripción y cuánto se elige. Los datos siguen calculándose en el servidor.
+ */
+export const SHOW_AUGMENT_WINRATES = false;
+
 export type AugmentTier = 'S' | 'A' | 'B' | 'C';
 
 export interface AugmentRow {

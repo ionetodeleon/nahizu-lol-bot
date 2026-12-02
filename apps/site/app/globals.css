@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #090c12;
+  --color-panel: #121722;
+  --color-raised: #182032;
+  --color-line: #232c3f;
+  --color-ink: #f1f4fa;
+  --color-dim: #8e9ab2;
+  --color-accent: #f0b232;
+  --color-ok: #3ddc97;
+  --color-bad: #ff5c6c;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  background: var(--color-bg);
+  scroll-behavior: smooth;
+}
+html,
+body {
+  color: var(--color-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+/* Halo dorado detrás del hero. */
+.glow {
+  background:
+    radial-gradient(
+      60rem 28rem at 50% -10%,
+      color-mix(in srgb, var(--color-accent) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40rem 20rem at 85% 10%,
+      color-mix(in srgb, #5b7cff 10%, transparent),
+      transparent 70%
+    );
+}
+.prose-legal h2 {
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.prose-legal p,
+.prose-legal li {
+  color: var(--color-dim);
+  line-height: 1.7;
+}
+.prose-legal p {
+  margin-top: 0.5rem;
+}
+.prose-legal ul {
+  margin-top: 0.5rem;
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-legal a {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+.prose-legal strong {
+  color: var(--color-ink);
+}

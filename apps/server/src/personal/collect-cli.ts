@@ -23,7 +23,12 @@ const limit = Number(process.argv[2]) || config.personalMatches || PERSONAL.defa
 
 const rt = await openMetaRuntime(config);
 const log = createLogger({ logLevel: config.logLevel });
-const client = new RiotClient({ apiKey: config.riotApiKey, cache: new SqliteCache(rt.db), log });
+const client = new RiotClient({
+  apiKey: config.riotApiKey,
+  limits: config.riotLimits,
+  cache: new SqliteCache(rt.db),
+  log,
+});
 const api = new RiotApi(client);
 const account = await api.account(config.riotPlatform, riotId.gameName, riotId.tagLine);
 if (!account) {

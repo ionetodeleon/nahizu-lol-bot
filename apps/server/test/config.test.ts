@@ -94,6 +94,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ RIOT_PLATFORM: 'zzz' })).toThrow(/RIOT_PLATFORM/);
   });
 
+  it('RIOT_LIMITS: por defecto los de la key personal; con una Production Key se cambia solo la variable', () => {
+    expect(loadConfig({}).riotLimits).toEqual({
+      perShortWindow: 18,
+      perLongWindow: 95,
+      shortWindowMs: 1000,
+      longWindowMs: 120_000,
+    });
+    expect(loadConfig({ RIOT_LIMITS: '450/10, 27000/600' }).riotLimits).toEqual({
+      perShortWindow: 450,
+      perLongWindow: 27000,
+      shortWindowMs: 10_000,
+      longWindowMs: 600_000,
+    });
+    expect(loadConfig({ RIOT_LIMITS: 'basura' }).riotLimits.perShortWindow).toBe(18);
+  });
+
   it('falla con mensaje claro ante valores inválidos', () => {
     expect(() => loadConfig({ PORT: 'abc' })).toThrow(/Configuración inválida.*PORT/);
   });

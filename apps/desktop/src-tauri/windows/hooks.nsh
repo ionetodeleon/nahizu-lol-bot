@@ -24,3 +24,11 @@
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro NahizuKillSidecar
 !macroend
+
+; Íconos: al actualizar encima de una versión con otro ícono, Windows sigue mostrando el viejo (caché del Explorador, accesos directos y
+; barra de tareas). Al terminar de instalar se le avisa al shell que los íconos cambiaron (SHCNE_ASSOCCHANGED = 0x08000000) y se refresca la caché.
+!macro NSIS_HOOK_POSTINSTALL
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  nsExec::Exec 'ie4uinit.exe -show'
+  Pop $0
+!macroend
