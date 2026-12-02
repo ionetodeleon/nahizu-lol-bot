@@ -20,6 +20,7 @@ export const SHARED_CATEGORIES = [
   'start_items',
   'skill_order',
   'core_step',
+  'slot_item',
 ] as const;
 export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
 
@@ -107,13 +108,31 @@ export function buildMetaFile(store: MetaStore, patch: string, o: PublishOptions
       );
       return (r: (typeof rows)[number]) => r.category !== cat || best.has(r.key);
     };
+    // Ranuras 4 a 6: las 8 opciones más jugadas de cada una (con sus filas por composición enemiga).
+    const slotKeep = new Map<number, Set<string>>();
+    for (const slot of [4, 5, 6]) {
+      slotKeep.set(
+        slot,
+        new Set(
+          rows
+            .filter(
+              (r) => r.category === 'slot_item' && r.ctx === '' && r.key.startsWith(`${slot}:`),
+            )
+            .sort((a, b) => b.games - a.games || a.key.localeCompare(b.key))
+            .slice(0, 8)
+            .map((r) => r.key),
+        ),
+      );
+    }
+    const keepSlots = (r: (typeof rows)[number]) =>
+      r.category !== 'slot_item' || !!slotKeep.get(Number(r.key.split(':')[0]))?.has(r.key);
     const keepRunes = top('rune_page', maxRunes);
     const keepStart = top('start_items', maxStart);
     out.push({
       c: g.c,
       r: g.r,
       rows: rows
-        .filter((r) => keepRunes(r) && keepStart(r))
+        .filter((r) => keepRunes(r) && keepStart(r) && keepSlots(r))
         .map(
           (r) =>
             [

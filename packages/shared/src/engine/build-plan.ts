@@ -11,7 +11,7 @@ import {
 } from './candidates';
 import { ANTI } from './kits';
 import { THRESHOLDS } from './threat';
-import type { MetaProvider } from './meta';
+import { wilsonLower, type MetaProvider } from './meta';
 import { progressOf } from './purchase';
 
 /**
@@ -30,6 +30,10 @@ export interface BuildConfig {
   pathLead: number;
   /** Puntos de ventaja que necesita otra opción para desplazar a la que ya se estaba recomendando (histéresis): sin esto la recomendación salta con cada compra. */
   switchMargin: number;
+  /** Un ítem con aportes contra la amenaza que sumen al menos esto (amenaza fuerte y REAL: asesinos adelantados, mucha curación…) salta el orden de la meta en las ranuras 4–6. */
+  strongThreat: number;
+  /** Dos opciones de una ranura con Wilson a menos de esto se consideran empatadas: ahí desempata la composición/estado del rival. */
+  slotTie: number;
   /** Hasta qué segundo de partida se muestran los ítems iniciales (si el inventario está vacío). */
   startingUntilSec: number;
   /** Máximo de opciones por paso (las únicas entre las que puede elegir el LLM). */
@@ -41,6 +45,8 @@ export const DEFAULT_BUILD_CONFIG: BuildConfig = {
   pathProgress: 0.25,
   pathLead: 0.15,
   switchMargin: 10,
+  strongThreat: 14,
+  slotTie: 0.02,
   startingUntilSec: 180,
   maxOptions: 3,
 };
@@ -76,6 +82,15 @@ export interface BuildPlan {
   situationalSource: 'meta' | 'plantilla';
   /** Situacionales ya filtrados por pool y condiciones, ordenados por la composición (para los candidatos). */
   situational: ScoredItem[];
+  /** Ranura (4–6) y, por cada opción, su n / winrate / participación según la meta; `null` si los situacionales no salen de datos por ranura. */
+  slot: number | null;
+  slotStats: Array<{
+    itemId: number;
+    games: number;
+    winrate: number;
+    share: number;
+    reliable: boolean;
+  }> | null;
 }
 
 /** Lo que se estaba recomendando en el paso anterior (para no saltar de un lado a otro). */
@@ -423,6 +438,74 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     }
   }
 
+  // ── Ranuras 4–6 como MetaSRC: las opciones salen de lo que la meta completa EN ESA RANURA (con su n y winrate); la composición y el estado del rival
+  // solo desempatan entre opciones parejas, salvo una amenaza fuerte y real, que puede adelantar un ítem concreto.
+  let slot: number | null = null;
+  let slotStats: BuildPlan['slotStats'] = null;
+  if (stage === 'situational') {
+    const wanted = Math.min(6, Math.max(4, completed + 1));
+    const raw = input.meta?.slotOptions?.(wanted, query);
+    const usableOptions = (raw ?? [])
+      .map((o) => ({ o, item: usable(o.id) }))
+      .filter(
+        (x): x is { o: NonNullable<typeof raw>[number]; item: Item } =>
+          !!x.item &&
+          x.item.kind === 'legendary' &&
+          !ownedSet.has(x.item.id) &&
+          !passiveConflict(x.item, ownedSet, index) &&
+          conditionOk(x.item.id) &&
+          coherentFor(x.item, role, tpl.situacionales, undefined),
+      );
+    if (usableOptions.length >= 2) {
+      // "Amenaza real": lo que sale del ESTADO de los enemigos (asesinos adelantados, curación, control, críticos), no del simple reparto de daño AD/AP.
+      const REAL = new Set(['vs_burst', 'vs_healing', 'vs_cc', 'vs_crit']);
+      const bonus = (si: ScoredItem) =>
+        si.reasons.filter((r) => REAL.has(r.code)).reduce((a, r) => a + r.value, 0);
+      const scored = usableOptions.map((x) => ({
+        ...x,
+        s: input.score(x.item),
+        w: wilsonLower(x.o.winrate * x.o.games, x.o.games),
+      }));
+      const strong = scored
+        .filter((x) => bonus(x.s) >= config.strongThreat)
+        .sort((a, b) => bonus(b.s) - bonus(a.s));
+      const rest = scored
+        .filter((x) => !strong.includes(x))
+        // Por rendimiento en la meta (Wilson); entre empatadas, la que mejor le va a la composición actual.
+        .sort((a, b) => {
+          const d = b.w - a.w;
+          return Math.abs(d) >= config.slotTie ? d : b.s.score - a.s.score || d;
+        });
+      // Amenaza fuerte fuera de las opciones de la ranura (p. ej. Cimitarra Mercurial contra mucho control): se agrega al frente.
+      const listed = new Set(scored.map((x) => x.item.id));
+      const extra = sitPool
+        .filter((c) => !listed.has(c.item.id) && bonus(c) >= config.strongThreat)
+        .slice(0, 2);
+      // Entre las amenazas fuertes: más peso primero y, a igual peso, las que la meta también muestra en esta ranura.
+      const urgent = [
+        ...strong.map((x) => ({ si: x.s, listed: true })),
+        ...extra.map((si) => ({ si, listed: false })),
+      ].sort((a, b) => bonus(b.si) - bonus(a.si) || Number(b.listed) - Number(a.listed));
+      options = [...urgent.map((u) => u.si), ...rest.map((x) => x.s)].slice(
+        0,
+        Math.max(config.maxOptions, 6),
+      );
+      slot = wanted;
+      situationalSource = 'meta';
+      slotStats = scored.map((x) => ({
+        itemId: x.item.id,
+        games: x.o.games,
+        winrate: x.o.winrate,
+        share: x.o.share,
+        reliable: x.o.reliable,
+      }));
+      if (extra.length > 0)
+        notes.push(
+          `Amenaza fuerte: ${extra.map((e) => e.item.name).join(' y ')} no es lo más usado en la ranura ${wanted}, pero pesa más por cómo viene el rival.`,
+        );
+    }
+  }
+
   // Histéresis: el objetivo anterior se mantiene mientras siga siendo una opción válida del MISMO paso y la nueva primera no gane por un margen claro.
   const prev = input.previous;
   if (prev && prev.stage === stage && prev.coreIndex === coreIndex && options.length > 1) {
@@ -481,6 +564,8 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     if (stage === 'boots' && bootsDef.source === 'meta' && top === bootsDef.id)
       return mk(bootsDef.games, bootsDef.winrate);
     if (stage === 'situational') {
+      const ss = slotStats?.find((x) => x.itemId === top);
+      if (ss) return mk(ss.games, ss.winrate);
       const st = input.meta?.itemStat?.(top, query);
       return st ? mk(st.games, st.winrate) : null;
     }
@@ -513,5 +598,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     bootsSource: bootsDef.source,
     situationalSource,
     situational: sitPool,
+    slot,
+    slotStats,
   };
 }

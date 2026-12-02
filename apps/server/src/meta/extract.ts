@@ -63,7 +63,7 @@ export function finalBoots(p: MatchParticipant, items: ItemIndex): number {
 export interface TimelineSummary {
   /** Compras de los primeros 60 s (sin el amuleto), ordenadas. */
   startItems: string;
-  /** Primeros 3 legendarios comprados, en orden: `a>b>c`. Vacío si no compró ninguno. */
+  /** Primeros 6 legendarios comprados, en orden: `a>b>c>d>e>f` (el core son los 3 primeros; el resto alimenta las ranuras 4–6). Vacío si no compró ninguno. */
   first3: string;
   /** Orden de maxeo: `Q>E>W` (por quién llega antes a nivel 5). */
   skillOrder: string;
@@ -138,7 +138,7 @@ export function summarizeTimeline(
 
   return {
     startItems,
-    first3: legendaries.slice(0, 3).join('>'),
+    first3: legendaries.slice(0, 6).join('>'),
     skillOrder: order.join('>'),
     skillStart: letters.slice(0, 3).join(''),
   };

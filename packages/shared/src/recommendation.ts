@@ -195,6 +195,20 @@ export const ItemRecommendation = z.object({
     .nullable()
     .optional(),
   situationalSource: z.enum(['meta', 'plantilla']).nullable().optional(),
+  /** Ranura (4 a 6) del ítem que se está eligiendo y las opciones que la meta muestra para ella, con su n y winrate. */
+  slot: z.number().int().nullable().optional(),
+  slotOptions: z
+    .array(
+      z.object({
+        itemId: z.number().int(),
+        games: z.number().int(),
+        winrate: z.number(),
+        share: z.number(),
+        reliable: z.boolean(),
+      }),
+    )
+    .nullable()
+    .optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;
 

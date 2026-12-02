@@ -16,7 +16,9 @@ export type MetaCategory =
   | 'skill_order'
   | 'skill_start'
   /** Core de la meta ya calculado (un paso por fila: `1:3031`, `2:3036`…) para poder publicarlo sin las filas de participantes. */
-  | 'core_step';
+  | 'core_step'
+  /** Qué ítem se completó en la ranura 4, 5 o 6 (`4:6694`), con su winrate (y según la composición enemiga en `ctx`): lo que muestra MetaSRC por ranura. */
+  | 'slot_item';
 
 export interface Group {
   patch: string;
@@ -290,8 +292,18 @@ export class MetaStore {
       if ((r.boots as number) > 0) add('boots', String(r.boots), win);
       for (const k of ['start_items', 'first3', 'skill_order', 'skill_start'] as const) {
         const v = r[k] as string | null;
-        if (v) add(k, v, win);
+        if (!v) continue;
+        // `first3` es la clave del core (3 ítems); el orden completo (hasta 6) se usa abajo para las ranuras 4–6.
+        add(k, k === 'first3' ? v.split('>').slice(0, 3).join('>') : v, win);
       }
+      const order =
+        typeof r.first3 === 'string' && r.first3 !== '' ? (r.first3 as string).split('>') : [];
+      const rowTags = JSON.parse(r.enemy_tags as string) as string[];
+      order.slice(3, 6).forEach((id, k) => {
+        if (!/^\d+$/.test(id)) return;
+        add('slot_item', `${k + 4}:${id}`, win);
+        for (const tag of rowTags) add('slot_item', `${k + 4}:${id}`, win, tag);
+      });
       const tags = JSON.parse(r.enemy_tags as string) as string[];
       for (const id of JSON.parse(r.items_final as string) as number[]) {
         add('item', String(id), win); // winrate base del ítem

@@ -158,3 +158,61 @@ describe('comparación meta vs plantilla', () => {
     expect(other.slots[1]).toMatchObject({ inSlotPool: false, inAnyPool: true });
   });
 });
+
+describe('ranuras 4–6 desde SQLite (orden de compra de hasta 6 legendarios)', () => {
+  function seedSlots() {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    // 40 partidas: core 3031>3036>3033; la 4.ª ranura: Serylda (20, gana 15), Sanguinaria (12, gana 8), Guardián (8, gana 3)
+    const slot4: Array<[number, number, number]> = [
+      [6694, 20, 15],
+      [3072, 12, 8],
+      [3026, 8, 3],
+    ];
+    let n = 0;
+    for (const [item, games, wins] of slot4)
+      for (let i = 0; i < games; i++)
+        store.insertMatch(
+          {
+            matchId: `s${n++}`,
+            platform: 'la2',
+            patch: '16.23',
+            queue: 420,
+            duration: 1800,
+            hasTimeline: true,
+          },
+          [row(`3031>3036>3033>${item}>3156>3139`, i < wins)],
+        );
+    store.aggregateAll();
+    return store;
+  }
+  const q = { championKey: 777, position: 'middle', tags: [] as const };
+
+  it('el core sigue siendo de los 3 primeros aunque se guarden 6', () => {
+    const p = new MetaService(seedSlots(), () => '16.23').forChampion(777, 'middle')!.provider;
+    expect(p.coreBuild?.(q)?.ids).toEqual([3031, 3036, 3033]);
+  });
+
+  it('cada ranura trae sus opciones con n, winrate y participación (ordenadas por uso)', () => {
+    const p = new MetaService(seedSlots(), () => '16.23').forChampion(777, 'middle')!.provider;
+    const s4 = p.slotOptions!(4, q)!;
+    expect(s4.map((o) => o.id)).toEqual([6694, 3072, 3026]);
+    expect(s4[0]).toMatchObject({ games: 20, reliable: true });
+    expect(s4[0]!.winrate).toBeCloseTo(0.75, 2);
+    expect(s4[0]!.share).toBeCloseTo(0.5, 2);
+    expect(s4[2]).toMatchObject({ games: 8, reliable: false }); // menos que la muestra mínima: preliminar
+    expect(p.slotOptions!(5, q)!.map((o) => o.id)).toEqual([3156]);
+    expect(p.slotOptions!(6, q)!.map((o) => o.id)).toEqual([3139]);
+    expect(p.slotOptions!(3, q)).toBeUndefined(); // las ranuras 1–3 son el core
+  });
+
+  it('las ranuras viajan en la meta publicada y funcionan en una instalación sin partidas', async () => {
+    const { buildMetaFile, importMetaFile } = await import('../src/meta/share');
+    const author = seedSlots();
+    const file = buildMetaFile(author, '16.23', { minSample: 10 });
+    expect(file.groups[0]!.rows.some((r) => r[0] === 'slot_item')).toBe(true);
+    const friend = new MetaStore(openMemoryDb(), { minSample: 10 });
+    importMetaFile(friend.database(), file);
+    const p = new MetaService(friend, () => '16.23').forChampion(777, 'middle')!.provider;
+    expect(p.slotOptions!(4, q)!.map((o) => o.id)).toEqual([6694, 3072, 3026]);
+  });
+});

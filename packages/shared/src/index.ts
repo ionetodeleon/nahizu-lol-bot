@@ -12,3 +12,4 @@ export * from './settings';
 export * from './roles';
 export * from './pregame';
 export * from './scouting';
+export * from './patch';

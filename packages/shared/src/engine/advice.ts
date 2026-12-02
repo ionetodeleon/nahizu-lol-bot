@@ -371,6 +371,8 @@ export function toItemRecommendation(
     coreSteps: advice.build?.coreSteps ?? null,
     bootsSource: advice.build?.bootsSource ?? null,
     situationalSource: advice.build?.situationalSource ?? null,
+    slot: advice.build?.slot ?? null,
+    slotOptions: advice.build?.slotStats ?? null,
     ai: ex.ai ?? null,
   };
 }

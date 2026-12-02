@@ -4,6 +4,7 @@ import {
   arrangeSpells,
   archetypeOf,
   parseRunePageKey,
+  patchLabel,
   repairRunePage,
   simulateBuild,
   toRunePage,
@@ -122,7 +123,7 @@ export function buildPreGame(
     : null;
   if (resolved?.fallback)
     notes.push(
-      `Todavía hay pocos datos del parche ${resolved.currentPatch}: uso el ${resolved.patch} (${resolved.games} partidas).`,
+      `Todavía hay pocos datos del parche ${patchLabel(resolved.currentPatch)}: uso el ${patchLabel(resolved.patch)} (${resolved.games} partidas).`,
     );
 
   // ── Runas
@@ -235,7 +236,7 @@ export function buildPreGame(
   const opponent = cs.laneOpponents?.[0]?.championId ?? cs.laneOpponentChampionId ?? null;
   const reason = chosen
     ? (input.llmReason ??
-      `Página más ganadora del parche ${resolved?.patch}: ${Math.round(chosen.winrate * 100)}% de victorias en ${chosen.games} partidas.`)
+      `Página más ganadora del parche ${resolved ? patchLabel(resolved.patch) : ''}: ${Math.round(chosen.winrate * 100)}% de victorias en ${chosen.games} partidas.`)
     : metaInfo
       ? 'No hay una página de la meta válida: uso una por defecto para tu clase.'
       : 'Todavía no hay datos de la meta para este campeón: página por defecto para tu clase.';

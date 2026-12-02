@@ -1,4 +1,4 @@
-import type { ItemRecommendation, LiveSnapshot } from '@lolcoach/shared';
+import { patchLabel, type ItemRecommendation, type LiveSnapshot } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
 
@@ -16,7 +16,9 @@ export function stageLabel(rec: ItemRecommendation): string {
     case 'boots':
       return 'Botas';
     default:
-      return 'Situacional · según el equipo enemigo';
+      return rec.slot
+        ? `Ranura ${rec.slot} · opciones de la meta, ordenadas por el equipo enemigo`
+        : 'Situacional · según el equipo enemigo';
   }
 }
 
@@ -55,6 +57,35 @@ function CoreSteps({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }
   );
 }
 
+/** Opciones de la ranura 4–6 que muestra la meta, cada una con su winrate y su n (como MetaSRC). */
+function SlotOptions({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }) {
+  if (!rec.slotOptions || rec.slotOptions.length === 0) return null;
+  return (
+    <ul
+      className="num flex flex-wrap gap-2"
+      data-testid="slot-options"
+      aria-label={`Opciones de la ranura ${rec.slot}`}
+    >
+      {rec.slotOptions.slice(0, 6).map((o) => {
+        const it = maps.items.get(o.itemId);
+        const chosen = o.itemId === rec.nextItemId;
+        return (
+          <li
+            key={o.itemId}
+            className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${chosen ? 'border-accent/60 bg-accent/10 text-ink' : 'border-line text-dim'}`}
+          >
+            {it && <img src={it.icon} alt="" className="size-6 rounded" />}
+            <span>{itemName(maps, o.itemId)}</span>
+            <span className="font-semibold">{Math.round(o.winrate * 100)}%</span>
+            <span className="text-xs">n={num(o.games)}</span>
+            {!o.reliable && <span className="text-xs text-accent">prelim.</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MetaLine({
   meta,
   progress,
@@ -67,20 +98,21 @@ function MetaLine({
     return (
       <p className="text-sm text-dim" data-testid="meta-line">
         {progress
-          ? `Meta: ${avance} partidas del parche ${progress.patch} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
+          ? `Meta: ${avance} partidas del parche ${patchLabel(progress.patch)} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
           : 'Sin datos de meta para este campeón: recomendación según la composición enemiga.'}
       </p>
     );
   if (meta.fallback)
     return (
       <p className="text-sm text-accent" data-testid="meta-line">
-        ⚠ Pocos datos del parche {meta.currentPatch} ({avance ?? `${meta.currentGames} partidas`}):
-        uso el {meta.patch} ({num(meta.games)} partidas).
+        ⚠ Pocos datos del parche {patchLabel(meta.currentPatch)} (
+        {avance ?? `${meta.currentGames} partidas`}): uso el {patchLabel(meta.patch)} (
+        {num(meta.games)} partidas).
       </p>
     );
   return (
     <p className="text-sm text-dim" data-testid="meta-line">
-      Datos del parche {meta.patch} · {num(meta.games)} partidas de alto elo
+      Datos del parche {patchLabel(meta.patch)} · {num(meta.games)} partidas de alto elo
     </p>
   );
 }
@@ -272,6 +304,7 @@ export function NextItemHero({
       )}
       <div className="flex flex-col gap-1.5">
         <CoreSteps rec={rec} maps={maps} />
+        <SlotOptions rec={rec} maps={maps} />
         <MetaLine meta={rec.meta} progress={rec.metaProgress} />
       </div>
     </section>

@@ -157,6 +157,32 @@ export class MetaService {
         ? { id, games: top.games, winrate: top.winrate, reliable: top.reliable }
         : undefined;
     };
+    // Ranuras 4–6 (como MetaSRC): qué ítem se completa en cada una, con su n y winrate (según la composición enemiga si hay muestra).
+    provider.slotOptions = (slot, query) => {
+      const base = this.store
+        .stats(g, 'slot_item', { ctx: '' })
+        .filter((x) => x.key.startsWith(`${slot}:`));
+      const total = base.reduce((a, x) => a + x.games, 0);
+      if (total === 0) return undefined;
+      return base
+        .filter((x) => x.games >= 3 && x.games / total >= 0.05)
+        .map((x) => {
+          let best: MetaStat | undefined;
+          for (const tag of query.tags) {
+            const t = this.store.stats(g, 'slot_item', { ctx: tag }).find((y) => y.key === x.key);
+            if (t && t.games >= minSample && (!best || t.games > best.games)) best = t;
+          }
+          const use = best ?? x;
+          return {
+            id: Number(x.key.split(':')[1]),
+            games: use.games,
+            winrate: use.winrate,
+            share: x.games / total,
+            reliable: use.games >= minSample,
+          };
+        })
+        .sort((a, b) => b.share - a.share);
+    };
     // Lo que la meta termina construyendo en este campeón/rol (≥5 % de sus partidas): de ahí salen primero los situacionales.
     provider.situationalPool = () =>
       [...data.base.values()]
