@@ -61,6 +61,7 @@ describe('loadConfig', () => {
       standardPlatforms: ['la2', 'na1', 'euw1', 'kr'],
       highEloPlatforms: ['la2', 'na1', 'kr'],
       highEloShare: 0.25,
+      modeShares: { aram: 0.2, mayhem: 0.05, urf: 0.05 },
     });
     const c = loadConfig({
       META_PLATFORMS: 'la2, kr ,na1',
@@ -77,6 +78,13 @@ describe('loadConfig', () => {
     expect(
       loadConfig({ META_STANDARD_MIN_TIER: 'DIAMOND', META_HIGH_ELO_SHARE: '0.5' }).meta,
     ).toMatchObject({ standardMinTier: 'DIAMOND', highEloShare: 0.5 });
+    expect(
+      loadConfig({ META_MODE_SHARE: 'aram=0.5, urf=0.1, arena=0.3, mayhem=x' }).meta.modeShares,
+    ).toEqual({
+      aram: 0.5,
+      urf: 0.1,
+    }); // modos desconocidos o valores inválidos se ignoran
+    expect(loadConfig({ META_MODE_SHARE: '0' }).meta.modeShares).toEqual({});
     expect(() => loadConfig({ META_STANDARD_MIN_TIER: 'EMERALDA' })).toThrow(
       /META_STANDARD_MIN_TIER/,
     );
