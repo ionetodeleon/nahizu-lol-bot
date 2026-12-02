@@ -1,12 +1,17 @@
 import {
   DIVISIONS,
+  MODE_PROFILES,
+  MODE_QUEUES,
+  MODE_ROLE,
   TIERS,
   isApex,
+  isModeProfile,
   tierRank,
   tiersFrom,
   type Champion,
   type ItemIndex,
   type MetaProfile,
+  type ModeProfile,
   type Platform,
   type ThreatTag,
   type Tier,
@@ -44,6 +49,13 @@ export interface CollectorOptions {
     highEloPlatforms: Platform[];
     highEloShare: number;
   };
+  /**
+   * Parte de los jugadores que se dedica a cada modo (`{ aram: 0.2, mayhem: 0.05 }`); el resto va a la Grieta. En un modo se piden SUS partidas
+   * (sin filtro de liga ni de campeón) y se guardan con rol `ALL`. Un modo que no devuelve partidas (URF fuera de temporada) se apaga un rato.
+   */
+  modes?: Partial<Record<ModeProfile, number>>;
+  /** Partidas por jugador en un modo (por defecto, las mismas que en la Grieta). */
+  modeMatchesPerPlayer?: number;
   /** Páginas de una liga con divisiones que se piden cuando quedan pocos jugadores sin revisar en ella. */
   cellRefillBelow?: number;
   /** Ids numéricos de campeones de interés. Vacío/ausente = todos (sin filtro por maestría). */
@@ -88,6 +100,7 @@ export interface CollectorStats {
 
 /** A qué perfiles sirve un jugador (según su liga y plataforma). */
 interface Member {
+  /** Un solo perfil de modo (ARAM, Caos, URF), o los de la Grieta. */
   profiles: MetaProfile[];
   tier: string;
 }
@@ -123,6 +136,9 @@ export class MetaCollector {
     byProfile: { standard: 0, high_elo: 0, aram: 0, mayhem: 0, urf: 0 },
   };
   private readonly pending = new Map<string, Group>();
+  private readonly modeAcc = new Map<string, number>();
+  private readonly modeMiss = new Map<ModeProfile, number>();
+  private readonly modeOff = new Map<ModeProfile, number>();
   private newSinceAggregate = 0;
   private readonly now: () => number;
 
@@ -295,7 +311,12 @@ export class MetaCollector {
       this.stats.matchesSkipped++;
       return 'skipped';
     };
-    if (match.info.queueId !== RANKED_SOLO_QUEUE_ID) return skip('cola');
+    const mode = member.profiles.length === 1 ? member.profiles[0]! : null;
+    const modeProfile = mode && isModeProfile(mode) ? mode : null;
+    const queueOk = modeProfile
+      ? MODE_QUEUES[modeProfile].includes(match.info.queueId)
+      : match.info.queueId === RANKED_SOLO_QUEUE_ID;
+    if (!queueOk) return skip('cola');
     if (match.info.gameDuration < (this.o.minDurationSec ?? 300)) return skip('remake');
     if (comparePatches(patch, this.o.currentPatch()) < 0) {
       // Final del parche anterior: de acá en adelante todo es del parche vigente (se usa como `startTime`).
@@ -306,7 +327,7 @@ export class MetaCollector {
       return 'old';
     }
 
-    const wanted = this.wanted;
+    const wanted = modeProfile ? undefined : this.wanted; // el filtro por maestría es de la Grieta
     const chosen = match.info.participants.filter((p) => !wanted || wanted.has(p.championId));
     if (chosen.length === 0) return skip('sin campeones de interés');
     if (signal?.aborted) return 'aborted';
@@ -327,6 +348,7 @@ export class MetaCollector {
         items,
         timeline: timeline ?? undefined,
         tagsByTeam,
+        ...(modeProfile ? { role: MODE_ROLE } : {}),
       }),
     );
     const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows, member);
@@ -365,6 +387,8 @@ export class MetaCollector {
   ): Promise<number> {
     const member: Member = { profiles: this.profilesFor(platform, tier), tier };
     if (member.profiles.length === 0) return 0;
+    const kind = this.nextKind();
+    if (kind !== 'sr') return this.collectModePlayer(platform, puuid, kind, signal);
     const ids = await this.o.api.matchIds(platform, puuid, {
       count: this.matchesPerPlayer,
       startTime: this.startTimeSec(platform),
@@ -392,6 +416,86 @@ export class MetaCollector {
           'Meta: error con una partida (sigo con la próxima)',
         );
       }
+    }
+    return used;
+  }
+
+  /** A qué se dedica el próximo jugador: la Grieta o un modo (reparto suave según `modes`; la Grieta es el resto). */
+  private nextKind(): 'sr' | ModeProfile {
+    const cfg = this.o.modes;
+    if (!cfg) return 'sr';
+    const now = this.now();
+    const w: Array<['sr' | ModeProfile, number]> = [];
+    let total = 0;
+    for (const m of MODE_PROFILES) {
+      const share = cfg[m] ?? 0;
+      if (share <= 0 || (this.modeOff.get(m) ?? 0) > now) continue;
+      w.push([m, share]);
+      total += share;
+    }
+    if (w.length === 0) return 'sr';
+    w.push(['sr', Math.max(0, 1 - total)]);
+    const norm = Math.max(1, total);
+    let best: 'sr' | ModeProfile = 'sr';
+    let bestAcc = -Infinity;
+    for (const [k, share] of w) {
+      const acc = (this.modeAcc.get(k) ?? 0) + share / norm;
+      this.modeAcc.set(k, acc);
+      if (acc > bestAcc) {
+        bestAcc = acc;
+        best = k;
+      }
+    }
+    this.modeAcc.set(best, bestAcc - 1);
+    return best;
+  }
+
+  /** Partidas de un jugador en un modo (ARAM, Caos, URF). Si el modo no devuelve nada varias veces seguidas, se apaga 6 h. */
+  private async collectModePlayer(
+    platform: Platform,
+    puuid: string,
+    mode: ModeProfile,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const member: Member = { profiles: [mode], tier: '' };
+    let used = 0;
+    let found = 0;
+    for (const queue of MODE_QUEUES[mode]) {
+      const ids = await this.o.api.matchIds(platform, puuid, {
+        queue,
+        count: this.o.modeMatchesPerPlayer ?? this.matchesPerPlayer,
+        startTime: this.startTimeSec(platform),
+      });
+      found += ids.length;
+      for (const [i, id] of ids.entries()) {
+        if (signal?.aborted) return used;
+        if (this.o.store.hasMatch(id)) continue;
+        try {
+          const out = await this.collectMatch(platform, id, member, signal);
+          if (out === 'used') used++;
+          if (out === 'old') {
+            this.stats.matchesSpared += ids.length - i - 1;
+            break;
+          }
+        } catch (err) {
+          if (err instanceof RiotAuthError) throw err;
+          this.stats.errors++;
+          this.o.log.warn(
+            { matchId: id, err: String(err) },
+            'Meta: error con una partida de modo (sigo con la próxima)',
+          );
+        }
+      }
+    }
+    const miss = found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
+    this.modeMiss.set(mode, miss);
+    if (miss >= 15) {
+      this.modeOff.set(mode, this.now() + 6 * HOUR);
+      this.modeMiss.set(mode, 0);
+      this.o.log.info(
+        { mode },
+        'Meta: el modo no devuelve partidas (¿fuera de temporada?); lo salteo 6 h',
+      );
     }
     return used;
   }

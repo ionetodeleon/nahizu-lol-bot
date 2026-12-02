@@ -70,6 +70,7 @@ export interface ScoreReason {
     | 'vs_cc'
     | 'vs_burst'
     | 'vs_crit'
+    | 'aram_sustain'
     | 'progress'
     | 'meta';
   /** Contribución al puntaje. */
@@ -169,6 +170,15 @@ export function scoreItem(item: Item, ctx: ScoreContext): ScoredItem {
     });
   if (ANTI.crit.has(item.id) && threat.critUsers.length >= thresholdsFor(threat.mode).critUsers)
     add({ code: 'vs_crit', value: 12, detail: threat.critUsers.length });
+
+  // ARAM: sin vuelta a base ni curación de la línea, el sustain (vida robada, vampirismo, regeneración) rinde más.
+  if (
+    threat.mode === 'ARAM' &&
+    (item.tags.includes('LifeSteal') ||
+      item.tags.includes('SpellVamp') ||
+      item.tags.includes('HealthRegen'))
+  )
+    add({ code: 'aram_sustain', value: 6 });
 
   const progress = ctx.progress(item);
   if (progress > 0) add({ code: 'progress', value: Math.round(40 * progress), detail: progress });

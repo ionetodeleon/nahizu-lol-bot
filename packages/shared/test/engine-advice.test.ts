@@ -9,6 +9,7 @@ import {
   explain,
   itemFlags,
   passiveConflict,
+  thresholdsFor,
   toItemRecommendation,
 } from '../src';
 import { CHAMPION_MAP, CHAMPS as C, INDEX, player, snapshot } from './helpers/catalog';
@@ -313,6 +314,20 @@ describe('modos de juego', () => {
     const s = snapshot(yone(), apTeam());
     s.players = s.players.map((p) => ({ ...p, isActive: false }));
     expect(buildAdvice({ ...base, snapshot: s }).supported).toBe(false);
+  });
+});
+
+describe('ARAM', () => {
+  it('el sustain suma solo en ARAM (y se explica); los umbrales de ARAM son más sensibles al control', () => {
+    const reasons = (mode: string) =>
+      buildAdvice({
+        ...base,
+        snapshot: snapshot(yone(), apTeam(), { mode, map: mode === 'ARAM' ? 12 : 11 }),
+      }).candidates.flatMap((c) => c.reasons.map((r) => r.code));
+    expect(reasons('ARAM')).toContain('aram_sustain');
+    expect(reasons('CLASSIC')).not.toContain('aram_sustain');
+    expect(thresholdsFor('ARAM').heavyCc).toBeLessThan(thresholdsFor('CLASSIC').heavyCc);
+    expect(thresholdsFor('KIWI')).toBe(thresholdsFor('ARAM'));
   });
 });
 

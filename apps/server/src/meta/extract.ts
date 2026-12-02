@@ -214,6 +214,8 @@ export function participantRow(
     items: ItemIndex;
     timeline?: Timeline | undefined;
     tagsByTeam: Map<number, ThreatTag[]>;
+    /** Rol a guardar en lugar de la posición (modos sin líneas, como ARAM: `ALL`). */
+    role?: string | undefined;
   },
 ): ParticipantRow {
   const runes = runePageKey(p);
@@ -226,7 +228,7 @@ export function participantRow(
   const t = ctx.timeline ? summarizeTimeline(ctx.timeline, p.participantId, ctx.items) : undefined;
   return {
     championId: p.championId,
-    role: p.teamPosition,
+    role: ctx.role ?? p.teamPosition,
     win: p.win,
     runePage: runes.key,
     keystone: runes.keystone,

@@ -205,6 +205,59 @@ describe('recomendación de champ select', () => {
   });
 });
 
+describe('champ select por modo', () => {
+  const seedAram = (games: number) => {
+    const store = seed([[PAGE_A, 40, 26]]); // Grieta
+    let n = 0;
+    for (let i = 0; i < games; i++)
+      store.insertMatch(
+        {
+          matchId: `aram${n++}`,
+          platform: 'la2',
+          patch: '16.23',
+          queue: 450,
+          duration: 1500,
+          hasTimeline: true,
+        },
+        [row({ role: 'ALL', runePage: PAGE_B, spells: '4,32', win: i % 2 === 0 })],
+        { profiles: ['aram'] },
+      );
+    store.aggregateAll();
+    return store;
+  };
+
+  it('ARAM: runas, hechizos (Destello + Marca) e item set salen de la meta de ARAM, y respeta la tecla de Destello', () => {
+    const d = buildPreGame({
+      cs: cs({ queueId: 450, myPosition: '' }),
+      flashKey: 'F',
+      data,
+      deps: deps(seedAram(30)),
+    })!;
+    expect(d.rec.meta).toMatchObject({ profile: 'aram', mode: 'aram', modeNotice: null });
+    expect(d.rec.runeSource).toMatchObject({ kind: 'meta', candidates: 1 });
+    expect(d.rec.runes.selectedPerkIds[0]).toBe(8002); // PAGE_B, no la de la Grieta
+    expect(d.rec.summonerSpellIds).toEqual([4, 32]);
+    expect(d.rec.spells).toEqual({ spell1Id: 32, spell2Id: 4 }); // Destello en F
+    expect(d.rec.itemSet.title).toBe('Nahizu Sensei – Yone · ARAM');
+    expect(d.rec.position).toBe('');
+  });
+
+  it('ARAM sin muestra de este campeón: build de la Grieta con el aviso', () => {
+    const d = buildPreGame({
+      cs: cs({ queueId: 450, myPosition: '' }),
+      flashKey: 'D',
+      data,
+      deps: deps(seedAram(3)),
+    })!;
+    expect(d.rec.meta).toMatchObject({
+      profile: 'standard',
+      modeNotice: 'Build de la Grieta (no hay datos de este modo)',
+    });
+    expect(d.rec.notes).toContain('Build de la Grieta (no hay datos de este modo)');
+    expect(d.rec.itemSet.title).toBe('Nahizu Sensei – Yone');
+  });
+});
+
 function fakeApi(over: Partial<Record<keyof ClientApi, unknown>> = {}) {
   const calls: Array<[string, unknown]> = [];
   const rec = (name: string, ret: unknown = null) =>

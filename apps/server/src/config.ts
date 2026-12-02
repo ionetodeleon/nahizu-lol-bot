@@ -1,12 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PlatformSchema, TIERS, type Platform, type Tier } from '@lolcoach/shared';
+import {
+  PlatformSchema,
+  TIERS,
+  isModeProfile,
+  type ModeProfile,
+  type Platform,
+  type Tier,
+} from '@lolcoach/shared';
 import { z } from 'zod';
 
 const boolish = z
   .enum(['0', '1', 'true', 'false', ''])
   .default('0')
   .transform((v) => v === '1' || v === 'true');
+
+/** "aram=0.2, urf=0.05" → { aram: 0.2, urf: 0.05 } (solo modos conocidos, partes entre 0 y 1). */
+export function parseModeShares(v: string): Partial<Record<ModeProfile, number>> {
+  const out: Partial<Record<ModeProfile, number>> = {};
+  for (const part of v.split(',')) {
+    const [k, n] = part.split('=').map((x) => x.trim());
+    const share = Number(n);
+    if (k && isModeProfile(k) && Number.isFinite(share) && share > 0) out[k] = Math.min(1, share);
+  }
+  return out;
+}
 
 /** Lista separada por comas: "la2, kr" → ['la2', 'kr'] (vacíos descartados). */
 const csv = z
@@ -53,6 +71,11 @@ const EnvSchema = z.object({
   META_HIGH_ELO_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
   /** Parte del presupuesto de partidas que va al perfil Alto elo (0 a 1). */
   META_HIGH_ELO_SHARE: z.coerce.number().min(0).max(1).default(0.25),
+  /** Reparto del esfuerzo entre modos: "aram=0.2,mayhem=0.05,urf=0.05" (la Grieta es el resto). Vacío o "0" = solo la Grieta. */
+  META_MODE_SHARE: z
+    .string()
+    .default('aram=0.2,mayhem=0.05,urf=0.05')
+    .transform((v) => parseModeShares(v)),
   META_CHAMPIONS: csv,
   META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
   META_MATCHES_PER_PLAYER: z.coerce.number().int().min(1).max(100).default(20),
@@ -108,6 +131,8 @@ export interface Config {
     standardPlatforms: Platform[];
     highEloPlatforms: Platform[];
     highEloShare: number;
+    /** Parte de los jugadores dedicada a cada modo (ARAM, Caos, URF). */
+    modeShares: Partial<Record<ModeProfile, number>>;
   };
   /** Meta compartida: descarga de agregados publicados (sin key de Riot). */
   metaSync: { enabled: boolean; baseUrl: string };
@@ -175,6 +200,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           ? e.META_HIGH_ELO_PLATFORMS
           : (['la2', 'na1', 'kr'] as Platform[]),
       highEloShare: e.META_HIGH_ELO_SHARE,
+      modeShares: e.META_MODE_SHARE,
     },
     metaSync: { enabled: e.META_IMPORT, baseUrl: e.META_SYNC_URL.replace(/\/+$/, '') },
     llmBaseUrl: e.LLM_BASE_URL,

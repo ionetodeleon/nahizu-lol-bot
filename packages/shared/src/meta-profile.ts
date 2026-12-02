@@ -107,6 +107,7 @@ export function profileLabel(
   minTier: Tier,
   platforms?: readonly string[],
 ): string {
+  if (isModeProfile(profile)) return PROFILE_NAME[profile]; // los modos no tienen filtro de liga
   const where = profile === 'high_elo' && platforms?.length ? ` (${platforms.join(', ')})` : '';
   return `${PROFILE_NAME[profile]} · ${TIER_NAME_ES[minTier]}+${where}`;
 }

@@ -35,6 +35,8 @@ export function reasonText(r: ScoreReason, threat: ThreatProfile): string | unde
     }
     case 'vs_crit':
       return 'el rival tiene varios críticos';
+    case 'aram_sustain':
+      return 'en ARAM el sustain rinde más: no hay vuelta a base';
     case 'progress':
       return 'ya tenés parte de los componentes';
     case 'meta':

@@ -4,7 +4,7 @@
  * Variables (.env): RIOT_API_KEY (obligatoria), META_PLATFORMS (la2,kr,na1…), META_TIERS, META_CHAMPIONS (Yone,Ahri…), META_MIN_SAMPLE,
  * META_MATCHES_PER_PLAYER, META_MAX_AGE_DAYS.
  */
-import { PROFILE_NAME, TIER_NAME_ES, profileLabel } from '@lolcoach/shared';
+import { MODE_PROFILES, PROFILE_NAME, TIER_NAME_ES, profileLabel } from '@lolcoach/shared';
 import { loadConfig } from '../config';
 import { createLogger } from '../logger';
 import { SqliteCache } from '../riot/cache';
@@ -52,6 +52,7 @@ const collector = new MetaCollector({
     highEloPlatforms: config.meta.highEloPlatforms,
     highEloShare: config.meta.highEloShare,
   },
+  modes: config.meta.modeShares,
   champions,
   currentPatch: () => rt.patch,
   items: rt.items,
@@ -67,6 +68,8 @@ rt.store.kvSet(
   profileLabel('high_elo', 'MASTER', config.meta.highEloPlatforms),
 );
 
+for (const m of MODE_PROFILES) rt.store.kvSet(`meta_label:${m}`, PROFILE_NAME[m]);
+
 out(`Nahizu Sensei — recolector de la meta`);
 out(`  Parche vigente : ${rt.patch} (Data Dragon ${rt.ddragonVersion})`);
 out(
@@ -75,6 +78,11 @@ out(
 out(
   `  ${PROFILE_NAME.high_elo.padEnd(14)} : Maestro+ en ${config.meta.highEloPlatforms.join(', ')}  (${Math.round(config.meta.highEloShare * 100)}% del esfuerzo)`,
 );
+const modeLine = MODE_PROFILES.map((m) => [m, config.meta.modeShares[m] ?? 0] as const)
+  .filter(([, share]) => share > 0)
+  .map(([m, share]) => `${PROFILE_NAME[m]} ${Math.round(share * 100)}%`);
+if (modeLine.length > 0)
+  out(`  Modos          : ${modeLine.join(' · ')} de los jugadores (el resto, la Grieta)`);
 out(
   `  Campeones      : ${champions ? [...champions].map((k) => rt.championsMap.get(k)?.name ?? k).join(', ') : 'todos'}`,
 );

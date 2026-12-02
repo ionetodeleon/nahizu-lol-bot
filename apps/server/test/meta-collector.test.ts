@@ -546,3 +546,46 @@ describe('MetaCollector: perfiles (estándar y Meta Korea)', () => {
     expect(collector.stats.byProfile.standard).toBeGreaterThan(0);
   });
 });
+
+describe('MetaCollector — modos de juego', () => {
+  const ladder = {
+    tier: 'CHALLENGER',
+    queue: 'RANKED_SOLO_5x5',
+    entries: [{ puuid: 'p1', leaguePoints: 900 }],
+  };
+
+  it('con el reparto en ARAM pide las partidas de esa cola, las guarda con rol ALL en el perfil aram y descarta otras colas', async () => {
+    const { fake, store, collector } = await setup({ modes: { aram: 1 } });
+    fake.routes.set(LADDER, ladder);
+    fake.routes.set(IDS('p1'), ['A1', 'A2', 'R1']);
+    const aram = (id: string) =>
+      mkMatch({ id, queue: 450, duration: 900, participants: apMatch('x').info.participants });
+    fake.routes.set(M('A1'), aram('A1'));
+    fake.routes.set(M('A2'), aram('A2'));
+    fake.routes.set(M('R1'), apMatch('R1')); // una partida de ranked: no es ARAM
+    for (const id of ['A1', 'A2']) fake.routes.set(TL(id), tl());
+
+    await collector.refreshLadders();
+    await collector.runOnce();
+
+    const yone = { patch: '16.23', championId: 777, role: 'ALL', profile: 'aram' as const };
+    expect(store.total(yone).games).toBe(2);
+    expect(store.total({ ...G, profile: 'standard' }).games).toBe(0);
+    expect(collector.stats.byProfile.aram).toBe(2);
+    expect(collector.stats.matchesSkipped).toBe(1); // R1: cola equivocada
+    // Sin filtro de liga ni de campeón: entran los 10 participantes (los de ambos equipos).
+    expect(store.total({ ...yone, championId: 134 }).games).toBe(2);
+  });
+
+  it('con el reparto en 0 todo va a la Grieta; con un modo que no devuelve partidas se apaga un rato', async () => {
+    const off = await setup({ modes: {} });
+    off.fake.routes.set(LADDER, ladder);
+    off.fake.routes.set(IDS('p1'), ['M1']);
+    off.fake.routes.set(M('M1'), apMatch('M1'));
+    off.fake.routes.set(TL('M1'), tl());
+    await off.collector.refreshLadders();
+    await off.collector.runOnce();
+    expect(off.store.total({ ...G, profile: 'standard' }).games).toBe(1);
+    expect(off.collector.stats.byProfile.aram).toBe(0);
+  });
+});

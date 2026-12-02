@@ -268,4 +268,58 @@ describe('MetaService: respaldo cuando el estándar no tiene muestra', () => {
     ).forChampion(777, 'middle')!;
     expect(again.info).toMatchObject({ profile: 'standard', profileFallback: false });
   });
+
+  describe('modos de juego', () => {
+    const insert = (n: number, profile: 'standard' | 'aram', role: string, tag: string) => {
+      for (let i = 0; i < n; i++)
+        store.insertMatch(
+          { ...base, matchId: `${tag}${i}`, queue: profile === 'aram' ? 450 : 420 },
+          [row({ role, first3: '3031>3036>3033', win: i % 2 === 0 })],
+          { profiles: [profile] },
+        );
+    };
+    const make = () =>
+      new MetaService(
+        store,
+        () => '16.23',
+        Date.now,
+        () => 'standard',
+      );
+
+    it('en ARAM usa la meta de ARAM (rol ALL), sin interruptor de perfiles ni aviso', () => {
+      insert(40, 'standard', 'MIDDLE', 'S');
+      insert(35, 'aram', 'ALL', 'A');
+      store.aggregateAll();
+      const r = make().forChampion(777, '', 'ARAM')!;
+      expect(r.info).toMatchObject({
+        profile: 'aram',
+        mode: 'aram',
+        games: 35,
+        modeNotice: null,
+        profileFallback: false,
+        others: [],
+      });
+      expect(make().progressFor(777, '', 'ARAM')?.games).toBe(35);
+    });
+
+    it('sin muestra de ARAM de este campeón, muestra la build de la Grieta con el aviso', () => {
+      insert(40, 'standard', 'MIDDLE', 'S');
+      insert(4, 'aram', 'ALL', 'A'); // por debajo de la muestra mínima (10)
+      store.aggregateAll();
+      const r = make().forChampion(777, '', 'ARAM')!;
+      expect(r.info).toMatchObject({
+        profile: 'standard',
+        mode: 'standard',
+        modeNotice: 'Build de la Grieta (no hay datos de este modo)',
+      });
+    });
+
+    it('Arena y herramienta de práctica muestran la build de la Grieta, cada una con su aviso; la Grieta no avisa nada', () => {
+      insert(40, 'standard', 'MIDDLE', 'S');
+      store.aggregateAll();
+      expect(make().forChampion(777, 'middle', 'CHERRY')!.info.modeNotice).toMatch(/Arena/);
+      expect(make().forChampion(777, '', 'PRACTICETOOL')!.info.modeNotice).toMatch(/práctica/);
+      expect(make().forChampion(777, 'middle', 'CLASSIC')!.info.modeNotice).toBeNull();
+    });
+  });
 });

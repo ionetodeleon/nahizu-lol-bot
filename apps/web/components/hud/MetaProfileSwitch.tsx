@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { SR_PROFILES, PROFILE_NAME, type MetaInfo, type SrProfile } from '@lolcoach/shared';
+import {
+  SR_PROFILES,
+  PROFILE_NAME,
+  isModeProfile,
+  type MetaInfo,
+  type SrProfile,
+} from '@lolcoach/shared';
 import { itemName, num } from '@/lib/format';
 import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
@@ -12,6 +18,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
  */
 export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: DdragonMaps }) {
   const [error, setError] = useState<string | null>(null);
+  const modeBuild = isModeProfile(meta.profile); // ARAM / Caos / URF: meta propia, sin interruptor de perfil
   const diff = meta.others.find((o) => o.coreDiffers);
   const choose = async (profile: SrProfile) => {
     if (profile !== meta.profile) setError(await putSettings({ metaProfile: profile }));
@@ -22,27 +29,34 @@ export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: Ddrago
         <span data-testid="meta-profile-label">
           {meta.profileLabel || meta.profileName} · n={num(meta.games)}
         </span>
-        <div
-          className="inline-flex overflow-hidden rounded-lg border border-line"
-          role="group"
-          aria-label="Perfil de la meta"
-        >
-          {SR_PROFILES.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => void choose(p)}
-              aria-pressed={meta.profile === p}
-              data-testid={`meta-profile-${p}`}
-              className={`px-2.5 py-0.5 text-xs font-semibold ${
-                meta.profile === p ? 'bg-accent text-bg' : 'text-dim hover:text-ink'
-              }`}
-            >
-              {PROFILE_NAME[p]}
-            </button>
-          ))}
-        </div>
+        {!modeBuild && (
+          <div
+            className="inline-flex overflow-hidden rounded-lg border border-line"
+            role="group"
+            aria-label="Perfil de la meta"
+          >
+            {SR_PROFILES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => void choose(p)}
+                aria-pressed={meta.profile === p}
+                data-testid={`meta-profile-${p}`}
+                className={`px-2.5 py-0.5 text-xs font-semibold ${
+                  meta.profile === p ? 'bg-accent text-bg' : 'text-dim hover:text-ink'
+                }`}
+              >
+                {PROFILE_NAME[p]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      {meta.modeNotice && (
+        <p className="text-sm text-accent" data-testid="meta-mode-notice">
+          ⚠ {meta.modeNotice}
+        </p>
+      )}
       {meta.profileFallback && (
         <p className="text-sm text-accent" data-testid="meta-profile-fallback">
           ⚠ Todavía no hay muestra de «
