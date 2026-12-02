@@ -310,3 +310,10 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
      Los candidatos (`advice.candidates`), la ruta y las opciones del LLM salen de ese mismo pool. Los `situacionalesExtra` son estimados: ajustarlos con la comparación meta vs plantilla.
 125. **Muestra por paso**: `MetaCoreBuild.steps` trae la `n` y el winrate de CADA paso del core (el 2.º y el 3.º suelen tener menos partidas que el 1.º), y `MetaProvider.minSample` la muestra mínima. La recomendación lleva `sample` (n del paso actual), `coreSteps`,
      `bootsSource` y `situationalSource`. La UI muestra `n=…` bajo la etapa, la lista "1. X · n=105 · 2. Y · n=32 · 3. Z · n=17 (preliminar)" y la marca **"dato preliminar"** cuando un paso queda por debajo del mínimo. El demo imprime `n` por paso y `DATO PRELIMINAR`.
+
+## Bug: el server se caía después de "Importar todo"
+
+126. **Causa**: `(result.ok ? log.info : log.warn)(…)` desreferencia el método y pierde el `this`; los métodos de pino lo necesitan (`Cannot read properties of undefined (reading 'Symbol(pino.msgPrefix)')`). Como `run` se lanzaba con `void`, el rechazo mataba el proceso.
+     **Arreglo**: los métodos del logger siempre se llaman sobre el logger (`log.info(...)`); se buscó el patrón en todo el repo (era la única aparición). **Defensa en profundidad**: `PreGameService.run` y `maybeAutoImport` atrapan todo (y un logger roto no puede lanzar: `safeLog`), el cálculo de la recomendación atrapa errores,
+     los comandos del WebSocket y los listeners de estado (`champSelectListener`) van en try/catch, `advisor.run` lleva `.catch`, y en `index.ts` `process.on('unhandledRejection')` y `uncaughtException` **loguean y el server sigue** (es una app local de uso continuo).
+     Tests con un logger pino REAL, con un logger que exige su `this`, y con cliente/logger/estado que lanzan: ninguno produce rechazos sin atrapar (verificado que los dos primeros FALLAN con el código viejo).

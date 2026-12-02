@@ -49,7 +49,9 @@ export class PreGameService {
       return;
     }
     this.recompute();
-    void this.maybeAutoImport();
+    void this.maybeAutoImport().catch((err) =>
+      this.safeLog('warn', { err: String(err) }, 'Auto-importar: falló'),
+    );
   }
 
   /** Cambió un setting que afecta el resultado (la tecla de Destello). */
@@ -65,6 +67,14 @@ export class PreGameService {
   }
 
   private recompute(): void {
+    try {
+      this.recomputeUnsafe();
+    } catch (err) {
+      this.safeLog('warn', { err: String(err) }, 'Champ select: no pude calcular la recomendación');
+    }
+  }
+
+  private recomputeUnsafe(): void {
     const cs = this.cs;
     const data = this.o.data();
     if (!cs || !data || !cs.myChampionId) {
@@ -125,7 +135,8 @@ export class PreGameService {
 
   /** Comandos de la UI. */
   command(cmd: ClientCommand): void {
-    if (cmd.type === 'import') void this.run(cmd.what, false);
+    if (cmd.type === 'import')
+      void this.run(cmd.what, false); // `run` nunca lanza
     else if (cmd.type === 'set_auto_import') this.setAutoImport(cmd.enabled, cmd.confirmed);
   }
 
@@ -149,32 +160,59 @@ export class PreGameService {
   }
 
   private async run(what: 'runes' | 'spells' | 'itemset' | 'all', auto: boolean): Promise<void> {
-    const rec = this.current;
-    if (!rec)
-      return this.notify(
-        false,
-        'Todavía no tengo una recomendación para importar (elegí un campeón).',
-        auto,
-      );
-    const api = this.o.client();
-    if (!api)
-      return this.notify(false, 'El cliente de LoL no está conectado: no puedo importar.', auto);
-    if (this.busy) return;
-    this.busy = true;
+    // Nada de lo que pase acá puede salir como excepción: se corre con `void` desde comandos y eventos, y un rechazo mataría el proceso.
     try {
-      const importer = new ClientImporter(api, this.o.now);
-      const summonerId = this.o.state.summoner?.summonerId ?? null;
-      const result =
-        what === 'all'
-          ? await importer.all(rec, summonerId, auto)
-          : await importer.one(what, rec, summonerId, auto);
-      this.o.state.setImportResult(result);
-      (result.ok ? this.o.log.info : this.o.log.warn)(
-        { what, auto, message: result.message },
-        'Importación',
+      const rec = this.current;
+      if (!rec)
+        return this.notify(
+          false,
+          'Todavía no tengo una recomendación para importar (elegí un campeón).',
+          auto,
+        );
+      const api = this.o.client();
+      if (!api)
+        return this.notify(false, 'El cliente de LoL no está conectado: no puedo importar.', auto);
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const importer = new ClientImporter(api, this.o.now);
+        const summonerId = this.o.state.summoner?.summonerId ?? null;
+        const result =
+          what === 'all'
+            ? await importer.all(rec, summonerId, auto)
+            : await importer.one(what, rec, summonerId, auto);
+        this.o.state.setImportResult(result);
+        // Se llama sobre `this.o.log` (los métodos de pino necesitan su `this`: desreferenciarlos tira "Cannot read properties of undefined").
+        const info = { what, auto, message: result.message };
+        if (result.ok) this.o.log.info(info, 'Importación');
+        else this.o.log.warn(info, 'Importación');
+      } finally {
+        this.busy = false;
+      }
+    } catch (err) {
+      this.safeLog(
+        'warn',
+        { what, auto, err: String(err) },
+        'Importación: falló de forma inesperada',
       );
-    } finally {
-      this.busy = false;
+      try {
+        this.notify(
+          false,
+          'La importación falló de forma inesperada. Revisá el log del server.',
+          auto,
+        );
+      } catch {
+        /* sin aviso: ya quedó en el log */
+      }
+    }
+  }
+
+  /** Loguea sin lanzar nunca (un logger roto no puede tirar el server). */
+  private safeLog(level: 'info' | 'warn', o: object, msg: string): void {
+    try {
+      this.o.log[level](o, msg);
+    } catch {
+      /* nada más que hacer */
     }
   }
 

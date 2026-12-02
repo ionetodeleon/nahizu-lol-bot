@@ -78,7 +78,7 @@ export class LlmItemAdvisor {
       this.o.debounceMs ?? 3000,
       this.lastCallAt + (this.o.minIntervalMs ?? 20_000) - this.now(),
     );
-    this.timer = setTimeout(() => void this.run(false), wait);
+    this.timer = setTimeout(() => void this.run(false).catch(() => {}), wait);
   }
 
   /** Botón "Recalcular": llama YA con el estado actual (sin debounce, sin esperar los 20 s y sin usar la caché). */
@@ -86,7 +86,7 @@ export class LlmItemAdvisor {
     if (this.disabled || !this.latest) return;
     if (this.timer) clearTimeout(this.timer);
     this.cache.delete(this.latest.hash);
-    void this.run(true);
+    void this.run(true).catch(() => {});
   }
 
   private async run(manual: boolean): Promise<void> {

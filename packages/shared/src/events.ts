@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GameflowPhase, LiveSnapshot, DiffEvent } from './game';
 import { ChampSelectState, SummonerInfo } from './lcu';
+import { ScoutedPlayer } from './scouting';
 import { Settings } from './settings';
 import {
   HistoryEntry,
@@ -49,6 +50,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
     recommendation: PreGameRecommendation.nullable(),
   }),
   z.object({ type: z.literal('import_result'), result: ImportResult }),
+  /** Scouting de los rivales con nombre visible (se completa de a poco a medida que llegan las respuestas de Riot). */
+  z.object({ type: z.literal('scouting'), players: z.array(ScoutedPlayer) }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 

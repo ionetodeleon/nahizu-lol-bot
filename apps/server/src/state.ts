@@ -6,6 +6,7 @@ import type {
   GameflowPhase,
   HistoryEntry,
   ImportResult,
+  ScoutedPlayer,
   ItemRecommendation,
   PreGameRecommendation,
   ThreatProfile,
@@ -40,6 +41,9 @@ export class StateStore {
   settings: Settings | null = null;
   pregame: PreGameRecommendation | null = null;
   importResult: ImportResult | null = null;
+  scouting: ScoutedPlayer[] = [];
+  /** Se llama con cada snapshot nuevo (`null` = terminó la partida). */
+  snapshotListener: ((s: LiveSnapshot | null) => void) | undefined;
   /** Se llama en cada cambio del champ select (ya enriquecido). */
   champSelectListener: ((s: ChampSelectState | null) => void) | undefined;
 
@@ -97,9 +101,15 @@ export class StateStore {
     this.hub.broadcast({ type: 'import_result', result });
   }
 
+  setScouting(players: ScoutedPlayer[]): void {
+    this.scouting = players;
+    this.hub.broadcast({ type: 'scouting', players }, true);
+  }
+
   setSnapshot(snapshot: LiveSnapshot | null): void {
     this.snapshot = snapshot;
     this.hub.broadcast({ type: 'snapshot', snapshot }, true);
+    this.snapshotListener?.(snapshot);
   }
 
   setRecommendation(recommendation: ItemRecommendation | null): void {

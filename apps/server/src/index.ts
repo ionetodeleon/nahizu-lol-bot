@@ -26,6 +26,17 @@ import { StateStore } from './state';
 const config = loadConfig();
 const log = createLogger(config);
 
+// Un rechazo o una excepción sin atrapar se loguea y el server sigue (es una app local de uso continuo: no se cae por un fallo suelto).
+process.on('unhandledRejection', (reason) => {
+  log.error(
+    { err: reason instanceof Error ? reason : String(reason) },
+    'Promesa rechazada sin atrapar (el server sigue)',
+  );
+});
+process.on('uncaughtException', (err) => {
+  log.error({ err }, 'Excepción sin atrapar (el server sigue)');
+});
+
 const ddragon = new DdragonService({
   dataDir: config.dataDir,
   // La locale de la UI primero; en_US queda cacheada para el prompt del LLM.
@@ -106,8 +117,16 @@ const pregame = new PreGameService({
     : undefined,
   log,
 });
-state.champSelectListener = (s) => pregame.onChampSelect(s);
-settings.onChange(() => pregame.onSettings());
+// Los listeners corren dentro de los handlers del cliente de LoL y del juego: una falla acá se loguea, nunca los tira.
+const safe = (label: string, fn: () => void) => {
+  try {
+    fn();
+  } catch (err) {
+    log.warn({ err: String(err) }, `${label}: falló`);
+  }
+};
+state.champSelectListener = (s) => safe('Champ select', () => pregame.onChampSelect(s));
+settings.onChange(() => safe('Settings', () => pregame.onSettings()));
 
 const { app } = await buildApp({
   config,

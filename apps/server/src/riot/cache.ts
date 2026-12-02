@@ -57,6 +57,8 @@ export const TTL = {
   /** Partidas ya terminadas no cambian. */
   matches: 60 * 60_000,
   mastery: 24 * 60 * 60_000,
+  /** Riot ID → PUUID no cambia salvo que renombren la cuenta. */
+  account: 24 * 60 * 60_000,
   /** Ligas de alto elo (Challenger/GM/Master). */
   ladder: 30 * 60_000,
 } as const;

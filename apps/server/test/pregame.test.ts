@@ -1,3 +1,5 @@
+import { Writable } from 'node:stream';
+import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChampSelectState, RuneTree, Settings } from '@lolcoach/shared';
 import { ClientCommand, DEFAULT_SETTINGS, ServerEvent } from '@lolcoach/shared';
@@ -425,5 +427,158 @@ describe('PreGameService: publicar, importar y auto-importar', () => {
     await tick();
     expect(state.pregame?.runes.selectedPerkIds[0]).toBe(8002);
     expect(state.pregame).toMatchObject({ source: 'llm', reason: 'Mejor contra su línea.' });
+  });
+});
+
+describe('el logger nunca tira el server (bug: "Cannot read properties of undefined (reading Symbol(pino.msgPrefix))")', () => {
+  function build(
+    log: { info(o: object, m?: string): void; warn(o: object, m?: string): void },
+    api = fakeApi().api,
+  ) {
+    const state = new StateStore(config);
+    state.setSummoner({
+      summonerId: 123,
+      puuid: 'p',
+      gameName: 'x',
+      tagLine: 'y',
+      summonerLevel: 30,
+    });
+    const svc = new PreGameService({
+      state,
+      deps: deps(seed([[PAGE_A, 40, 26]])),
+      data: () => data,
+      settings: { get: () => DEFAULT_SETTINGS, update: () => DEFAULT_SETTINGS },
+      client: () => api,
+      log,
+    });
+    state.champSelectListener = (s) => svc.onChampSelect(s);
+    state.setChampSelect(cs());
+    return { state, svc };
+  }
+  /** Captura rechazos sin atrapar durante el test (en producción matarían el proceso). */
+  async function noUnhandled(fn: () => Promise<void>) {
+    const seen: unknown[] = [];
+    const on = (r: unknown) => seen.push(r);
+    process.on('unhandledRejection', on);
+    try {
+      await fn();
+      await new Promise((r) => setTimeout(r, 30));
+    } finally {
+      process.off('unhandledRejection', on);
+    }
+    expect(seen).toEqual([]);
+  }
+
+  it('con un logger pino REAL, "Importar todo" termina bien y deja la línea en el log', async () => {
+    const lines: string[] = [];
+    const sink = new Writable({
+      write(chunk, _enc, cb) {
+        lines.push(String(chunk));
+        cb();
+      },
+    });
+    const log = pino({ level: 'info' }, sink);
+    const { state, svc } = build(log);
+    await noUnhandled(async () => {
+      svc.command({ type: 'import', what: 'all' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(state.importResult).toMatchObject({ ok: true });
+    expect(lines.join('')).toMatch(/Importación/);
+  });
+
+  it('un import fallido también se loguea con warn (rama distinta del mismo bug)', async () => {
+    const lines: string[] = [];
+    const log = pino(
+      { level: 'info' },
+      new Writable({
+        write(c, _e, cb) {
+          lines.push(String(c));
+          cb();
+        },
+      }),
+    );
+    const failing = fakeApi({
+      perkPages: vi.fn(async () => {
+        throw new Error('LCU 500');
+      }),
+    }).api;
+    const { state, svc } = build(log, failing);
+    await noUnhandled(async () => {
+      svc.command({ type: 'import', what: 'runes' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(state.importResult).toMatchObject({ ok: false });
+    expect(lines.join('')).toMatch(/"level":40/); // warn
+  });
+
+  it('un logger que pierde el `this` al desreferenciarse (como pino) no rompe: los métodos se llaman sobre el logger', async () => {
+    class StrictLogger {
+      private readonly prefix = 'x';
+      calls: string[] = [];
+      info(_o: object, m?: string) {
+        this.calls.push(`${this.prefix}:info:${m}`);
+      }
+      warn(_o: object, m?: string) {
+        this.calls.push(`${this.prefix}:warn:${m}`);
+      }
+    }
+    const log = new StrictLogger();
+    const { state, svc } = build(log);
+    await noUnhandled(async () => {
+      svc.command({ type: 'import', what: 'all' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(state.importResult).toMatchObject({ ok: true });
+    expect(log.calls).toContain('x:info:Importación');
+  });
+
+  it('si TODO falla (cliente que lanza, logger que lanza, estado que lanza) no hay rechazos sin atrapar', async () => {
+    const boom = () => {
+      throw new Error('boom');
+    };
+    const { state, svc } = build({ info: boom, warn: boom }, fakeApi().api);
+    state.setImportResult = boom;
+    await noUnhandled(async () => {
+      svc.command({ type: 'import', what: 'all' });
+      svc.command({ type: 'import', what: 'runes' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    // un `client()` que lanza
+    const state2 = new StateStore(config);
+    const svc2 = new PreGameService({
+      state: state2,
+      deps: deps(seed([[PAGE_A, 40, 26]])),
+      data: () => data,
+      settings: { get: () => DEFAULT_SETTINGS, update: () => DEFAULT_SETTINGS },
+      client: boom,
+      log: { info: boom, warn: boom },
+    });
+    state2.champSelectListener = (s) => svc2.onChampSelect(s);
+    state2.setChampSelect(cs());
+    await noUnhandled(async () => {
+      svc2.command({ type: 'import', what: 'all' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(state2.importResult).toMatchObject({ ok: false });
+    expect(state2.importResult!.message).toMatch(/inesperada/);
+  });
+
+  it('un error al calcular la recomendación no sale del listener del champ select', () => {
+    const state = new StateStore(config);
+    const warn = vi.fn();
+    const svc = new PreGameService({
+      state,
+      deps: deps(seed([])),
+      data: () => {
+        throw new Error('ddragon roto');
+      },
+      settings: { get: () => DEFAULT_SETTINGS, update: () => DEFAULT_SETTINGS },
+      client: () => null,
+      log: { info: () => {}, warn },
+    });
+    state.champSelectListener = (s) => svc.onChampSelect(s);
+    expect(() => state.setChampSelect(cs())).not.toThrow();
+    expect(warn).toHaveBeenCalled();
   });
 });

@@ -108,7 +108,11 @@ export async function buildApp(
       const cmd = ClientCommand.safeParse(json);
       if (!cmd.success) return log.warn({ issues: cmd.error.issues }, 'comando WS inválido');
       log.debug({ cmd: cmd.data }, 'comando WS');
-      deps.onCommand?.(cmd.data);
+      try {
+        deps.onCommand?.(cmd.data);
+      } catch (err) {
+        log.warn({ err: String(err) }, 'comando WS: falló');
+      }
     });
   });
 

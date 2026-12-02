@@ -36,6 +36,45 @@ export type MasteryTop = z.infer<typeof MasteryTop>;
 
 export const MatchIds = z.array(z.string());
 
+/** account-v1: Riot ID → PUUID. */
+export const Account = z.object({ puuid: z.string() });
+
+/** league-v4: entradas de un jugador (solo nos importa la clasificatoria solo/dúo). */
+export const LeagueEntries = z.array(
+  z.object({
+    queueType: z.string(),
+    tier: z.string().default(''),
+    rank: z.string().default(''),
+    leaguePoints: z.number().default(0),
+    wins: z.number().int().default(0),
+    losses: z.number().int().default(0),
+    hotStreak: z.boolean().default(false),
+  }),
+);
+export type LeagueEntries = z.infer<typeof LeagueEntries>;
+
+/** champion-mastery-v4: maestría de UN campeón. */
+export const MasteryOne = z.object({
+  championId: z.number().int(),
+  championPoints: z.number().default(0),
+  championLevel: z.number().default(0),
+});
+export type MasteryOne = z.infer<typeof MasteryOne>;
+
+/** spectator-v5: partida en curso (se usa para mapear campeón → PUUID sin una consulta de cuenta por jugador). */
+export const ActiveGame = z.object({
+  participants: z.array(
+    z.object({
+      puuid: z.string().optional(),
+      teamId: z.number().int(),
+      championId: z.number().int(),
+      riotId: z.string().optional(),
+      bot: z.boolean().optional(),
+    }),
+  ),
+});
+export type ActiveGame = z.infer<typeof ActiveGame>;
+
 const Perks = z.object({
   statPerks: z.object({ defense: z.number(), flex: z.number(), offense: z.number() }),
   styles: z.array(
@@ -49,6 +88,8 @@ const Perks = z.object({
 
 export const MatchParticipant = z.object({
   participantId: z.number().int(),
+  /** Presente en las partidas actuales; sirve para ubicar al jugador dentro de una partida de otro. */
+  puuid: z.string().optional(),
   championId: z.number().int(),
   championName: z.string(),
   teamId: z.number().int(),
@@ -205,6 +246,58 @@ export class RiotApi {
       regionalHost(platform),
       `/lol/match/v5/matches/${encodeURIComponent(matchId)}/timeline`,
       { schema: Timeline, priority },
+    );
+  }
+
+  // ── Scouting (prioridad `scouting`: nunca le saca turno a lo interactivo y siempre se la saca a la meta)
+
+  account(
+    platform: Platform,
+    gameName: string,
+    tagLine: string,
+  ): Promise<{ puuid: string } | null> {
+    return this.client.get(
+      regionalHost(platform),
+      `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
+      { schema: Account, priority: Priority.scouting, ttlMs: TTL.account },
+    );
+  }
+
+  leagueEntries(platform: Platform, puuid: string): Promise<LeagueEntries | null> {
+    return this.client.get(
+      platformHost(platform),
+      `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`,
+      { schema: LeagueEntries, priority: Priority.scouting, ttlMs: TTL.rank },
+    );
+  }
+
+  masteryOne(platform: Platform, puuid: string, championId: number): Promise<MasteryOne | null> {
+    return this.client.get(
+      platformHost(platform),
+      `/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/by-champion/${championId}`,
+      { schema: MasteryOne, priority: Priority.scouting, ttlMs: TTL.mastery },
+    );
+  }
+
+  activeGame(platform: Platform, puuid: string): Promise<ActiveGame | null> {
+    return this.client.get(
+      platformHost(platform),
+      `/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`,
+      { schema: ActiveGame, priority: Priority.scouting },
+    );
+  }
+
+  /** Partidas recientes de un jugador (clasificatoria solo/dúo). */
+  recentMatchIds(platform: Platform, puuid: string, count = 10): Promise<string[]> {
+    return this.matchIds(platform, puuid, { count, priority: Priority.scouting });
+  }
+
+  /** Detalle de una partida terminada (no cambia: se cachea). */
+  scoutMatch(platform: Platform, matchId: string): Promise<Match | null> {
+    return this.client.get(
+      regionalHost(platform),
+      `/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
+      { schema: Match, priority: Priority.scouting, ttlMs: TTL.matches },
     );
   }
 }
