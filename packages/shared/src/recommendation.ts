@@ -126,8 +126,18 @@ export const ItemRecommendation = z.object({
     .object({ itemId: z.number().int(), goldMissing: z.number().min(0), affordable: z.boolean() })
     .nullable()
     .optional(),
-  /** Aviso de desvío: "Compraste X en lugar de Y; siguiente: Z". */
+  /** Aviso de desvío: "Compraste X en lugar de Y; siguiente: Z" o del camino de build ("primero terminá X"). */
   note: z.string().nullable().optional(),
+  /** Etapa de la build: iniciales, core (1 a 3), botas o situacionales (ítems 4 a 6). */
+  stage: z.enum(['starting', 'core', 'boots', 'situational']).optional(),
+  coreIndex: z.number().int().nullable().optional(),
+  /** Arquetipo del campeón ("ADC crítico") y de dónde sale el core (meta del parche o plantilla). */
+  archetype: z.string().nullable().optional(),
+  coreSource: z.enum(['meta', 'plantilla']).nullable().optional(),
+  /** Si el primer ítem es una excepción defensiva, el texto que la explica. */
+  exception: z.string().nullable().optional(),
+  /** Ítems iniciales a comprar (solo en la etapa de iniciales). */
+  startingIds: z.array(z.number().int()).optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;
 

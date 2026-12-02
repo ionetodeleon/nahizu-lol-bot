@@ -17,7 +17,20 @@ export interface MetaQuery {
   tags: readonly ThreatTag[];
 }
 
+/** Core de la meta: los 3 primeros legendarios más ganadores (en orden de compra) para el campeón y rol. */
+export interface MetaCoreBuild {
+  /** Ids en orden de compra (1 a 3). */
+  ids: number[];
+  games: number;
+  winrate: number;
+  reliable: boolean;
+}
+
 /** Enchufe de la meta. El motor funciona sin él; con él, los datos reales pesan sobre la heurística. */
 export interface MetaProvider {
   itemStat(itemId: number, query: MetaQuery): MetaItemStat | undefined;
+  /** Orden de los 3 primeros legendarios que más gana (de la meta). Sin muestra suficiente, `undefined`: se usa la plantilla del arquetipo. */
+  coreBuild?(query: MetaQuery): MetaCoreBuild | undefined;
+  /** Ítems iniciales más ganadores (de la meta). */
+  startItems?(query: MetaQuery): number[] | undefined;
 }

@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "_nota": "Plantillas de build por arquetipo. Se usan SOLO cuando la meta del campeón/rol no tiene muestra suficiente (la meta manda). Editable a mano: los ids son los de Data Dragon (parche 16.23.1). Cada 'core' es una lista de 3 pools (primer, segundo y tercer ítem core), en orden de preferencia: la composición enemiga NO cambia el core, solo los situacionales (ítems 4 a 6) y las botas. 'situacionales': 'anti' = solo ítems defensivos con una función concreta contra la composición (Ángel Guardián, Mercurial, Banshee, Zhonya…); 'completo' = cualquier ítem coherente con el rol.",
+  "overrides": {
+    "Yone": "crit_melee",
+    "Yasuo": "crit_melee",
+    "Tryndamere": "crit_melee",
+    "KogMaw": "adc_onhit",
+    "Kayle": "adc_onhit",
+    "Twitch": "adc_onhit",
+    "Vayne": "adc_onhit",
+    "Varus": "adc_onhit",
+    "Swain": "mage_battle",
+    "Vladimir": "mage_battle",
+    "Cassiopeia": "mage_battle",
+    "Ryze": "mage_battle",
+    "Mordekaiser": "mage_battle",
+    "Gragas": "mage_battle",
+    "Singed": "mage_battle",
+    "Rumble": "mage_battle",
+    "Karthus": "mage_battle"
+  },
+  "archetypes": {
+    "adc_crit": {
+      "etiqueta": "ADC crítico",
+      "rol": "ad",
+      "situacionales": "anti",
+      "iniciales": [1055, 2003],
+      "core": [
+        [3031, 6672, 6673],
+        [3036, 3046, 3085, 3094, 6675, 3095],
+        [3033, 3072, 6676, 3032, 3036]
+      ],
+      "botas": [3006, 3047, 3111]
+    },
+    "adc_onhit": {
+      "etiqueta": "ADC on-hit",
+      "rol": "ad",
+      "situacionales": "anti",
+      "iniciales": [1055, 2003],
+      "core": [
+        [6672, 3153, 3124],
+        [3091, 3302, 3153, 3115],
+        [3153, 3036, 3033, 3087]
+      ],
+      "botas": [3006, 3047, 3111]
+    },
+    "crit_melee": {
+      "etiqueta": "Luchador crítico",
+      "rol": "ad",
+      "situacionales": "anti",
+      "iniciales": [1055, 2003],
+      "core": [
+        [3031, 6673, 6676],
+        [3036, 3046, 3156, 6694],
+        [3033, 3072, 3026, 6333]
+      ],
+      "botas": [3006, 3047, 3111]
+    },
+    "mage_burst": {
+      "etiqueta": "Mago de ráfaga",
+      "rol": "ap",
+      "situacionales": "anti",
+      "iniciales": [1056, 2003],
+      "core": [
+        [6655, 4645, 3118, 3003],
+        [3135, 3089, 4628, 3137],
+        [3089, 3157, 3135, 3102]
+      ],
+      "botas": [3020, 3111, 3158]
+    },
+    "mage_battle": {
+      "etiqueta": "Mago de batalla",
+      "rol": "ap",
+      "situacionales": "anti",
+      "iniciales": [1056, 2003],
+      "core": [
+        [6653, 3116, 3003, 6655],
+        [3157, 3089, 8010, 3135],
+        [3135, 3089, 3102, 3157]
+      ],
+      "botas": [3020, 3111, 3158]
+    },
+    "assassin_ad": {
+      "etiqueta": "Asesino AD",
+      "rol": "ad",
+      "situacionales": "anti",
+      "iniciales": [1055, 2003],
+      "core": [
+        [6692, 3142, 6697, 6696],
+        [6694, 3814, 6696, 3036],
+        [3036, 3026, 3814, 6333]
+      ],
+      "botas": [3158, 3047, 3111]
+    },
+    "assassin_ap": {
+      "etiqueta": "Asesino AP",
+      "rol": "ap",
+      "situacionales": "anti",
+      "iniciales": [1056, 2003],
+      "core": [
+        [3118, 6655, 4645, 8010],
+        [3157, 3135, 4633],
+        [3089, 3102, 3135]
+      ],
+      "botas": [3020, 3158]
+    },
+    "bruiser": {
+      "etiqueta": "Bruiser",
+      "rol": "ad",
+      "situacionales": "completo",
+      "iniciales": [1055, 2003],
+      "core": [
+        [6631, 3078, 6610, 3071],
+        [3053, 3071, 3156, 3161],
+        [6333, 3026, 3156, 3053]
+      ],
+      "botas": [3047, 3111, 3158]
+    },
+    "tank": {
+      "etiqueta": "Tanque",
+      "rol": "tank",
+      "situacionales": "completo",
+      "iniciales": [1054, 2003],
+      "core": [
+        [3068, 3083, 3084, 3075],
+        [3075, 3143, 3065, 4401],
+        [3110, 3742, 6664, 3109]
+      ],
+      "botas": [3047, 3111]
+    },
+    "enchanter": {
+      "etiqueta": "Encantador",
+      "rol": "support",
+      "situacionales": "completo",
+      "iniciales": [3865, 2003],
+      "core": [
+        [6617, 6620, 3504, 2065, 3107],
+        [3504, 3107, 3222, 2065],
+        [3222, 3157, 3165, 3102]
+      ],
+      "botas": [3158, 3111]
+    }
+  }
+}

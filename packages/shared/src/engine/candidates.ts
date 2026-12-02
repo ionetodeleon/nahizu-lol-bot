@@ -200,6 +200,16 @@ export function isFreeUpgrade(item: Item, index: ItemIndex): boolean {
   return !!parent && item.goldTotal <= parent.goldTotal;
 }
 
+/** ¿Comparte una pasada con algún legendario YA comprado (no se acumulan)? Los componentes no cuentan: se arman con ellos. */
+export function passiveConflict(item: Item, ownedIds: Iterable<number>, index: ItemIndex): boolean {
+  const ownedPassives = new Set<string>();
+  for (const id of ownedIds) {
+    const owned = index.get(id);
+    if (owned?.kind === 'legendary') for (const p of owned.passives) ownedPassives.add(p);
+  }
+  return item.passives.some((p) => ownedPassives.has(p));
+}
+
 /**
  * Legendarios válidos: comprables, del campeón, no repetidos, que encajen con el rol y sin pasivas en conflicto con mis
  * ítems COMPLETOS. (Los componentes no cuentan: Tiamat comparte "Hender" con las hidras y es justo con lo que se arman.)

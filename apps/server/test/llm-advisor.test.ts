@@ -14,7 +14,9 @@ import {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
 
-const jinx = (ids: number[] = []) => player({ champ: CHAMPS.Jinx!, ids, position: 'bottom' });
+/** Jinx con el core de su plantilla ya armado (Infinito, Berserker, Dominik, Recordatorio): lo que sigue son situacionales, con opciones entre las que el LLM puede elegir. */
+const CORE = [3031, 3006, 3036, 3033];
+const jinx = (ids: number[] = CORE) => player({ champ: CHAMPS.Jinx!, ids, position: 'bottom' });
 const foe = (c: keyof typeof CHAMPS, ids: number[] = []) => player({ champ: CHAMPS[c]!, ids });
 const enemies = (extra: number[] = []) => [
   foe('Karma'),
@@ -70,7 +72,7 @@ const pick = (
   i: number,
   over: Partial<ItemChoice> = {},
 ): ItemChoice => ({
-  nextItemId: advice.candidates[i]!.item.id,
+  nextItemId: advice.build!.options[i]!.item.id,
   pathIds: [],
   reason: 'Elegido por el LLM.',
   confidence: 0.8,
@@ -108,7 +110,7 @@ describe('LlmItemAdvisor', () => {
     adv.observe(same);
     await sleep(80);
     expect(calls).toHaveLength(1);
-    expect(adv.choiceFor(a.hash)?.nextItemId).toBe(a.advice.candidates[1]!.item.id);
+    expect(adv.choiceFor(a.hash)?.nextItemId).toBe(a.advice.build!.options[1]!.item.id);
   });
 
   it('máximo una llamada cada 20 s (aquí, cada 150 ms): un cambio dentro del intervalo espera', async () => {
@@ -256,7 +258,7 @@ describe('LlmItemAdvisor', () => {
 });
 
 describe('prompt para el LLM', () => {
-  const snap = snapshot(jinx([3006]), enemies(), { gold: 1240, time: 14 * 60 });
+  const snap = snapshot(jinx(), enemies(), { gold: 1240, time: 14 * 60 });
   const adv = input(snap);
 
   it('el schema limita los ids a las candidatas y botas (enum): el proveedor no puede devolver otro', () => {
@@ -282,7 +284,7 @@ describe('prompt para el LLM', () => {
     expect(p.minuto).toBe(14);
     expect(p.oro).toBe(1240);
     expect(p.campeon.nombre).toBe('Jinx');
-    expect(p.itemsPropios).toEqual(['Grebas del Berserker']);
+    expect(p.itemsPropios).toContain('Grebas del Berserker');
     expect(p.enemigos).toHaveLength(5);
     expect(p.enemigos.find((e) => e.campeon === 'Syndra')?.items).toContain(
       'Sombrero Mortífero de Rabadon',
@@ -305,7 +307,7 @@ describe('prompt para el LLM', () => {
   it('las estadísticas de la meta viajan con winrate y partidas cuando existen', () => {
     const meta = {
       itemStat: (id: number) =>
-        id === adv.advice.candidates[0]!.item.id
+        id === adv.advice.build!.options[0]!.item.id
           ? { winrate: 0.612, games: 412, reliable: true, baseWinrate: 0.5 }
           : undefined,
     };
@@ -319,16 +321,16 @@ describe('prompt para el LLM', () => {
     const p = JSON.parse(
       buildUserPrompt({ advice: withMeta, snapshot: snap, items: INDEX, champions: CHAMPION_MAP }),
     ) as { candidatas: Array<{ id: number; meta: unknown }> };
-    const top = p.candidatas.find((c) => c.id === adv.advice.candidates[0]!.item.id)!;
+    const top = p.candidatas.find((c) => c.id === adv.advice.build!.options[0]!.item.id)!;
     expect(top.meta).toEqual({ winrate: 0.612, partidas: 412 });
   });
 
   it('el hash ignora oro/nivel/tiempo pero cambia cuando cambian ítems propios, de un enemigo o las candidatas', () => {
     const h = (s: ReturnType<typeof snapshot>) => input(s).hash;
-    const base = h(snapshot(jinx([3006]), enemies(), { gold: 100, time: 600 }));
-    expect(h(snapshot(jinx([3006]), enemies(), { gold: 3000, time: 900 }))).toBe(base);
-    expect(h(snapshot(jinx([3006]), enemies([3157]), { time: 900 }))).not.toBe(base); // un enemigo compró
-    expect(h(snapshot(jinx([3006, 3031]), enemies(), { time: 900 }))).not.toBe(base); // yo compré
-    expect(h(snapshot(jinx([3006, 2003, 3340]), enemies(), { time: 900 }))).toBe(base); // pociones/amuleto no cuentan
+    const base = h(snapshot(jinx(), enemies(), { gold: 100, time: 600 }));
+    expect(h(snapshot(jinx(), enemies(), { gold: 3000, time: 900 }))).toBe(base);
+    expect(h(snapshot(jinx(), enemies([3157]), { time: 900 }))).not.toBe(base); // un enemigo compró
+    expect(h(snapshot(jinx([...CORE, 3156]), enemies(), { time: 900 }))).not.toBe(base); // yo compré
+    expect(h(snapshot(jinx([...CORE, 2003, 3340]), enemies(), { time: 900 }))).toBe(base); // pociones/amuleto no cuentan
   });
 });

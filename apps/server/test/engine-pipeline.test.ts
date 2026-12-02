@@ -63,7 +63,12 @@ describe('motor conectado al pipeline', () => {
   it('la recomendación depende de la composición: AP y AD/tanque no terminan con el mismo próximo ítem', async () => {
     const ap = await play(await loadScenario(config.fixturesDir, 'yone-mid-vs-ap'));
     const ad = await play(await loadScenario(config.fixturesDir, 'yone-mid-vs-ad-tank'));
-    expect(ap.recs.at(-1)!.nextItemId).not.toBe(ad.recs.at(-1)!.nextItemId);
+    // La estructura manda: con el mismo inventario el próximo paso del core es el mismo contra cualquier composición…
+    expect(ap.recs.at(-1)!.stage).toBe('core');
+    expect(ad.recs.at(-1)!.nextItemId).toBe(ap.recs.at(-1)!.nextItemId);
+    // …pero la composición sí cambia el perfil de amenaza y lo que viene después (situacionales).
+    expect(ap.threats.at(-1)!.tags).not.toEqual(ad.threats.at(-1)!.tags);
+    expect(ap.recs.at(-1)!.pathIds).not.toEqual(ad.recs.at(-1)!.pathIds);
   });
 
   it('herramienta de práctica: sin recomendaciones ni perfil de amenaza', async () => {
@@ -158,8 +163,9 @@ describe('meta conectada al pipeline', () => {
       currentPatch: '16.23',
       currentGames: 40,
     });
-    expect(last.nextItemId).toBe(3156); // 75 % de victorias vs AP con Maw
-    expect(plain.recs.at(-1)!.nextItemId).toBeDefined();
+    // En el core manda la estructura (la meta solo reordena con `coreBuild`); la recomendación sigue siendo válida.
+    expect(last.nextItemId).toBe(plain.recs.at(-1)!.nextItemId);
+    expect(plain.recs.at(-1)!.meta).toBeNull();
   });
 
   it('con datos solo del parche anterior: avisa el fallback', async () => {

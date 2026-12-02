@@ -1,0 +1,58 @@
+import type { Item } from '../ddragon';
+import type { LiveSnapshot } from '../game';
+import { normalizeItemId } from '../items';
+import { buildAdvice, type BuildAdvice, type EngineInput } from './advice';
+import type { BuildStage } from './build-plan';
+
+export interface SimulatedStep {
+  stage: BuildStage;
+  coreIndex: number | null;
+  /** Ítems comprados en este paso (los iniciales son varios). */
+  items: Item[];
+  reason: string;
+}
+
+/**
+ * Simula una partida "comprando" lo que recomienda el motor, paso a paso: iniciales → core → botas → core → situacionales.
+ * Sirve para revisar que la build COMPLETA sea razonable (tests por arquetipo y `pnpm engine:demo`). No es una predicción de partida.
+ */
+export function simulateBuild(
+  base: Omit<EngineInput, 'snapshot'> & { snapshot: LiveSnapshot },
+  opts: { steps?: number; stepSeconds?: number; gold?: number } = {},
+): { steps: SimulatedStep[]; advices: BuildAdvice[] } {
+  const steps: SimulatedStep[] = [];
+  const advices: BuildAdvice[] = [];
+  const me = base.snapshot.players.find((p) => p.isActive);
+  if (!me) return { steps, advices };
+  let items = [...me.items];
+  let time = base.snapshot.gameTime;
+  const total = opts.steps ?? 9;
+  for (let i = 0; i < total; i++) {
+    const snapshot: LiveSnapshot = {
+      ...base.snapshot,
+      gameTime: time,
+      activePlayer: {
+        ...base.snapshot.activePlayer,
+        currentGold: opts.gold ?? (i === 0 ? 500 : 4000),
+      },
+      players: base.snapshot.players.map((p) => (p.isActive ? { ...p, items } : p)),
+    };
+    const advice = buildAdvice({ ...base, snapshot });
+    advices.push(advice);
+    if (!advice.supported || !advice.build || !advice.next) break;
+    const bought =
+      advice.build.stage === 'starting' ? (advice.plan?.buyNow ?? []) : [advice.next.item];
+    steps.push({
+      stage: advice.build.stage,
+      coreIndex: advice.build.coreIndex,
+      items: bought,
+      reason: advice.reason,
+    });
+    items = [
+      ...items,
+      ...bought.map((b, k) => ({ id: normalizeItemId(b.id), slot: items.length + k, count: 1 })),
+    ];
+    time += opts.stepSeconds ?? (i === 0 ? 200 : 300);
+  }
+  return { steps, advices };
+}

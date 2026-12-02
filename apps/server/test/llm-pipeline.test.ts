@@ -22,7 +22,10 @@ const ddragon = {
 };
 const log = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
 
-const jinx = (ids: number[] = []) => player({ champ: CHAMPS.Jinx!, ids, position: 'bottom' });
+/** Core de la plantilla de Jinx ya armado: lo que sigue son situacionales (opciones entre las que puede elegir el LLM). */
+const CORE = [3031, 3006, 3036, 3033];
+const jinx = (ids: number[] = []) =>
+  player({ champ: CHAMPS.Jinx!, ids: ids.length ? ids : CORE, position: 'bottom' });
 const foe = (c: keyof typeof CHAMPS, ids: number[] = []) => player({ champ: CHAMPS[c]!, ids });
 const mixed = () => [foe('Darius'), foe('Zed'), foe('Caitlyn'), foe('Lux'), foe('Veigar')];
 const apHeavy = () => [
@@ -97,7 +100,7 @@ describe('LLM + motor en el pipeline', () => {
         confidence: 0.85,
       }),
     });
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     const first = h.state.recommendation!;
     expect(first.source).toBe('heuristic'); // mientras el LLM piensa, vale la heurística
     await sleep(120);
@@ -108,7 +111,7 @@ describe('LLM + motor en el pipeline', () => {
     expect(rec.confidence).toBe(0.85);
     expect(h.calls).toHaveLength(1);
     // los ticks siguientes con el mismo estado relevante no llaman de nuevo
-    for (let t = 901; t < 906; t++) h.pipeline.push(at(t, jinx([3006]), apHeavy(), 2000 + t));
+    for (let t = 901; t < 906; t++) h.pipeline.push(at(t, jinx(), apHeavy(), 2000 + t));
     await sleep(60);
     expect(h.calls).toHaveLength(1);
     expect(h.state.recommendation!.source).toBe('llm');
@@ -123,7 +126,7 @@ describe('LLM + motor en el pipeline', () => {
         confidence: 0.9,
       }),
     });
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     await sleep(120);
     expect(h.state.recommendation!.source).toBe('heuristic');
     expect(ITEMS.some((i) => i.id === h.state.recommendation!.nextItemId)).toBe(true);
@@ -131,7 +134,7 @@ describe('LLM + motor en el pipeline', () => {
 
   it('si el LLM falla la app sigue con la heurística (modo offline), sin errores hacia la UI', async () => {
     const h = harness({ llm: () => new Error('429 rate limited') });
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     await sleep(100);
     expect(h.state.recommendation).not.toBeNull();
     expect(h.state.recommendation!.source).toBe('heuristic');
@@ -146,7 +149,7 @@ describe('LLM + motor en el pipeline', () => {
         confidence: 0.7,
       }),
     });
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     await sleep(100);
     expect(h.state.recommendation!.reason).toBe('Respuesta 1 del modelo.');
     h.pipeline.recalculate();
@@ -157,7 +160,7 @@ describe('LLM + motor en el pipeline', () => {
 
   it('sin LLM configurado recalculate() no hace nada', () => {
     const h = harness();
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     expect(() => h.pipeline.recalculate()).not.toThrow();
     expect(h.state.recommendation!.source).toBe('heuristic');
   });
@@ -166,7 +169,7 @@ describe('LLM + motor en el pipeline', () => {
 describe('historial de cambios y registro por partida', () => {
   it('cuando el próximo ítem cambia por lo que compraron los enemigos, queda en el historial con el motivo ("Syndra compró …")', () => {
     const h = harness();
-    h.pipeline.push(at(840, jinx([3006]), mixed()));
+    h.pipeline.push(at(840, jinx(), mixed()));
     const before = h.state.recommendation!.nextItemId;
     // los magos del rival compran ítems de AP: cambia la amenaza (y el próximo ítem)
     const after = [
@@ -176,7 +179,7 @@ describe('historial de cambios y registro por partida', () => {
       foe('Lux', [3089, 3157]),
       foe('Veigar', [3089, 3135]),
     ];
-    h.pipeline.push(at(900, jinx([3006]), after));
+    h.pipeline.push(at(900, jinx(), after));
     const now = h.state.recommendation!.nextItemId;
     expect(now).not.toBe(before); // (con este escenario el motor cambia de ítem)
     const entry = h.state.history[0]!;
@@ -187,16 +190,16 @@ describe('historial de cambios y registro por partida', () => {
 
   it('comprar justo el ítem recomendado NO es un "cambio de recomendación" (es progreso)', () => {
     const h = harness();
-    h.pipeline.push(at(900, jinx([3006]), mixed()));
+    h.pipeline.push(at(900, jinx(), mixed()));
     const next = h.state.recommendation!.nextItemId;
-    h.pipeline.push(at(960, jinx([3006, next]), mixed()));
+    h.pipeline.push(at(960, jinx([...CORE, next]), mixed()));
     expect(h.state.history).toEqual([]);
   });
 
   it('el historial se limpia al terminar la partida', () => {
     const h = harness();
-    h.pipeline.push(at(840, jinx([3006]), mixed()));
-    h.pipeline.push(at(900, jinx([3006]), apHeavy()));
+    h.pipeline.push(at(840, jinx(), mixed()));
+    h.pipeline.push(at(900, jinx(), apHeavy()));
     expect(h.state.history.length).toBeGreaterThan(0);
     h.pipeline.reset();
     expect(h.state.history).toEqual([]);
@@ -204,10 +207,10 @@ describe('historial de cambios y registro por partida', () => {
 
   it('el registro por partida guarda cada recomendación con motivos, amenaza resumida y fuente, SIN nombres de jugadores', () => {
     const h = harness();
-    h.pipeline.push(at(840, jinx([3006]), mixed()));
-    h.pipeline.push(at(900, jinx([3006]), apHeavy())); // cambio
+    h.pipeline.push(at(840, jinx(), mixed()));
+    h.pipeline.push(at(900, jinx(), apHeavy())); // cambio
     const next = h.state.recommendation!.nextItemId;
-    h.pipeline.push(at(960, jinx([3006, next]), apHeavy())); // compra
+    h.pipeline.push(at(960, jinx([...CORE, next]), apHeavy())); // compra
     const keys = (
       h.db.prepare('SELECT DISTINCT game_key FROM rec_log').all() as Array<{ game_key: string }>
     ).map((r) => r.game_key);
@@ -224,9 +227,9 @@ describe('historial de cambios y registro por partida', () => {
 
   it('una partida nueva (reset) abre un registro nuevo', () => {
     const h = harness();
-    h.pipeline.push(at(840, jinx([3006]), mixed()));
+    h.pipeline.push(at(840, jinx(), mixed()));
     h.pipeline.reset();
-    h.pipeline.push(at(840, jinx([3006]), mixed()));
+    h.pipeline.push(at(840, jinx(), mixed()));
     const n = (
       h.db.prepare('SELECT COUNT(DISTINCT game_key) AS n FROM rec_log').get() as { n: number }
     ).n;

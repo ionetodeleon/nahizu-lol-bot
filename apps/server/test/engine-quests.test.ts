@@ -66,18 +66,19 @@ describe('misiones de rol y evoluciones por el pipeline (partida de Samira/ADC)'
     expect(h.state.recommendation?.nextItemId).not.toBe(3111);
   });
 
-  it('las botas pendientes son un aviso aparte y la build sigue avanzando (nunca queda trabada en botas)', () => {
+  it('con el primer legendario el paso siguiente son las botas; al comprarlas la build sigue con el core (nunca queda trabada)', () => {
     const h = harness();
     h.pipeline.push(at(900, jinx([3031]), apTeam()));
     const r1 = h.state.recommendation!;
-    expect(r1.boots).toMatchObject({ itemId: expect.any(Number) });
-    expect(ITEMS.find((i) => i.id === r1.nextItemId)?.kind).toBe('legendary'); // el próximo es un legendario, no las botas
-    // el jugador compra otro legendario: la recomendación se recalcula (no repite el mismo ítem ni las botas)
-    h.pipeline.push(at(960, jinx([3031, 3036]), apTeam()));
+    expect(r1.stage).toBe('boots');
+    expect(ITEMS.find((i) => i.id === r1.nextItemId)?.kind).toBe('boots');
+    // compra las botas: vuelve al core y ya no pide botas
+    h.pipeline.push(at(960, jinx([3031, 3047]), apTeam()));
     const r2 = h.state.recommendation!;
-    expect(r2.nextItemId).not.toBe(r1.nextItemId === 3036 ? r1.nextItemId : -1);
-    expect([3031, 3036]).not.toContain(r2.nextItemId); // lo que ya compró no se vuelve a recomendar
-    expect(r2.pathIds.every((id) => ![3031, 3036].includes(id))).toBe(true);
+    expect(r2.stage).toBe('core');
+    expect(r2.boots).toBeNull();
+    expect([3031, 3047]).not.toContain(r2.nextItemId); // lo que ya compró no se vuelve a recomendar
+    expect(r2.pathIds.every((id) => ![3031, 3047].includes(id))).toBe(true);
   });
 
   it('desvío: compró un legendario distinto del recomendado → aviso con lo que compró, lo que se esperaba y lo siguiente', () => {

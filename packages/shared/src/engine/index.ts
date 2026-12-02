@@ -6,3 +6,6 @@ export * from './meta';
 export * from './purchase';
 export * from './threat';
 export * from './deviation';
+export * from './archetypes';
+export * from './build-plan';
+export * from './simulate';

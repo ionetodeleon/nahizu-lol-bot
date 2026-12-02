@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { ARCHETYPES, archetypeOf, buildAdvice, simulateBuild, templateItemIds } from '../src';
+import {
+  COMPS,
+  REAL_CHAMPION_MAP,
+  REAL_CHAMPS as C,
+  REAL_INDEX,
+  rplayer,
+  rsnapshot,
+} from './helpers/catalog-real';
+
+const base = { champions: REAL_CHAMPION_MAP, items: REAL_INDEX };
+const me = (champ: keyof typeof C, ids: number[] = [], position = 'bottom') =>
+  rplayer(C[champ], { ids, position });
+const advise = (
+  champ: keyof typeof C,
+  ids: number[],
+  comp: keyof typeof COMPS,
+  o: { gold?: number; time?: number; position?: string } = {},
+) =>
+  buildAdvice({
+    ...base,
+    snapshot: rsnapshot(me(champ, ids, o.position), COMPS[comp](), { gold: o.gold, time: o.time }),
+  });
+
+const DEFENSIVE_FIRST = [3026, 3157, 3102, 3143, 3075, 3084, 3083, 3742]; // Ángel, Zhonya, Banshee, Randuin, Espinas…
+
+describe('estructura de la build: iniciales → core → botas → situacionales', () => {
+  it('minuto 0: se recomiendan ítems iniciales, nunca un legendario defensivo (el bug de Samira)', () => {
+    const a = advise('Samira', [], 'ad', { time: 0, gold: 500 });
+    expect(a.build?.stage).toBe('starting');
+    expect(a.build!.startingIds.length).toBeGreaterThan(0);
+    for (const id of a.build!.startingIds) expect(REAL_INDEX.get(id)?.kind).not.toBe('legendary');
+    expect(a.plan?.buyNow.every((i) => i.goldTotal <= 500)).toBe(true);
+    expect(a.next && DEFENSIVE_FIRST.includes(a.next.item.id)).toBe(false);
+  });
+
+  it('primer ítem core: sale de la plantilla del arquetipo, igual contra cualquier composición', () => {
+    const ids = (comp: keyof typeof COMPS) =>
+      advise('Samira', [1055, 2003], comp, { time: 400 }).build!.options.map((o) => o.item.id);
+    expect(ids('ap')).toEqual(ids('ad'));
+    expect(ids('ap')).toEqual(ids('mixed'));
+    const a = advise('Samira', [1055], 'ap', { time: 400 });
+    expect(a.build?.stage).toBe('core');
+    expect(a.build?.coreSource).toBe('plantilla');
+    expect(a.build?.coreIndex).toBe(1);
+  });
+
+  it('la composición solo toca situacionales y botas', () => {
+    const core = ['Samira'] as const;
+    const apAdvice = advise(core[0], [3031, 3006, 3036, 3033], 'ap', { time: 1500, gold: 4000 });
+    const adAdvice = advise(core[0], [3031, 3006, 3036, 3033], 'ad', { time: 1500, gold: 4000 });
+    expect(apAdvice.build?.stage).toBe('situational');
+    const top = (a: typeof apAdvice) => a.build!.options.map((o) => o.item.id);
+    expect(top(apAdvice)).not.toEqual(top(adAdvice));
+    // contra AP aparece algo de resistencia mágica; contra AD, armadura
+    const kinds = (a: typeof apAdvice) =>
+      a.build!.options.map((o) => REAL_INDEX.get(o.item.id)!.tags);
+    expect(kinds(apAdvice).flat()).toContain('SpellBlock');
+    expect(kinds(adAdvice).flat()).toContain('Armor');
+  });
+
+  it('con el primer legendario viene el paso de botas, y luego sigue el core', () => {
+    const afterFirst = advise('Samira', [1055, 3031], 'ap', { time: 900, gold: 3000 });
+    expect(afterFirst.build?.stage).toBe('boots');
+    expect(REAL_INDEX.get(afterFirst.next!.item.id)?.kind).toBe('boots');
+    const afterBoots = advise('Samira', [3031, 3006], 'ap', { time: 960, gold: 3000 });
+    expect(afterBoots.build?.stage).toBe('core');
+    expect(afterBoots.build?.coreIndex).toBe(2);
+  });
+
+  it('un ítem defensivo no es la primera compra, salvo la excepción documentada con composición extrema', () => {
+    const normal = advise('Samira', [1055], 'mixed', { time: 500, gold: 3000 });
+    expect(normal.build?.exception).toBeFalsy();
+    expect(DEFENSIVE_FIRST).not.toContain(normal.next!.item.id);
+  });
+
+  it('camino empezado: con Puñal Serrado comprado se sigue un ítem que lo usa y no se cambia de rumbo', () => {
+    const a = advise('Yone', [1055, 3134], 'ad', { time: 450, gold: 600, position: 'middle' });
+    expect(a.build?.stage).toBe('core');
+    const target = a.next!.item;
+    const uses = (id: number) => REAL_INDEX.get(id)!.from.includes(3134);
+    expect(uses(target.id) || a.build!.notes.some((n) => /primero|Seguís|ya tenés/i.test(n))).toBe(
+      true,
+    );
+  });
+});
+
+describe('coherencia por arquetipo', () => {
+  it('cada campeón de prueba cae en el arquetipo esperado', () => {
+    expect(archetypeOf(C.Samira)).toBe('adc_crit');
+    expect(archetypeOf(C.KogMaw)).toBe('adc_onhit');
+    expect(archetypeOf(C.Yone)).toBe('crit_melee');
+    expect(archetypeOf(C.Swain)).toBe('mage_battle');
+    expect(archetypeOf(C.Syndra)).toBe('mage_burst');
+    expect(archetypeOf(C.Zed)).toBe('assassin_ad');
+    expect(archetypeOf(C.Evelynn)).toBe('assassin_ap');
+    expect(archetypeOf(C.Darius)).toBe('bruiser');
+    expect(archetypeOf(C.Ornn)).toBe('tank');
+    expect(archetypeOf(C.Janna)).toBe('enchanter');
+  });
+
+  const CASES: Array<[champ: keyof typeof C, comp: keyof typeof COMPS, position: string]> = [
+    ['Samira', 'ap', 'bottom'],
+    ['Samira', 'ad', 'bottom'],
+    ['Samira', 'mixed', 'bottom'],
+    ['Syndra', 'ad', 'middle'],
+    ['Syndra', 'mixed', 'middle'],
+    ['Zed', 'ap', 'middle'],
+    ['Darius', 'mixed', 'top'],
+    ['Ornn', 'ad', 'top'],
+    ['Janna', 'mixed', 'utility'],
+  ];
+  it.each(CASES)(
+    '%s vs %s: la build completa es coherente con su clase',
+    (champ, comp, position) => {
+      const { steps } = simulateBuild(
+        {
+          ...base,
+          snapshot: rsnapshot(me(champ, [], position), COMPS[comp](), { gold: 500, time: 0 }),
+        },
+        { steps: 10 },
+      );
+      expect(steps[0]?.stage).toBe('starting');
+      const bought = steps.flatMap((s) => s.items);
+      const legendaries = bought.filter((i) => i.kind === 'legendary');
+      expect(legendaries.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(legendaries.map((i) => i.id)).size).toBe(legendaries.length); // sin repetidos
+      // el orden de etapas respeta la estructura: iniciales → core → botas → … → situacionales
+      const order = ['starting', 'core', 'boots', 'situational'];
+      const idx = steps.map((s) => order.indexOf(s.stage));
+      expect(idx[0]).toBe(0);
+      const firstSituational = idx.indexOf(3);
+      if (firstSituational >= 0) expect(idx.slice(0, firstSituational).includes(1)).toBe(true);
+      // el primer legendario no es defensivo (salvo tanques/soportes, que sí empiezan por ellos)
+      const first = legendaries[0]!;
+      if (!['tank', 'enchanter'].includes(archetypeOf(C[champ]))) {
+        expect(DEFENSIVE_FIRST).not.toContain(first.id);
+      }
+      // ningún ítem de otra clase: un AD puro sin poder de habilidad y un AP sin daño de ataque
+      const tags = legendaries.flatMap((i) => i.tags);
+      const pure = archetypeOf(C[champ]);
+      if (pure.startsWith('adc') || pure === 'assassin_ad')
+        expect(tags).not.toContain('SpellDamage');
+      if (pure.startsWith('mage') || pure === 'assassin_ap') {
+        expect(legendaries.some((i) => i.tags.includes('CriticalStrike'))).toBe(false);
+      }
+    },
+  );
+});
+
+describe('plantillas por arquetipo (JSON editable)', () => {
+  it('todos los ítems de las plantillas existen y son del tipo esperado en el catálogo de prueba', () => {
+    const known = new Set(REAL_INDEX.byId.keys());
+    const missing = templateItemIds().filter((id) => !known.has(id));
+    // El catálogo de prueba no incluye componentes iniciales raros, pero sí todo lo comprable de las plantillas.
+    expect(missing, `faltan en el catálogo de prueba: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('cada plantilla define iniciales, 3 pools de core y botas', () => {
+    for (const [name, t] of Object.entries(ARCHETYPES.archetypes)) {
+      expect(t.iniciales.length, name).toBeGreaterThan(0);
+      expect(t.core, name).toHaveLength(3);
+      expect(t.botas.length, name).toBeGreaterThan(0);
+    }
+  });
+});

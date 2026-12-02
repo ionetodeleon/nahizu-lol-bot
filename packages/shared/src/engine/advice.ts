@@ -19,6 +19,7 @@ import {
   type ChampionRole,
   type ScoredItem,
 } from './candidates';
+import { DEFAULT_BUILD_CONFIG, planBuild, type BuildConfig, type BuildPlan } from './build-plan';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
 import { INVENTORY_SLOTS, planPurchase, progressOf, type PurchasePlan } from './purchase';
@@ -29,6 +30,8 @@ export interface EngineInput extends EngineContext {
   meta?: MetaProvider | undefined;
   /** Cuántas candidatas devolver (las que luego podrá elegir el LLM). */
   topN?: number;
+  /** Ajustes de la estructura de build (excepciones, camino empezado…). */
+  buildConfig?: BuildConfig;
   /** Elección del LLM (ya validada contra las candidatas). Si no es válida para el estado actual, se ignora y queda la heurística. */
   choice?: ItemChoice | undefined;
 }
@@ -54,6 +57,8 @@ export interface BuildAdvice {
   path: Item[];
   reason: string;
   confidence: number;
+  /** Estructura de la build: etapa (iniciales, core, botas, situacionales), arquetipo, fuente del core y opciones del paso actual. */
+  build: BuildPlan | null;
   /** Quién decidió el próximo ítem: la heurística o el LLM (eligiendo entre las candidatas). */
   source: RecommendationSource;
 }
@@ -68,6 +73,7 @@ const unsupported = (reason: string): BuildAdvice => ({
   next: null,
   plan: null,
   bootsHint: null,
+  build: null,
   path: [],
   reason,
   confidence: 0,
@@ -117,36 +123,50 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     progress: (item: Item) => progressOf(item, ownedList, index),
   };
   const filter = { championId: champion?.id, role, ownedIds, index };
+  const score = (item: Item) => scoreItem(item, ctx);
 
-  const candidates = legendaryCandidates(filter)
-    .map((i) => scoreItem(i, ctx))
-    .sort(byScore)
-    .slice(0, input.topN ?? 6);
+  // Candidatas puntuadas contra la composición: de acá salen los SITUACIONALES (ítems 4 a 6) y las botas. El core no depende de la composición.
+  const scoredLegendaries = legendaryCandidates(filter).map(score).sort(byScore);
+  const candidates = scoredLegendaries.slice(0, input.topN ?? 6);
   const ownedLegendaries = ownedList.filter((id) => index.get(id)?.kind === 'legendary').length;
   const hasBoots = ownedList.some((id) => isUpgradedBoots(index, id));
-  const boots = hasBoots
-    ? []
-    : bootsCandidates(filter)
-        .map((i) => scoreItem(i, ctx))
-        .sort(byScore)
-        .slice(0, 3);
+  const boots = hasBoots ? [] : bootsCandidates(filter).map(score).sort(byScore).slice(0, 3);
 
-  // Las botas son un aviso aparte: nunca frenan la build. El próximo ítem es siempre el mejor legendario
-  // (solo si no queda ninguno válido, y faltan botas, se sugieren las botas).
-  // El LLM solo puede elegir entre las candidatas (legendarios y botas) que el motor ya filtró y puntuó.
-  const pool = [...candidates, ...boots];
+  const build = planBuild({
+    champion,
+    role,
+    position: me.position,
+    ownedList,
+    index,
+    gold: snapshot.activePlayer.currentGold,
+    gameTime: snapshot.gameTime,
+    threat,
+    score,
+    situational: scoredLegendaries,
+    boots,
+    championKey: me.championId,
+    meta,
+    config: input.buildConfig ?? DEFAULT_BUILD_CONFIG,
+  });
+
+  // El LLM solo elige entre las opciones del paso actual de la estructura (nunca la reemplaza).
   const llmPick = input.choice
-    ? pool.find((c) => c.item.id === input.choice?.nextItemId)
+    ? build.options.find((c) => c.item.id === input.choice?.nextItemId)
     : undefined;
   const choice = llmPick ? input.choice : undefined;
 
-  // Las botas son un aviso aparte: nunca frenan la build. El próximo ítem es el mejor legendario
-  // (solo si no queda ninguno válido, y faltan botas, se sugieren las botas).
-  const next = llmPick ?? candidates[0] ?? boots[0] ?? null;
+  const next = llmPick ?? build.options[0] ?? candidates[0] ?? boots[0] ?? null;
   const gold = snapshot.activePlayer.currentGold;
-  const plan = next ? planPurchase(next.item, ownedList, gold, index, usedSlots, capacity) : null;
+  const plan = next
+    ? build.stage === 'starting'
+      ? startingPlan(build, index, gold)
+      : planPurchase(next.item, ownedList, gold, index, usedSlots, capacity)
+    : null;
+  // Aviso aparte de botas (nunca frena la build): con el primer legendario o pasados los 10 min.
   const bootsDue =
-    boots.length > 0 && (ownedLegendaries >= 1 || snapshot.gameTime >= BOOTS_TIME_SEC);
+    boots.length > 0 &&
+    (ownedLegendaries >= 1 || snapshot.gameTime >= BOOTS_TIME_SEC) &&
+    build.stage !== 'starting';
   const bootsTop = boots[0];
   const bootsHint =
     bootsDue && bootsTop && bootsTop !== next
@@ -156,7 +176,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
         }
       : null;
 
-  // Ruta: próximo ítem, luego (si el LLM la ordenó) su orden válido, y se completa con el orden del motor.
+  // Ruta: el próximo ítem, el orden del LLM (si lo hubo, dentro de lo permitido) y el resto de la estructura.
   const path: Item[] = [];
   const addToPath = (item: Item | undefined) => {
     if (!item || path.length >= 6) return;
@@ -165,18 +185,27 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     path.push(item);
   };
   addToPath(next?.item);
-  if (choice) for (const id of choice.pathIds) addToPath(pool.find((c) => c.item.id === id)?.item);
-  else if (boots[0] && next !== boots[0]) addToPath(boots[0].item);
+  if (choice)
+    for (const id of choice.pathIds)
+      addToPath([...build.options, ...candidates, ...boots].find((c) => c.item.id === id)?.item);
+  for (const it of build.rest) addToPath(it);
   for (const c of candidates) addToPath(c.item);
 
-  const second = (next && candidates.find((c) => c !== next))?.score ?? 0;
+  const second =
+    (next && build.options.find((c) => c !== next))?.score ??
+    candidates.find((c) => c !== next)?.score ??
+    0;
   const heuristicConfidence = next
-    ? Math.round(Math.min(0.7, Math.max(0.25, 0.35 + (next.score - second) / 100)) * 100) / 100
+    ? build.stage === 'situational' || build.stage === 'boots'
+      ? Math.round(Math.min(0.7, Math.max(0.25, 0.35 + (next.score - second) / 100)) * 100) / 100
+      : build.coreSource === 'meta'
+        ? 0.8
+        : 0.6
     : 0;
   const reason = choice
     ? choice.reason
     : next
-      ? explain(next, threat)
+      ? stageReason(build, next, threat, champion?.name)
       : 'No encuentro ítems válidos para tu campeón.';
   return {
     supported: true,
@@ -187,6 +216,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     next,
     plan,
     bootsHint,
+    build,
     path,
     reason,
     confidence: choice
@@ -196,9 +226,53 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
   };
 }
 
-/** Ids que el LLM puede elegir: las candidatas (legendarios) y las botas que el motor ya filtró y puntuó. Nada fuera de esta lista. */
+const ORDINAL = ['primer', 'segundo', 'tercer'];
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Motivo en es_MX según la etapa de la build (el core no se justifica con la composición; los situacionales y las botas sí). */
+export function stageReason(
+  build: BuildPlan,
+  next: ScoredItem,
+  threat: ThreatProfile,
+  championName?: string,
+): string {
+  if (build.exception) return build.exception;
+  const note = build.notes[0] ? ` ${build.notes[0]}` : '';
+  switch (build.stage) {
+    case 'starting':
+      return `Ítems iniciales de ${build.archetype.label}: ${build.options.map((o) => o.item.name).join(' + ')}.`;
+    case 'core': {
+      const ord = ORDINAL[(build.coreIndex ?? 1) - 1] ?? 'siguiente';
+      const origin = build.metaCore
+        ? `lo que más gana${championName ? ` con ${championName}` : ''} en el parche (${pct(build.metaCore.winrate)} en ${build.metaCore.games} partidas)`
+        : `típico de ${build.archetype.label} (plantilla)`;
+      return `${ord.charAt(0).toUpperCase()}${ord.slice(1)} ítem core, ${origin}.${note}`;
+    }
+    case 'boots':
+      return `Botas: ${explain(next, threat)}`;
+    case 'situational':
+      return explain(next, threat);
+  }
+}
+
+/** Plan de compra de los ítems iniciales (con el oro del minuto 0 entran, p. ej., Espada de Doran + poción). */
+function startingPlan(build: BuildPlan, index: ItemIndex, gold: number): PurchasePlan {
+  const list = build.startingIds.map((id) => index.get(id)).filter((i): i is Item => !!i);
+  const total = list.reduce((a, i) => a + i.goldTotal, 0);
+  return {
+    targetId: list[0]?.id ?? 0,
+    completionCost: total,
+    goldMissing: Math.max(0, total - gold),
+    buyNow: list,
+    leftover: Math.max(0, gold - total),
+    inventoryFull: false,
+    ownedComponents: [],
+  };
+}
+
+/** Ids que el LLM puede elegir: SOLO las opciones del paso actual de la estructura de build (core, botas o situacionales). Nada fuera de esta lista. */
 export function allowedChoiceIds(advice: BuildAdvice): number[] {
-  return [...new Set([...advice.candidates, ...advice.boots].map((c) => c.item.id))];
+  return [...new Set((advice.build?.options ?? []).map((c) => c.item.id))];
 }
 
 /** Errores de una elección del LLM contra la lista permitida (vacío = válida). */
@@ -252,6 +326,12 @@ export function toItemRecommendation(
     meta: ex.meta ?? null,
     metaProgress: ex.metaProgress ?? null,
     boots,
-    note: ex.note ?? null,
+    note: ex.note ?? advice.build?.notes[0] ?? null,
+    stage: advice.build?.stage ?? 'situational',
+    coreIndex: advice.build?.coreIndex ?? null,
+    archetype: advice.build?.archetype.label ?? null,
+    coreSource: advice.build?.coreSource ?? null,
+    exception: advice.build?.exception ?? null,
+    startingIds: advice.build?.stage === 'starting' ? advice.build.startingIds : [],
   };
 }

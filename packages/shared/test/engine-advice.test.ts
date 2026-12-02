@@ -31,6 +31,8 @@ const adTankTeam = () => [
   foe('Caitlyn', [3031]),
   foe('Alistar', [3143]),
 ];
+/** Yone con el core de la plantilla ya armado (Infinito, Acero, Dominik, Recordatorio): lo que sigue son situacionales. */
+const CORE_DONE = [3031, 3047, 3036, 3033];
 const topIds = (a: ReturnType<typeof buildAdvice>, n = 3) =>
   a.candidates.slice(0, n).map((c) => c.item.id);
 
@@ -131,7 +133,12 @@ describe('recomendación según la composición enemiga (Yone mid)', () => {
   });
 
   it('el motivo es una frase en español que menciona la causa', () => {
-    const ap = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam()) });
+    // Con el core ya armado el próximo ítem es situacional y el motivo cita la composición enemiga.
+    const ap = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(CORE_DONE), apTeam(), { time: 1800, gold: 4000 }),
+    });
+    expect(ap.build?.stage).toBe('situational');
     expect(ap.reason).toMatch(/mágico/);
     expect(ap.reason).not.toContain(ap.next!.item.name); // el nombre ya va de título en la UI
     expect(ap.reason.charAt(0)).toBe(ap.reason.charAt(0).toUpperCase());
@@ -227,8 +234,9 @@ describe('próximo ítem, botas y plan de compra', () => {
       ...base,
       snapshot: snapshot(yone([3031]), apTeam(), { time: 400 }),
     });
-    expect(withLegendary.bootsHint).not.toBeNull();
-    expect(withLegendary.next?.item.kind).toBe('legendary'); // la build sigue avanzando
+    // Con el primer legendario el siguiente paso de la estructura SON las botas (etapa "boots").
+    expect(withLegendary.build?.stage).toBe('boots');
+    expect(withLegendary.next?.item.kind).toBe('boots');
   });
 
   it('con botas (de cualquier nivel, o mejoradas por una misión de rol) ya no se sugieren', () => {
@@ -250,7 +258,9 @@ describe('próximo ítem, botas y plan de compra', () => {
       ...base,
       snapshot: snapshot(yone([3031, 1001]), apTeam(), { time: 1200 }),
     });
-    expect(a.bootsHint).not.toBeNull();
+    expect(a.build?.stage).toBe('boots');
+    expect(a.next?.item.kind).toBe('boots');
+    expect(a.next?.item.id).not.toBe(1001);
   });
 
   it('el amuleto no ocupa espacio y un séptimo ítem (espacio extra) no rompe el plan', () => {
@@ -348,14 +358,15 @@ describe('meta enchufable', () => {
     expect(meta).toMatchObject({ detail: 0.62, detail2: 400 });
   });
 
-  it('el motivo cita winrate y partidas cuando la meta es de lo que más pesa; la meta no puede tapar una amenaza clara', () => {
-    const s = snapshot(yone(), apTeam(), { time: 300 });
+  it('en situacionales el motivo cita winrate y partidas; la meta no puede tapar una amenaza clara', () => {
+    const s = snapshot(yone(CORE_DONE), apTeam(), { time: 1800, gold: 4000 });
     const a = buildAdvice({
       ...base,
       snapshot: s,
       topN: 40,
       meta: metaFor({ 3156: { winrate: 0.7, games: 900, reliable: true } }),
     });
+    expect(a.build?.stage).toBe('situational');
     expect(a.next?.item.id).toBe(3156);
     expect(a.reason).toMatch(/70% de victorias en 900 partidas/);
     // La meta aporta como máximo +18: Sterak con 70% de winrate no desplaza a lo que contrarresta el daño mágico.
@@ -387,8 +398,8 @@ describe('toItemRecommendation', () => {
   });
 });
 
-describe('elección del LLM (solo entre las candidatas con estadísticas)', () => {
-  const snap = () => snapshot(yone([3006]), apTeam(), { gold: 1500, time: 900 });
+describe('elección del LLM (solo entre las opciones de la etapa de la build)', () => {
+  const snap = () => snapshot(yone(CORE_DONE), apTeam(), { gold: 4000, time: 1800 });
   const choiceOf = (nextItemId: number, over: Partial<ItemChoice> = {}): ItemChoice => ({
     nextItemId,
     pathIds: [],
@@ -397,18 +408,24 @@ describe('elección del LLM (solo entre las candidatas con estadísticas)', () =
     ...over,
   });
 
-  it('los ids permitidos son exactamente las candidatas (legendarios y botas) del motor', () => {
-    const a = buildAdvice({ ...base, snapshot: snap(), topN: 5 });
+  it('los ids permitidos son exactamente las opciones de la etapa (no todo el catálogo)', () => {
+    const a = buildAdvice({ ...base, snapshot: snap(), topN: 8 });
     const allowed = allowedChoiceIds(a);
-    expect(allowed).toEqual([...new Set([...a.candidates, ...a.boots].map((c) => c.item.id))]);
-    expect(allowed.length).toBeGreaterThanOrEqual(5);
+    expect(a.build?.stage).toBe('situational');
+    expect(allowed).toEqual(a.build!.options.map((o) => o.item.id));
+    expect(allowed.length).toBeGreaterThanOrEqual(2);
+    expect(allowed.length).toBeLessThanOrEqual(6);
     expect(allowed).not.toContain(9001); // ítem de otro campeón
-    expect(allowed).not.toContain(3006); // ya lo tiene
+    for (const id of CORE_DONE) expect(allowed).not.toContain(id); // ya lo tiene
+    // En la etapa de core la estructura manda: con el inventario vacío todo son iniciales, nada de legendarios.
+    const start = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { time: 0 }) });
+    expect(start.build?.stage).toBe('starting');
+    expect(allowedChoiceIds(start).every((id) => INDEX.get(id)?.kind !== 'legendary')).toBe(true);
   });
 
   it('una elección válida cambia el próximo ítem, trae su motivo y fuente "llm", y el plan de compra se recalcula para ese ítem', () => {
     const heuristic = buildAdvice({ ...base, snapshot: snap(), topN: 8 });
-    const other = heuristic.candidates.find((c) => c !== heuristic.next)!.item;
+    const other = heuristic.build!.options.find((c) => c !== heuristic.next)!.item;
     const a = buildAdvice({
       ...base,
       snapshot: snap(),
@@ -420,8 +437,8 @@ describe('elección del LLM (solo entre las candidatas con estadísticas)', () =
     expect(a.reason).toBe('Elijo este por el daño mágico.');
     expect(a.confidence).toBe(0.9);
     expect(a.plan?.targetId).toBe(other.id);
-    const r = toItemRecommendation(a, 900)!;
-    expect(r).toMatchObject({ source: 'llm', nextItemId: other.id });
+    const r = toItemRecommendation(a, 1800)!;
+    expect(r).toMatchObject({ source: 'llm', nextItemId: other.id, stage: 'situational' });
     expect(r.pathIds[0]).toBe(other.id);
   });
 
@@ -434,7 +451,7 @@ describe('elección del LLM (solo entre las candidatas con estadísticas)', () =
   });
 
   it('un ítem ya comprado o de otro campeón tampoco es elegible aunque el LLM lo nombre', () => {
-    const a = buildAdvice({ ...base, snapshot: snap(), choice: choiceOf(3006) }); // botas que ya tiene
+    const a = buildAdvice({ ...base, snapshot: snap(), choice: choiceOf(3031) }); // Infinito, que ya tiene
     expect(a.source).toBe('heuristic');
     expect(buildAdvice({ ...base, snapshot: snap(), choice: choiceOf(9001) }).source).toBe(
       'heuristic',
@@ -442,22 +459,19 @@ describe('elección del LLM (solo entre las candidatas con estadísticas)', () =
   });
 
   it('la ruta respeta el orden del LLM, sin repetidos ni ítems con pasiva en conflicto, y se completa con el motor', () => {
-    const h = buildAdvice({
-      ...base,
-      snapshot: snapshot(yone(), adTankTeam(), { time: 900 }),
-      topN: 40,
-    });
-    const ids = (n: number) => h.candidates.slice(0, n).map((c) => c.item.id);
-    const [a1, a2, a3] = [ids(6)[4]!, ids(6)[0]!, ids(6)[2]!];
+    const h = buildAdvice({ ...base, snapshot: snap(), topN: 40 });
+    const opts = h.build!.options.map((o) => o.item.id);
+    const [a1, a2] = [opts[1]!, opts[0]!];
+    const a3 = h.candidates.map((c) => c.item.id).find((id) => !opts.includes(id))!;
     const a = buildAdvice({
       ...base,
-      snapshot: snapshot(yone(), adTankTeam(), { time: 900 }),
+      snapshot: snap(),
       topN: 40,
       choice: choiceOf(a1, { pathIds: [a2, a3, a2] }),
     });
-    expect(a.path.slice(0, 3).map((i) => i.id)).toEqual([a1, a2, a3]);
+    expect(a.path.slice(0, 2).map((i) => i.id)).toEqual([a1, a2]);
     expect(new Set(a.path.map((i) => i.id)).size).toBe(a.path.length);
-    expect(a.path.length).toBeGreaterThan(3);
+    expect(a.path.length).toBeGreaterThan(2);
   });
 
   it('choiceErrors describe cada problema (id fuera de lista, ruta con ids fuera de lista o repetidos)', () => {
