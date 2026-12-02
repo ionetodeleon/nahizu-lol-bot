@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Nahizu Sensei",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "uy.nahizu.sensei",
   "build": {
     "frontendDist": "../../web/out"
@@ -25,7 +25,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Nahizu",
     "shortDescription": "Asistente de runas, hechizos e ítems en tiempo real",
     "copyright": "© Nahizu Sensei",
@@ -36,12 +38,18 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/node"],
-    "resources": ["resources/server.mjs"],
+    "externalBin": [
+      "binaries/node"
+    ],
+    "resources": [
+      "resources/server.mjs"
+    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["Spanish"],
+        "languages": [
+          "Spanish"
+        ],
         "displayLanguageSelector": false
       }
     }
