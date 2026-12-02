@@ -37,6 +37,9 @@ const index = createItemIndex([
   item(3089, 'legendary', [1058, 1026]),
   item(3157, 'legendary', [2420, 1026]),
   item(2003, 'consumable'),
+  item(2010, 'consumable', [], { goldTotal: 0 }), // galleta
+  item(2138, 'consumable', [], { goldTotal: 500 }), // elixir
+  item(2055, 'consumable', [], { goldTotal: 75 }), // guardián de control
   item(3340, 'trinket'),
   item(1001, 'boots'),
   item(3020, 'boots', [1001]),
@@ -150,6 +153,19 @@ describe('diffSnapshots', () => {
     const prev = snap(300, [me(), foe({ items: [3340] })]);
     const next = snap(301, [me(), foe({ items: [3340, 2003] })]);
     expect(diffSnapshots(prev, next, { items: index })).toEqual([]);
+  });
+
+  it('consumir galleta, pociones, elixires o guardianes nunca es una "venta" ni una compra (propia o enemiga)', () => {
+    const before = [3089, 2010, 2003, 2138, 2055];
+    const after = [3089];
+    for (const who of ['me', 'foe'] as const) {
+      const mk = (items: number[]) =>
+        snap(1200, [who === 'me' ? me({ items }) : me(), who === 'foe' ? foe({ items }) : foe()]);
+      const prev = mk(before);
+      const next = { ...mk(after), gameTime: 1201 };
+      const types = diffSnapshots(prev, next, { items: index }).map((e) => e.type);
+      expect(types.filter((t) => t.endsWith('_sold') || t.endsWith('_bought'))).toEqual([]);
+    }
   });
 
   it('mejora de Ornn (32xxxx) no cuenta como compra ni venta', () => {
