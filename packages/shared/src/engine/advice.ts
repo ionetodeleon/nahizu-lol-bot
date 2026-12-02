@@ -19,7 +19,15 @@ import {
   type ChampionRole,
   type ScoredItem,
 } from './candidates';
-import { DEFAULT_BUILD_CONFIG, planBuild, type BuildConfig, type BuildPlan } from './build-plan';
+import { ARCHETYPES } from './archetypes';
+import {
+  DEFAULT_BUILD_CONFIG,
+  bootsFor,
+  conditionMet,
+  planBuild,
+  type BuildConfig,
+  type BuildPlan,
+} from './build-plan';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
 import { INVENTORY_SLOTS, planPurchase, progressOf, type PurchasePlan } from './purchase';
@@ -126,11 +134,27 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
   const score = (item: Item) => scoreItem(item, ctx);
 
   // Candidatas puntuadas contra la composición: de acá salen los SITUACIONALES (ítems 4 a 6) y las botas. El core no depende de la composición.
-  const scoredLegendaries = legendaryCandidates(filter).map(score).sort(byScore);
+  // Los condicionales (Dominik: armadura; Recordatorio Mortal: curación…) solo aparecen si la composición lo pide.
+  const scoredLegendaries = legendaryCandidates(filter)
+    .filter((i) => {
+      const c = ARCHETYPES.condicionales[String(i.id)];
+      return !c || conditionMet(c, threat);
+    })
+    .map(score)
+    .sort(byScore);
   const candidates = scoredLegendaries.slice(0, input.topN ?? 6);
   const ownedLegendaries = ownedList.filter((id) => index.get(id)?.kind === 'legendary').length;
   const hasBoots = ownedList.some((id) => isUpgradedBoots(index, id));
-  const boots = hasBoots ? [] : bootsCandidates(filter).map(score).sort(byScore).slice(0, 3);
+  // Botas: la de por defecto del arquetipo; Mercurio / Punteras solo como cambio situacional con umbrales claros.
+  const boots = hasBoots
+    ? []
+    : bootsFor({
+        champion,
+        index,
+        threat,
+        boots: bootsCandidates(filter).map(score).sort(byScore),
+        score,
+      }).slice(0, 3);
 
   const build = planBuild({
     champion,

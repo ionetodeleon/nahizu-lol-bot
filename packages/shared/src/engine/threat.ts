@@ -60,6 +60,7 @@ interface EnemyRead {
   isTank: boolean;
   isAssassin: boolean;
   crit: number;
+  auto: boolean;
   score: number;
 }
 
@@ -128,6 +129,13 @@ function readEnemy(p: LivePlayer, ctx: EngineContext): EnemyRead {
     isTank,
     isAssassin: champion?.tags.includes('Assassin') ?? false,
     crit: critItems,
+    auto:
+      (champion?.tags.includes('Marksman') ?? false) ||
+      items.some(
+        (i) =>
+          i.kind === 'legendary' &&
+          (i.tags.includes('AttackSpeed') || i.tags.includes('CriticalStrike')),
+      ),
     score: p.kills - p.deaths * 0.5 + p.assists * 0.2 + itemGold / 1500,
   };
 }
@@ -143,6 +151,7 @@ export function emptyThreatProfile(): ThreatProfile {
     magicResist: 0,
     burstThreats: [],
     critUsers: [],
+    autoAttackers: [],
     mainThreat: null,
     laneOpponent: null,
     tanks: [],
@@ -178,6 +187,7 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
   const tanks = reads.filter((r) => r.isTank).map((r) => r.player.championName);
   const burst = reads.filter((r) => r.isAssassin).map((r) => r.player.championName);
   const critUsers = reads.filter((r) => r.crit >= 1).map((r) => r.player.championName);
+  const autoAttackers = reads.filter((r) => r.auto).map((r) => r.player.championName);
 
   const main = reads.reduce((best, r) => (r.score > best.score ? r : best));
   const lane = me.position ? reads.find((r) => r.player.position === me.position) : undefined;
@@ -226,6 +236,7 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
     magicResist: round2(magicResist),
     burstThreats: burst,
     critUsers,
+    autoAttackers,
     mainThreat: main.player.championName,
     laneOpponent: lane?.player.championName ?? null,
     tanks,

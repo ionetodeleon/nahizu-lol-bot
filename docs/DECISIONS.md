@@ -272,3 +272,18 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 109. **Roles con < 5 % de las partidas del campeón se ignoran** (`MIN_ROLE_SHARE`): no se agregan en `meta_agg` (`aggregateGroup` los borra), no salen en `meta:status` ni en `mostPlayedRole`, y se podan de la distribución de roles.
 110. **"1 Issue" de Next**: reproducido el aviso de dev "Cross origin request detected from 127.0.0.1" al abrir la app por la IP que imprime el server; se agregó `allowedDevOrigins` (127.0.0.1 y localhost). Si el overlay persiste con otro mensaje, falta el texto del issue.
 111. **`pnpm engine:demo --builds [--champ X] [--pos Y]`** simula la build completa vs AP pesada / AD pesada / mixta con los datos reales (y `simulateBuild` en shared lo usa en los tests de sanidad por arquetipo).
+
+## Correcciones tras `engine:demo --builds` con datos reales (Samira 43 partidas, Yone 112)
+
+112. **Bug raíz: la meta nunca se usaba para el core.** `coreBuild` pedía una combinación `first3` COMPLETA con muestra mínima, pero cada orden de compra es una clave distinta (ninguna llega sola a 30 aunque haya 112 partidas). Ahora el core se arma
+     **ítem por ítem** (`MetaStore.coreSlots`, voraz): el primer legendario con mejor Wilson entre los frecuentes (≥10 % y ≥3 partidas), luego el segundo entre quienes compraron ese primero, y así. Es confiable si el primer paso tiene la muestra mínima.
+     Los iniciales salen de la moda de `start_items`. Además **`engine:demo` nunca recibía la meta** (no abría SQLite): ahora usa la misma base y `MetaService` que el server, e imprime la fuente de cada paso (`meta 16.23, n=112` / `plantilla` /
+     `botas por defecto del arquetipo` / `cambio situacional de botas` / `según la composición`), cuántas partidas tienen orden de compra y el core de la meta contra la plantilla.
+113. **Botas**: la primera de `botas` en la plantilla es la de por defecto (ADC crítico, ADC on-hit y luchador crítico → Grebas del Berserker). Las demás solo se ofrecen como cambio situacional, con umbrales en `archetypes.json`/`BOOTS_SWAP`:
+     **Mercurio** con `hardCc ≥ 5` (control duro alto) y **Punteras de acero** con ≥60 % del daño AD y ≥3 enemigos de autoataques (nuevo `ThreatProfile.autoAttackers`: tiradores o legendarios de velocidad de ataque/crítico). El aviso aparte de botas usa la misma lógica.
+114. **Ítems condicionales** (`condicionales` en `archetypes.json`): Lord Dominik (armadura/≥2 tanques), Recordatorio Mortal (curación ≥1,5), Colmillo de Serpiente (escudos ≥3) y Báculo del Vacío (RM/≥2 tanques) salen de los cores de TODAS las plantillas y solo aparecen como
+     situacionales cuando se cumple su condición (también se filtran de `candidates`). Un test impide que vuelvan a entrar al core. Ojo: el core de la **meta** sí puede incluirlos (son datos reales).
+115. **Arquetipos más diferenciados**: nuevos `juggernaut` (Darius, Garen, Illaoi, Nasus, Sett, Urgot, Volibear) y `skirmisher_ad` (Fiora, Camille, Irelia, Jax, Riven, Bel'Veth), y pools de core más separados por clase. **Los ids de los pools nuevos son mi mejor estimación, no datos**:
+     para eso está la comparación del punto siguiente.
+116. **Meta vs plantilla**: `compareCore` (shared) compara por puesto el core real con el pool del arquetipo. El **pipeline lo loguea una vez por campeón/rol/parche** ("Core de la meta = plantilla" o "DISTINTO de la plantilla: revisar archetypes.json", con ambos listados) y `engine:demo --builds`
+     lo imprime (✓ / "otro puesto" / ✗). Con esos logs se ajustan las plantillas con datos.

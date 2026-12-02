@@ -49,6 +49,8 @@ export const ThreatProfile = z.object({
   magicResist: z.number(),
   burstThreats: z.array(z.string()),
   critUsers: z.array(z.string()),
+  /** Enemigos que pegan sobre todo con autoataques (tiradores, críticos, velocidad de ataque): lo que frenan las Punteras de acero. */
+  autoAttackers: z.array(z.string()).default([]),
   mainThreat: z.string().nullable(),
   laneOpponent: z.string().nullable(),
   tanks: z.array(z.string()),

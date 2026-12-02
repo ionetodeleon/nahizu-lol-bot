@@ -137,25 +137,20 @@ export class MetaService {
       },
     };
     const g = { patch: data.resolved.patch, championId: data.championId, role: data.role };
-    // Core y iniciales: la combinación COMPLETA más ganadora con muestra suficiente (Wilson); si ninguna alcanza, la plantilla del arquetipo.
+    // Core y iniciales de la meta, ítem por ítem (ver `coreSlots`); si no alcanza la muestra, la plantilla del arquetipo.
     provider.coreBuild = () => {
-      const top = this.store.stats(g, 'first3', { limit: 1, onlyReliable: true })[0];
-      if (!top) return undefined;
-      const ids = top.key
-        .split('>')
-        .map(Number)
-        .filter((n) => Number.isInteger(n) && n > 0);
-      return ids.length
-        ? { ids, games: top.games, winrate: top.winrate, reliable: top.reliable }
-        : undefined;
+      const core = this.store.coreSlots(g);
+      if (!core) return undefined;
+      return {
+        ids: core.ids,
+        games: core.steps[0]!.games,
+        winrate: core.steps[0]!.wins / core.steps[0]!.games,
+        reliable: core.reliable,
+      };
     };
     provider.startItems = () => {
-      const top = this.store.stats(g, 'start_items', { limit: 1, onlyReliable: true })[0];
-      const ids = top?.key
-        .split(',')
-        .map(Number)
-        .filter((n) => Number.isInteger(n) && n > 0);
-      return ids?.length ? ids : undefined;
+      const m = this.store.startMode(g);
+      return m?.reliable ? m.ids : undefined;
     };
     const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
     return { provider, info: { patch, games, fallback, currentPatch, currentGames } };

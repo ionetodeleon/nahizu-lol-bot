@@ -94,7 +94,7 @@ describe('rol del campeón e ítems elegibles', () => {
       snapshot: snapshot(yone([3031]), adTankTeam(), { time: 900 }),
     });
     expect(a.boots.map((b) => b.item.id)).not.toContain(3174);
-    expect(a.boots.map((b) => b.item.id)).toContain(3047);
+    expect(a.boots.map((b) => b.item.id)).toContain(3006); // la de por defecto del arquetipo
   });
 
   it('pasivas en conflicto: con Hidra Voraz no se recomienda Hidra Titánica', () => {
@@ -217,14 +217,14 @@ describe('próximo ítem, botas y plan de compra', () => {
   it('las botas son un aviso APARTE: nunca reemplazan al próximo ítem ni frenan la build', () => {
     const ap = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { time: 700 }) });
     expect(ap.next?.item.kind).toBe('legendary');
-    expect(ap.bootsHint?.item.item.id).toBe(3111); // Mercurio vs AP
+    expect(ap.bootsHint?.item.item.id).toBe(3006); // por defecto del arquetipo (Grebas); Mercurio solo con control alto
     const ad = buildAdvice({ ...base, snapshot: snapshot(yone(), adTankTeam(), { time: 700 }) });
     expect(ad.next?.item.kind).toBe('legendary');
-    expect(ad.bootsHint?.item.item.id).toBe(3047); // Acero vs AD
+    expect(ad.bootsHint?.item.item.id).toBe(3006); // un solo tirador no justifica las Punteras
     const r = toItemRecommendation(ap, 700)!;
-    expect(r.boots).toMatchObject({ itemId: 3111, affordable: false });
+    expect(r.boots).toMatchObject({ itemId: 3006, affordable: false });
     expect(r.nextItemId).toBe(ap.next!.item.id);
-    expect(r.nextItemId).not.toBe(3111);
+    expect(r.nextItemId).not.toBe(3006);
   });
 
   it('el aviso de botas aparece pasados los 10 min o con el primer legendario; antes no molesta', () => {

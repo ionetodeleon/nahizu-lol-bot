@@ -1,7 +1,7 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
 import { MIN_ROLE_SHARE } from '@lolcoach/shared';
-import { comparePatches, makeStat, type MetaStat } from './stats';
+import { comparePatches, makeStat, wilsonLowerBound, type MetaStat } from './stats';
 
 export type MetaCategory =
   | 'total'
@@ -336,6 +336,83 @@ export class MetaStore {
       )
       .get(patch, championId) as { role: string } | undefined;
     return r?.role ?? null;
+  }
+
+  /**
+   * Core de la meta ítem por ítem: `first3` entero casi nunca se repite (cada orden es una clave distinta y ninguna llega a la muestra mínima),
+   * así que se arma de forma voraz: el primer legendario con mejor Wilson entre los frecuentes; entre las partidas que lo compraron primero,
+   * el segundo; y así. `reliable` pide que el PRIMER paso tenga la muestra mínima. `rows` = partidas con timeline (las únicas con orden de compra).
+   */
+  coreSlots(
+    g: Group,
+    o: { minShare?: number; minGames?: number } = {},
+  ):
+    | {
+        ids: number[];
+        steps: Array<{ id: number; games: number; wins: number }>;
+        rows: number;
+        reliable: boolean;
+      }
+    | undefined {
+    const data = (
+      this.db
+        .prepare(
+          "SELECT first3, win FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
+        )
+        .all(g.patch, g.championId, g.role) as Array<{ first3: string; win: number }>
+    ).map((r) => ({
+      ids: r.first3
+        .split('>')
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0),
+      win: r.win,
+    }));
+    if (data.length === 0) return undefined;
+    const minShare = o.minShare ?? 0.1;
+    const minGames = o.minGames ?? 3;
+    let cur = data;
+    const steps: Array<{ id: number; games: number; wins: number }> = [];
+    for (let k = 0; k < 3; k++) {
+      const acc = new Map<number, { games: number; wins: number }>();
+      for (const r of cur) {
+        const id = r.ids[k];
+        if (id === undefined) continue;
+        const e = acc.get(id) ?? { games: 0, wins: 0 };
+        e.games++;
+        e.wins += r.win;
+        acc.set(id, e);
+      }
+      const floor = Math.max(minGames, Math.ceil(minShare * cur.length));
+      const best = [...acc.entries()]
+        .filter(([, e]) => e.games >= floor)
+        .map(([id, e]) => ({ id, ...e, w: wilsonLowerBound(e.wins, e.games) }))
+        .sort((a, b) => b.w - a.w || b.games - a.games || a.id - b.id)[0];
+      if (!best) break;
+      steps.push({ id: best.id, games: best.games, wins: best.wins });
+      cur = cur.filter((r) => r.ids[k] === best.id);
+    }
+    if (steps.length === 0) return undefined;
+    return {
+      ids: steps.map((x) => x.id),
+      steps,
+      rows: data.length,
+      reliable: steps[0]!.games >= this.opts.minSample,
+    };
+  }
+
+  /** Conjunto de ítems iniciales más usado (moda) con la muestra mínima. */
+  startMode(g: Group): { ids: number[]; games: number; reliable: boolean } | undefined {
+    const top = this.stats(g, 'start_items', { limit: 50 }).sort(
+      (a, b) => b.games - a.games || b.wilson - a.wilson,
+    )[0];
+    if (!top) return undefined;
+    const ids = top.key
+      .split(',')
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+    return ids.length
+      ? { ids, games: top.games, reliable: top.games >= this.opts.minSample }
+      : undefined;
   }
 
   /** Partidas por rol de un campeón (último parche con datos); `undefined` si nunca se recolectó. */

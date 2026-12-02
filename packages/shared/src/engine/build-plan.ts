@@ -10,6 +10,7 @@ import {
   type ScoredItem,
 } from './candidates';
 import { ANTI } from './kits';
+import { THRESHOLDS } from './threat';
 import type { MetaProvider } from './meta';
 import { progressOf } from './purchase';
 
@@ -48,6 +49,8 @@ export interface BuildPlan {
   options: ScoredItem[];
   /** Ítems iniciales a comprar (solo en `stage === 'starting'`). */
   startingIds: number[];
+  /** De dónde salen los iniciales. */
+  startSource: 'meta' | 'plantilla';
   /** Avisos: "primero terminá X", "seguís el camino de Y", compras que no encajan. */
   notes: string[];
   /** Si hay una excepción defensiva como primer ítem, el texto que la explica. */
@@ -100,6 +103,73 @@ export function coherentFor(
   return !!meta?.reliable && meta.winrate >= (meta.baseWinrate ?? 0.5);
 }
 
+/** ¿Se cumple la condición de un ítem condicional (Dominik: armadura, Recordatorio Mortal: curación…)? */
+export function conditionMet(
+  cond: 'armadura' | 'curacion' | 'escudos' | 'resistencia_magica',
+  t: ThreatProfile,
+): boolean {
+  switch (cond) {
+    case 'armadura':
+      return t.tanks.length >= 2 || t.armor >= THRESHOLDS.penetration;
+    case 'curacion':
+      return t.healing >= 1.5;
+    case 'escudos':
+      return t.shields >= 3;
+    case 'resistencia_magica':
+      return t.tanks.length >= 2 || t.magicResist >= THRESHOLDS.penetration;
+  }
+}
+
+/** Umbrales para cambiar las botas por defecto del arquetipo por unas situacionales. */
+export const BOOTS_SWAP = { adShare: 0.6, autoAttackers: 3 } as const;
+
+/**
+ * Botas en orden de recomendación: la de por defecto del arquetipo (la primera de `botas`) y, solo si la composición lo justifica,
+ * antes de ella las situacionales de la plantilla: Mercurio con mucho control duro, Punteras de acero con un equipo AD de autoataques.
+ */
+export function bootsFor(
+  input: {
+    champion: Champion | undefined;
+    index: ItemIndex;
+    threat: ThreatProfile;
+    boots: readonly ScoredItem[];
+    score: (item: Item) => ScoredItem;
+  },
+  file: ArchetypeFile = ARCHETYPES,
+): ScoredItem[] {
+  const tpl = file.archetypes[archetypeOf(input.champion, file)] ?? file.archetypes.bruiser!;
+  const t = input.threat;
+  const byId = new Map(input.boots.map((b) => [b.item.id, b]));
+  const get = (id: number): ScoredItem | undefined => {
+    const hit = byId.get(id);
+    if (hit) return hit;
+    const it = input.index.get(id);
+    return it && it.purchasable && it.kind === 'boots' ? input.score(it) : undefined;
+  };
+  const fires = (id: number): boolean => {
+    const c = file.botasSituacionales[String(id)];
+    if (c === 'cc_alto') return t.hardCc >= THRESHOLDS.heavyCc;
+    if (c === 'autoataques_ad')
+      return (
+        t.damage.ad >= BOOTS_SWAP.adShare && t.autoAttackers.length >= BOOTS_SWAP.autoAttackers
+      );
+    return false;
+  };
+  const def = tpl.botas[0]!;
+  const swaps = tpl.botas
+    .slice(1)
+    .filter((id) => id !== def && fires(id))
+    // Control duro primero (Mercurio), después Punteras.
+    .sort(
+      (a, b) =>
+        Number(file.botasSituacionales[String(b)] === 'cc_alto') -
+        Number(file.botasSituacionales[String(a)] === 'cc_alto'),
+    );
+  const out = [...swaps, def].map(get).filter((x): x is ScoredItem => !!x);
+  // La de por defecto o las situacionales pueden no estar para este campeón: se cae al mejor puntuado.
+  return out.length > 0 ? out : [...input.boots];
+}
+
 export function planBuild(input: PlanBuildInput): BuildPlan {
   const { champion, role, index, ownedList, gold, gameTime, threat } = input;
   const file = input.archetypes ?? ARCHETYPES;
@@ -142,19 +212,22 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
 
   const mk = (items: Item[]): ScoredItem[] =>
     items.slice(0, config.maxOptions).map((i) => input.score(i));
-  const sitPool = input.situational
+  // Ítems condicionales (Dominik, Recordatorio Mortal…): solo cuentan como situacionales y si la composición lo pide.
+  const conditionOk = (id: number): boolean => {
+    const c = file.condicionales[String(id)];
+    return !c || conditionMet(c, threat);
+  };
+  const situationalAll = input.situational.filter((c) => conditionOk(c.item.id));
+  const sitPool = situationalAll
     .filter((c) => !ownedSet.has(c.item.id))
     .filter((c) => {
       const st = input.meta?.itemStat?.(c.item.id, query);
       return coherentFor(c.item, role, tpl.situacionales, st);
     });
-  const bootsRanked = [...input.boots]
-    .map((b) => {
-      const pref = tpl.botas.indexOf(b.item.id);
-      return { b, rank: b.score + (pref === 0 ? 6 : pref > 0 ? 3 : 0) };
-    })
-    .sort((x, y) => y.rank - x.rank || y.b.item.goldTotal - x.b.item.goldTotal)
-    .map((x) => x.b);
+  const bootsRanked = bootsFor(
+    { champion, index, threat, boots: input.boots, score: input.score },
+    file,
+  );
 
   // ── Etapa actual
   const notes: string[] = [];
@@ -210,7 +283,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     options = mk(pool);
 
     // Camino ya empezado: componentes comprados que llevan a un ítem coherente.
-    const started = input.situational
+    const started = situationalAll
       .concat(options)
       .map((c) => ({ c, p: progressOf(c.item, ownedList, index) }))
       .filter((x) => x.p >= config.pathProgress && !ownedSet.has(x.c.item.id))
@@ -307,6 +380,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     coreIndex,
     options,
     startingIds,
+    startSource: input.meta?.startItems?.(query) ? 'meta' : 'plantilla',
     notes,
     exception,
     rest: rest.slice(0, 5),

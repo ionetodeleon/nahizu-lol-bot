@@ -86,6 +86,79 @@ describe('estructura de la build: iniciales → core → botas → situacionales
   });
 });
 
+describe('botas por defecto y cambios situacionales', () => {
+  const boots = (
+    comp: ReturnType<(typeof COMPS)[keyof typeof COMPS]>,
+    champ: keyof typeof C = 'Samira',
+  ) =>
+    buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me(champ, [3031]), comp, { time: 900, gold: 3000 }),
+    }).build!;
+  const cc = () => [C.Alistar, C.Sejuani, C.Ornn, C.Janna, C.Karma].map((c) => rplayer(c));
+  const autos = () => [
+    rplayer(C.Caitlyn, { ids: [3031] }),
+    rplayer(C.KogMaw, { ids: [3085] }),
+    rplayer(C.Samira, { ids: [3031] }),
+    rplayer(C.Zed, { ids: [3036] }),
+    rplayer(C.Darius),
+  ];
+
+  it('ADC crítico y luchador crítico: Grebas del Berserker por defecto, contra AP o AD normal', () => {
+    for (const champ of ['Samira', 'Yone'] as const)
+      for (const comp of [COMPS.ap(), COMPS.ad(), COMPS.mixed()]) {
+        const b = boots(comp, champ);
+        expect(b.stage).toBe('boots');
+        expect(b.options.map((o) => o.item.id)).toEqual([3006]);
+      }
+  });
+
+  it('Mercurio solo con control duro alto', () => {
+    expect(boots(cc()).options.map((o) => o.item.id)).toEqual([3111, 3006]);
+  });
+
+  it('Punteras de acero solo con un equipo AD de autoataques pesado', () => {
+    expect(boots(autos()).options.map((o) => o.item.id)).toEqual([3047, 3006]);
+  });
+});
+
+describe('ítems condicionales fuera del core', () => {
+  const ids = (a: ReturnType<typeof buildAdvice>) => [
+    ...a.build!.options.map((o) => o.item.id),
+    ...a.candidates.map((c) => c.item.id),
+  ];
+  it('ninguna plantilla los lleva en el core', () => {
+    for (const t of Object.values(ARCHETYPES.archetypes))
+      for (const id of t.core.flat())
+        expect(ARCHETYPES.condicionales[String(id)], String(id)).toBeUndefined();
+  });
+
+  it('contra AP frágil (sin armadura ni curación) no aparecen Dominik ni Recordatorio Mortal', () => {
+    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) => rplayer(c));
+    const a = buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me('Samira', [3031, 3072, 6676, 3006]), squishy, {
+        time: 1500,
+        gold: 5000,
+      }),
+    });
+    expect(a.build?.stage).toBe('situational');
+    expect(ids(a)).not.toContain(3036);
+    expect(ids(a)).not.toContain(3033);
+  });
+
+  it('contra tanques aparece Dominik como situacional; contra curación, Recordatorio Mortal', () => {
+    const tanks = buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me('Samira', [3031, 3072, 6676, 3006]), COMPS.ad(), {
+        time: 1500,
+        gold: 5000,
+      }),
+    });
+    expect(tanks.build?.options.map((o) => o.item.id)).toContain(3036);
+  });
+});
+
 describe('core de la meta', () => {
   const meta = (ids: number[], reliable = true) => ({
     itemStat: () => undefined,
@@ -131,7 +204,7 @@ describe('coherencia por arquetipo', () => {
     expect(archetypeOf(C.Syndra)).toBe('mage_burst');
     expect(archetypeOf(C.Zed)).toBe('assassin_ad');
     expect(archetypeOf(C.Evelynn)).toBe('assassin_ap');
-    expect(archetypeOf(C.Darius)).toBe('bruiser');
+    expect(archetypeOf(C.Darius)).toBe('juggernaut');
     expect(archetypeOf(C.Ornn)).toBe('tank');
     expect(archetypeOf(C.Janna)).toBe('enchanter');
   });

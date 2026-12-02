@@ -2,6 +2,7 @@ import {
   buildAdvice,
   describeDeviation,
   normalizeItemId,
+  compareCore,
   createItemIndex,
   diffSnapshots,
   toItemRecommendation,
@@ -11,6 +12,8 @@ import {
   type HistoryEntry,
   type ItemIndex,
   type LiveSnapshot,
+  type MetaInfo,
+  type MetaProvider,
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
@@ -36,7 +39,10 @@ export class GamePipeline {
     private readonly ddragon: Pick<DdragonService, 'get'>,
     private readonly locale: string,
     private readonly meta?: MetaService,
-    private readonly log?: { warn(o: object, m?: string): void },
+    private readonly log?: {
+      warn(o: object, m?: string): void;
+      info?(o: object, m?: string): void;
+    },
     /** Capa LLM (opcional): elige entre las candidatas del motor. Sin ella (o si falla) se usa la heurística. */
     private readonly llm?: LlmItemAdvisor,
     /** Registro por partida de las recomendaciones y sus motivos (opcional). */
@@ -115,6 +121,45 @@ export class GamePipeline {
     this.recentNews = this.recentNews.filter((n) => at - n.at <= 120).slice(-12);
   }
 
+  private readonly comparedCores = new Set<string>();
+
+  /** Una vez por campeón/rol/parche: compara el core real de la meta con la plantilla del arquetipo y lo deja en el log (para ajustar `archetypes.json` con datos). */
+  private logCoreComparison(
+    championId: number | null,
+    position: string,
+    meta: { provider: MetaProvider; info: MetaInfo },
+    champions: ReadonlyMap<number, Champion>,
+  ): void {
+    const key = `${championId}|${position}|${meta.info.patch}`;
+    if (championId === null || this.comparedCores.has(key)) return;
+    this.comparedCores.add(key);
+    const core = meta.provider.coreBuild?.({ championKey: championId, position, tags: [] });
+    const champion = champions.get(championId);
+    if (!core || !champion) {
+      this.log?.info?.(
+        { champion: champion?.name, patch: meta.info.patch, games: meta.info.games },
+        'Meta: sin core confiable para este campeón (se usa la plantilla del arquetipo)',
+      );
+      return;
+    }
+    const cmp = compareCore(champion, core.ids);
+    const name = (id: number) => this.itemIndex()?.get(id)?.name ?? String(id);
+    this.log?.info?.(
+      {
+        champion: champion.name,
+        patch: meta.info.patch,
+        games: meta.info.games,
+        archetype: cmp.archetype,
+        coincidencias: `${cmp.matches}/${cmp.slots.length}`,
+        meta: core.ids.map(name),
+        plantilla: cmp.slots.map((x) => x.templatePool.slice(0, 3).map(name)),
+      },
+      cmp.matches === cmp.slots.length
+        ? 'Core de la meta = plantilla'
+        : 'Core de la meta DISTINTO de la plantilla: revisar archetypes.json',
+    );
+  }
+
   /**
    * Motor determinístico sobre el snapshot (si Data Dragon todavía no cargó, no hay consejo). Si hay LLM, este decide entre las candidatas del motor
    * (cuando ya respondió para este estado); mientras tanto, o si falla, vale la heurística.
@@ -127,6 +172,8 @@ export class GamePipeline {
     const me = snapshot.players.find((p) => p.isActive);
     const withMeta = me ? this.meta?.forChampion(me.championId, me.position) : undefined;
     const metaProgress = me ? this.meta?.progressFor(me.championId, me.position) : undefined;
+    if (me && withMeta && champions)
+      this.logCoreComparison(me.championId, me.position, withMeta, champions);
     const prevNext = this.lastNextId;
     const prevBoots = this.lastBootsId;
 

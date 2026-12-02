@@ -80,9 +80,9 @@ const pick = (
 });
 
 describe('LlmItemAdvisor', () => {
-  it('con una sola opción en la etapa (core) no llama al LLM: el motor ya decidió', async () => {
-    const early = input(snapshot(jinx([3031, 3006]), enemies(), { time: 900 })); // segundo core: una única opción
-    expect(early.advice.build?.stage).toBe('core');
+  it('con una sola opción en la etapa (botas por defecto) no llama al LLM: el motor ya decidió', async () => {
+    const early = input(snapshot(jinx([3031]), enemies(), { time: 900 })); // paso de botas: solo la de por defecto
+    expect(early.advice.build?.stage).toBe('boots');
     expect(early.advice.build?.options).toHaveLength(1);
     const { client, calls } = stubClient(() => pick(early.advice, 0));
     const adv = new LlmItemAdvisor({ client, log, debounceMs: 5, minIntervalMs: 0 });

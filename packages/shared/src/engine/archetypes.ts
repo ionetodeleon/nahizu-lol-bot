@@ -17,6 +17,12 @@ export type ArchetypeTemplate = z.infer<typeof ArchetypeTemplate>;
 export const ArchetypeFile = z.object({
   version: z.number(),
   overrides: z.record(z.string(), z.string()),
+  /** Botas (id) que solo se ofrecen como cambio situacional, con su condición. */
+  botasSituacionales: z.record(z.string(), z.enum(['cc_alto', 'autoataques_ad'])).default({}),
+  /** Ítems que solo valen cuando se cumple su condición (nunca en el core de una plantilla). */
+  condicionales: z
+    .record(z.string(), z.enum(['armadura', 'curacion', 'escudos', 'resistencia_magica']))
+    .default({}),
   archetypes: z.record(z.string(), ArchetypeTemplate),
 });
 export type ArchetypeFile = z.infer<typeof ArchetypeFile>;
@@ -34,6 +40,7 @@ export function templateItemIds(file: ArchetypeFile = ARCHETYPES): number[] {
     a.botas.forEach((i) => ids.add(i));
     a.core.flat().forEach((i) => ids.add(i));
   }
+  for (const k of Object.keys(file.condicionales)) ids.add(Number(k));
   return [...ids].sort((a, b) => a - b);
 }
 
@@ -60,4 +67,33 @@ export function archetypeOf(
   if (primary === 'Mage') return 'mage_burst';
   if (primary === 'Fighter') return magic >= attack + 2 ? 'mage_battle' : 'bruiser';
   return 'bruiser';
+}
+
+export interface CoreComparison {
+  archetype: string;
+  /** Por cada ítem del core de la meta: ¿está en el pool de la plantilla para ese puesto (o en otro puesto)? */
+  slots: Array<{ metaId: number; inSlotPool: boolean; inAnyPool: boolean; templatePool: number[] }>;
+  /** Cuántos de los ítems de la meta coinciden con el pool de su mismo puesto. */
+  matches: number;
+}
+
+/**
+ * Compara el core real de la meta con la plantilla del arquetipo del campeón. Sirve para ajustar `archetypes.json` con datos:
+ * si un campeón casi nunca coincide, su arquetipo está mal asignado o la plantilla está desactualizada.
+ */
+export function compareCore(
+  champion: Champion | undefined,
+  metaIds: readonly number[],
+  file: ArchetypeFile = ARCHETYPES,
+): CoreComparison {
+  const archetype = archetypeOf(champion, file);
+  const tpl = file.archetypes[archetype] ?? file.archetypes.bruiser!;
+  const all = new Set(tpl.core.flat());
+  const slots = metaIds.slice(0, 3).map((metaId, k) => ({
+    metaId,
+    inSlotPool: (tpl.core[k] ?? []).includes(metaId),
+    inAnyPool: all.has(metaId),
+    templatePool: tpl.core[k] ?? [],
+  }));
+  return { archetype, slots, matches: slots.filter((x) => x.inSlotPool).length };
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_nota": "Plantillas de build por arquetipo. Se usan SOLO cuando la meta del campeón/rol no tiene muestra suficiente (la meta manda). Editable a mano: los ids son los de Data Dragon (parche 16.23.1). Cada 'core' es una lista de 3 pools (primer, segundo y tercer ítem core), en orden de preferencia: la composición enemiga NO cambia el core, solo los situacionales (ítems 4 a 6) y las botas. 'situacionales': 'anti' = solo ítems defensivos con una función concreta contra la composición (Ángel Guardián, Mercurial, Banshee, Zhonya…); 'completo' = cualquier ítem coherente con el rol.",
+  "_nota": "Plantillas de build por arquetipo. Se usan SOLO cuando la meta del campeón/rol no tiene muestra suficiente (la meta manda). Editable a mano: ids de Data Dragon (parche 16.23.1). 'core' = 3 pools (primer, segundo y tercer ítem core) en orden de preferencia; NO puede llevar ítems condicionales (están en 'condicionales'). La composición enemiga NO cambia el core, solo situacionales (4º a 6º ítem) y botas. 'botas': la primera es la de por defecto del arquetipo; las otras solo se ofrecen como cambio situacional si cumplen su condición en 'botasSituacionales' (cc_alto: mucho control duro; autoataques_ad: equipo AD con 3+ tiradores/autoataque). 'condicionales': ítems que solo aparecen como situacionales cuando se cumple su condición (armadura, curacion, escudos, resistencia_magica). 'situacionales': 'anti' = solo defensivos con función concreta; 'completo' = cualquier ítem coherente.",
   "overrides": {
     "Yone": "crit_melee",
     "Yasuo": "crit_melee",
@@ -18,7 +18,30 @@
     "Gragas": "mage_battle",
     "Singed": "mage_battle",
     "Rumble": "mage_battle",
-    "Karthus": "mage_battle"
+    "Karthus": "mage_battle",
+    "Darius": "juggernaut",
+    "Garen": "juggernaut",
+    "Illaoi": "juggernaut",
+    "Nasus": "juggernaut",
+    "Sett": "juggernaut",
+    "Urgot": "juggernaut",
+    "Volibear": "juggernaut",
+    "Fiora": "skirmisher_ad",
+    "Camille": "skirmisher_ad",
+    "Irelia": "skirmisher_ad",
+    "Jax": "skirmisher_ad",
+    "Riven": "skirmisher_ad",
+    "Belveth": "skirmisher_ad"
+  },
+  "botasSituacionales": {
+    "3111": "cc_alto",
+    "3047": "autoataques_ad"
+  },
+  "condicionales": {
+    "3036": "armadura",
+    "3033": "curacion",
+    "6695": "escudos",
+    "3135": "resistencia_magica"
   },
   "archetypes": {
     "adc_crit": {
@@ -28,8 +51,8 @@
       "iniciales": [1055, 2003],
       "core": [
         [3031, 6672, 6673],
-        [3036, 3046, 3085, 3094, 6675, 3095],
-        [3033, 3072, 6676, 3032, 3036]
+        [3046, 3085, 3094, 6675, 3095],
+        [3072, 6676, 3032]
       ],
       "botas": [3006, 3047, 3111]
     },
@@ -41,7 +64,7 @@
       "core": [
         [6672, 3153, 3124],
         [3091, 3302, 3153, 3115],
-        [3153, 3036, 3033, 3087]
+        [3153, 3087, 3085, 3091]
       ],
       "botas": [3006, 3047, 3111]
     },
@@ -52,8 +75,8 @@
       "iniciales": [1055, 2003],
       "core": [
         [3031, 6673, 6676],
-        [3036, 3046, 3156, 6694],
-        [3033, 3072, 3026, 6333]
+        [3046, 6694, 3156],
+        [3072, 6333, 3026]
       ],
       "botas": [3006, 3047, 3111]
     },
@@ -64,8 +87,8 @@
       "iniciales": [1056, 2003],
       "core": [
         [6655, 4645, 3118, 3003],
-        [3135, 3089, 4628, 3137],
-        [3089, 3157, 3135, 3102]
+        [3089, 4628, 3137],
+        [3089, 3157, 3102]
       ],
       "botas": [3020, 3111, 3158]
     },
@@ -76,8 +99,8 @@
       "iniciales": [1056, 2003],
       "core": [
         [6653, 3116, 3003, 6655],
-        [3157, 3089, 8010, 3135],
-        [3135, 3089, 3102, 3157]
+        [3157, 3089, 8010],
+        [3089, 3102, 3157]
       ],
       "botas": [3020, 3111, 3158]
     },
@@ -88,8 +111,8 @@
       "iniciales": [1055, 2003],
       "core": [
         [6692, 3142, 6697, 6696],
-        [6694, 3814, 6696, 3036],
-        [3036, 3026, 3814, 6333]
+        [6694, 3814, 6696],
+        [3026, 3814, 6333]
       ],
       "botas": [3158, 3047, 3111]
     },
@@ -100,8 +123,8 @@
       "iniciales": [1056, 2003],
       "core": [
         [3118, 6655, 4645, 8010],
-        [3157, 3135, 4633],
-        [3089, 3102, 3135]
+        [3157, 4633],
+        [3089, 3102]
       ],
       "botas": [3020, 3158]
     },
@@ -140,6 +163,30 @@
         [3222, 3157, 3165, 3102]
       ],
       "botas": [3158, 3111]
+    },
+    "juggernaut": {
+      "etiqueta": "Juggernaut",
+      "rol": "ad",
+      "situacionales": "completo",
+      "iniciales": [1054, 2003],
+      "core": [
+        [3071, 6631, 6610],
+        [3053, 6333, 3742],
+        [6333, 3156, 3026]
+      ],
+      "botas": [3047, 3111]
+    },
+    "skirmisher_ad": {
+      "etiqueta": "Peleador de duelo",
+      "rol": "ad",
+      "situacionales": "completo",
+      "iniciales": [1055, 2003],
+      "core": [
+        [3078, 6631, 3074],
+        [3053, 6333, 3071],
+        [3156, 3026, 6333]
+      ],
+      "botas": [3047, 3111, 3158]
     }
   }
 }

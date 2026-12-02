@@ -8,6 +8,7 @@
  */
 import {
   archetypeOf,
+  compareCore,
   buildAdvice,
   createItemIndex,
   simulateBuild,
@@ -16,6 +17,10 @@ import {
   type LiveSnapshot,
 } from '@lolcoach/shared';
 import { loadConfig } from './config';
+import { openDb } from './db';
+import { MetaService, roleOf } from './meta/provider';
+import { MetaStore } from './meta/store';
+import { patchOf } from './riot/endpoints';
 import { DdragonService } from './ddragon/service';
 import { createLogger } from './logger';
 import { loadScenario } from './mock/fixture';
@@ -38,6 +43,11 @@ if (!data) {
   out('No hay datos de Data Dragon. Corré primero: pnpm ddragon:sync');
   process.exit(1);
 }
+// Meta REAL de SQLite (la misma base que usa el server): sin esto el demo siempre caía en la plantilla.
+const patch = patchOf(service.status().version ?? '');
+const metaStore = new MetaStore(openDb(config.dataDir), { minSample: config.meta.minSample });
+const metaService = new MetaService(metaStore, () => patch);
+
 if (args.includes('--builds')) {
   const opt = (flag: string, d: string) => args[args.indexOf(flag) + 1] ?? d;
   const mineName = opt('--champ', 'Samira');
@@ -78,6 +88,33 @@ if (args.includes('--builds')) {
   out(
     `Campeón: ${mine.name} · arquetipo ${archetypeOf(mine)} · parche ${service.status().version}`,
   );
+  {
+    const role = position ? roleOf(position) : metaStore.mostPlayedRole(mine.key, patch);
+    const group = role ? { patch, championId: mine.key, role } : undefined;
+    const games = group ? metaStore.total(group).games : 0;
+    const core = group ? metaStore.coreSlots(group) : undefined;
+    out(
+      `Meta: ${role ?? 'sin rol'} · ${games} partidas en ${patch} (mínimo ${config.meta.minSample})` +
+        (core
+          ? ` · ${core.rows} con orden de compra · core ${core.reliable ? 'CONFIABLE' : 'insuficiente'}`
+          : ' · sin orden de compra (¿sin timeline?)'),
+    );
+    if (core) {
+      const cmp = compareCore(mine, core.ids);
+      out(
+        `Core de la meta: ${core.steps.map((x) => `${itemsIdx.get(x.id)?.name ?? x.id} (${x.games})`).join(' → ')}`,
+      );
+      out(
+        `Plantilla ${cmp.archetype}: coincide en ${cmp.matches}/${cmp.slots.length} · ` +
+          cmp.slots
+            .map(
+              (x) =>
+                `${itemsIdx.get(x.metaId)?.name ?? x.metaId}${x.inSlotPool ? ' ✓' : x.inAnyPool ? ' (otro puesto)' : ' ✗'}`,
+            )
+            .join(', '),
+      );
+    }
+  }
   for (const [label, names] of Object.entries(comps)) {
     const foes = names.flatMap((n) => {
       const c = find(n);
@@ -91,17 +128,31 @@ if (args.includes('--builds')) {
       players: [pl(mine, 'ORDER', true), ...foes],
       events: [],
     };
+    const withMeta = metaService.forChampion(mine.key, position);
     const { steps } = simulateBuild(
-      { snapshot: base, items: itemsIdx, champions: champIndex },
+      { snapshot: base, items: itemsIdx, champions: champIndex, meta: withMeta?.provider },
       { steps: 10 },
     );
     out();
     out(`── vs ${label} (${names.join(', ')})`);
-    steps.forEach((st, i) =>
+    const metaTag = withMeta
+      ? `meta ${withMeta.info.patch}${withMeta.info.fallback ? ' (parche anterior)' : ''}, n=${withMeta.info.games}`
+      : 'plantilla';
+    steps.forEach((st, i) => {
+      const src =
+        st.source === 'meta'
+          ? metaTag
+          : st.source === 'plantilla'
+            ? 'plantilla'
+            : st.source === 'defecto'
+              ? 'botas por defecto del arquetipo'
+              : st.source === 'situacional'
+                ? 'cambio situacional de botas'
+                : 'según la composición';
       out(
-        `  ${String(i + 1).padStart(2)}. [${st.stage}${st.coreIndex ? ` ${st.coreIndex}` : ''}] ${st.items.map((it) => it.name).join(' + ')}`,
-      ),
-    );
+        `  ${String(i + 1).padStart(2)}. [${st.stage}${st.coreIndex ? ` ${st.coreIndex}` : ''}] ${st.items.map((it) => it.name).join(' + ')}  ← ${src}`,
+      );
+    });
   }
   process.exit(0);
 }
@@ -128,7 +179,14 @@ if (!snapshot) {
 }
 const items = createItemIndex(data.items);
 const nameOf = (id: number) => items.get(id)?.name ?? `#${id}`;
-const advice = buildAdvice({ snapshot, items, champions, topN: 8 });
+const me0 = snapshot.players.find((p) => p.isActive);
+const advice = buildAdvice({
+  snapshot,
+  items,
+  champions,
+  topN: 8,
+  meta: me0 ? metaService.forChampion(me0.championId, me0.position)?.provider : undefined,
+});
 
 out(
   `Escenario: ${name} · minuto ${Math.round(snapshot.gameTime / 60)} · oro ${Math.round(snapshot.activePlayer.currentGold)} · parche ${service.status().version}`,
