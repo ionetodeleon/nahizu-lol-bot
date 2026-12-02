@@ -42,7 +42,7 @@ export default function HomePage() {
   const showSide = state.serverUp && view === 'in_game';
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <TopBar
         title={title}
         subtitle={[who, state.mock ? 'MODO MOCK' : null].filter(Boolean).join(' · ') || null}
@@ -58,9 +58,9 @@ export default function HomePage() {
         <SettingsDialog settings={state.settings} onClose={() => setDialog(null)} />
       )}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
-      <div className="flex min-h-0 flex-1">
+      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         <main
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"
+          className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"
           aria-live="polite"
           data-view={view}
         >

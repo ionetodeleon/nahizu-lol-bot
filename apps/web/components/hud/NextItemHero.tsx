@@ -148,11 +148,11 @@ export function NextItemHero({
 
   return (
     <section
-      className="flex h-full flex-col justify-between gap-5 rounded-2xl border border-accent/50 bg-panel p-8 shadow-[0_0_0_1px_rgba(240,178,50,0.06)]"
+      className="flex h-full flex-col justify-between gap-5 rounded-2xl border border-accent/50 bg-panel p-4 shadow-[0_0_0_1px_rgba(240,178,50,0.06)] sm:p-8 lg:shadow-[0_0_0_1px_rgba(240,178,50,0.06)]"
       aria-label="Próximo ítem"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-col gap-1">
           <div
             className="text-sm font-semibold uppercase tracking-[0.14em] text-accent"
             data-testid="stage-label"
@@ -191,7 +191,7 @@ export function NextItemHero({
         </p>
       )}
 
-      <div className="flex items-center gap-8">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
         {starting ? (
           <div className="flex gap-3">
             {(rec.startingIds ?? []).map((id) => {
@@ -201,12 +201,12 @@ export function NextItemHero({
                   key={id}
                   src={it.icon}
                   alt={it.name}
-                  className="size-28 rounded-2xl border border-line"
+                  className="size-20 rounded-2xl border border-line sm:size-28"
                 />
               ) : (
                 <div
                   key={id}
-                  className="size-28 rounded-2xl border border-dashed border-line"
+                  className="size-20 rounded-2xl border border-dashed border-line sm:size-28"
                   aria-hidden
                 />
               );
@@ -216,21 +216,24 @@ export function NextItemHero({
           <img
             src={item.icon}
             alt={item.name}
-            className="size-48 rounded-2xl border-2 border-accent/60"
+            className="size-28 rounded-2xl border-2 border-accent/60 sm:size-48"
           />
         ) : (
-          <div className="size-48 rounded-2xl border border-dashed border-line" aria-hidden />
+          <div
+            className="size-28 rounded-2xl border border-dashed border-line sm:size-48"
+            aria-hidden
+          />
         )}
         <div className="min-w-0">
           <div
-            className="text-6xl font-bold leading-[1.05] tracking-tight"
+            className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl"
             data-testid="next-item-name"
           >
             {starting
               ? (rec.startingIds ?? []).map((id) => itemName(maps, id)).join(' + ')
               : itemName(maps, rec.nextItemId)}
           </div>
-          <p className="mt-3 max-w-3xl text-xl leading-snug text-dim">{rec.reason}</p>
+          <p className="mt-3 max-w-3xl text-base leading-snug text-dim sm:text-xl">{rec.reason}</p>
           {rec.ai && (
             <p
               className={`mt-2 text-sm ${rec.ai.state === 'used' ? 'text-accent' : rec.ai.state === 'failed' ? 'text-bad' : 'text-dim'}`}
@@ -250,7 +253,7 @@ export function NextItemHero({
       </div>
 
       <div>
-        <div className="num flex items-baseline justify-between text-2xl">
+        <div className="num flex flex-wrap items-baseline justify-between gap-x-4 text-lg sm:text-2xl">
           <span>
             <span className="font-bold">{num(Math.min(gold, rec.completionCost))}</span>
             <span className="text-dim"> / {num(rec.completionCost)} de oro</span>

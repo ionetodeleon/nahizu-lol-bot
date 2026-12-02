@@ -218,11 +218,35 @@ export class SimService {
     this.pushGame();
   }
 
-  /** Cuadro anterior/siguiente (delta = −1 o +1). */
+  /** Avanza hasta el segundo `t` aplicando cada cuadro por el camino, SIN reiniciar (como una partida real). Hacia atrás recalcula. */
+  advanceTo(t: number): void {
+    const frames = this.sc.game?.frames ?? [];
+    if (t <= this.cur.t) return this.seek(t);
+    frames.forEach((f, i) => {
+      if (i > this.lastFrameIdx && f.t <= t) {
+        this.cur = applyFrame(this.cur, f);
+        this.lastFrameIdx = i;
+        this.pushGame();
+      }
+    });
+    this.cur = { ...this.cur, t };
+    this.pushGame();
+  }
+
+  /**
+   * Cuadro anterior/siguiente (delta = −1 o +1). Avanzar aplica el cuadro SIN reiniciar el pipeline (como en una partida real: se ven los eventos y
+   * la recomendación mantiene su historia); retroceder recalcula todo desde los cuadros.
+   */
   stepFrame(delta: number): void {
     const frames = this.sc.game?.frames ?? [];
     if (frames.length === 0) return;
     const i = Math.max(0, Math.min(frames.length - 1, this.lastFrameIdx + delta));
+    if (delta > 0 && i > this.lastFrameIdx && this.lastFrameIdx >= 0) {
+      this.cur = applyFrame(this.cur, frames[i]!);
+      this.lastFrameIdx = i;
+      this.pushGame();
+      return;
+    }
     this.seek(frames[i]!.t);
   }
 

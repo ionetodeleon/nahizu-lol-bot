@@ -64,13 +64,13 @@ export function InGamePanel({
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-6" data-testid="hud">
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_28rem] gap-4">
+    <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.
           <div
             key={`${recommendation.stage}-${recommendation.nextItemId}`}
-            className="swap-in h-full min-h-0"
+            className="swap-in h-full lg:min-h-0"
           >
             <NextItemHero
               rec={recommendation}
@@ -82,7 +82,7 @@ export function InGamePanel({
         ) : (
           <p className="text-lg text-dim">Calculando la recomendación…</p>
         )}
-        <div className="flex min-h-0 flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:min-h-0">
           {recommendation && <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} />}
         </div>
       </div>

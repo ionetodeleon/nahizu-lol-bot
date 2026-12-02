@@ -105,6 +105,8 @@ const advisor = llmClient
       log,
       onStatus: (s) => state.setConnection('llm', s),
       onResult: () => ref.pipeline?.refresh(),
+      // El simulador no espera: la IA falsa responde al instante y se puede consultar seguido.
+      ...(config.sim ? { debounceMs: 150, minIntervalMs: 0 } : {}),
       ...(config.llmPrice ? { pricePerMillion: config.llmPrice } : {}),
     })
   : undefined;

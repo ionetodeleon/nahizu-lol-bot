@@ -54,8 +54,8 @@ export function TopBar({
   onUpdate?: (() => void) | undefined;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-6 border-b border-line/70 px-6">
-      <div className="flex min-w-0 items-center gap-4">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/70 px-4 py-2 sm:px-6">
+      <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1 sm:gap-4">
         {/* Logo (variante B: se lee bien a 32 px) */}
         <img
           src="/icon-b.svg"
@@ -66,12 +66,12 @@ export function TopBar({
           className="size-8 shrink-0"
         />
         <h1
-          className="num truncate text-xl font-semibold tracking-tight"
+          className="num min-w-0 break-words text-base font-semibold tracking-tight sm:truncate sm:text-xl"
           data-testid="context-title"
         >
           {title}
         </h1>
-        {subtitle && <span className="truncate text-sm text-dim">{subtitle}</span>}
+        {subtitle && <span className="hidden truncate text-sm text-dim md:inline">{subtitle}</span>}
       </div>
       <div className="flex shrink-0 items-center gap-4">
         {updateVersion && (

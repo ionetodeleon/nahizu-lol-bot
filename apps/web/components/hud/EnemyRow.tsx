@@ -90,7 +90,7 @@ export function EnemyRow({
   return (
     <section aria-label="Equipo enemigo" className="flex flex-col gap-3">
       {threat && <TraitChips traits={teamTraits(threat)} />}
-      <ul className="grid grid-cols-5 gap-3" data-testid="enemies">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="enemies">
         {enemies.map((p) => {
           const champion = p.championId !== null ? maps.champions.get(p.championId) : undefined;
           const info = threat?.enemies.find((e) => e.name === p.name);
@@ -118,7 +118,9 @@ export function EnemyRow({
                   />
                 )}
                 <div className="min-w-0">
-                  <div className="truncate font-semibold">{champion?.name ?? p.championName}</div>
+                  <div className="break-words font-semibold">
+                    {champion?.name ?? p.championName}
+                  </div>
                   <div className="num text-sm text-dim" title={info?.summary}>
                     {p.kills}/{p.deaths}/{p.assists}
                   </div>

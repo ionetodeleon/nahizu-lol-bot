@@ -1,0 +1,236 @@
+/* eslint-disable */
+// `node scripts/sim-verify.cjs` — verificación de punta a punta del simulador con un navegador real (Chromium de Playwright).
+// Requiere `pnpm dev:mock` corriendo. Recorre los 8 puntos de la lista, guarda capturas en docs/sim-verify/ y escribe REPORT.md.
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SERVER = 'http://localhost:4000';
+const WEB = 'http://localhost:3000';
+const OUT = path.join(__dirname, '..', 'docs', 'sim-verify');
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const ok = (name, pass, detail = '') => {
+  results.push({ name, pass, detail });
+  console.log(`${pass ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+const post = async (body) => {
+  const res = await fetch(`${SERVER}/api/dev/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${JSON.stringify(body)} → ${res.status} ${await res.text()}`);
+  return res.json();
+};
+const state = async () => (await fetch(`${SERVER}/api/dev/state`)).json();
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="10" fill="#2a3550"/></svg>';
+
+async function open(browser, viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  // Sin internet en este entorno: los íconos de Riot se reemplazan por un cuadrado (no cuentan como error de la app).
+  await ctx.route('https://ddragon.leagueoflegends.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG }));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(WEB);
+  return { ctx, page, errors };
+}
+const settle = (page, ms = 1100) => page.waitForTimeout(ms);
+const T = (page, id) => page.locator(`[data-testid="${id}"]`).first();
+const text = async (page, id) => ((await T(page, id).count()) ? (await T(page, id).innerText()).replace(/\s+/g, ' ').trim() : null);
+// Llega al segundo `t` AVANZANDO por los cuadros (como en una partida real: hay eventos y la recomendación conserva su historia).
+async function goto(page, scenario, t) {
+  await post({ action: 'load', name: scenario });
+  await post({ action: 'phase', phase: 'InProgress' });
+  await post({ action: 'advance', t });
+  await settle(page);
+}
+async function layout(page, label, { vertical }) {
+  const m = await page.evaluate(() => {
+    const el = document.scrollingElement;
+    const cut = [...document.querySelectorAll('*')]
+      .filter((e) => {
+        const cs = getComputedStyle(e);
+        return cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && e.textContent.trim().length > 0;
+      })
+      .map((e) => e.textContent.trim().slice(0, 40));
+    return { sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight, cut };
+  });
+  ok(`${label}: sin scroll horizontal`, m.sw <= m.cw + 1, `${m.sw}/${m.cw}`);
+  if (vertical) ok(`${label}: sin scroll vertical`, m.sh <= m.ch + 1, `${m.sh}/${m.ch}`);
+  ok(`${label}: sin texto cortado`, m.cut.length === 0, m.cut.join(' | '));
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  const big = await open(browser, { width: 1920, height: 1080 });
+  const p = big.page;
+  const shot = (name, page = p) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
+
+  // 1 · Orden de build
+  await goto(p, 'samira-sin-saltos', 600);
+  let core = await text(p, 'core-steps');
+  const order = ['Filo del Infinito', 'El Coleccionista', 'Arco de Escudo Inmortal'].map((n) => core?.indexOf(n) ?? -1);
+  ok('1 · Orden de build: la meta pone Filo → Coleccionista → Arco', order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2], core ?? 'sin core-steps');
+  ok('1 · Próximo ítem = primero del core', (await text(p, 'next-item-name')) === 'Filo del Infinito', await text(p, 'next-item-name'));
+  await shot('01-orden-de-build');
+  await goto(p, 'samira-sin-saltos', 1260);
+  ok('1 · Con Filo completo, el próximo es El Coleccionista', (await text(p, 'next-item-name')) === 'El Coleccionista', await text(p, 'next-item-name'));
+
+  // 2 · Botas reconocidas
+  for (const [t, file, why] of [[480, '02a-botas-berserker', 'Botas del Berserker'], [1200, '02b-botas-de-mision', 'Grebas de Armacero (mejora por misión)']]) {
+    await goto(p, 'samira-botas-reconocidas', t);
+    const hint = await text(p, 'boots-hint');
+    const next = await text(p, 'next-item-name');
+    ok(`2 · ${why}: no avisa "faltan botas"`, hint === null, hint ?? '');
+    ok(`2 · ${why}: no recomienda botas de nuevo`, !/Botas|Grebas|Punteras|Mercurio/i.test(next ?? ''), next ?? '');
+    await shot(file);
+  }
+
+  // 3 · Amenaza según la forma del enemigo
+  const row = async (name) => {
+    const rows = p.locator('[data-testid="enemies"] > *');
+    const n = await rows.count();
+    for (let i = 0; i < n; i++) {
+      const t = (await rows.nth(i).innerText()).replace(/\s+/g, ' ');
+      if (t.includes(name)) return t;
+    }
+    return '';
+  };
+  await goto(p, 'pyke-atrasado-vs-adelantado', 900);
+  let pyke = await row('Pyke');
+  ok('3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza"', /Atrasado/.test(pyke) && !/Amenaza/.test(pyke), pyke);
+  await shot('03a-pyke-atrasado');
+  await goto(p, 'pyke-atrasado-vs-adelantado', 1500);
+  pyke = await row('Pyke');
+  ok('3 · Pyke 8/1/4 con 3 ítems: "Amenaza"', /Amenaza/.test(pyke), pyke);
+  await shot('03b-pyke-adelantado');
+
+  // 4 · Sin saltos al comprar
+  await post({ action: 'load', name: 'samira-sin-saltos' });
+  await post({ action: 'phase', phase: 'InProgress' });
+  const seq = [];
+  const st0 = await state();
+  for (let i = 0; i < st0.game.frames; i++) {
+    await post({ action: 'step', delta: i === 0 ? -9 : 1 });
+    await settle(p, 450);
+    seq.push(await text(p, 'next-item-name'));
+  }
+  let flips = 0;
+  const seen = [];
+  for (const id of seq) {
+    if (seen.at(-1) !== id) {
+      if (seen.slice(0, -1).includes(id)) flips++;
+      seen.push(id);
+    }
+  }
+  ok('4 · La recomendación no vuelve atrás (A→B→A)', flips === 0, seq.join(' → '));
+
+  // 5 · Eventos limpios
+  await post({ action: 'load', name: 'eventos-sin-ruido' });
+  await post({ action: 'phase', phase: 'InProgress' });
+  const bag = [];
+  const st1 = await state();
+  for (let i = 0; i < st1.game.frames; i++) {
+    await post({ action: 'step', delta: i === 0 ? -9 : 1 });
+    await settle(p, 450);
+    bag.push(...(await Promise.all(['next-item-name', 'history', 'deviation-note', 'exception-note', 'ai-status'].map((id) => text(p, id)))));
+  }
+  const panel = (await T(p, 'side-content').count()) ? (await T(p, 'side-content').innerText()).replace(/\s+/g, ' ') : '';
+  const joined = bag.filter(Boolean).join(' | ');
+  ok('5 · El panel de eventos muestra la venta real (Veigar) una sola vez', (panel.match(/vendió/g) ?? []).length === 1 && /Veigar vendió/.test(panel), panel.slice(panel.indexOf('ÚLTIMOS')).slice(0, 220));
+  ok('5 · El panel muestra la mejora por misión como mejora (no compra/venta)', /Warwick mejoró/.test(panel), '');
+  ok('5 · Sin ids pelados en lo que se muestra', !/\b\d{4,5}\b/.test(joined), joined.slice(0, 200));
+  ok('5 · Sin "vendió" por fundir componentes ni consumibles', !/vendi/i.test(joined), '');
+  const side = await p.innerText('body');
+  ok('5 · Sin "ítem desconocido"', !/desconocido/i.test(side), '');
+  await shot('05-eventos');
+
+  // 6 · Champ select: roles + Importar todo (D y F)
+  await post({ action: 'load', name: 'samira-champ-select' });
+  await post({ action: 'phase', phase: 'ChampSelect' });
+  await post({ action: 'csStep', step: 3 });
+  await settle(p, 1500);
+  const lane = await text(p, 'lane-opponent');
+  ok('6 · Champ select: muestra el rival de línea', !!lane, lane ?? 'sin lane-opponent');
+  ok('6 · Champ select: tarjeta de recomendación', (await T(p, 'pregame').count()) > 0, '');
+  ok('6 · Champ select: etiqueta del rol', !!(await text(p, 'role-label')), (await text(p, 'role-label')) ?? '');
+  await shot('06a-champ-select');
+  for (const key of ['D', 'F']) {
+    await post({ action: 'lcuReset' });
+    await T(p, 'flash-key').selectOption(key);
+    await settle(p, 1200);
+    await T(p, 'import-all').click();
+    await settle(p, 1800);
+    const s = await state();
+    const flash = 4;
+    const good = key === 'D' ? s.lcu.spells.d === flash : s.lcu.spells.f === flash;
+    const page = s.lcu.perkPages.find((x) => x.name.includes('Samira'));
+    ok(`6 · "Importar todo" deja Destello en ${key}`, good, `D=${s.lcu.spells.d} F=${s.lcu.spells.f}`);
+    ok(`6 · "Importar todo" activa la página de runas (${key})`, !!page?.isActive && s.lcu.itemSets.itemSets?.length === 1, `${page?.name} · sets ${s.lcu.itemSets.itemSets?.length}`);
+    ok(`6 · Resultado visible en la app (${key})`, (await text(p, 'import-result')) !== null, (await text(p, 'import-result')) ?? '');
+    if (key === 'F') await shot('06b-importar-todo-F');
+    else await shot('06c-importar-todo-D');
+  }
+  await T(p, 'flash-key').selectOption('D');
+
+  // 7 · IA: usada cuando hay varias opciones; "no hace falta" con una sola
+  await goto(p, 'samira-ranuras-meta', 1500);
+  await settle(p, 2500);
+  const ai = await text(p, 'ai-status');
+  ok('7 · Con varias opciones la IA se usa y la tarjeta lo dice', /Justificación de la IA/.test(ai ?? ''), ai ?? 'sin ai-status');
+  await shot('07a-ia-usada');
+  await goto(p, 'eventos-sin-ruido', 420);
+  await settle(p, 1500);
+  const ai1 = await text(p, 'ai-status');
+  ok('7 · Con una sola opción dice "no hace falta"', /no hace falta/.test(ai1 ?? ''), ai1 ?? 'sin ai-status');
+
+  // Meta: perfil visible y conmutable
+  await goto(p, 'samira-ranuras-meta', 1500);
+  ok('Meta · muestra "Builds (estándar) · Esmeralda+ · n="', /Builds \(estándar\) · Esmeralda\+ · n=\d/.test((await text(p, 'meta-profile-label')) ?? ''), (await text(p, 'meta-profile-label')) ?? '');
+  await T(p, 'meta-profile-high_elo').click();
+  await settle(p, 1800);
+  ok('Meta · el interruptor cambia a Meta Korea', /Meta Korea/.test((await text(p, 'meta-profile-label')) ?? ''), (await text(p, 'meta-profile-label')) ?? '');
+  await shot('08a-meta-korea');
+  await T(p, 'meta-profile-standard').click();
+  await settle(p, 1500);
+
+  // 8 · Layout 1920×1080
+  for (const [scenario, t, label] of [['samira-ranuras-meta', 1500, 'En juego'], ['samira-botas-reconocidas', 480, 'En juego (temprano)'], ['pyke-atrasado-vs-adelantado', 1500, 'En juego (Pyke)']]) {
+    await goto(p, scenario, t);
+    await layout(p, `8 · 1920×1080 ${label}`, { vertical: true });
+  }
+  await post({ action: 'load', name: 'samira-champ-select' });
+  await post({ action: 'phase', phase: 'ChampSelect' });
+  await post({ action: 'csStep', step: 3 });
+  await settle(p, 1500);
+  await layout(p, '8 · 1920×1080 Champ select', { vertical: true });
+  await post({ action: 'phase', phase: 'Lobby' });
+  await settle(p, 900);
+  await shot('09-lobby');
+  ok('8 · 1920×1080: sin errores de consola', big.errors.length === 0, big.errors.slice(0, 3).join(' | '));
+  await big.ctx.close();
+
+  // 8 · Teléfono 390×844
+  const phone = await open(browser, { width: 390, height: 844 });
+  const q = phone.page;
+  await goto(q, 'samira-ranuras-meta', 1500);
+  await layout(q, '8 · 390×844 En juego', { vertical: false });
+  await q.screenshot({ path: path.join(OUT, '10-telefono-en-juego.png'), fullPage: true });
+  await post({ action: 'load', name: 'samira-champ-select' });
+  await post({ action: 'phase', phase: 'ChampSelect' });
+  await post({ action: 'csStep', step: 3 });
+  await settle(q, 1500);
+  await layout(q, '8 · 390×844 Champ select', { vertical: false });
+  await q.screenshot({ path: path.join(OUT, '11-telefono-champ-select.png'), fullPage: true });
+  ok('8 · 390×844: sin errores de consola', phone.errors.length === 0, phone.errors.slice(0, 3).join(' | '));
+  await phone.ctx.close();
+  await browser.close();
+
+  const failed = results.filter((r) => !r.pass);
+  const md = ['# Verificación del simulador', '', `Corrida: ${new Date().toISOString()}`, '', `**${results.length - failed.length}/${results.length} comprobaciones OK**`, '', '| | Comprobación | Detalle |', '|---|---|---|', ...results.map((r) => `| ${r.pass ? '✅' : '❌'} | ${r.name} | ${String(r.detail).replace(/\|/g, '/').slice(0, 160)} |`), ''].join('\n');
+  fs.writeFileSync(path.join(OUT, 'REPORT.md'), md);
+  process.exit(failed.length ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});

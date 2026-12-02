@@ -16,6 +16,7 @@ export default tseslint.config(
       'data/**',
       'fixtures/**',
       'assets/**',
+      'scripts/*.cjs',
       '**/next-env.d.ts',
     ],
   },

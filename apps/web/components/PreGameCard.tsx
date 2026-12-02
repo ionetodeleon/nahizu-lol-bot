@@ -67,7 +67,7 @@ export function PreGameCard({
 
   return (
     <section
-      className="rounded-2xl border-2 border-accent/60 bg-panel p-6"
+      className="rounded-2xl border-2 border-accent/60 bg-panel p-4 sm:p-6"
       aria-label="Recomendación de champ select"
       data-testid="pregame"
     >

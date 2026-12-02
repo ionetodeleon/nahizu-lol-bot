@@ -24,6 +24,7 @@ const Control = z.discriminatedUnion('action', [
   z.object({ action: z.literal('pause') }),
   z.object({ action: z.literal('speed'), speed: z.number() }),
   z.object({ action: z.literal('seek'), t: z.number() }),
+  z.object({ action: z.literal('advance'), t: z.number() }),
   z.object({ action: z.literal('step'), delta: z.number().int() }),
   z.object({ action: z.literal('csStep'), step: z.number().int() }),
   z.object({ action: z.literal('phase'), phase: Phase }),
@@ -79,6 +80,9 @@ export function registerSimRoutes(
           break;
         case 'seek':
           sim.seek(c.t);
+          break;
+        case 'advance':
+          sim.advanceTo(c.t);
           break;
         case 'step':
           sim.stepFrame(c.delta);

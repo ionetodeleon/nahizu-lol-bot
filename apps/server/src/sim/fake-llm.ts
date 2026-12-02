@@ -40,10 +40,17 @@ export function valueFor(name: string, s: Schema, state: { taken: Set<unknown> }
   }
 }
 
-export function objectFor(s: Schema): Record<string, unknown> {
+export function objectFor(s: Schema, prefer?: number): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const state = { taken: new Set<unknown>() };
+  // La IA falsa "coincide con el motor": si el pedido trae la sugerencia del motor y está permitida, elige esa.
+  const enumOf = s.properties?.nextItemId?.enum;
+  if (prefer !== undefined && enumOf?.includes(prefer)) out.nextItemId = prefer;
   for (const [k, v] of Object.entries(s.properties ?? {})) {
+    if (k === 'nextItemId' && out.nextItemId !== undefined) {
+      state.taken.add(out.nextItemId);
+      continue;
+    }
     const val = valueFor(k, v, state);
     out[k] = val;
     if (v.enum) state.taken.add(val);
@@ -55,10 +62,15 @@ export function objectFor(s: Schema): Record<string, unknown> {
 export function fakeCompletion(body: unknown): unknown {
   const req = body as {
     model?: string;
+    messages?: Array<{ content?: unknown }>;
     response_format?: { json_schema?: { schema?: Schema } };
   };
   const schema = req.response_format?.json_schema?.schema;
-  const content = schema ? JSON.stringify(objectFor(schema)) : '{}';
+  const text = (req.messages ?? []).map((m) => String(m.content ?? '')).join('\n');
+  const suggested = /"sugerenciaDelMotor":\{"id":(\d+)/.exec(text)?.[1];
+  const content = schema
+    ? JSON.stringify(objectFor(schema, suggested ? Number(suggested) : undefined))
+    : '{}';
   return {
     id: 'sim-1',
     object: 'chat.completion',

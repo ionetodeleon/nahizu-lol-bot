@@ -38,7 +38,7 @@ export function BuildPath({
   return (
     <section
       aria-label="Resto de la build"
-      className="flex min-h-0 flex-1 flex-col rounded-2xl border border-line bg-panel p-6"
+      className="flex flex-1 flex-col rounded-2xl border border-line bg-panel p-4 sm:p-6 lg:min-h-0"
     >
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">
         Resto de la build

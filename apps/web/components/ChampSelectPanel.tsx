@@ -60,7 +60,7 @@ function TeamRow({
   return (
     <div>
       <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">{title}</h3>
-      <ul className="flex gap-3">
+      <ul className="flex flex-wrap gap-3">
         {players.map((p) => {
           const id = p.championId || p.championPickIntent;
           const champion = id ? champions.get(id) : undefined;
@@ -97,7 +97,7 @@ export function ChampSelectPanel({
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
   const lane = state.laneOpponents ?? [];
   return (
-    <div className="relative flex flex-col gap-8 p-8">
+    <div className="relative flex flex-col gap-6 p-4 sm:gap-8 sm:p-8">
       {/* Splash art del campeón de fondo, con capa oscura para mantener el contraste. */}
       {mine && (
         <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden data-testid="splash">
@@ -106,12 +106,12 @@ export function ChampSelectPanel({
           <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent" />
         </div>
       )}
-      <div className="flex items-center gap-10">
+      <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
         <div className="flex items-center gap-5">
-          <Portrait champion={mine} size="size-28" />
+          <Portrait champion={mine} size="size-20 sm:size-28" />
           <div>
             <div className="text-sm font-semibold uppercase tracking-wide text-dim">Tu campeón</div>
-            <div className="text-3xl font-bold">
+            <div className="break-words text-2xl font-bold sm:text-3xl">
               {mine?.name ?? (state.myChampionId ? `#${state.myChampionId}` : 'Sin elegir')}
             </div>
             <div className="text-lg text-dim">

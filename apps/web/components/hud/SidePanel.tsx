@@ -67,7 +67,7 @@ export function SidePanel({
   return (
     <aside
       aria-label="Panel lateral"
-      className={`flex min-h-0 shrink-0 flex-col border-l border-line/70 bg-panel/60 transition-[width] duration-200 ${open ? 'w-[26rem]' : 'w-10'}`}
+      className={`flex shrink-0 flex-col border-t border-line/70 bg-panel/60 transition-[width] duration-200 lg:min-h-0 lg:border-l lg:border-t-0 ${open ? 'w-full lg:w-[26rem]' : 'w-full lg:w-10'}`}
       data-open={open}
     >
       <button
@@ -83,7 +83,7 @@ export function SidePanel({
       </button>
       {open && (
         <div
-          className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pb-5"
+          className="flex flex-1 flex-col gap-6 px-5 pb-5 lg:min-h-0 lg:overflow-y-auto"
           data-testid="side-content"
         >
           <Section title="Scouting de rivales">
