@@ -7,8 +7,9 @@ import type {
   PreGameRecommendation,
   Settings,
 } from '@lolcoach/shared';
-import { SERVER_URL } from '@/lib/config';
+import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -30,20 +31,6 @@ function Icon({
       title={alt}
     />
   );
-}
-
-/** Guarda un setting en el server; devuelve el motivo si no se pudo (antes un fallo —por ejemplo CORS— pasaba en silencio y la tecla no cambiaba). */
-async function putSettings(patch: Partial<Settings>): Promise<string | null> {
-  try {
-    const res = await fetch(`${SERVER_URL}/api/settings`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    return res.ok ? null : `El server rechazó el cambio (${res.status}).`;
-  } catch {
-    return 'No pude hablar con el server para guardar el cambio.';
-  }
 }
 
 export function PreGameCard({
@@ -118,6 +105,11 @@ export function PreGameCard({
         <p className="mt-2 text-sm text-bad" data-testid="save-error" role="alert">
           ✕ {saveError}
         </p>
+      )}
+      {rec.meta && (
+        <div className="mt-2">
+          <MetaProfileSwitch meta={rec.meta} maps={maps} />
+        </div>
       )}
       <p className="mt-2 text-base text-dim" data-testid="pregame-reason">
         {rec.reason}

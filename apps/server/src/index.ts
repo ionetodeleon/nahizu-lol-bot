@@ -143,7 +143,10 @@ const safe = (label: string, fn: () => void) => {
   }
 };
 state.champSelectListener = (s) => safe('Champ select', () => pregame.onChampSelect(s));
-settings.onChange(() => safe('Settings', () => pregame.onSettings()));
+settings.onChange(() => {
+  safe('Settings', () => pregame.onSettings());
+  safe('Settings', () => ref.pipeline?.refresh()); // p. ej. cambió el perfil de la meta: se recalcula la build ya
+});
 
 const { app } = await buildApp({
   config,

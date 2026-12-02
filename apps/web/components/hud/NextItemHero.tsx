@@ -1,3 +1,4 @@
+import { MetaProfileSwitch } from './MetaProfileSwitch';
 import { patchLabel, type ItemRecommendation, type LiveSnapshot } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
@@ -89,9 +90,11 @@ function SlotOptions({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps
 function MetaLine({
   meta,
   progress,
+  maps,
 }: {
   meta: ItemRecommendation['meta'];
   progress: ItemRecommendation['metaProgress'];
+  maps: DdragonMaps;
 }) {
   const avance = progress ? `${num(progress.games)}/${num(progress.minSample)}` : null;
   if (!meta)
@@ -104,16 +107,20 @@ function MetaLine({
     );
   if (meta.fallback)
     return (
-      <p className="text-sm text-accent" data-testid="meta-line">
-        ⚠ Pocos datos del parche {patchLabel(meta.currentPatch)} (
-        {avance ?? `${meta.currentGames} partidas`}): uso el {patchLabel(meta.patch)} (
-        {num(meta.games)} partidas).
-      </p>
+      <div className="flex flex-col gap-1" data-testid="meta-line">
+        <p className="text-sm text-accent">
+          ⚠ Pocos datos del parche {patchLabel(meta.currentPatch)} (
+          {avance ?? `${meta.currentGames} partidas`}): uso el {patchLabel(meta.patch)} (
+          {num(meta.games)} partidas).
+        </p>
+        <MetaProfileSwitch meta={meta} maps={maps} />
+      </div>
     );
   return (
-    <p className="text-sm text-dim" data-testid="meta-line">
-      Datos del parche {patchLabel(meta.patch)} · {num(meta.games)} partidas de alto elo
-    </p>
+    <div className="flex flex-col gap-1" data-testid="meta-line">
+      <p className="text-sm text-dim">Datos del parche {patchLabel(meta.patch)}</p>
+      <MetaProfileSwitch meta={meta} maps={maps} />
+    </div>
   );
 }
 
@@ -305,7 +312,7 @@ export function NextItemHero({
       <div className="flex flex-col gap-1.5">
         <CoreSteps rec={rec} maps={maps} />
         <SlotOptions rec={rec} maps={maps} />
-        <MetaLine meta={rec.meta} progress={rec.metaProgress} />
+        <MetaLine meta={rec.meta} progress={rec.metaProgress} maps={maps} />
       </div>
     </section>
   );
