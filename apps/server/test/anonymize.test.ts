@@ -3,13 +3,13 @@ import { anonymizeAllGameData, anonymizeChampSelect } from '../src/record/anonym
 
 const game = () => ({
   activePlayer: {
-    riotId: 'Yonac#9999',
-    riotIdGameName: 'Yonac',
-    summonerName: 'Yonac',
+    riotId: 'Invocador#9999',
+    riotIdGameName: 'Invocador',
+    summonerName: 'Invocador',
     currentGold: 1,
   },
   allPlayers: [
-    { riotId: 'Yonac#9999', riotIdGameName: 'Yonac', summonerName: 'Yonac', team: 'ORDER' },
+    { riotId: 'Invocador#9999', riotIdGameName: 'Invocador', summonerName: 'Invocador', team: 'ORDER' },
     {
       riotId: 'Amigo Pro#LAS',
       riotIdGameName: 'Amigo Pro',
@@ -23,7 +23,7 @@ const game = () => ({
       {
         EventName: 'ChampionKill',
         KillerName: 'Troll',
-        VictimName: 'Yonac',
+        VictimName: 'Invocador',
         Assisters: ['Amigo Pro'],
       },
     ],
@@ -33,7 +33,7 @@ const game = () => ({
 describe('anonymizeAllGameData', () => {
   it('reemplaza nombres en jugadores y en los textos de los eventos', () => {
     const out = JSON.stringify(anonymizeAllGameData(game()));
-    for (const real of ['Yonac', 'Amigo Pro', 'Troll', '9999']) expect(out).not.toContain(real);
+    for (const real of ['Invocador', 'Amigo Pro', 'Troll', '9999']) expect(out).not.toContain(real);
     expect(out).toContain('Jugador#LAS');
     expect(out).toContain('Aliado 1#LAS');
     expect(out).toContain('Rival 1#LAS');
@@ -70,12 +70,12 @@ describe('anonymizeChampSelect', () => {
           assignedPosition: 'MIDDLE',
           summonerId: 123,
           puuid: 'abc',
-          gameName: 'Yonac',
+          gameName: 'Invocador',
           tagLine: 'LAS',
         },
       ],
     });
-    expect(JSON.stringify(out)).not.toMatch(/summonerId|puuid|Yonac|tagLine/);
+    expect(JSON.stringify(out)).not.toMatch(/summonerId|puuid|Invocador|tagLine/);
     expect(out).toEqual({
       localPlayerCellId: 2,
       myTeam: [{ cellId: 2, championId: 777, assignedPosition: 'MIDDLE' }],

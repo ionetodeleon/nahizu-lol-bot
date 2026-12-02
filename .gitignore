@@ -22,3 +22,19 @@ apps/desktop/src-tauri/resources/server.mjs
 data-sim/
 assets/logo/png/ico-*.png
 apps/desktop/src-tauri/windows/hooks-test.exe
+
+# --- Secretos y datos personales: NUNCA al repo ---
+*.db
+*.db-*
+*.pem
+*.key
+*.p12
+*.pfx
+.tauri/
+secrets.json
+access.json
+settings.json
+data*/
+# Grabaciones de `pnpm record` (con --keep-names traen nombres y puuids reales). Las fixtures sintéticas del repo no se llaman así.
+fixtures/**/recorded-*.json
+fixtures/recordings/
