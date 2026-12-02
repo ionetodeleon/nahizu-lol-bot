@@ -214,6 +214,48 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE INDEX rec_log_game ON rec_log (game_key, at);
     `,
   },
+  {
+    // Perfiles de la meta (estándar / alto elo): cada fila y cada agregado lleva su perfil. Lo recolectado hasta ahora fue Master+, así que queda como `high_elo`.
+    id: 5,
+    sql: `
+      ALTER TABLE meta_participants ADD COLUMN profile TEXT NOT NULL DEFAULT 'high_elo';
+      ALTER TABLE meta_participants ADD COLUMN tier TEXT NOT NULL DEFAULT '';
+      DROP INDEX IF EXISTS meta_participants_group;
+      CREATE INDEX meta_participants_group ON meta_participants (patch, profile, champion_id, role);
+
+      -- meta_agg: la clave primaria cambia (suma el perfil), así que se reconstruye.
+      CREATE TABLE meta_agg_v5 (
+        patch       TEXT NOT NULL,
+        profile     TEXT NOT NULL,
+        champion_id INTEGER NOT NULL,
+        role        TEXT NOT NULL,
+        category    TEXT NOT NULL,
+        key         TEXT NOT NULL,
+        ctx         TEXT NOT NULL DEFAULT '',
+        games       INTEGER NOT NULL,
+        wins        INTEGER NOT NULL,
+        PRIMARY KEY (patch, profile, champion_id, role, category, key, ctx)
+      );
+      INSERT INTO meta_agg_v5 (patch, profile, champion_id, role, category, key, ctx, games, wins)
+        SELECT patch, 'high_elo', champion_id, role, category, key, ctx, games, wins FROM meta_agg;
+      DROP TABLE meta_agg;
+      ALTER TABLE meta_agg_v5 RENAME TO meta_agg;
+
+      -- Una partida puede servir a más de un perfil (la de un Master de Corea cuenta para los dos): perfiles separados por coma.
+      ALTER TABLE meta_matches ADD COLUMN profiles TEXT NOT NULL DEFAULT 'high_elo';
+
+      ALTER TABLE meta_players ADD COLUMN division TEXT NOT NULL DEFAULT '';
+      -- Avance de la paginación de las ligas con divisiones (Esmeralda, Diamante…): para muestrear parejo entre ligas y regiones.
+      CREATE TABLE meta_cells (
+        platform  TEXT NOT NULL,
+        tier      TEXT NOT NULL,
+        division  TEXT NOT NULL,
+        next_page INTEGER NOT NULL DEFAULT 1,
+        exhausted INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (platform, tier, division)
+      );
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

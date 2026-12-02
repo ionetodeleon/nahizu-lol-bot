@@ -13,3 +13,4 @@ export * from './roles';
 export * from './pregame';
 export * from './scouting';
 export * from './patch';
+export * from './meta-profile';

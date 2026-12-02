@@ -7,7 +7,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../config';
 import { publishAssets } from './github-release';
-import { MetaManifest, buildMetaFile, mergeManifest, packMetaFile } from './share';
+import { META_PROFILES, PROFILE_NAME, profileLabel } from '@lolcoach/shared';
+import {
+  MetaManifest,
+  buildMetaFile,
+  mergeManifest,
+  packMetaFile,
+  type Publication,
+} from './share';
 import { openMetaRuntime } from './runtime';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
@@ -21,34 +28,44 @@ const owner = process.env.RELEASES_OWNER ?? 'ionetodeleon';
 const repo = process.env.RELEASES_REPO ?? 'nahizu-lol-bot-releases';
 const baseUrl = config.metaSync.baseUrl;
 
-const file = buildMetaFile(rt.store, patch, { minSample: config.meta.minSample });
-if (file.groups.length === 0) {
-  out(
-    `No hay agregados del parche ${patch} con al menos ${config.meta.minSample} partidas por campeón/rol: nada que publicar (corré pnpm meta:collect).`,
-  );
-  rt.db.close();
-  process.exit(1);
-}
-const pub = packMetaFile(file);
-out(
-  `Parche ${patch}: ${file.groups.length} combinaciones campeón/rol · ${pub.entry.games} partidas · ${(pub.gz.length / 1024).toFixed(0)} KB comprimido · sha256 ${pub.entry.sha256.slice(0, 12)}…`,
-);
-
+let manifest: MetaManifest | null = null;
 // Manifiesto: se parte del que ya está publicado (público, sin token) para conservar los otros parches.
-let existing: MetaManifest | null = null;
 try {
   const res = await fetch(`${baseUrl}/meta-manifest.json`, { signal: AbortSignal.timeout(10_000) });
-  if (res.ok) existing = MetaManifest.parse(await res.json());
+  if (res.ok) manifest = MetaManifest.parse(await res.json());
 } catch {
   /* primera publicación o sin red: se arma uno nuevo */
 }
-const manifest = mergeManifest(existing, pub.entry);
+const pubs: Publication[] = [];
+for (const profile of META_PROFILES) {
+  const file = buildMetaFile(rt.store, patch, profile, {
+    minSample: config.meta.minSample,
+    label: profileLabel(profile, config.meta.standardMinTier),
+  });
+  if (file.groups.length === 0) {
+    out(
+      `${PROFILE_NAME[profile]}: sin agregados del parche ${patch} con ${config.meta.minSample}+ partidas por campeón/rol; no se publica.`,
+    );
+    continue;
+  }
+  const pub = packMetaFile(file);
+  out(
+    `${PROFILE_NAME[profile]} · parche ${patch}: ${file.groups.length} combinaciones · ${pub.entry.games} partidas · ${(pub.gz.length / 1024).toFixed(0)} KB · sha256 ${pub.entry.sha256.slice(0, 12)}…`,
+  );
+  pubs.push(pub);
+  manifest = mergeManifest(manifest, pub.entry);
+}
+if (pubs.length === 0 || !manifest) {
+  out('Nada que publicar (corré pnpm meta:collect).');
+  rt.db.close();
+  process.exit(1);
+}
 const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 
 if (flag('--dry-run')) {
   const dir = path.join(config.dataDir, 'meta-publish');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, pub.entry.file), pub.gz);
+  for (const pub of pubs) fs.writeFileSync(path.join(dir, pub.entry.file), pub.gz);
   fs.writeFileSync(path.join(dir, 'meta-manifest.json'), manifestBytes);
   out(`--dry-run: escribí los archivos en ${dir} (no se subió nada).`);
   rt.db.close();
@@ -65,7 +82,11 @@ if (!token) {
 }
 try {
   await publishAssets({ owner, repo, tag: 'meta', token, log: out }, [
-    { name: pub.entry.file, data: pub.gz, contentType: 'application/gzip' },
+    ...pubs.map((pub) => ({
+      name: pub.entry.file,
+      data: pub.gz,
+      contentType: 'application/gzip',
+    })),
     { name: 'meta-manifest.json', data: manifestBytes, contentType: 'application/json' },
   ]);
   out(`Publicado en https://github.com/${owner}/${repo}/releases/tag/meta`);

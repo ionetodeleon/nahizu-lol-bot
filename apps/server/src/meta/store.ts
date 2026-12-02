@@ -1,6 +1,6 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
-import { MIN_ROLE_SHARE } from '@lolcoach/shared';
+import { MIN_ROLE_SHARE, type MetaProfile } from '@lolcoach/shared';
 import { comparePatches, makeStat, wilsonLowerBound, type MetaStat } from './stats';
 
 export type MetaCategory =
@@ -24,7 +24,13 @@ export interface Group {
   patch: string;
   championId: number;
   role: string;
+  /** Perfil de la meta (por defecto `standard`). */
+  profile?: MetaProfile;
 }
+
+export const DEFAULT_PROFILE: MetaProfile = 'standard';
+const prof = (g: { profile?: MetaProfile | undefined }): MetaProfile =>
+  g.profile ?? DEFAULT_PROFILE;
 export interface MatchRow {
   matchId: string;
   platform: string;
@@ -47,7 +53,7 @@ export interface ResolvedPatch {
   currentGames: number;
 }
 
-const groupKey = (g: Group) => `${g.patch}|${g.championId}|${g.role}`;
+const groupKey = (g: Group) => `${g.patch}|${prof(g)}|${g.championId}|${g.role}`;
 
 /**
  * Core ítem por ítem (voraz): el primer legendario con mejor Wilson entre los frecuentes (≥10 % y ≥3 partidas), luego el segundo entre
@@ -101,14 +107,20 @@ export class MetaStore {
   }
 
   /** Registra la partida y sus filas en una transacción. Devuelve los grupos tocados (para reagregar). Ignora una partida ya registrada. */
-  insertMatch(m: MatchRow, participants: ParticipantRow[]): Group[] {
+  insertMatch(
+    m: MatchRow,
+    participants: ParticipantRow[],
+    o: { profiles?: MetaProfile[]; tier?: string } = {},
+  ): Group[] {
     if (this.hasMatch(m.matchId)) return [];
+    // Una partida puede servir a más de un perfil (la de un Master de Corea cuenta para el estándar y para el de alto elo): se guarda una fila por perfil.
+    const profiles = o.profiles?.length ? o.profiles : [DEFAULT_PROFILE];
     const insMatch = this.db.prepare(
-      'INSERT INTO meta_matches (match_id, platform, patch, queue, duration, collected_at, has_timeline, skipped) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO meta_matches (match_id, platform, patch, queue, duration, collected_at, has_timeline, skipped, profiles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     const insPart = this.db.prepare(
-      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start)
-       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart)`,
+      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier)
+       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier)`,
     );
     const touched = new Map<string, Group>();
     this.db.transaction(() => {
@@ -121,39 +133,44 @@ export class MetaStore {
         this.now(),
         m.hasTimeline ? 1 : 0,
         m.skipped ?? null,
+        profiles.join(','),
       );
       for (const p of participants) {
         if (!p.role) continue; // sin rol asignado (modos raros): no sirve para la meta
-        insPart.run({
-          matchId: m.matchId,
-          patch: m.patch,
-          championId: p.championId,
-          role: p.role,
-          win: p.win ? 1 : 0,
-          runePage: p.runePage,
-          keystone: p.keystone,
-          shards: p.shards,
-          spells: p.spells,
-          boots: p.boots,
-          itemsFinal: JSON.stringify(p.itemsFinal),
-          enemyTags: JSON.stringify(p.enemyTags),
-          startItems: p.startItems,
-          first3: p.first3,
-          skillOrder: p.skillOrder,
-          skillStart: p.skillStart,
-        });
-        const g = { patch: m.patch, championId: p.championId, role: p.role };
-        touched.set(groupKey(g), g);
+        for (const profile of profiles) {
+          insPart.run({
+            matchId: m.matchId,
+            patch: m.patch,
+            championId: p.championId,
+            role: p.role,
+            win: p.win ? 1 : 0,
+            runePage: p.runePage,
+            keystone: p.keystone,
+            shards: p.shards,
+            spells: p.spells,
+            boots: p.boots,
+            itemsFinal: JSON.stringify(p.itemsFinal),
+            enemyTags: JSON.stringify(p.enemyTags),
+            startItems: p.startItems,
+            first3: p.first3,
+            skillOrder: p.skillOrder,
+            skillStart: p.skillStart,
+            profile,
+            tier: o.tier ?? '',
+          });
+          const g: Group = { patch: m.patch, championId: p.championId, role: p.role, profile };
+          touched.set(groupKey(g), g);
+        }
       }
     })();
     return [...touched.values()];
   }
 
-  upsertPlayers(platform: string, tier: string, puuids: string[]): number {
+  upsertPlayers(platform: string, tier: string, puuids: string[], division = ''): number {
     const ins = this.db.prepare(
-      'INSERT INTO meta_players (puuid, platform, tier) VALUES (?, ?, ?) ON CONFLICT(puuid, platform) DO UPDATE SET tier = excluded.tier',
+      'INSERT INTO meta_players (puuid, platform, tier, division) VALUES (?, ?, ?, ?) ON CONFLICT(puuid, platform) DO UPDATE SET tier = excluded.tier, division = excluded.division',
     );
-    this.db.transaction(() => puuids.forEach((p) => ins.run(p, platform, tier)))();
+    this.db.transaction(() => puuids.forEach((p) => ins.run(p, platform, tier, division)))();
     return puuids.length;
   }
 
@@ -165,14 +182,23 @@ export class MetaStore {
     platform: string,
     olderThanMs: number,
     limit: number,
-    o: { onlyUseful?: boolean } = {},
+    o: { onlyUseful?: boolean; tiers?: string[] } = {},
   ): Array<{ puuid: string; tier: string }> {
     const useful = o.onlyUseful ? 'AND mastery_checked > 0 AND useful = 1' : '';
+    const tiers = o.tiers?.length ? `AND UPPER(tier) IN (${o.tiers.map(() => '?').join(',')})` : '';
     return this.db
       .prepare(
-        `SELECT puuid, tier FROM meta_players WHERE platform = ? AND last_checked < ? ${useful} ORDER BY priority DESC, last_checked ASC LIMIT ?`,
+        `SELECT puuid, tier FROM meta_players WHERE platform = ? AND last_checked < ? ${useful} ${tiers} ORDER BY priority DESC, last_checked ASC LIMIT ?`,
       )
-      .all(platform, this.now() - olderThanMs, limit) as Array<{ puuid: string; tier: string }>;
+      .all(
+        platform,
+        this.now() - olderThanMs,
+        ...(o.tiers?.map((t) => t.toUpperCase()) ?? []),
+        limit,
+      ) as Array<{
+      puuid: string;
+      tier: string;
+    }>;
   }
 
   /** Jugadores sin evaluar por maestría (o con la evaluación vencida), de las ligas más altas primero. */
@@ -213,10 +239,15 @@ export class MetaStore {
   championProgress(
     championIds: Iterable<number>,
     patch: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
   ): Array<{ championId: number; role: string | null; games: number }> {
     return [...championIds].map((championId) => {
-      const role = this.mostPlayedRole(championId, patch);
-      return { championId, role, games: role ? this.total({ patch, championId, role }).games : 0 };
+      const role = this.mostPlayedRole(championId, patch, profile);
+      return {
+        championId,
+        role,
+        games: role ? this.total({ patch, championId, role, profile }).games : 0,
+      };
     });
   }
 
@@ -240,35 +271,93 @@ export class MetaStore {
       .run(key, value);
   }
 
+  /** Perfiles a los que ya se asignó esta partida (vacío si no está registrada). */
+  matchProfiles(matchId: string): MetaProfile[] {
+    const r = this.db
+      .prepare('SELECT profiles FROM meta_matches WHERE match_id = ?')
+      .get(matchId) as { profiles: string } | undefined;
+    return r ? (r.profiles.split(',').filter(Boolean) as MetaProfile[]) : [];
+  }
+
+  /**
+   * Una partida ya procesada que ahora también sirve a otro perfil (p. ej. la bajó un jugador de Esmeralda y después aparece en el historial de un Master
+   * de Corea): se COPIAN sus filas derivadas al otro perfil, sin volver a pedirla a Riot. Devuelve los grupos tocados.
+   */
+  addMatchProfiles(matchId: string, profiles: MetaProfile[], tier = ''): Group[] {
+    const have = this.matchProfiles(matchId);
+    const missing = profiles.filter((p) => !have.includes(p));
+    if (have.length === 0 || missing.length === 0) return [];
+    const from = have[0]!;
+    const touched = new Map<string, Group>();
+    this.db.transaction(() => {
+      for (const profile of missing) {
+        this.db
+          .prepare(
+            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier)
+             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?
+             FROM meta_participants WHERE match_id = ? AND profile = ?`,
+          )
+          .run(profile, tier, matchId, from);
+        const rows = this.db
+          .prepare(
+            'SELECT DISTINCT patch, champion_id AS championId, role FROM meta_participants WHERE match_id = ? AND profile = ?',
+          )
+          .all(matchId, profile) as unknown as Group[];
+        for (const g of rows) {
+          const gg = { ...g, profile };
+          touched.set(groupKey(gg), gg);
+        }
+      }
+      this.db
+        .prepare('UPDATE meta_matches SET profiles = ? WHERE match_id = ?')
+        .run([...have, ...missing].join(','), matchId);
+    })();
+    return [...touched.values()];
+  }
+
   // ───────── agregación ─────────
 
   /** Fracción de las partidas del campeón (en ese parche) que se jugaron en `role`, de las filas crudas de participantes. */
-  roleShare(championId: number, patch: string, role: string): number {
+  roleShare(
+    championId: number,
+    patch: string,
+    role: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): number {
     const rows = this.db
       .prepare(
-        'SELECT role, COUNT(*) AS n FROM meta_participants WHERE patch = ? AND champion_id = ? GROUP BY role',
+        'SELECT role, COUNT(*) AS n FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? GROUP BY role',
       )
-      .all(patch, championId) as Array<{ role: string; n: number }>;
+      .all(patch, profile, championId) as Array<{ role: string; n: number }>;
     const total = rows.reduce((a, r) => a + r.n, 0);
     return total > 0 ? (rows.find((r) => r.role === role)?.n ?? 0) / total : 0;
   }
 
   /** Un rol con menos del 5 % de las partidas del campeón es ruido (off-role, autofill): no se agrega ni se muestra. */
-  isMinorRole(championId: number, patch: string, role: string): boolean {
-    return this.roleShare(championId, patch, role) < MIN_ROLE_SHARE;
+  isMinorRole(
+    championId: number,
+    patch: string,
+    role: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): boolean {
+    return this.roleShare(championId, patch, role, profile) < MIN_ROLE_SHARE;
   }
 
   /** Recalcula todos los agregados de un (parche, campeón, rol) desde las filas de participantes. */
   aggregateGroup(g: Group): void {
     const rows = this.db
-      .prepare('SELECT * FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ?')
-      .all(g.patch, g.championId, g.role) as Array<Record<string, unknown>>;
+      .prepare(
+        'SELECT * FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ?',
+      )
+      .all(g.patch, prof(g), g.championId, g.role) as Array<Record<string, unknown>>;
     // Sin filas (parche ya podado): los agregados guardados son lo único que queda de ese grupo y NO se tocan.
     if (rows.length === 0) return;
-    if (this.isMinorRole(g.championId, g.patch, g.role)) {
+    if (this.isMinorRole(g.championId, g.patch, g.role, prof(g))) {
       this.db
-        .prepare('DELETE FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ?')
-        .run(g.patch, g.championId, g.role);
+        .prepare(
+          'DELETE FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ?',
+        )
+        .run(g.patch, prof(g), g.championId, g.role);
       return;
     }
     const acc = new Map<
@@ -330,15 +419,15 @@ export class MetaStore {
       });
     });
     const del = this.db.prepare(
-      'DELETE FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ?',
+      'DELETE FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ?',
     );
     const ins = this.db.prepare(
-      'INSERT INTO meta_agg (patch, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO meta_agg (patch, profile, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     this.db.transaction(() => {
-      del.run(g.patch, g.championId, g.role);
+      del.run(g.patch, prof(g), g.championId, g.role);
       for (const e of acc.values())
-        ins.run(g.patch, g.championId, g.role, e.category, e.key, e.ctx, e.games, e.wins);
+        ins.run(g.patch, prof(g), g.championId, g.role, e.category, e.key, e.ctx, e.games, e.wins);
     })();
   }
 
@@ -348,10 +437,58 @@ export class MetaStore {
 
   aggregateAll(): number {
     const groups = this.db
-      .prepare('SELECT DISTINCT patch, champion_id AS championId, role FROM meta_participants')
+      .prepare(
+        'SELECT DISTINCT patch, profile, champion_id AS championId, role FROM meta_participants',
+      )
       .all() as unknown as Group[];
     this.aggregateGroups(groups);
     return groups.length;
+  }
+
+  // ───────── ligas con divisiones (muestreo parejo) ─────────
+
+  cell(platform: string, tier: string, division: string): { nextPage: number; exhausted: boolean } {
+    const r = this.db
+      .prepare(
+        'SELECT next_page, exhausted FROM meta_cells WHERE platform = ? AND tier = ? AND division = ?',
+      )
+      .get(platform, tier, division) as { next_page: number; exhausted: number } | undefined;
+    return { nextPage: r?.next_page ?? 1, exhausted: !!r?.exhausted };
+  }
+
+  saveCell(
+    platform: string,
+    tier: string,
+    division: string,
+    nextPage: number,
+    exhausted: boolean,
+  ): void {
+    this.db
+      .prepare(
+        'INSERT INTO meta_cells (platform, tier, division, next_page, exhausted) VALUES (?, ?, ?, ?, ?) ON CONFLICT(platform, tier, division) DO UPDATE SET next_page = excluded.next_page, exhausted = excluded.exhausted',
+      )
+      .run(platform, tier, division, nextPage, exhausted ? 1 : 0);
+  }
+
+  /** Jugadores de esa liga/división todavía sin revisar (para saber cuándo pedir otra página). */
+  pendingInCell(platform: string, tier: string, division: string, olderThanMs: number): number {
+    return (
+      this.db
+        .prepare(
+          'SELECT COUNT(*) AS n FROM meta_players WHERE platform = ? AND UPPER(tier) = ? AND division = ? AND last_checked < ?',
+        )
+        .get(platform, tier.toUpperCase(), division, this.now() - olderThanMs) as { n: number }
+    ).n;
+  }
+
+  /** Partidas útiles del parche por plataforma (para repartir el esfuerzo parejo entre regiones). */
+  matchesByPlatform(patch: string): Record<string, number> {
+    const rows = this.db
+      .prepare(
+        'SELECT platform, COUNT(*) AS n FROM meta_matches WHERE patch = ? AND skipped IS NULL GROUP BY platform',
+      )
+      .all(patch) as Array<{ platform: string; n: number }>;
+    return Object.fromEntries(rows.map((r) => [r.platform, r.n]));
   }
 
   /** Acceso a la base para las utilidades de publicación/importación de la meta (`share.ts`). */
@@ -360,10 +497,12 @@ export class MetaStore {
   }
 
   /** ¿Hay filas por participante locales de este parche? (Una instalación que recolecta no importa la meta de otros.) */
-  hasParticipants(patch: string): boolean {
-    return !!this.db
-      .prepare('SELECT 1 AS x FROM meta_participants WHERE patch = ? LIMIT 1')
-      .get(patch);
+  hasParticipants(patch: string, profile?: MetaProfile): boolean {
+    return !!(profile
+      ? this.db
+          .prepare('SELECT 1 AS x FROM meta_participants WHERE patch = ? AND profile = ? LIMIT 1')
+          .get(patch, profile)
+      : this.db.prepare('SELECT 1 AS x FROM meta_participants WHERE patch = ? LIMIT 1').get(patch));
   }
 
   // ───────── retención y tamaño ─────────
@@ -392,7 +531,7 @@ export class MetaStore {
     for (const patch of prune) {
       const groups = this.db
         .prepare(
-          'SELECT DISTINCT patch, champion_id AS championId, role FROM meta_participants WHERE patch = ?',
+          'SELECT DISTINCT patch, profile, champion_id AS championId, role FROM meta_participants WHERE patch = ?',
         )
         .all(patch) as unknown as Group[];
       this.aggregateGroups(groups); // los agregados quedan al día antes de perder las filas
@@ -460,17 +599,19 @@ export class MetaStore {
   total(g: Group): { games: number; wins: number } {
     const r = this.db
       .prepare(
-        "SELECT games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category = 'total'",
+        "SELECT games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = 'total'",
       )
-      .get(g.patch, g.championId, g.role) as { games: number; wins: number } | undefined;
+      .get(g.patch, prof(g), g.championId, g.role) as { games: number; wins: number } | undefined;
     return r ?? { games: 0, wins: 0 };
   }
 
   /** Parches con datos de ese campeón/rol, del más nuevo al más viejo. */
-  patches(championId: number, role: string): string[] {
+  patches(championId: number, role: string, profile: MetaProfile = DEFAULT_PROFILE): string[] {
     const rows = this.db
-      .prepare('SELECT DISTINCT patch FROM meta_agg WHERE champion_id = ? AND role = ?')
-      .all(championId, role) as Array<{ patch: string }>;
+      .prepare(
+        'SELECT DISTINCT patch FROM meta_agg WHERE profile = ? AND champion_id = ? AND role = ?',
+      )
+      .all(profile, championId, role) as Array<{ patch: string }>;
     return rows.map((r) => r.patch).sort((a, b) => comparePatches(b, a));
   }
 
@@ -478,8 +619,13 @@ export class MetaStore {
    * Parche a usar: el actual si tiene muestra suficiente; si no, el más reciente anterior que sí la tenga (con `fallback: true`
    * para avisar en la UI). `null` si ninguno alcanza.
    */
-  resolvePatch(championId: number, role: string, currentPatch: string): ResolvedPatch | null {
-    const currentGames = this.total({ patch: currentPatch, championId, role }).games;
+  resolvePatch(
+    championId: number,
+    role: string,
+    currentPatch: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): ResolvedPatch | null {
+    const currentGames = this.total({ patch: currentPatch, championId, role, profile }).games;
     if (currentGames >= this.opts.minSample)
       return {
         patch: currentPatch,
@@ -488,9 +634,9 @@ export class MetaStore {
         currentPatch,
         currentGames,
       };
-    for (const patch of this.patches(championId, role)) {
+    for (const patch of this.patches(championId, role, profile)) {
       if (comparePatches(patch, currentPatch) >= 0) continue;
-      const games = this.total({ patch, championId, role }).games;
+      const games = this.total({ patch, championId, role, profile }).games;
       if (games >= this.opts.minSample)
         return { patch, games, fallback: true, currentPatch, currentGames };
     }
@@ -498,12 +644,16 @@ export class MetaStore {
   }
 
   /** Rol en el que más se juega un campeón en un parche (para partidas sin posición asignada). `null` si no hay datos. */
-  mostPlayedRole(championId: number, patch: string): string | null {
+  mostPlayedRole(
+    championId: number,
+    patch: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): string | null {
     const r = this.db
       .prepare(
-        "SELECT role FROM meta_agg WHERE patch = ? AND champion_id = ? AND category = 'total' ORDER BY games DESC LIMIT 1",
+        "SELECT role FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND category = 'total' ORDER BY games DESC LIMIT 1",
       )
-      .get(patch, championId) as { role: string } | undefined;
+      .get(patch, profile, championId) as { role: string } | undefined;
     return r?.role ?? null;
   }
 
@@ -526,9 +676,9 @@ export class MetaStore {
     const data = (
       this.db
         .prepare(
-          "SELECT first3, win FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
+          "SELECT first3, win FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
         )
-        .all(g.patch, g.championId, g.role) as Array<{ first3: string; win: number }>
+        .all(g.patch, prof(g), g.championId, g.role) as Array<{ first3: string; win: number }>
     ).map((r) => ({
       ids: r.first3
         .split('>')
@@ -551,9 +701,13 @@ export class MetaStore {
   private storedCore(g: Group): Array<{ id: number; games: number; wins: number }> {
     const rows = this.db
       .prepare(
-        "SELECT key, games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category = 'core_step' AND ctx = ''",
+        "SELECT key, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = 'core_step' AND ctx = ''",
       )
-      .all(g.patch, g.championId, g.role) as Array<{ key: string; games: number; wins: number }>;
+      .all(g.patch, prof(g), g.championId, g.role) as Array<{
+      key: string;
+      games: number;
+      wins: number;
+    }>;
     return rows
       .map((r) => {
         const [k, id] = r.key.split(':').map(Number);
@@ -580,12 +734,15 @@ export class MetaStore {
   }
 
   /** Partidas por rol de un campeón (último parche con datos); `undefined` si nunca se recolectó. */
-  roleCounts(championId: number): Record<string, number> | undefined {
+  roleCounts(
+    championId: number,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): Record<string, number> | undefined {
     const rows = this.db
       .prepare(
-        "SELECT patch, role, games FROM meta_agg WHERE champion_id = ? AND category = 'total'",
+        "SELECT patch, role, games FROM meta_agg WHERE profile = ? AND champion_id = ? AND category = 'total'",
       )
-      .all(championId) as Array<{ patch: string; role: string; games: number }>;
+      .all(profile, championId) as Array<{ patch: string; role: string; games: number }>;
     if (rows.length === 0) return undefined;
     const latest = rows
       .map((r) => r.patch)
@@ -605,9 +762,9 @@ export class MetaStore {
     const total = this.total(g).games;
     const rows = this.db
       .prepare(
-        'SELECT key, games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category = ? AND ctx = ?',
+        'SELECT key, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = ? AND ctx = ?',
       )
-      .all(g.patch, g.championId, g.role, category, o.ctx ?? '') as Array<{
+      .all(g.patch, prof(g), g.championId, g.role, category, o.ctx ?? '') as Array<{
       key: string;
       games: number;
       wins: number;
@@ -631,7 +788,15 @@ export class MetaStore {
     participants: number;
     players: number;
     byPatch: Array<{ patch: string; matches: number }>;
-    topChampions: Array<{ patch: string; championId: number; role: string; games: number }>;
+    /** Partidas (de `meta_agg`) por parche y perfil: el `n` de cada perfil. */
+    byProfile: Array<{ patch: string; profile: string; games: number }>;
+    topChampions: Array<{
+      patch: string;
+      profile: string;
+      championId: number;
+      role: string;
+      games: number;
+    }>;
   } {
     const one = (sql: string) => (this.db.prepare(sql).get() as { n: number }).n;
     return {
@@ -645,11 +810,22 @@ export class MetaStore {
           'SELECT patch, COUNT(*) AS matches FROM meta_matches WHERE skipped IS NULL GROUP BY patch ORDER BY patch DESC',
         )
         .all() as Array<{ patch: string; matches: number }>,
+      byProfile: this.db
+        .prepare(
+          "SELECT patch, profile, SUM(games) / 10 AS games FROM meta_agg WHERE category = 'total' GROUP BY patch, profile ORDER BY patch DESC, profile",
+        )
+        .all() as Array<{ patch: string; profile: string; games: number }>,
       topChampions: this.db
         .prepare(
-          "SELECT patch, champion_id AS championId, role, games FROM meta_agg WHERE category = 'total' ORDER BY games DESC LIMIT 15",
+          "SELECT patch, profile, champion_id AS championId, role, games FROM meta_agg WHERE category = 'total' ORDER BY games DESC LIMIT 15",
         )
-        .all() as Array<{ patch: string; championId: number; role: string; games: number }>,
+        .all() as Array<{
+        patch: string;
+        profile: string;
+        championId: number;
+        role: string;
+        games: number;
+      }>,
     };
   }
 }

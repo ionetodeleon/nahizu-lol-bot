@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PlatformSchema, type Platform } from '@lolcoach/shared';
+import { PlatformSchema, TIERS, type Platform, type Tier } from '@lolcoach/shared';
 import { z } from 'zod';
 
 const boolish = z
@@ -41,6 +41,13 @@ const EnvSchema = z.object({
   // --- Meta data (pnpm meta:collect) ---
   META_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
   META_TIERS: csv.pipe(z.array(z.enum(['challenger', 'grandmaster', 'master']))),
+  /** Perfil "Builds (estándar)": desde qué liga (por defecto Esmeralda) y de qué regiones se muestrea. */
+  META_STANDARD_MIN_TIER: z.enum(TIERS).default('EMERALD'),
+  META_STANDARD_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
+  /** Perfil "Meta Korea": regiones (Master+). */
+  META_HIGH_ELO_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
+  /** Parte del presupuesto de partidas que va al perfil Meta Korea (0 a 1). */
+  META_HIGH_ELO_SHARE: z.coerce.number().min(0).max(1).default(0.25),
   META_CHAMPIONS: csv,
   META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
   META_MATCHES_PER_PLAYER: z.coerce.number().int().min(1).max(100).default(20),
@@ -89,6 +96,10 @@ export interface Config {
     minSample: number;
     matchesPerPlayer: number;
     maxAgeDays: number;
+    standardMinTier: Tier;
+    standardPlatforms: Platform[];
+    highEloPlatforms: Platform[];
+    highEloShare: number;
   };
   /** Meta compartida: descarga de agregados publicados (sin key de Riot). */
   metaSync: { enabled: boolean; baseUrl: string };
@@ -143,6 +154,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       minSample: e.META_MIN_SAMPLE,
       matchesPerPlayer: e.META_MATCHES_PER_PLAYER,
       maxAgeDays: e.META_MAX_AGE_DAYS,
+      standardMinTier: e.META_STANDARD_MIN_TIER,
+      standardPlatforms:
+        e.META_STANDARD_PLATFORMS.length > 0
+          ? e.META_STANDARD_PLATFORMS
+          : (['la2', 'na1', 'euw1', 'kr'] as Platform[]),
+      highEloPlatforms: e.META_HIGH_ELO_PLATFORMS.length > 0 ? e.META_HIGH_ELO_PLATFORMS : ['kr'],
+      highEloShare: e.META_HIGH_ELO_SHARE,
     },
     metaSync: { enabled: e.META_IMPORT, baseUrl: e.META_SYNC_URL.replace(/\/+$/, '') },
     llmBaseUrl: e.LLM_BASE_URL,

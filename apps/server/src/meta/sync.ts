@@ -137,13 +137,25 @@ export class MetaSync {
     }
   }
 
-  private seen(patch: string): z.infer<typeof Seen> | null {
-    const raw = this.o.store.kvGet(`meta_import:${patch}`);
+  private seen(patch: string, profile: string): z.infer<typeof Seen> | null {
+    const raw = this.o.store.kvGet(`meta_import:${profile}:${patch}`);
     if (!raw) return null;
     try {
       return Seen.parse(JSON.parse(raw));
     } catch {
       return null;
+    }
+  }
+
+  /** Borra del caché los archivos que ya no están en la lista de lo que se necesita (por hash). */
+  private pruneCache(wanted: ManifestEntry[]): void {
+    try {
+      const keep = new Set(wanted.map((e) => `${e.sha256}.json.gz`));
+      for (const f of fs.readdirSync(this.cacheDir))
+        if (f.endsWith('.json.gz') && !keep.has(f))
+          fs.rmSync(path.join(this.cacheDir, f), { force: true });
+    } catch {
+      /* sin caché todavía */
     }
   }
 
@@ -161,10 +173,6 @@ export class MetaSync {
     fs.mkdirSync(this.cacheDir, { recursive: true });
     // Se guarda por hash y solo si coincide (unpack lo verifica antes de importar).
     fs.writeFileSync(cacheFile, data);
-    // Se limpian los archivos de otras versiones de la misma meta.
-    for (const f of fs.readdirSync(this.cacheDir))
-      if (f.endsWith('.json.gz') && f !== `${entry.sha256}.json.gz`)
-        fs.rmSync(path.join(this.cacheDir, f), { force: true });
     return data;
   }
 
@@ -189,21 +197,25 @@ export class MetaSync {
       );
 
     // El parche vigente y el anterior (los dos más nuevos que no superen el vigente).
-    const wanted = m.manifest.patches
-      .filter((p) => cmp(p.patch, current) <= 0)
-      .sort((a, b) => cmp(b.patch, a.patch))
-      .slice(0, 2);
+    // Se baja cada perfil (estándar y Meta Korea) por separado.
+    const wanted = [...new Set(m.manifest.patches.map((p) => p.profile))].flatMap((profile) =>
+      m.manifest.patches
+        .filter((p) => p.profile === profile && cmp(p.patch, current) <= 0)
+        .sort((a, b) => cmp(b.patch, a.patch))
+        .slice(0, 2),
+    );
+    this.pruneCache(wanted);
     const imported: string[] = [];
     const upToDate: string[] = [];
     let incompatible = false;
     let failed = false;
     for (const entry of wanted) {
       // Quien recolecta sus propios datos de un parche no lo pisa con los de otros.
-      if (this.o.store.hasParticipants(entry.patch)) {
+      if (this.o.store.hasParticipants(entry.patch, entry.profile)) {
         upToDate.push(entry.patch);
         continue;
       }
-      if (this.seen(entry.patch)?.sha256 === entry.sha256) {
+      if (this.seen(entry.patch, entry.profile)?.sha256 === entry.sha256) {
         upToDate.push(entry.patch);
         continue;
       }
@@ -218,10 +230,11 @@ export class MetaSync {
           incompatible = true;
           continue;
         }
-        if (file.patch !== entry.patch) throw new Error('el archivo es de otro parche');
+        if (file.patch !== entry.patch || file.profile !== entry.profile)
+          throw new Error('el archivo es de otro parche');
         importMetaFile(this.o.store.database(), file);
         this.o.store.kvSet(
-          `meta_import:${entry.patch}`,
+          `meta_import:${entry.profile}:${entry.patch}`,
           JSON.stringify({ sha256: entry.sha256, generatedAt: file.generatedAt }),
         );
         imported.push(entry.patch);

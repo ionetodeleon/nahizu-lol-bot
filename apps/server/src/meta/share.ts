@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { MetaProfile } from '@lolcoach/shared';
 import { z } from 'zod';
 import type { Db } from '../db';
 import type { MetaStore } from './store';
@@ -8,7 +9,7 @@ import type { MetaStore } from './store';
  * Formato de la meta compartida: lo que `pnpm meta:publish` sube al repo de releases y las demás instalaciones descargan.
  * Solo AGREGADOS (por parche, campeón y rol): cantidades de partidas y victorias. Sin partidas, sin timelines, sin nombres ni puuids.
  */
-export const META_SCHEMA = 1;
+export const META_SCHEMA = 2;
 
 /** Categorías que la app realmente lee (se descartan las que nadie usa para que el archivo pese poco). */
 export const SHARED_CATEGORIES = [
@@ -34,6 +35,10 @@ const Row = z.tuple([
 
 export const MetaFile = z.object({
   schema: z.number().int(),
+  /** Perfil de la meta (estándar o Meta Korea). Los archivos del esquema 1 no lo traían: eran de alto elo. */
+  profile: MetaProfile.default('high_elo'),
+  /** Cómo se llama para el usuario ("Builds (estándar) · Esmeralda+"). */
+  label: z.string().max(120).default(''),
   patch: z.string().regex(/^\d+\.\d+$/),
   generatedAt: z.string(),
   minSample: z.number().int().min(1),
@@ -45,6 +50,7 @@ export type MetaFile = z.infer<typeof MetaFile>;
 
 export const ManifestEntry = z.object({
   patch: z.string(),
+  profile: MetaProfile.default('high_elo'),
   file: z.string().regex(/^[\w.-]+$/),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   bytes: z.number().int().min(0),
@@ -65,6 +71,8 @@ export const sha256 = (data: Uint8Array): string =>
   crypto.createHash('sha256').update(data).digest('hex');
 
 export interface PublishOptions {
+  /** Cómo se llama el perfil para el usuario. */
+  label?: string;
   /** Solo grupos (campeón + rol) con al menos esta cantidad de partidas: lo demás es ruido y agranda el archivo. */
   minSample: number;
   /** Páginas de runas por grupo (las más jugadas). */
@@ -75,23 +83,28 @@ export interface PublishOptions {
 }
 
 /** Arma el archivo de la meta de UN parche a partir de los agregados locales. */
-export function buildMetaFile(store: MetaStore, patch: string, o: PublishOptions): MetaFile {
+export function buildMetaFile(
+  store: MetaStore,
+  patch: string,
+  profile: MetaProfile,
+  o: PublishOptions,
+): MetaFile {
   const db = store.database();
   const maxRunes = o.maxRunePages ?? 8;
   const maxStart = o.maxStartItems ?? 10;
   const groups = db
     .prepare(
-      "SELECT champion_id AS c, role AS r, games FROM meta_agg WHERE patch = ? AND category = 'total'",
+      "SELECT champion_id AS c, role AS r, games FROM meta_agg WHERE patch = ? AND profile = ? AND category = 'total'",
     )
-    .all(patch) as Array<{ c: number; r: string; games: number }>;
+    .all(patch, profile) as Array<{ c: number; r: string; games: number }>;
   const out: MetaFile['groups'] = [];
   for (const g of groups) {
     if (g.games < o.minSample) continue;
     const rows = db
       .prepare(
-        `SELECT category, key, ctx, games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category IN (${SHARED_CATEGORIES.map(() => '?').join(',')})`,
+        `SELECT category, key, ctx, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category IN (${SHARED_CATEGORIES.map(() => '?').join(',')})`,
       )
-      .all(patch, g.c, g.r, ...SHARED_CATEGORIES) as Array<{
+      .all(patch, profile, g.c, g.r, ...SHARED_CATEGORIES) as Array<{
       category: SharedCategory;
       key: string;
       ctx: string;
@@ -148,6 +161,8 @@ export function buildMetaFile(store: MetaStore, patch: string, o: PublishOptions
   out.sort((a, b) => a.c - b.c || a.r.localeCompare(b.r));
   return {
     schema: META_SCHEMA,
+    profile,
+    label: o.label ?? '',
     patch,
     generatedAt: (o.now?.() ?? new Date()).toISOString(),
     minSample: o.minSample,
@@ -172,7 +187,8 @@ export function packMetaFile(file: MetaFile): Publication {
     gz,
     entry: {
       patch: file.patch,
-      file: `meta-${file.patch}.json.gz`,
+      profile: file.profile,
+      file: `meta-${file.patch}-${file.profile}.json.gz`,
       sha256: sha256(gz),
       bytes: gz.length,
       generatedAt: file.generatedAt,
@@ -182,16 +198,25 @@ export function packMetaFile(file: MetaFile): Publication {
   };
 }
 
-/** Agrega/reemplaza la entrada del parche y conserva solo los N parches más nuevos. */
+/** Agrega/reemplaza la entrada de (parche, perfil) y conserva solo los N parches más nuevos de CADA perfil. */
 export function mergeManifest(
   existing: MetaManifest | null,
   entry: ManifestEntry,
   now: Date = new Date(),
   keep = 3,
 ): MetaManifest {
-  const patches = [...(existing?.patches ?? []).filter((p) => p.patch !== entry.patch), entry]
-    .sort((a, b) => cmp(b.patch, a.patch))
-    .slice(0, keep);
+  const all = [
+    ...(existing?.patches ?? []).filter(
+      (p) => !(p.patch === entry.patch && p.profile === entry.profile),
+    ),
+    entry,
+  ];
+  const patches = [...new Set(all.map((p) => p.profile))].flatMap((profile) =>
+    all
+      .filter((p) => p.profile === profile)
+      .sort((a, b) => cmp(b.patch, a.patch))
+      .slice(0, keep),
+  );
   return { schema: META_SCHEMA, updatedAt: now.toISOString(), patches };
 }
 
@@ -224,16 +249,26 @@ export function unpackMetaFile(gz: Uint8Array, expectedSha: string): MetaFile {
 
 /** Reemplaza los agregados del parche por los del archivo (solo para instalaciones SIN datos locales de ese parche). */
 export function importMetaFile(db: Db, file: MetaFile): { groups: number; rows: number } {
-  const del = db.prepare('DELETE FROM meta_agg WHERE patch = ?');
+  const del = db.prepare('DELETE FROM meta_agg WHERE patch = ? AND profile = ?');
   const ins = db.prepare(
-    'INSERT INTO meta_agg (patch, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO meta_agg (patch, profile, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   let rows = 0;
   db.transaction(() => {
-    del.run(file.patch);
+    del.run(file.patch, file.profile);
     for (const g of file.groups)
       for (const [category, key, ctx, games, wins] of g.rows) {
-        ins.run(file.patch, g.c, g.r, category, key, ctx, games, Math.min(wins, games));
+        ins.run(
+          file.patch,
+          file.profile,
+          g.c,
+          g.r,
+          category,
+          key,
+          ctx,
+          games,
+          Math.min(wins, games),
+        );
         rows++;
       }
   })();

@@ -208,7 +208,7 @@ describe('ranuras 4–6 desde SQLite (orden de compra de hasta 6 legendarios)', 
   it('las ranuras viajan en la meta publicada y funcionan en una instalación sin partidas', async () => {
     const { buildMetaFile, importMetaFile } = await import('../src/meta/share');
     const author = seedSlots();
-    const file = buildMetaFile(author, '16.23', { minSample: 10 });
+    const file = buildMetaFile(author, '16.23', 'standard', { minSample: 10 });
     expect(file.groups[0]!.rows.some((r) => r[0] === 'slot_item')).toBe(true);
     const friend = new MetaStore(openMemoryDb(), { minSample: 10 });
     importMetaFile(friend.database(), file);

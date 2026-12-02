@@ -57,6 +57,10 @@ describe('loadConfig', () => {
       minSample: 30,
       matchesPerPlayer: 20,
       maxAgeDays: 14,
+      standardMinTier: 'EMERALD',
+      standardPlatforms: ['la2', 'na1', 'euw1', 'kr'],
+      highEloPlatforms: ['kr'],
+      highEloShare: 0.25,
     });
     const c = loadConfig({
       META_PLATFORMS: 'la2, kr ,na1',
@@ -70,6 +74,12 @@ describe('loadConfig', () => {
       champions: ['Yone', 'Wukong'],
       minSample: 50,
     });
+    expect(
+      loadConfig({ META_STANDARD_MIN_TIER: 'DIAMOND', META_HIGH_ELO_SHARE: '0.5' }).meta,
+    ).toMatchObject({ standardMinTier: 'DIAMOND', highEloShare: 0.5 });
+    expect(() => loadConfig({ META_STANDARD_MIN_TIER: 'EMERALDA' })).toThrow(
+      /META_STANDARD_MIN_TIER/,
+    );
     expect(() => loadConfig({ META_PLATFORMS: 'la2,mordor' })).toThrow(/META_PLATFORMS/);
     expect(() => loadConfig({ META_TIERS: 'bronze' })).toThrow(/META_TIERS/);
     expect(() => loadConfig({ META_MIN_SAMPLE: '0' })).toThrow(/META_MIN_SAMPLE/);

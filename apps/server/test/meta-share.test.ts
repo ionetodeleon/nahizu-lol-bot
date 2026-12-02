@@ -77,7 +77,7 @@ describe('exportar la meta (meta:publish)', () => {
   it('solo grupos con muestra suficiente y solo las categorías que la app lee', () => {
     const store = seed('16.23', 40);
     add(store, '16.23', 4, {}, 99); // pocos partidos: no se publica
-    const file = buildMetaFile(store, '16.23', { minSample: 10 });
+    const file = buildMetaFile(store, '16.23', 'standard', { minSample: 10 });
     expect(file.groups.map((g) => [g.c, g.r])).toEqual([[777, 'MIDDLE']]);
     const cats = new Set(file.groups[0]!.rows.map((r) => r[0]));
     expect([...cats].sort()).toEqual([
@@ -98,7 +98,7 @@ describe('exportar la meta (meta:publish)', () => {
     const store = new MetaStore(openMemoryDb(), { minSample: 5 });
     for (let k = 0; k < 20; k++)
       add(store, '16.23', k + 1, { runePage: `8000:${k},1,2,3|8100:5,6|5008,5008,5011` });
-    const file = buildMetaFile(store, '16.23', { minSample: 5, maxRunePages: 8 });
+    const file = buildMetaFile(store, '16.23', 'standard', { minSample: 5, maxRunePages: 8 });
     const pages = file.groups[0]!.rows.filter((r) => r[0] === 'rune_page');
     expect(pages).toHaveLength(8);
     expect(Math.min(...pages.map((p) => p[3]))).toBeGreaterThanOrEqual(13); // se quedaron las más jugadas
@@ -108,10 +108,10 @@ describe('exportar la meta (meta:publish)', () => {
 
   it('comprimido pesa poco y vuelve a leerse igual (con su hash)', () => {
     const store = seed('16.23', 200);
-    const pub = packMetaFile(buildMetaFile(store, '16.23', { minSample: 10 }));
+    const pub = packMetaFile(buildMetaFile(store, '16.23', 'standard', { minSample: 10 }));
     expect(pub.entry).toMatchObject({
       patch: '16.23',
-      file: 'meta-16.23.json.gz',
+      file: 'meta-16.23-standard.json.gz',
       games: 200,
       groups: 1,
     });
@@ -120,7 +120,7 @@ describe('exportar la meta (meta:publish)', () => {
   });
 
   it('rechaza archivos con otro hash, dañados o inválidos', () => {
-    const pub = packMetaFile(buildMetaFile(seed('16.23'), '16.23', { minSample: 10 }));
+    const pub = packMetaFile(buildMetaFile(seed('16.23'), '16.23', 'standard', { minSample: 10 }));
     expect(() => unpackMetaFile(pub.gz, '0'.repeat(64))).toThrow(/hash/);
     const garbage = Buffer.from('no es gzip');
     expect(() => unpackMetaFile(garbage, sha256(garbage))).toThrow(/dañado/);
@@ -138,7 +138,8 @@ describe('exportar la meta (meta:publish)', () => {
   it('el manifiesto conserva los 3 parches más nuevos y reemplaza el mismo parche', () => {
     const e = (patch: string, games = 1) => ({
       patch,
-      file: `meta-${patch}.json.gz`,
+      profile: 'standard' as const,
+      file: `meta-${patch}-standard.json.gz`,
       sha256: 'a'.repeat(64),
       bytes: 1,
       generatedAt: 'x',
@@ -152,12 +153,35 @@ describe('exportar la meta (meta:publish)', () => {
     expect(m.patches).toHaveLength(3);
     expect(m.patches[0]!.games).toBe(99);
   });
+
+  it('el manifiesto lleva los dos perfiles por separado (3 parches de cada uno)', () => {
+    const e = (patch: string, profile: 'standard' | 'high_elo') => ({
+      patch,
+      profile,
+      file: `meta-${patch}-${profile}.json.gz`,
+      sha256: 'b'.repeat(64),
+      bytes: 1,
+      generatedAt: 'x',
+      games: 1,
+      groups: 1,
+    });
+    let m: MetaManifest | null = null;
+    for (const p of ['16.21', '16.22', '16.23'])
+      for (const pr of ['standard', 'high_elo'] as const) m = mergeManifest(m, e(p, pr));
+    m = mergeManifest(m, e('16.24', 'standard'));
+    expect(m!.patches.filter((p) => p.profile === 'standard').map((p) => p.patch)).toEqual([
+      '16.24',
+      '16.23',
+      '16.22',
+    ]);
+    expect(m!.patches.filter((p) => p.profile === 'high_elo')).toHaveLength(3);
+  });
 });
 
 describe('importar: la instalación de otro jugador funciona SIN recolectar nada', () => {
   it('con los agregados importados el motor lee core, botas, ítems, runas, hechizos e iniciales', () => {
     const author = seed('16.23', 60);
-    const file = buildMetaFile(author, '16.23', { minSample: 10 });
+    const file = buildMetaFile(author, '16.23', 'standard', { minSample: 10 });
     const friend = new MetaStore(openMemoryDb(), { minSample: 10 });
     expect(friend.summary().participants).toBe(0);
     importMetaFile(friend.database(), file);
@@ -182,7 +206,7 @@ describe('importar: la instalación de otro jugador funciona SIN recolectar nada
   });
 
   it('importar de nuevo reemplaza los agregados del parche (no los duplica)', () => {
-    const file = buildMetaFile(seed('16.23', 40), '16.23', { minSample: 10 });
+    const file = buildMetaFile(seed('16.23', 40), '16.23', 'standard', { minSample: 10 });
     const friend = new MetaStore(openMemoryDb(), { minSample: 10 });
     importMetaFile(friend.database(), file);
     importMetaFile(friend.database(), file);
@@ -227,7 +251,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     };
   }
   function publish(h: Hosted, patch: string, store: MetaStore, manifestOf?: MetaManifest) {
-    const pub = packMetaFile(buildMetaFile(store, patch, { minSample: 10 }));
+    const pub = packMetaFile(buildMetaFile(store, patch, 'standard', { minSample: 10 }));
     h.files.set(pub.entry.file, { body: pub.gz, type: 'application/gzip' });
     const manifest = mergeManifest(manifestOf ?? null, pub.entry);
     h.files.set('meta-manifest.json', {
@@ -265,7 +289,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     const r = await c.sync.sync();
     expect(r).toMatchObject({ status: 'imported', imported: ['16.23'] });
     expect(c.store.total({ patch: '16.23', championId: 777, role: 'MIDDLE' }).games).toBe(60);
-    expect(h.hits.get('meta-16.23.json.gz')).toBe(1);
+    expect(h.hits.get('meta-16.23-standard.json.gz')).toBe(1);
   });
 
   it('la segunda vez no vuelve a bajar el archivo (manifiesto con ETag + hash ya importado)', async () => {
@@ -275,7 +299,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     await c.sync.sync();
     const again = await c.sync.sync();
     expect(again).toMatchObject({ status: 'up-to-date', upToDate: ['16.23'], imported: [] });
-    expect(h.hits.get('meta-16.23.json.gz')).toBe(1);
+    expect(h.hits.get('meta-16.23-standard.json.gz')).toBe(1);
     expect(h.hits.get('meta-manifest.json')).toBe(2); // el manifiesto sí se consulta (barato: 304)
   });
 
@@ -300,7 +324,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     await c.sync.sync();
     // el manifiesto anuncia un hash nuevo pero el archivo servido es otro
     const tampered = seed('16.23', 500);
-    const t = packMetaFile(buildMetaFile(tampered, '16.23', { minSample: 10 }));
+    const t = packMetaFile(buildMetaFile(tampered, '16.23', 'standard', { minSample: 10 }));
     h.files.set(t.entry.file, { body: t.gz, type: 'application/gzip' });
     h.files.set('meta-manifest.json', {
       body: Buffer.from(
@@ -348,7 +372,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     const r = await c.sync.sync();
     expect(r).toMatchObject({ status: 'up-to-date', imported: [] });
     expect(c.store.total({ patch: '16.23', championId: 777, role: 'MIDDLE' }).games).toBe(40);
-    expect(h.hits.get('meta-16.23.json.gz') ?? 0).toBe(0);
+    expect(h.hits.get('meta-16.23-standard.json.gz') ?? 0).toBe(0);
   });
 
   it('un schema más nuevo que el de la app se rechaza con el aviso de actualizar', async () => {
@@ -382,7 +406,7 @@ describe('MetaSync: descarga con caché y control de versión', () => {
     const c = client(h);
     const [a, b] = await Promise.all([c.sync.sync(), c.sync.sync()]);
     expect(a).toBe(b);
-    expect(h.hits.get('meta-16.23.json.gz')).toBe(1);
+    expect(h.hits.get('meta-16.23-standard.json.gz')).toBe(1);
   });
 });
 
@@ -408,7 +432,7 @@ describe('publicar como asset del release (GitHub)', () => {
         return existingRelease
           ? json(200, {
               id: 7,
-              assets: existingAsset ? [{ id: 55, name: 'meta-16.23.json.gz' }] : [],
+              assets: existingAsset ? [{ id: 55, name: 'meta-16.23-standard.json.gz' }] : [],
             })
           : json(404, {});
       if (method === 'POST' && u.endsWith('/releases')) return json(201, { id: 7, assets: [] });
@@ -427,7 +451,7 @@ describe('publicar como asset del release (GitHub)', () => {
   });
   const files = [
     {
-      name: 'meta-16.23.json.gz',
+      name: 'meta-16.23-standard.json.gz',
       data: new Uint8Array([1, 2, 3]),
       contentType: 'application/gzip',
     },
@@ -443,7 +467,7 @@ describe('publicar como asset del release (GitHub)', () => {
       g.calls.filter((c) => c.url.includes('uploads.github.com') && c.url.includes('name=')),
     ).toHaveLength(2);
     expect(r.urls).toEqual([
-      'https://github.com/o/r/releases/download/meta/meta-16.23.json.gz',
+      'https://github.com/o/r/releases/download/meta/meta-16.23-standard.json.gz',
       'https://github.com/o/r/releases/download/meta/meta-manifest.json',
     ]);
     expect(g.calls.every((c) => c.auth === 'Bearer github_pat_SECRETO')).toBe(true);
