@@ -22,6 +22,7 @@ import {
 import { ARCHETYPES } from './archetypes';
 import {
   DEFAULT_BUILD_CONFIG,
+  type PreviousTarget,
   bootsFor,
   conditionMet,
   planBuild,
@@ -40,6 +41,8 @@ export interface EngineInput extends EngineContext {
   topN?: number;
   /** Ajustes de la estructura de build (excepciones, camino empezado…). */
   buildConfig?: BuildConfig;
+  /** Lo que se recomendaba en el snapshot anterior: da histéresis (no cambia de objetivo por una diferencia chica). */
+  previous?: PreviousTarget | undefined;
   /** Elección del LLM (ya validada contra las candidatas). Si no es válida para el estado actual, se ignora y queda la heurística. */
   choice?: ItemChoice | undefined;
 }
@@ -170,6 +173,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     boots,
     championKey: me.championId,
     meta,
+    previous: input.previous,
     config: input.buildConfig ?? DEFAULT_BUILD_CONFIG,
   });
 

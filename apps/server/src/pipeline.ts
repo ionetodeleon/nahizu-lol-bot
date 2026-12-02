@@ -62,6 +62,14 @@ export class GamePipeline {
   /** Lo último que se recomendó (para detectar desvíos cuando el jugador compra otra cosa). */
   private lastNextId: number | null = null;
   private lastBootsId: number | null = null;
+  /** Objetivo recomendado en el snapshot anterior (histéresis de la build). */
+  private lastTarget:
+    | {
+        itemId: number;
+        stage: 'starting' | 'core' | 'boots' | 'situational';
+        coreIndex: number | null;
+      }
+    | undefined;
   private note: { text: string; until: number } | null = null;
 
   /** Índice de ítems del parche actual (se reconstruye si Data Dragon se recargó). */
@@ -181,7 +189,13 @@ export class GamePipeline {
     let advice: BuildAdvice | null = null;
     let ai: ItemRecommendation['ai'] = null;
     if (items && champions) {
-      const input = { snapshot, items, champions, meta: withMeta?.provider };
+      const input = {
+        snapshot,
+        items,
+        champions,
+        meta: withMeta?.provider,
+        previous: this.lastTarget,
+      };
       advice = buildAdvice(input);
       if (!this.llm)
         ai = { state: 'off', message: 'Sin key de IA (⚙ Configuración): uso el motor.' };
@@ -195,6 +209,14 @@ export class GamePipeline {
     }
     this.advice = advice;
     this.lastNextId = advice?.next?.item.id ?? null;
+    this.lastTarget =
+      advice?.build && advice.next
+        ? {
+            itemId: advice.next.item.id,
+            stage: advice.build.stage,
+            coreIndex: advice.build.coreIndex,
+          }
+        : undefined;
     // Las botas recomendadas: el aviso aparte, o el paso actual si la build está justo en la etapa de botas.
     this.lastBootsId =
       advice?.bootsHint?.item.item.id ??
@@ -317,6 +339,7 @@ export class GamePipeline {
     this.advice = null;
     this.lastNextId = null;
     this.lastBootsId = null;
+    this.lastTarget = undefined;
     this.note = null;
     this.history = [];
     this.recentNews = [];

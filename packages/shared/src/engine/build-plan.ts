@@ -26,6 +26,10 @@ export interface BuildConfig {
   extremeFirstItem: { enabled: boolean; apShare: number; adShare: number; minBurstThreats: number };
   /** Fracción del precio ya cubierta con componentes para considerar que el jugador "empezó ese camino". */
   pathProgress: number;
+  /** Cuánto MÁS avanzado tiene que estar el camino empezado que el core de la meta para reemplazarlo (compartir un componente, como la Espada larga, no alcanza). */
+  pathLead: number;
+  /** Puntos de ventaja que necesita otra opción para desplazar a la que ya se estaba recomendando (histéresis): sin esto la recomendación salta con cada compra. */
+  switchMargin: number;
   /** Hasta qué segundo de partida se muestran los ítems iniciales (si el inventario está vacío). */
   startingUntilSec: number;
   /** Máximo de opciones por paso (las únicas entre las que puede elegir el LLM). */
@@ -35,6 +39,8 @@ export interface BuildConfig {
 export const DEFAULT_BUILD_CONFIG: BuildConfig = {
   extremeFirstItem: { enabled: true, apShare: 0.85, adShare: 0.85, minBurstThreats: 2 },
   pathProgress: 0.25,
+  pathLead: 0.15,
+  switchMargin: 10,
   startingUntilSec: 180,
   maxOptions: 3,
 };
@@ -72,7 +78,16 @@ export interface BuildPlan {
   situational: ScoredItem[];
 }
 
+/** Lo que se estaba recomendando en el paso anterior (para no saltar de un lado a otro). */
+export interface PreviousTarget {
+  itemId: number;
+  stage: BuildStage;
+  coreIndex: number | null;
+}
+
 export interface PlanBuildInput {
+  /** Objetivo anterior: se mantiene salvo que cambie la etapa o la nueva opción gane por `switchMargin`. */
+  previous?: PreviousTarget | undefined;
   champion: Champion | undefined;
   role: ChampionRole;
   position: string;
@@ -347,7 +362,13 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
       .filter((x) => x.p >= config.pathProgress && !ownedSet.has(x.c.item.id))
       .sort((a, b) => b.p - a.p);
     const best = started.find((x) => coherentFor(x.c.item, role, tpl.situacionales));
-    if (best && !options.some((o) => o.item.id === best.c.item.id)) {
+    // Si el camino empezado solo comparte componentes con el core (misma Espada larga), se SIGUE el core: solo lo reemplaza si va claramente más adelantado.
+    const coreProgress = options[0] ? progressOf(options[0].item, ownedList, index) : 0;
+    if (
+      best &&
+      !options.some((o) => o.item.id === best.c.item.id) &&
+      best.p >= coreProgress + config.pathLead
+    ) {
       const parts = index
         .allComponents(best.c.item.id)
         .filter((c) => ownedSet.has(c.id))
@@ -399,6 +420,16 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
           options = [def, ...options].slice(0, config.maxOptions);
         }
       }
+    }
+  }
+
+  // Histéresis: el objetivo anterior se mantiene mientras siga siendo una opción válida del MISMO paso y la nueva primera no gane por un margen claro.
+  const prev = input.previous;
+  if (prev && prev.stage === stage && prev.coreIndex === coreIndex && options.length > 1) {
+    const keep = options.findIndex((o) => o.item.id === prev.itemId);
+    if (keep > 0 && options[0]!.score - options[keep]!.score < config.switchMargin) {
+      const [kept] = options.splice(keep, 1);
+      options.unshift(kept!);
     }
   }
 
