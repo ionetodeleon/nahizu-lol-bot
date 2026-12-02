@@ -4,7 +4,15 @@ import { z } from 'zod';
  * Perfiles de la meta. Las builds por defecto son un **estándar** como el de u.gg / op.gg / MetaSRC (Esmeralda+ o lo configurado, varias regiones, máxima muestra);
  * el perfil de **alto elo** es una vista aparte: Master+ de las regiones configuradas (por defecto la2, na1 y kr). Se guardan, se publican y se muestran por separado.
  */
-export const MetaProfile = z.enum(['standard', 'high_elo', 'aram', 'mayhem', 'urf', 'personal']);
+export const MetaProfile = z.enum([
+  'standard',
+  'high_elo',
+  'aram',
+  'mayhem',
+  'urf',
+  'arena',
+  'personal',
+]);
 export type MetaProfile = z.infer<typeof MetaProfile>;
 
 /** Los dos perfiles de la Grieta (los que el usuario puede alternar). */
@@ -14,9 +22,9 @@ export const SR_PROFILES: readonly SrProfile[] = ['standard', 'high_elo'];
 
 /**
  * Perfiles por MODO de juego: sin rango ni posiciones. Cada uno se recolecta, se guarda, se publica y se baja como su propio perfil, con su `n`.
- * (Arena no está: sus ítems y aumentos funcionan distinto y queda para después.)
+ * `arena` se recolecta para sus aumentos, ítems y dúos: no tiene build de la Grieta ni tier list de campeones (ver `AUGMENT_PROFILES`).
  */
-export const MODE_PROFILES = ['aram', 'mayhem', 'urf'] as const;
+export const MODE_PROFILES = ['aram', 'mayhem', 'urf', 'arena'] as const;
 export type ModeProfile = (typeof MODE_PROFILES)[number];
 export const isModeProfile = (p: string): p is ModeProfile =>
   (MODE_PROFILES as readonly string[]).includes(p);
@@ -37,10 +45,25 @@ export const MODE_QUEUES: Readonly<Record<ModeProfile, readonly number[]>> = {
   aram: [450],
   mayhem: [2400],
   urf: [900, 1900, 1010],
+  arena: [1700, 1710],
 };
 
+/** Modos con aumentos: ARAM Caos y Arena (`gameMode` de la Live API → perfil donde se guardan sus aumentos). */
+export const AUGMENT_PROFILES = ['mayhem', 'arena'] as const;
+export type AugmentProfile = (typeof AUGMENT_PROFILES)[number];
+export function augmentProfileForMode(gameMode: string): AugmentProfile | null {
+  switch (gameMode.toUpperCase()) {
+    case 'KIWI':
+      return 'mayhem';
+    case 'CHERRY':
+      return 'arena';
+    default:
+      return null;
+  }
+}
+
 export function profileForQueue(queueId: number): ModeProfile | null {
-  for (const p of MODE_PROFILES) if (MODE_QUEUES[p].includes(queueId)) return p;
+  for (const p of MODE_PROFILES) if (p !== 'arena' && MODE_QUEUES[p].includes(queueId)) return p;
   return null;
 }
 
@@ -66,6 +89,7 @@ export const PROFILE_NAME: Record<MetaProfile, string> = {
   aram: 'ARAM',
   mayhem: 'ARAM Caos',
   urf: 'URF',
+  arena: 'Arena',
   personal: 'Tus partidas',
 };
 
