@@ -16,7 +16,10 @@
     "engine:demo": "tsx --env-file-if-exists=../../.env src/engine-demo-cli.ts",
     "meta:collect": "tsx --env-file-if-exists=../../.env src/meta/collect-cli.ts",
     "meta:status": "tsx --env-file-if-exists=../../.env src/meta/status-cli.ts",
-    "meta:aggregate": "tsx --env-file-if-exists=../../.env src/meta/aggregate-cli.ts"
+    "meta:aggregate": "tsx --env-file-if-exists=../../.env src/meta/aggregate-cli.ts",
+    "bundle": "node scripts/bundle.mjs",
+    "meta:prune": "tsx --env-file-if-exists=../../.env src/meta/prune-cli.ts",
+    "meta:publish": "tsx --env-file-if-exists=../../.env src/meta/publish-cli.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -31,6 +34,7 @@
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
     "pino-pretty": "^13.2.0",
     "selfsigned": "^5.5.0",
     "tsup": "^9.0.0"

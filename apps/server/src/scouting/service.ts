@@ -51,6 +51,8 @@ export class ScoutingService {
   private players: ScoutedPlayer[] = [];
   /** PUUID por Riot ID (nombre en minúsculas) para no repetir consultas durante la partida. */
   private readonly puuids = new Map<string, string>();
+  /** Resumen (victoria, campeón) por partida y jugador, solo en MEMORIA: no se guarda ningún JSON de partidas. */
+  private readonly summaries = new Map<string, { win: boolean; championId: number } | null>();
 
   constructor(private readonly o: ScoutingOptions) {}
 
@@ -210,17 +212,22 @@ export class ScoutingService {
         if (!puuid || this.players[i]?.status === 'error') return;
         try {
           const ids = await api.recentMatchIds(platform, puuid, count);
-          const matches = (await Promise.all(ids.map((id) => api.scoutMatch(platform, id)))).filter(
-            (m): m is Match => !!m,
-          );
-          if (!live()) return;
           const results: boolean[] = [];
           let onChampion = 0;
-          for (const m of matches) {
-            const me2 = m.info.participants.find((p) => p.puuid === puuid);
-            if (!me2) continue;
-            results.push(me2.win);
-            if (e.championId !== null && me2.championId === e.championId) onChampion++;
+          for (const id of ids) {
+            const key = `${id}:${puuid}`;
+            let sum = this.summaries.get(key);
+            if (sum === undefined) {
+              const m = await api.scoutMatch(platform, id);
+              const mine = m?.info.participants.find((p) => p.puuid === puuid);
+              sum = mine ? { win: mine.win, championId: mine.championId } : null; // del JSON solo se conserva esto
+              if (this.summaries.size > 500) this.summaries.clear();
+              this.summaries.set(key, sum);
+            }
+            if (!live()) return;
+            if (!sum) continue;
+            results.push(sum.win);
+            if (e.championId !== null && sum.championId === e.championId) onChampion++;
           }
           const recent = {
             games: results.length,

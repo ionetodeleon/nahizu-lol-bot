@@ -9,6 +9,10 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/.next/**',
       '**/dist/**',
+      'apps/web/out/**',
+      'apps/desktop/src-tauri/target/**',
+      'apps/desktop/src-tauri/resources/**',
+      'apps/desktop/src-tauri/gen/**',
       'data/**',
       'fixtures/**',
       '**/next-env.d.ts',
@@ -26,6 +30,6 @@ export default tseslint.config(
       'no-console': ['error', { allow: ['warn', 'error'] }],
     },
   },
-  { files: ['**/*.config.{js,ts,mjs}', 'scripts/**'], rules: { 'no-console': 'off' } },
+  { files: ['**/*.config.{js,ts,mjs}', '**/scripts/**'], rules: { 'no-console': 'off' } },
   prettier,
 );

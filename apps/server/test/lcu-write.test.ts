@@ -69,10 +69,10 @@ describe('escrituras en la LCU quedan en el log con la respuesta', () => {
 
 describe('CORS: el PUT de settings no se bloquea según cómo abras la web', () => {
   it('equivalentes de loopback del origen configurado', () => {
-    expect(allowedOrigins('http://localhost:3000').sort()).toEqual(
-      ['http://127.0.0.1:3000', 'http://[::1]:3000', 'http://localhost:3000'].sort(),
-    );
-    expect(allowedOrigins('https://mi-dominio.com')).toEqual(['https://mi-dominio.com']);
+    const loop = ['http://127.0.0.1:3000', 'http://[::1]:3000', 'http://localhost:3000'];
+    const tauri = ['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
+    expect(allowedOrigins('http://localhost:3000').sort()).toEqual([...loop, ...tauri].sort());
+    expect(allowedOrigins('https://mi-dominio.com')).toEqual(['https://mi-dominio.com', ...tauri]);
   });
 
   it('preflight del PUT /api/settings desde http://127.0.0.1:3000 está permitido', async () => {

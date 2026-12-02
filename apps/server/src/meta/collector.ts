@@ -377,6 +377,7 @@ export class MetaCollector {
             { platform, stats: this.stats },
             'Meta: no hay jugadores pendientes; espero',
           );
+          this.prune();
           await sleep(idleMs);
         }
       }
@@ -385,6 +386,21 @@ export class MetaCollector {
       await Promise.all(this.o.platforms.map(worker));
     } finally {
       this.flush();
+      this.prune(true);
+    }
+  }
+
+  /** Retención: filas por participante solo del parche vigente y el anterior (los agregados se mantienen). */
+  private prune(vacuum = false): void {
+    try {
+      const r = this.o.store.pruneParticipants(this.o.currentPatch(), { vacuum });
+      if (r.deleted > 0)
+        this.o.log.info(
+          { ...r },
+          'Meta: poda de filas de parches viejos (los agregados se mantienen)',
+        );
+    } catch (err) {
+      this.o.log.warn({ err: String(err) }, 'Meta: no pude podar');
     }
   }
 

@@ -1,0 +1,222 @@
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { z } from 'zod';
+import type { Db } from '../db';
+import type { MetaStore } from './store';
+
+/**
+ * Formato de la meta compartida: lo que `pnpm meta:publish` sube al repo de releases y las demás instalaciones descargan.
+ * Solo AGREGADOS (por parche, campeón y rol): cantidades de partidas y victorias. Sin partidas, sin timelines, sin nombres ni puuids.
+ */
+export const META_SCHEMA = 1;
+
+/** Categorías que la app realmente lee (se descartan las que nadie usa para que el archivo pese poco). */
+export const SHARED_CATEGORIES = [
+  'total',
+  'rune_page',
+  'spells',
+  'boots',
+  'item',
+  'start_items',
+  'skill_order',
+  'core_step',
+] as const;
+export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
+
+const Row = z.tuple([
+  z.enum(SHARED_CATEGORIES),
+  z.string().max(300),
+  z.string().max(40),
+  z.number().int().min(0),
+  z.number().int().min(0),
+]);
+
+export const MetaFile = z.object({
+  schema: z.number().int(),
+  patch: z.string().regex(/^\d+\.\d+$/),
+  generatedAt: z.string(),
+  minSample: z.number().int().min(1),
+  groups: z
+    .array(z.object({ c: z.number().int(), r: z.string().max(20), rows: z.array(Row).max(20_000) }))
+    .max(20_000),
+});
+export type MetaFile = z.infer<typeof MetaFile>;
+
+export const ManifestEntry = z.object({
+  patch: z.string(),
+  file: z.string().regex(/^[\w.-]+$/),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  generatedAt: z.string(),
+  games: z.number().int().min(0),
+  groups: z.number().int().min(0),
+});
+export type ManifestEntry = z.infer<typeof ManifestEntry>;
+
+export const MetaManifest = z.object({
+  schema: z.number().int(),
+  updatedAt: z.string(),
+  patches: z.array(ManifestEntry),
+});
+export type MetaManifest = z.infer<typeof MetaManifest>;
+
+export const sha256 = (data: Uint8Array): string =>
+  crypto.createHash('sha256').update(data).digest('hex');
+
+export interface PublishOptions {
+  /** Solo grupos (campeón + rol) con al menos esta cantidad de partidas: lo demás es ruido y agranda el archivo. */
+  minSample: number;
+  /** Páginas de runas por grupo (las más jugadas). */
+  maxRunePages?: number;
+  /** Ítems iniciales por grupo. */
+  maxStartItems?: number;
+  now?: () => Date;
+}
+
+/** Arma el archivo de la meta de UN parche a partir de los agregados locales. */
+export function buildMetaFile(store: MetaStore, patch: string, o: PublishOptions): MetaFile {
+  const db = store.database();
+  const maxRunes = o.maxRunePages ?? 8;
+  const maxStart = o.maxStartItems ?? 10;
+  const groups = db
+    .prepare(
+      "SELECT champion_id AS c, role AS r, games FROM meta_agg WHERE patch = ? AND category = 'total'",
+    )
+    .all(patch) as Array<{ c: number; r: string; games: number }>;
+  const out: MetaFile['groups'] = [];
+  for (const g of groups) {
+    if (g.games < o.minSample) continue;
+    const rows = db
+      .prepare(
+        `SELECT category, key, ctx, games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category IN (${SHARED_CATEGORIES.map(() => '?').join(',')})`,
+      )
+      .all(patch, g.c, g.r, ...SHARED_CATEGORIES) as Array<{
+      category: SharedCategory;
+      key: string;
+      ctx: string;
+      games: number;
+      wins: number;
+    }>;
+    const top = (cat: SharedCategory, n: number) => {
+      const best = new Set(
+        rows
+          .filter((r) => r.category === cat)
+          .sort((a, b) => b.games - a.games || a.key.localeCompare(b.key))
+          .slice(0, n)
+          .map((r) => r.key),
+      );
+      return (r: (typeof rows)[number]) => r.category !== cat || best.has(r.key);
+    };
+    const keepRunes = top('rune_page', maxRunes);
+    const keepStart = top('start_items', maxStart);
+    out.push({
+      c: g.c,
+      r: g.r,
+      rows: rows
+        .filter((r) => keepRunes(r) && keepStart(r))
+        .map(
+          (r) =>
+            [
+              r.category,
+              r.key,
+              r.ctx,
+              r.games,
+              r.wins,
+            ] as MetaFile['groups'][number]['rows'][number],
+        ),
+    });
+  }
+  out.sort((a, b) => a.c - b.c || a.r.localeCompare(b.r));
+  return {
+    schema: META_SCHEMA,
+    patch,
+    generatedAt: (o.now?.() ?? new Date()).toISOString(),
+    minSample: o.minSample,
+    groups: out,
+  };
+}
+
+export interface Publication {
+  file: MetaFile;
+  gz: Buffer;
+  entry: ManifestEntry;
+}
+
+export function packMetaFile(file: MetaFile): Publication {
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(file)), { level: 9 });
+  const games = file.groups.reduce(
+    (a, g) => a + (g.rows.find((r) => r[0] === 'total')?.[3] ?? 0),
+    0,
+  );
+  return {
+    file,
+    gz,
+    entry: {
+      patch: file.patch,
+      file: `meta-${file.patch}.json.gz`,
+      sha256: sha256(gz),
+      bytes: gz.length,
+      generatedAt: file.generatedAt,
+      games,
+      groups: file.groups.length,
+    },
+  };
+}
+
+/** Agrega/reemplaza la entrada del parche y conserva solo los N parches más nuevos. */
+export function mergeManifest(
+  existing: MetaManifest | null,
+  entry: ManifestEntry,
+  now: Date = new Date(),
+  keep = 3,
+): MetaManifest {
+  const patches = [...(existing?.patches ?? []).filter((p) => p.patch !== entry.patch), entry]
+    .sort((a, b) => cmp(b.patch, a.patch))
+    .slice(0, keep);
+  return { schema: META_SCHEMA, updatedAt: now.toISOString(), patches };
+}
+
+export const cmp = (a: string, b: string): number => {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+};
+
+/** Valida y descomprime un archivo descargado. Lanza si el hash no coincide, no es gzip/JSON o no cumple el schema. */
+export function unpackMetaFile(gz: Uint8Array, expectedSha: string): MetaFile {
+  if (sha256(gz) !== expectedSha) throw new Error('el archivo descargado no coincide con su hash');
+  let json: unknown;
+  try {
+    json = JSON.parse(zlib.gunzipSync(gz, { maxOutputLength: 200 * 1024 * 1024 }).toString('utf8'));
+  } catch {
+    throw new Error('el archivo de la meta está dañado');
+  }
+  const parsed = MetaFile.safeParse(json);
+  if (!parsed.success)
+    throw new Error(
+      `el archivo de la meta no es válido: ${parsed.error.issues[0]?.message ?? '?'}`,
+    );
+  return parsed.data;
+}
+
+/** Reemplaza los agregados del parche por los del archivo (solo para instalaciones SIN datos locales de ese parche). */
+export function importMetaFile(db: Db, file: MetaFile): { groups: number; rows: number } {
+  const del = db.prepare('DELETE FROM meta_agg WHERE patch = ?');
+  const ins = db.prepare(
+    'INSERT INTO meta_agg (patch, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  );
+  let rows = 0;
+  db.transaction(() => {
+    del.run(file.patch);
+    for (const g of file.groups)
+      for (const [category, key, ctx, games, wins] of g.rows) {
+        ins.run(file.patch, g.c, g.r, category, key, ctx, games, Math.min(wins, games));
+        rows++;
+      }
+  })();
+  return { groups: file.groups.length, rows };
+}

@@ -39,6 +39,8 @@ export function TopBar({
   onToggleSound,
   onOpenSettings,
   onOpenAbout,
+  updateVersion,
+  onUpdate,
 }: {
   title: string;
   subtitle?: string | null | undefined;
@@ -47,6 +49,9 @@ export function TopBar({
   onToggleSound: () => void;
   onOpenSettings?: (() => void) | undefined;
   onOpenAbout?: (() => void) | undefined;
+  /** Hay una versión nueva (solo en la app de escritorio): botón discreto que lleva a "Acerca de". */
+  updateVersion?: string | null | undefined;
+  onUpdate?: (() => void) | undefined;
 }) {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-6 border-b border-line/70 px-6">
@@ -67,6 +72,16 @@ export function TopBar({
         {subtitle && <span className="truncate text-sm text-dim">{subtitle}</span>}
       </div>
       <div className="flex shrink-0 items-center gap-4">
+        {updateVersion && (
+          <button
+            type="button"
+            onClick={onUpdate}
+            className="rounded-full border border-accent/60 bg-accent/10 px-3 py-1 text-xs font-semibold text-accent hover:bg-accent/20"
+            data-testid="update-available"
+          >
+            Actualización {updateVersion}
+          </button>
+        )}
         <ConnectionDots status={connections} />
         <div className="flex items-center gap-2">
           <IconButton

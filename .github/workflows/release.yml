@@ -1,0 +1,109 @@
+name: Release
+
+# Construye el instalador de Windows (Tauri) y lo publica en el repo PÚBLICO de releases.
+# Se dispara al empujar un tag `vX.Y.Z` (el número debe coincidir con la versión de la app: `pnpm release:version X.Y.Z`).
+#
+# Secrets del repo privado:
+#   RELEASES_TOKEN                      token fine-grained con permiso de escritura de contenido SOLO sobre el repo de releases
+#   TAURI_SIGNING_PRIVATE_KEY           clave privada del updater (`pnpm desktop:signer`); sin ella el instalador sale igual, pero sin auto-update
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  (solo si la clave tiene contraseña)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag a publicar (por ejemplo v0.1.0). Debe existir en este repo.'
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  RELEASES_OWNER: ionetodeleon
+  RELEASES_REPO: nahizu-lol-bot-releases
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      # Que el tag, tauri.conf.json, Cargo.toml y el package.json del desktop digan lo mismo: si no, el updater se confunde.
+      - name: Verificar versión
+        shell: bash
+        run: node scripts/check-version.mjs "$TAG"
+
+      - name: Typecheck y tests
+        shell: bash
+        run: |
+          pnpm typecheck
+          pnpm test
+
+      # server.mjs (un solo archivo) + el Node.exe del runner con el nombre que exige Tauri (node-x86_64-pc-windows-msvc.exe).
+      - name: Preparar sidecar (server + Node)
+        run: pnpm --filter @lolcoach/desktop sidecar
+
+      - name: Exportar la web (estática)
+        run: pnpm --filter @lolcoach/web build:export
+
+      # El auto-update necesita la clave privada (secret) Y la pública ya commiteada en tauri.updater.conf.json.
+      - name: ¿Hay auto-update?
+        id: updater
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ] && ! grep -q "REEMPLAZAR_CON" apps/desktop/src-tauri/tauri.updater.conf.json; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "args=--config src-tauri/tauri.updater.conf.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "args=" >> "$GITHUB_OUTPUT"
+            echo "::warning::Sin clave de firma del updater (secret TAURI_SIGNING_PRIVATE_KEY) o sin clave pública commiteada: el instalador se publica SIN auto-update."
+          fi
+
+      - name: Compilar y publicar en el repo de releases
+        uses: tauri-apps/tauri-action@v0
+        env:
+          # El release se crea en OTRO repo (público): se usa el token fine-grained, no el GITHUB_TOKEN de este repo.
+          GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          args: ${{ steps.updater.outputs.args }}
+          owner: ${{ env.RELEASES_OWNER }}
+          repo: ${{ env.RELEASES_REPO }}
+          tagName: ${{ env.TAG }}
+          releaseName: Nahizu Sensei ${{ env.TAG }}
+          releaseBody: |
+            Instalador de **Nahizu Sensei** para Windows (`Nahizu Sensei_*_x64-setup.exe`).
+
+            - La app no está firmada por Windows: SmartScreen puede avisar. Tocá **Más información → Ejecutar de todas formas**.
+            - Si ya tenías la app instalada, se actualiza sola (Acerca de → Buscar actualizaciones).
+            - Cómo configurar las keys (opcionales) y todo lo demás: README del repo.
+
+            Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie que esté oficialmente involucrado en la producción o la administración de League of Legends.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: ${{ steps.updater.outputs.enabled == 'true' }}

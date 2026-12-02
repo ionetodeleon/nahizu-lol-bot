@@ -1,0 +1,287 @@
+'use client';
+
+import { PLATFORMS, type Settings } from '@lolcoach/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { SERVER_URL } from '@/lib/config';
+import { Dialog } from './Dialog';
+
+type Status = Record<
+  'riotApiKey' | 'llmApiKey' | 'llmBaseUrl' | 'llmModel',
+  { set: boolean; source: 'env' | 'file' | null; last4: string | null; value: string | null }
+>;
+
+const FIELDS: Array<{
+  name: keyof Status;
+  label: string;
+  help: string;
+  secret: boolean;
+  placeholder: string;
+}> = [
+  {
+    name: 'riotApiKey',
+    label: 'Key de Riot (opcional)',
+    help: 'Para el scouting de rivales y la meta. Se pide gratis en developer.riotgames.com (las de desarrollo vencen cada 24 h).',
+    secret: true,
+    placeholder: 'RGAPI-…',
+  },
+  {
+    name: 'llmApiKey',
+    label: 'Key de la IA (opcional)',
+    help: 'Con IA, las elecciones dentro de la build se razonan; sin ella funciona igual con el motor. Gratis en console.groq.com → API Keys.',
+    secret: true,
+    placeholder: 'gsk_…',
+  },
+  {
+    name: 'llmBaseUrl',
+    label: 'URL del proveedor de IA',
+    help: 'Cualquier API compatible con OpenAI. Por defecto Groq.',
+    secret: false,
+    placeholder: 'https://api.groq.com/openai/v1',
+  },
+  {
+    name: 'llmModel',
+    label: 'Modelo',
+    help: 'Por defecto openai/gpt-oss-120b.',
+    secret: false,
+    placeholder: 'openai/gpt-oss-120b',
+  },
+];
+
+interface MetaStatus {
+  status: string;
+  imported: string[];
+  upToDate: string[];
+  message: string;
+  at: number;
+}
+
+async function api<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ ok: boolean; status: number; data: T | null }> {
+  try {
+    const res = await fetch(`${SERVER_URL}${path}`, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    });
+    return {
+      ok: res.ok,
+      status: res.status,
+      data: (await res.json().catch(() => null)) as T | null,
+    };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  }
+}
+
+/** Configuración: keys guardadas SOLO en este equipo (carpeta de datos de la app), nunca en el repo ni dentro del instalador. */
+export function SettingsDialog({
+  settings,
+  onClose,
+}: {
+  settings: Settings | null;
+  onClose: () => void;
+}) {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [supervised, setSupervised] = useState(false);
+  const [draft, setDraft] = useState<Partial<Record<keyof Status, string>>>({});
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+  const [needsRestart, setNeedsRestart] = useState(false);
+  const [meta, setMeta] = useState<MetaStatus | null>(null);
+  const [metaBusy, setMetaBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const r = await api<{ status: Status; supervised: boolean }>('/api/secrets');
+    if (r.data) {
+      setStatus(r.data.status);
+      setSupervised(r.data.supervised);
+    } else setMsg({ tone: 'bad', text: 'No pude hablar con el server local.' });
+  }, []);
+  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void api<MetaStatus>('/api/meta/status').then((r) => setMeta(r.data));
+  }, []);
+
+  const syncMeta = async () => {
+    setMetaBusy(true);
+    const r = await api<MetaStatus>('/api/meta/sync', { method: 'POST' });
+    setMeta(r.data);
+    setMetaBusy(false);
+  };
+
+  const save = async (patch: Record<string, string | null>) => {
+    const r = await api<{
+      error?: string;
+      issues?: Array<{ path: string; message: string }>;
+      status?: Status;
+    }>('/api/secrets', {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
+    if (r.ok) {
+      setMsg({ tone: 'ok', text: 'Guardado en este equipo.' });
+      setNeedsRestart(true);
+      setDraft({});
+      if (r.data?.status) setStatus(r.data.status);
+    } else {
+      const why = r.data?.issues?.[0]
+        ? `${r.data.issues[0].path}: ${r.data.issues[0].message}`
+        : r.status === 0
+          ? 'sin conexión con el server'
+          : `error ${r.status}`;
+      setMsg({ tone: 'bad', text: `No se guardó (${why}).` });
+    }
+  };
+
+  const onSave = () => {
+    const patch: Record<string, string | null> = {};
+    for (const f of FIELDS) {
+      const v = draft[f.name]?.trim();
+      if (v) patch[f.name] = v;
+    }
+    if (Object.keys(patch).length === 0) return setMsg({ tone: 'bad', text: 'No cambiaste nada.' });
+    void save(patch);
+  };
+
+  const restart = async () => {
+    const r = await api<{ restarting: boolean }>('/api/restart', { method: 'POST' });
+    setMsg(
+      r.data?.restarting
+        ? { tone: 'ok', text: 'Reiniciando… en unos segundos vuelvo solo.' }
+        : { tone: 'ok', text: 'Cerrá y volvé a abrir la app para aplicar los cambios.' },
+    );
+  };
+
+  const putSetting = async (patch: Partial<Settings>) => {
+    const r = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
+    setMsg(
+      r.ok
+        ? { tone: 'ok', text: 'Guardado.' }
+        : { tone: 'bad', text: 'No pude guardar el cambio.' },
+    );
+  };
+
+  return (
+    <Dialog title="Configuración" onClose={onClose} testId="settings-dialog">
+      <div className="flex flex-col gap-5">
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-semibold">Región (para el scouting y la meta)</span>
+          <select
+            defaultValue={settings?.region ?? 'la2'}
+            onChange={(e) => void putSetting({ region: e.target.value as Settings['region'] })}
+            className="rounded-lg border border-line bg-bg px-3 py-2 text-ink"
+            data-testid="region"
+          >
+            {PLATFORMS.map((p) => (
+              <option key={p} value={p}>
+                {p === 'la2' ? 'LAS (la2)' : p === 'la1' ? 'LAN (la1)' : p}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div
+          className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised p-3 text-sm"
+          data-testid="meta-sync"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-semibold">Meta del parche (runas y builds con datos reales)</span>
+            <button
+              type="button"
+              disabled={metaBusy}
+              onClick={() => void syncMeta()}
+              className="rounded-lg border border-line px-3 py-1 text-xs hover:border-accent disabled:opacity-50"
+              data-testid="meta-sync-now"
+            >
+              {metaBusy ? 'Buscando…' : 'Buscar ahora'}
+            </button>
+          </div>
+          <span className="text-xs text-dim" data-testid="meta-sync-msg">
+            {meta?.message ??
+              'Se descarga sola al abrir la app: no hace falta ninguna key de Riot.'}
+          </span>
+        </div>
+
+        {FIELDS.map((f) => {
+          const st = status?.[f.name];
+          return (
+            <label key={f.name} className="flex flex-col gap-1.5 text-sm">
+              <span className="flex items-center justify-between">
+                <span className="font-semibold">{f.label}</span>
+                {st?.set && (
+                  <span className="text-xs text-ok" data-testid={`state-${f.name}`}>
+                    {st.source === 'env'
+                      ? 'Definida por variable de entorno'
+                      : f.secret
+                        ? `Guardada (…${st.last4})`
+                        : 'Personalizada'}
+                  </span>
+                )}
+              </span>
+              <input
+                type={f.secret ? 'password' : 'text'}
+                autoComplete="off"
+                spellCheck={false}
+                value={draft[f.name] ?? ''}
+                onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })}
+                placeholder={
+                  st?.set && f.secret ? '•••••••• (escribí para reemplazarla)' : f.placeholder
+                }
+                disabled={st?.source === 'env'}
+                className="rounded-lg border border-line bg-bg px-3 py-2 text-ink placeholder:text-dim/60 disabled:opacity-50"
+                data-testid={`input-${f.name}`}
+              />
+              <span className="flex items-center justify-between text-xs text-dim">
+                <span>{f.help}</span>
+                {st?.source === 'file' && (
+                  <button
+                    type="button"
+                    className="text-bad hover:underline"
+                    onClick={() => void save({ [f.name]: null })}
+                  >
+                    Quitar
+                  </button>
+                )}
+              </span>
+            </label>
+          );
+        })}
+
+        <p className="text-xs text-dim">
+          Las keys se guardan solo en este equipo (carpeta de datos de la app) y nunca salen de acá
+          salvo hacia Riot o tu proveedor de IA.
+        </p>
+
+        {msg && (
+          <p
+            className={`text-sm ${msg.tone === 'ok' ? 'text-ok' : 'text-bad'}`}
+            role="status"
+            data-testid="settings-msg"
+          >
+            {msg.text}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {needsRestart && (
+            <button
+              type="button"
+              onClick={() => void restart()}
+              className="rounded-lg border border-accent/60 px-4 py-2 font-semibold text-accent hover:bg-accent/10"
+              data-testid="restart"
+            >
+              {supervised ? 'Reiniciar ahora' : 'Aplicar (reiniciar)'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onSave}
+            className="rounded-lg bg-accent px-5 py-2 font-semibold text-bg hover:opacity-90"
+            data-testid="save-secrets"
+          >
+            Guardar
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

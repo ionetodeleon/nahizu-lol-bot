@@ -1,0 +1,29 @@
+[package]
+name = "nahizu-sensei"
+version = "0.1.0"
+description = "Nahizu Sensei: asistente de runas, hechizos e ítems en tiempo real"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "nahizu_sensei_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-single-instance = "2"
+dunce = "1"
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

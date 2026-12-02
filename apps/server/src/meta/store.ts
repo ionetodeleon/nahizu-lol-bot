@@ -14,7 +14,9 @@ export type MetaCategory =
   | 'start_items'
   | 'first3'
   | 'skill_order'
-  | 'skill_start';
+  | 'skill_start'
+  /** Core de la meta ya calculado (un paso por fila: `1:3031`, `2:3036`…) para poder publicarlo sin las filas de participantes. */
+  | 'core_step';
 
 export interface Group {
   patch: string;
@@ -44,6 +46,39 @@ export interface ResolvedPatch {
 }
 
 const groupKey = (g: Group) => `${g.patch}|${g.championId}|${g.role}`;
+
+/**
+ * Core ítem por ítem (voraz): el primer legendario con mejor Wilson entre los frecuentes (≥10 % y ≥3 partidas), luego el segundo entre
+ * quienes compraron ese primero, y así. Función pura sobre `{ ids, win }` (orden de compra de cada partida).
+ */
+export function computeCoreSteps(
+  data: Array<{ ids: number[]; win: number }>,
+  minShare = 0.1,
+  minGames = 3,
+): Array<{ id: number; games: number; wins: number }> {
+  let cur = data;
+  const steps: Array<{ id: number; games: number; wins: number }> = [];
+  for (let k = 0; k < 3; k++) {
+    const acc = new Map<number, { games: number; wins: number }>();
+    for (const r of cur) {
+      const id = r.ids[k];
+      if (id === undefined) continue;
+      const e = acc.get(id) ?? { games: 0, wins: 0 };
+      e.games++;
+      e.wins += r.win;
+      acc.set(id, e);
+    }
+    const floor = Math.max(minGames, Math.ceil(minShare * cur.length));
+    const best = [...acc.entries()]
+      .filter(([, e]) => e.games >= floor)
+      .map(([id, e]) => ({ id, ...e, w: wilsonLowerBound(e.wins, e.games) }))
+      .sort((a, b) => b.w - a.w || b.games - a.games || a.id - b.id)[0];
+    if (!best) break;
+    steps.push({ id: best.id, games: best.games, wins: best.wins });
+    cur = cur.filter((r) => r.ids[k] === best.id);
+  }
+  return steps;
+}
 
 export class MetaStore {
   constructor(
@@ -223,15 +258,17 @@ export class MetaStore {
 
   /** Recalcula todos los agregados de un (parche, campeón, rol) desde las filas de participantes. */
   aggregateGroup(g: Group): void {
+    const rows = this.db
+      .prepare('SELECT * FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ?')
+      .all(g.patch, g.championId, g.role) as Array<Record<string, unknown>>;
+    // Sin filas (parche ya podado): los agregados guardados son lo único que queda de ese grupo y NO se tocan.
+    if (rows.length === 0) return;
     if (this.isMinorRole(g.championId, g.patch, g.role)) {
       this.db
         .prepare('DELETE FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ?')
         .run(g.patch, g.championId, g.role);
       return;
     }
-    const rows = this.db
-      .prepare('SELECT * FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ?')
-      .all(g.patch, g.championId, g.role) as Array<Record<string, unknown>>;
     const acc = new Map<
       string,
       { category: string; key: string; ctx: string; games: number; wins: number }
@@ -261,6 +298,25 @@ export class MetaStore {
         for (const tag of tags) add('item', String(id), win, tag); // y según la composición enemiga
       }
     }
+    // El core se calcula ahora y se guarda: así sobrevive a la poda de participantes y se puede publicar.
+    const coreData = rows
+      .filter((r) => typeof r.first3 === 'string' && r.first3 !== '')
+      .map((r) => ({
+        ids: (r.first3 as string)
+          .split('>')
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n > 0),
+        win: r.win as number,
+      }));
+    computeCoreSteps(coreData).forEach((st, k) => {
+      acc.set(`core_step\u0000${k + 1}:${st.id}\u0000`, {
+        category: 'core_step',
+        key: `${k + 1}:${st.id}`,
+        ctx: '',
+        games: st.games,
+        wins: st.wins,
+      });
+    });
     const del = this.db.prepare(
       'DELETE FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ?',
     );
@@ -284,6 +340,107 @@ export class MetaStore {
       .all() as unknown as Group[];
     this.aggregateGroups(groups);
     return groups.length;
+  }
+
+  /** Acceso a la base para las utilidades de publicación/importación de la meta (`share.ts`). */
+  database(): Db {
+    return this.db;
+  }
+
+  /** ¿Hay filas por participante locales de este parche? (Una instalación que recolecta no importa la meta de otros.) */
+  hasParticipants(patch: string): boolean {
+    return !!this.db
+      .prepare('SELECT 1 AS x FROM meta_participants WHERE patch = ? LIMIT 1')
+      .get(patch);
+  }
+
+  // ───────── retención y tamaño ─────────
+
+  /**
+   * Poda de las filas por participante: solo se conservan las del parche vigente y las del parche anterior (el que se usa de respaldo mientras el
+   * vigente junta muestra). Antes de borrar las de un parche viejo se recalculan sus agregados, que SE MANTIENEN (`meta_agg` no se poda: es lo que
+   * queda de ese parche y ocupa muy poco). Nunca se borran parches más nuevos que el vigente. Devuelve cuántas filas se borraron.
+   */
+  pruneParticipants(
+    currentPatch: string,
+    o: { vacuum?: boolean } = {},
+  ): { deleted: number; prunedPatches: string[]; keptPatches: string[] } {
+    const patches = (
+      this.db.prepare('SELECT DISTINCT patch FROM meta_participants').all() as Array<{
+        patch: string;
+      }>
+    )
+      .map((r) => r.patch)
+      .sort((a, b) => comparePatches(b, a));
+    const older = patches.filter((p) => comparePatches(p, currentPatch) < 0);
+    const previous = older[0]; // el más nuevo que el vigente no alcanza a ser
+    const keep = patches.filter((p) => comparePatches(p, currentPatch) >= 0 || p === previous);
+    const prune = older.filter((p) => p !== previous);
+    let deleted = 0;
+    for (const patch of prune) {
+      const groups = this.db
+        .prepare(
+          'SELECT DISTINCT patch, champion_id AS championId, role FROM meta_participants WHERE patch = ?',
+        )
+        .all(patch) as unknown as Group[];
+      this.aggregateGroups(groups); // los agregados quedan al día antes de perder las filas
+      deleted += this.db
+        .prepare('DELETE FROM meta_participants WHERE patch = ?')
+        .run(patch).changes;
+    }
+    this.purgeCache();
+    if (o.vacuum && deleted > 0) {
+      this.db.pragma('wal_checkpoint(TRUNCATE)');
+      this.db.exec('VACUUM');
+      this.db.pragma('wal_checkpoint(TRUNCATE)'); // en modo WAL el VACUUM vive en el -wal hasta que se vuelca al archivo
+    }
+    return { deleted, prunedPatches: prune, keptPatches: keep };
+  }
+
+  /** Borra de la caché de Riot lo vencido (listas de ids, ligas…). Nunca guarda partidas ni timelines. */
+  purgeCache(): number {
+    return this.db.prepare('DELETE FROM riot_cache WHERE expires_at <= ?').run(this.now()).changes;
+  }
+
+  /** Tamaño de la base: páginas en uso, y filas (y bytes, si SQLite trae `dbstat`) por tabla. */
+  size(): {
+    bytes: number;
+    freeBytes: number;
+    tables: Array<{ name: string; rows: number; bytes: number | null }>;
+  } {
+    const pageSize = Number(this.db.pragma('page_size', { simple: true }));
+    const pages = Number(this.db.pragma('page_count', { simple: true }));
+    const free = Number(this.db.pragma('freelist_count', { simple: true }));
+    const names = [
+      'meta_participants',
+      'meta_agg',
+      'meta_matches',
+      'meta_players',
+      'riot_cache',
+      'rec_log',
+    ];
+    const tables = names.map((name) => {
+      let rows = 0;
+      let bytes: number | null;
+      try {
+        rows = (this.db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get() as { n: number }).n;
+      } catch {
+        /* la tabla puede no existir */
+      }
+      try {
+        bytes = Number(
+          (
+            this.db.prepare('SELECT SUM(pgsize) AS b FROM dbstat WHERE name = ?').get(name) as {
+              b: number | null;
+            }
+          ).b ?? 0,
+        );
+      } catch {
+        bytes = null; // este SQLite no trae dbstat
+      }
+      return { name, rows, bytes };
+    });
+    return { bytes: pageSize * pages, freeBytes: pageSize * free, tables };
   }
 
   // ───────── lectura ─────────
@@ -367,37 +524,32 @@ export class MetaStore {
         .filter((n) => Number.isInteger(n) && n > 0),
       win: r.win,
     }));
-    if (data.length === 0) return undefined;
-    const minShare = o.minShare ?? 0.1;
-    const minGames = o.minGames ?? 3;
-    let cur = data;
-    const steps: Array<{ id: number; games: number; wins: number }> = [];
-    for (let k = 0; k < 3; k++) {
-      const acc = new Map<number, { games: number; wins: number }>();
-      for (const r of cur) {
-        const id = r.ids[k];
-        if (id === undefined) continue;
-        const e = acc.get(id) ?? { games: 0, wins: 0 };
-        e.games++;
-        e.wins += r.win;
-        acc.set(id, e);
-      }
-      const floor = Math.max(minGames, Math.ceil(minShare * cur.length));
-      const best = [...acc.entries()]
-        .filter(([, e]) => e.games >= floor)
-        .map(([id, e]) => ({ id, ...e, w: wilsonLowerBound(e.wins, e.games) }))
-        .sort((a, b) => b.w - a.w || b.games - a.games || a.id - b.id)[0];
-      if (!best) break;
-      steps.push({ id: best.id, games: best.games, wins: best.wins });
-      cur = cur.filter((r) => r.ids[k] === best.id);
-    }
+    const steps =
+      data.length > 0 ? computeCoreSteps(data, o.minShare, o.minGames) : this.storedCore(g);
     if (steps.length === 0) return undefined;
     return {
       ids: steps.map((x) => x.id),
       steps,
-      rows: data.length,
+      rows: data.length > 0 ? data.length : steps[0]!.games,
       reliable: steps[0]!.games >= this.opts.minSample,
     };
+  }
+
+  /** Core guardado en los agregados (sobrevive a la poda de participantes y viaja en la meta publicada). */
+  private storedCore(g: Group): Array<{ id: number; games: number; wins: number }> {
+    const rows = this.db
+      .prepare(
+        "SELECT key, games, wins FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ? AND category = 'core_step' AND ctx = ''",
+      )
+      .all(g.patch, g.championId, g.role) as Array<{ key: string; games: number; wins: number }>;
+    return rows
+      .map((r) => {
+        const [k, id] = r.key.split(':').map(Number);
+        return { k: k ?? 0, id: id ?? 0, games: r.games, wins: r.wins };
+      })
+      .filter((r) => r.k > 0 && r.id > 0)
+      .sort((a, b) => a.k - b.k)
+      .map(({ id, games, wins }) => ({ id, games, wins }));
   }
 
   /** Conjunto de ítems iniciales más usado (moda) con la muestra mínima. */

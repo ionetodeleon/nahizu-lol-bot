@@ -5,7 +5,11 @@ import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
 import { SidePanel } from '@/components/hud/SidePanel';
+import { AboutDialog } from '@/components/dialogs/AboutDialog';
+import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
 import { TopBar } from '@/components/TopBar';
+import { checkForUpdate, type AvailableUpdate } from '@/lib/tauri';
+import { useEffect, useState } from 'react';
 import { contextTitle } from '@/lib/title';
 import { useDdragon } from '@/lib/useDdragon';
 import { usePersistentState } from '@/lib/usePersistentState';
@@ -25,6 +29,10 @@ export default function HomePage() {
   const maps = useDdragon(state.ddragonVersion);
   const [sideOpen, setSideOpen] = usePersistentState('sidePanel', true);
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
+  const [dialog, setDialog] = useState<'settings' | 'about' | null>(null);
+  const [update, setUpdate] = useState<AvailableUpdate | null>(null);
+  // Al abrir la app de escritorio se busca una versión nueva (en silencio; en el navegador no hace nada).
+  useEffect(() => void checkForUpdate().then(setUpdate), []);
   const c = state.connections;
   const view = deriveViewState(c?.lcu, state.phase);
   const who = state.summoner ? `${state.summoner.gameName}#${state.summoner.tagLine}` : null;
@@ -41,7 +49,15 @@ export default function HomePage() {
         connections={c}
         soundOn={soundOn}
         onToggleSound={() => setSoundOn(!soundOn)}
+        onOpenSettings={() => setDialog('settings')}
+        onOpenAbout={() => setDialog('about')}
+        updateVersion={update?.version ?? null}
+        onUpdate={() => setDialog('about')}
       />
+      {dialog === 'settings' && (
+        <SettingsDialog settings={state.settings} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
       <div className="flex min-h-0 flex-1">
         <main
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto"

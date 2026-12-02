@@ -1,0 +1,17 @@
+{
+  "name": "@lolcoach/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Nahizu Sensei — app de escritorio (Tauri 2): empaqueta el server local (sidecar con Node) y la web exportada.",
+  "scripts": {
+    "tauri": "tauri",
+    "sidecar": "node scripts/prepare-sidecar.mjs",
+    "icons": "tauri icon ../web/app/icon.svg",
+    "dev": "pnpm sidecar && tauri dev",
+    "build": "pnpm sidecar && tauri build",
+    "signer": "node scripts/generate-updater-keys.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

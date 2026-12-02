@@ -45,6 +45,15 @@ const EnvSchema = z.object({
   META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
   META_MATCHES_PER_PLAYER: z.coerce.number().int().min(1).max(100).default(20),
   META_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  /** Descargar la meta compartida (agregados publicados por `pnpm meta:publish`) al iniciar. Se ignora sola en instalaciones que recolectan datos propios. */
+  META_IMPORT: z
+    .enum(['0', '1', 'true', 'false', ''])
+    .default('1')
+    .transform((v) => v !== '0' && v !== 'false'),
+  META_SYNC_URL: z
+    .string()
+    .url()
+    .default('https://github.com/ionetodeleon/nahizu-lol-bot-releases/releases/download/meta'),
   LLM_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
   LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
@@ -81,6 +90,8 @@ export interface Config {
     matchesPerPlayer: number;
     maxAgeDays: number;
   };
+  /** Meta compartida: descarga de agregados publicados (sin key de Riot). */
+  metaSync: { enabled: boolean; baseUrl: string };
   /** Endpoint OpenAI-compatible (Groq por defecto). */
   llmBaseUrl: string;
   /** Sin key la app funciona solo con la heurística. */
@@ -133,6 +144,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       matchesPerPlayer: e.META_MATCHES_PER_PLAYER,
       maxAgeDays: e.META_MAX_AGE_DAYS,
     },
+    metaSync: { enabled: e.META_IMPORT, baseUrl: e.META_SYNC_URL.replace(/\/+$/, '') },
     llmBaseUrl: e.LLM_BASE_URL,
     llmApiKey: e.LLM_API_KEY,
     llmModel: e.LLM_MODEL,

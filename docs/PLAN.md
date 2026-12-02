@@ -127,7 +127,7 @@ Criterio de diseño (acordado con el usuario; la captura de referencia es un _mo
 
 - README en español y script de inicio para Windows (mientras no exista el instalador de la fase 10).
 
-### Fase 10 — Empaquetado con Tauri y releases (todo gratis)
+### Fase 10 — Empaquetado con Tauri y releases (todo gratis) (implementada; falta correr el release en Actions)
 
 - **Identidad del producto**: nombre **Nahizu Sensei**, identificador de la app **`uy.nahizu.sensei`**, abreviatura del ícono **"NS"** (ícono base SVG ya en `apps/web/app/icon.svg`;
   el set de íconos de Tauri se genera desde ahí). En `tauri.conf.json`: `productName: "Nahizu Sensei"`, `identifier: "uy.nahizu.sensei"`, título de ventana "Nahizu Sensei".

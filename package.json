@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Asistente de runas e \u00edtems en tiempo real para League of Legends (LAS) \u2014 segundo monitor",
+  "description": "Asistente de runas e ítems en tiempo real para League of Legends (LAS) — segundo monitor",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.13"
@@ -25,7 +25,14 @@
     "engine:demo": "pnpm --filter @lolcoach/server engine:demo",
     "meta:collect": "pnpm --filter @lolcoach/server meta:collect",
     "meta:status": "pnpm --filter @lolcoach/server meta:status",
-    "meta:aggregate": "pnpm --filter @lolcoach/server meta:aggregate"
+    "meta:aggregate": "pnpm --filter @lolcoach/server meta:aggregate",
+    "desktop:dev": "pnpm --filter @lolcoach/desktop dev",
+    "desktop:build": "pnpm --filter @lolcoach/web build:export && pnpm --filter @lolcoach/desktop build",
+    "desktop:signer": "pnpm --filter @lolcoach/desktop signer",
+    "release:version": "node scripts/set-version.mjs",
+    "release:check": "node scripts/check-version.mjs",
+    "meta:prune": "pnpm --filter @lolcoach/server meta:prune",
+    "meta:publish": "pnpm --filter @lolcoach/server meta:publish"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

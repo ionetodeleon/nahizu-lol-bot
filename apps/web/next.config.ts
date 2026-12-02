@@ -1,6 +1,10 @@
 import type { NextConfig } from 'next';
 
+const exporting = process.env.NEXT_EXPORT === '1';
+
 const config: NextConfig = {
+  // Para la app de escritorio la web se exporta como archivos estáticos (`apps/web/out`) y va dentro del webview de Tauri.
+  ...(exporting ? { output: 'export' as const, images: { unoptimized: true } } : {}),
   reactStrictMode: true,
   // Abrir la app como http://127.0.0.1:3000 (la URL que imprime el server) disparaba el aviso de "cross origin" de Next en dev (el "1 Issue").
   allowedDevOrigins: ['127.0.0.1', 'localhost'],

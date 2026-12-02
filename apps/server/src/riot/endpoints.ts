@@ -292,12 +292,12 @@ export class RiotApi {
     return this.matchIds(platform, puuid, { count, priority: Priority.scouting });
   }
 
-  /** Detalle de una partida terminada (no cambia: se cachea). */
+  /** Detalle de una partida terminada. **Sin caché en disco**: el JSON de una partida nunca se guarda (el scouting lo reduce a victoria/campeón en memoria). */
   scoutMatch(platform: Platform, matchId: string): Promise<Match | null> {
     return this.client.get(
       regionalHost(platform),
       `/lol/match/v5/matches/${encodeURIComponent(matchId)}`,
-      { schema: Match, priority: Priority.scouting, ttlMs: TTL.matches },
+      { schema: Match, priority: Priority.scouting },
     );
   }
 }

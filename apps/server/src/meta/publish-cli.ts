@@ -1,0 +1,76 @@
+/**
+ * `pnpm meta:publish [--patch 16.23] [--dry-run]` — exporta los agregados del parche (JSON comprimido, sin datos personales) y los sube como asset
+ * al release `meta` del repo público de releases. Las demás instalaciones lo descargan al iniciar: no necesitan key de Riot para la meta.
+ * Se corre en la PC del autor (la que recolecta). Token: `RELEASES_TOKEN` (fine-grained, escritura de contenido SOLO sobre ese repo).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadConfig } from '../config';
+import { publishAssets } from './github-release';
+import { MetaManifest, buildMetaFile, mergeManifest, packMetaFile } from './share';
+import { openMetaRuntime } from './runtime';
+
+const out = (s = '') => process.stdout.write(`${s}\n`);
+const args = process.argv.slice(2);
+const flag = (name: string) => args.includes(name);
+const opt = (name: string) => args[args.indexOf(name) + 1];
+const config = loadConfig();
+const rt = await openMetaRuntime(config);
+const patch = flag('--patch') ? (opt('--patch') ?? rt.patch) : rt.patch;
+const owner = process.env.RELEASES_OWNER ?? 'ionetodeleon';
+const repo = process.env.RELEASES_REPO ?? 'nahizu-lol-bot-releases';
+const baseUrl = config.metaSync.baseUrl;
+
+const file = buildMetaFile(rt.store, patch, { minSample: config.meta.minSample });
+if (file.groups.length === 0) {
+  out(
+    `No hay agregados del parche ${patch} con al menos ${config.meta.minSample} partidas por campeón/rol: nada que publicar (corré pnpm meta:collect).`,
+  );
+  rt.db.close();
+  process.exit(1);
+}
+const pub = packMetaFile(file);
+out(
+  `Parche ${patch}: ${file.groups.length} combinaciones campeón/rol · ${pub.entry.games} partidas · ${(pub.gz.length / 1024).toFixed(0)} KB comprimido · sha256 ${pub.entry.sha256.slice(0, 12)}…`,
+);
+
+// Manifiesto: se parte del que ya está publicado (público, sin token) para conservar los otros parches.
+let existing: MetaManifest | null = null;
+try {
+  const res = await fetch(`${baseUrl}/meta-manifest.json`, { signal: AbortSignal.timeout(10_000) });
+  if (res.ok) existing = MetaManifest.parse(await res.json());
+} catch {
+  /* primera publicación o sin red: se arma uno nuevo */
+}
+const manifest = mergeManifest(existing, pub.entry);
+const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
+
+if (flag('--dry-run')) {
+  const dir = path.join(config.dataDir, 'meta-publish');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, pub.entry.file), pub.gz);
+  fs.writeFileSync(path.join(dir, 'meta-manifest.json'), manifestBytes);
+  out(`--dry-run: escribí los archivos en ${dir} (no se subió nada).`);
+  rt.db.close();
+  process.exit(0);
+}
+
+const token = process.env.RELEASES_TOKEN ?? process.env.GITHUB_TOKEN;
+if (!token) {
+  out(
+    'Falta el token: definí RELEASES_TOKEN (fine-grained, escritura de contenido sobre el repo de releases) o corré con --dry-run.',
+  );
+  rt.db.close();
+  process.exit(1);
+}
+try {
+  await publishAssets({ owner, repo, tag: 'meta', token, log: out }, [
+    { name: pub.entry.file, data: pub.gz, contentType: 'application/gzip' },
+    { name: 'meta-manifest.json', data: manifestBytes, contentType: 'application/json' },
+  ]);
+  out(`Publicado en https://github.com/${owner}/${repo}/releases/tag/meta`);
+} catch (err) {
+  out(`No se pudo publicar: ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
+}
+rt.db.close();

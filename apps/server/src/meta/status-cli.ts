@@ -1,4 +1,6 @@
 /** `pnpm meta:status` — qué hay en la base de la meta y qué tan confiable es. */
+import fs from 'node:fs';
+import path from 'node:path';
 import { loadConfig } from '../config';
 import { resolveChampions } from './champions';
 import { openMetaRuntime } from './runtime';
@@ -13,6 +15,27 @@ out(`Meta — parche vigente ${rt.patch} · muestra mínima ${config.meta.minSam
 out(
   `Partidas: ${sum.used} usadas · ${sum.skipped} descartadas · ${sum.participants} participantes · ${sum.players} jugadores de la escalera`,
 );
+{
+  const size = rt.store.size();
+  const mb = (n: number) => `${(n / 1_048_576).toFixed(1)} MB`;
+  const onDisk = ['', '-wal', '-shm'].reduce((a, ext) => {
+    try {
+      return a + fs.statSync(path.join(config.dataDir, `nahizu-sensei.sqlite${ext}`)).size;
+    } catch {
+      return a;
+    }
+  }, 0);
+  out(
+    `\nBase de datos: ${mb(onDisk)} en disco (${mb(size.bytes)} de datos, ${mb(size.freeBytes)} libres tras podar)`,
+  );
+  for (const t of size.tables)
+    out(
+      `  ${t.name.padEnd(18)} ${String(t.rows).padStart(9)} filas${t.bytes !== null ? ` · ${mb(t.bytes)}` : ''}`,
+    );
+  out(
+    '  Retención: filas por participante solo del parche vigente y el anterior; los agregados de parches viejos se mantienen. Nunca se guarda el JSON de partidas ni timelines.',
+  );
+}
 out('\nPor parche:');
 for (const p of sum.byPatch) out(`  ${p.patch.padEnd(8)} ${p.matches} partidas`);
 if (sum.byPatch.length === 0) out('  (todavía no hay datos: corré pnpm meta:collect)');

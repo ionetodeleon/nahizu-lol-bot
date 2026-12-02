@@ -13,6 +13,7 @@ import { LlmClient } from './llm/client';
 import { RecommendationLog } from './llm/rec-log';
 import { MetaService } from './meta/provider';
 import { MetaStore } from './meta/store';
+import { MetaSync } from './meta/sync';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
 import { GamePipeline } from './pipeline';
@@ -21,10 +22,16 @@ import { PreGameService } from './pregame/service';
 import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
 import { setupRiot } from './riot/setup';
+import { SecretsStore, applySecrets } from './settings/secrets';
 import { SettingsStore } from './settings/store';
 import { StateStore } from './state';
 
-const config = loadConfig();
+const baseConfig = loadConfig();
+// Keys guardadas localmente desde la pantalla de configuración (las variables de entorno explícitas ganan).
+const secrets = new SecretsStore(path.join(baseConfig.dataDir, 'secrets.json'), process.env, (m) =>
+  console.warn(m),
+);
+const config = applySecrets(baseConfig, secrets.values());
 const log = createLogger(config);
 
 // Un rechazo o una excepción sin atrapar se loguea y el server sigue (es una app local de uso continuo: no se cae por un fallo suelto).
@@ -101,6 +108,15 @@ let lcu: LcuService | undefined;
 
 // Champ select → runas, hechizos e item set recomendados, e importación al cliente (manual o automática al bloquear, si se confirmó).
 let itemIndexMemo: { src: unknown; index: ReturnType<typeof createItemIndex> } | undefined;
+// Meta compartida: descarga los agregados que publica el autor (sin key de Riot). Se ignora en instalaciones que recolectan sus propios datos.
+const metaSync = new MetaSync({
+  store: metaStore,
+  dataDir: config.dataDir,
+  currentPatch,
+  baseUrl: config.metaSync.baseUrl,
+  enabled: config.metaSync.enabled && !config.mock,
+  log,
+});
 const pregame = new PreGameService({
   state,
   deps: { store: metaStore, meta, patch: currentPatch },
@@ -135,6 +151,8 @@ const { app } = await buildApp({
   ddragon,
   state,
   settings,
+  secrets,
+  metaSync,
   onCommand: (cmd) => {
     if (cmd.type === 'recalculate') pipeline.recalculate();
     else pregame.command(cmd);
@@ -204,7 +222,14 @@ if (config.mock) {
 }
 
 // Data Dragon se carga en segundo plano: el server responde desde el arranque.
-void ddragon.refresh().catch((err) => log.error({ err }, 'Data Dragon: fallo inesperado'));
+void ddragon
+  .refresh()
+  .catch((err) => log.error({ err }, 'Data Dragon: fallo inesperado'))
+  .then(() => metaSync.sync()); // `sync` nunca lanza
+// Cada 6 horas (y cuando cambia el parche) se vuelve a mirar el manifiesto: es un pedido chico con ETag.
+setInterval(() => void metaSync.sync(), 6 * 3600_000).unref();
+// Limpieza de lo vencido en la caché de Riot (nunca guarda partidas ni timelines).
+safe('Caché de Riot', () => void metaStore.purgeCache());
 
 try {
   await app.listen({ port: config.port, host: config.host });

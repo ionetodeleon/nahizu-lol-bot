@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "REEMPLAZAR_CON_LA_CLAVE_PUBLICA_(pnpm desktop:signer)",
+      "endpoints": [
+        "https://github.com/ionetodeleon/nahizu-lol-bot-releases/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

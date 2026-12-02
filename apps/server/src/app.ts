@@ -7,6 +7,8 @@ import type { Logger } from 'pino';
 import type { Config } from './config';
 import type { DdragonService } from './ddragon/service';
 import type { Hub } from './hub';
+import type { MetaSync } from './meta/sync';
+import { SecretsValidationError, type SecretsStore } from './settings/secrets';
 import { SettingsStore, SettingsValidationError } from './settings/store';
 import { StateStore } from './state';
 
@@ -16,6 +18,12 @@ export interface AppDeps {
   ddragon: DdragonService;
   state?: StateStore;
   settings?: SettingsStore;
+  /** Keys guardadas localmente (pantalla de configuración). Sin esto, los endpoints de keys no existen. */
+  secrets?: SecretsStore;
+  /** Descarga de la meta compartida (estado y "buscar ahora"). */
+  metaSync?: MetaSync;
+  /** Reinicio supervisado (la app de escritorio vuelve a levantar el server). Por defecto: `process.exit(0)` solo si `NAHIZU_SUPERVISED=1`. */
+  onRestart?: () => void;
   /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
   onCommand?: (cmd: ClientCommand) => void;
 }
@@ -24,7 +32,11 @@ export async function buildApp(
   deps: AppDeps,
 ): Promise<{ app: FastifyInstance; hub: Hub; state: StateStore; settings: SettingsStore }> {
   const { config, log, ddragon } = deps;
-  const app: FastifyInstance = Fastify({ loggerInstance: log as FastifyBaseLogger });
+  const app: FastifyInstance = Fastify({
+    loggerInstance: log as FastifyBaseLogger,
+    // Un log por pedido es ruido en producción (la app de escritorio guarda el log); con LOG_LEVEL=debug vuelve.
+    disableRequestLogging: config.logLevel !== 'debug' && config.logLevel !== 'trace',
+  });
   const state = deps.state ?? new StateStore(config);
   const hub = state.hub;
   const settings =
@@ -40,6 +52,48 @@ export async function buildApp(
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
   await app.register(websocket);
+
+  // Los pedidos que CAMBIAN algo solo se aceptan desde la propia web (o sin `Origin`, como curl): una página cualquiera abierta en el
+  // navegador no puede tocar tus keys ni tus settings aunque sepa el puerto.
+  const allowed = new Set(allowedOrigins(config.webOrigin));
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    const origin = req.headers.origin;
+    if (origin && !allowed.has(origin))
+      return reply.code(403).send({ error: 'origen no permitido' });
+  });
+
+  if (deps.metaSync) {
+    const metaSync = deps.metaSync;
+    app.get('/api/meta/status', async () => metaSync.status);
+    app.post('/api/meta/sync', async () => metaSync.sync());
+  }
+
+  if (deps.secrets) {
+    const secrets = deps.secrets;
+    // Nunca devuelve los valores: solo si están definidos, de dónde salen y los últimos 4 caracteres.
+    app.get('/api/secrets', async () => ({
+      status: secrets.status(),
+      supervised: process.env.NAHIZU_SUPERVISED === '1',
+    }));
+    app.put('/api/secrets', async (req, reply) => {
+      try {
+        secrets.update(req.body);
+        // Las keys se leen al arrancar: hay que reiniciar para que se apliquen.
+        return { status: secrets.status(), requiresRestart: true };
+      } catch (err) {
+        if (err instanceof SecretsValidationError)
+          return reply.code(400).send({ error: 'datos inválidos', issues: err.issues });
+        throw err;
+      }
+    });
+    app.post('/api/restart', async () => {
+      const supervised = process.env.NAHIZU_SUPERVISED === '1';
+      if (!supervised && !deps.onRestart) return { ok: true, restarting: false };
+      setTimeout(() => (deps.onRestart ?? (() => process.exit(0)))(), 300);
+      return { ok: true, restarting: true };
+    });
+  }
 
   app.get('/api/health', async () => ({
     ok: true,
@@ -125,13 +179,19 @@ export async function buildApp(
  * ajustes como la tecla de Destello nunca llegaban al server.
  */
 export function allowedOrigins(webOrigin: string): string[] {
+  // El webview de la app de escritorio (Tauri 2) sirve la web desde estos orígenes.
+  const tauri = ['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
   try {
     const u = new URL(webOrigin);
-    if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname)) return [webOrigin];
-    return ['localhost', '127.0.0.1', '[::1]'].map(
-      (h) => `${u.protocol}//${h}${u.port ? `:${u.port}` : ''}`,
-    );
+    if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname))
+      return [webOrigin, ...tauri];
+    return [
+      ...['localhost', '127.0.0.1', '[::1]'].map(
+        (h) => `${u.protocol}//${h}${u.port ? `:${u.port}` : ''}`,
+      ),
+      ...tauri,
+    ];
   } catch {
-    return [webOrigin];
+    return [webOrigin, ...tauri];
   }
 }
