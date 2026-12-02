@@ -15,6 +15,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { JungleRoutes } from './jungle/service';
 import type { GoalsService } from './goals/service';
 import { isLanRequest, type LanServer } from './lan/server';
 import type { LanToken } from './lan/token';
@@ -51,6 +52,8 @@ export interface AppDeps {
   goals?: GoalsService;
   /** Acceso desde la red local (el celular como segundo monitor). */
   lan?: { server: LanServer; token: LanToken };
+  /** Rutas de apertura de jungla. */
+  jungle?: JungleRoutes;
   /** Resumen del parche personalizado. */
   patchSummary?: PatchService;
   /** Explorador de campeones (tier list y detalle, sin internet). */
@@ -344,6 +347,22 @@ export async function buildApp(
       return reply.code(502).send({ error: 'No pude traer la imagen.' });
     }
   });
+
+  // Rutas de apertura del jungla (campeón y lado del mapa): top 3 con su n, winrate y minuto del primer gank/cangrejo.
+  app.get<{ Params: { id: string }; Querystring: { side?: string; profile?: string } }>(
+    '/api/jungle/:id',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      if (!deps.jungle || !Number.isInteger(id) || id <= 0)
+        return reply.code(404).send({ error: 'Sin datos.' });
+      const side = req.query.side === 'red' ? 'red' : req.query.side === 'blue' ? 'blue' : null;
+      return deps.jungle.routes(
+        id,
+        side,
+        req.query.profile === 'high_elo' ? 'high_elo' : 'standard',
+      );
+    },
+  );
 
   // Resumen del parche: qué cambió desde el parche anterior y qué de eso te afecta.
   app.get('/api/patch', async () => ({

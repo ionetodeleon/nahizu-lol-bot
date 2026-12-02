@@ -1,0 +1,26 @@
+{
+  "_nota": "Posiciones APROXIMADAS (mapa de la Grieta, 0–14870) de los campamentos de cada lado, para reconocer por dónde pasó un jungla minuto a minuto. Editables sin tocar la lógica: si el mapa cambia, se corrigen acá. `radius` = distancia máxima para dar un campamento por visitado.",
+  "radius": 1900,
+  "camps": {
+    "blue": [
+      { "id": "blue", "label": "Azul", "x": 3800, "y": 7900 },
+      { "id": "gromp", "label": "Gromp", "x": 2100, "y": 8450 },
+      { "id": "wolves", "label": "Lobos", "x": 3800, "y": 6500 },
+      { "id": "raptors", "label": "Raptors", "x": 6900, "y": 5500 },
+      { "id": "red", "label": "Roja", "x": 7800, "y": 4100 },
+      { "id": "krugs", "label": "Krugs", "x": 8500, "y": 2700 },
+      { "id": "scuttle_top", "label": "Cangrejo superior", "x": 4400, "y": 10200 },
+      { "id": "scuttle_bot", "label": "Cangrejo inferior", "x": 10400, "y": 4600 }
+    ],
+    "red": [
+      { "id": "blue", "label": "Azul", "x": 11000, "y": 6900 },
+      { "id": "gromp", "label": "Gromp", "x": 12700, "y": 6400 },
+      { "id": "wolves", "label": "Lobos", "x": 11000, "y": 8300 },
+      { "id": "raptors", "label": "Raptors", "x": 7900, "y": 9400 },
+      { "id": "red", "label": "Roja", "x": 7000, "y": 10800 },
+      { "id": "krugs", "label": "Krugs", "x": 6300, "y": 12100 },
+      { "id": "scuttle_top", "label": "Cangrejo superior", "x": 4400, "y": 10200 },
+      { "id": "scuttle_bot", "label": "Cangrejo inferior", "x": 10400, "y": 4600 }
+    ]
+  }
+}

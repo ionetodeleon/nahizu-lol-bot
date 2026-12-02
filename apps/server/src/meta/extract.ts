@@ -1,4 +1,7 @@
 import {
+  jungleRoute,
+  routeKey,
+  sideOf,
   computeThreatProfile,
   isFreeUpgrade,
   normalizeItemId,
@@ -207,6 +210,9 @@ export interface ParticipantRow {
   /** Rival de línea (mismo rol en el otro equipo) y compañero de dúo; 0/ausente = no se sabe. */
   opponent?: number;
   partner?: number;
+  /** Ruta de apertura del jungla (`blue:blue>gromp>wolves`) y minuto del primer gank/cangrejo (solo rol JUNGLE con timeline). */
+  jgRoute?: string | null;
+  jgFirst?: number | null;
 }
 
 /** Fila agregable de un participante. `timeline` puede faltar (entonces los campos del timeline quedan en `null`). */
@@ -235,6 +241,7 @@ export function participantRow(
     role: ctx.role ?? p.teamPosition,
     opponent: laneOpponent(match, p),
     partner: duoPartner(match, p),
+    ...jungleOf(p, ctx.timeline),
     win: p.win,
     runePage: runes.key,
     keystone: runes.keystone,
@@ -273,4 +280,17 @@ export function duoPartner(match: Match, p: MatchParticipant): number {
     match.info.participants.find((o) => o.teamId === p.teamId && o.teamPosition === want)
       ?.championId ?? 0
   );
+}
+
+/** Ruta de apertura de un jungla desde el timeline (vacío si no es jungla o no hay timeline). */
+function jungleOf(p: MatchParticipant, timeline: Timeline | undefined) {
+  if (p.teamPosition !== 'JUNGLE' || !timeline) return {};
+  const frames = timeline.info.frames.map((f) => ({
+    timestamp: f.timestamp ?? 0,
+    ...(f.participantFrames ? { participantFrames: f.participantFrames } : {}),
+    events: f.events,
+  }));
+  const side = sideOf(p.teamId);
+  const r = jungleRoute(frames, p.participantId, side);
+  return r ? { jgRoute: routeKey(side, r.route), jgFirst: r.firstMin } : {};
 }

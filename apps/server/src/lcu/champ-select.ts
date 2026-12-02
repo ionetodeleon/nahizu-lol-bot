@@ -17,6 +17,8 @@ const RawPlayer = z.object({
   championId: z.number().int().default(0),
   championPickIntent: z.number().int().default(0),
   assignedPosition: z.string().default(''),
+  /** 1 = equipo azul, 2 = equipo rojo (de la LCU). */
+  team: z.number().int().optional(),
 });
 const RawAction = z.object({
   actorCellId: z.number().int(),
@@ -87,6 +89,11 @@ export function parseChampSelectSession(raw: unknown): ChampSelectState | undefi
     enemyRoles: [],
     laneOpponents: [],
     bans: [...(s.bans.myTeamBans ?? []), ...(s.bans.theirTeamBans ?? [])].filter((id) => id > 0),
+    mySide: s.myTeam.some((p) => p.team === 1)
+      ? 'blue'
+      : s.myTeam.some((p) => p.team === 2)
+        ? 'red'
+        : null,
     queueId: null,
   };
 }

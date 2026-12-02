@@ -24,6 +24,7 @@ const cs = (over: Partial<ChampSelectState> = {}): ChampSelectState => ({
   enemyRoles: [],
   laneOpponents: [],
   queueId: 420,
+  mySide: null,
   ...over,
 });
 

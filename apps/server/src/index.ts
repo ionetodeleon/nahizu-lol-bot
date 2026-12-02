@@ -39,6 +39,7 @@ import { DraftService } from './draft/service';
 import { ChampionExplorer } from './explorer/service';
 import { DdragonStore } from './ddragon/store';
 import { PatchService } from './patch/service';
+import { JungleRoutes } from './jungle/service';
 import { GoalsService } from './goals/service';
 import { LanServer } from './lan/server';
 import { LanToken } from './lan/token';
@@ -340,6 +341,7 @@ const { app } = await buildApp({
   collectMine,
   explorer: new ChampionExplorer(metaStore, currentPatch),
   goals: new GoalsService(db, postgame),
+  jungle: new JungleRoutes(metaStore, currentPatch),
   ...(llmClient ? { stt: (audio: Buffer, mime: string) => llmClient.transcribe(audio, mime) } : {}),
   assistant: async (question: string) => {
     const snap = state.snapshot;

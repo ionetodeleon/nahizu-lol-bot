@@ -24,6 +24,8 @@ export const SHARED_CATEGORIES = [
   'slot_item',
   'matchup',
   'synergy',
+  'jg_route',
+  'jg_first',
 ] as const;
 export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
 
@@ -143,6 +145,12 @@ export function buildMetaFile(
     }
     const keepSlots = (r: (typeof rows)[number]) =>
       r.category !== 'slot_item' || !!slotKeep.get(Number(r.key.split(':')[0]))?.has(r.key);
+    const keepRoutes = top('jg_route', 10);
+    const keptRoutes = new Set(
+      rows.filter((r) => r.category === 'jg_route' && keepRoutes(r)).map((r) => r.key),
+    );
+    const keepFirst = (r: (typeof rows)[number]) =>
+      r.category !== 'jg_first' || keptRoutes.has(r.key);
     const keepMatchup = top('matchup', 40);
     const keepSynergy = top('synergy', 25);
     const keepRunes = top('rune_page', maxRunes);
@@ -152,7 +160,14 @@ export function buildMetaFile(
       r: g.r,
       rows: rows
         .filter(
-          (r) => keepRunes(r) && keepStart(r) && keepSlots(r) && keepMatchup(r) && keepSynergy(r),
+          (r) =>
+            keepRunes(r) &&
+            keepStart(r) &&
+            keepSlots(r) &&
+            keepMatchup(r) &&
+            keepSynergy(r) &&
+            keepRoutes(r) &&
+            keepFirst(r),
         )
         .map(
           (r) =>

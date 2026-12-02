@@ -332,6 +332,7 @@ export function toChampSelect(
     enemyRoles: [],
     laneOpponents: [],
     bans: (step.bans ?? []).map((b) => id(b)).filter((x) => x > 0),
+    mySide: null,
     queueId: null,
   };
 }

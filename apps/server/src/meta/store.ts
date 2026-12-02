@@ -22,7 +22,10 @@ export type MetaCategory =
   /** Contra quién jugó en su línea (id del rival): winrate del emparejamiento. */
   | 'matchup'
   /** Con quién jugó de dúo (bot/soporte, jungla/mid): winrate de la sinergia. */
-  | 'synergy';
+  | 'synergy'
+  /** Ruta de apertura del jungla (`blue:blue>gromp>wolves`) y, en `jg_first`, el minuto de su primer gank/cangrejo (en `ctx`). */
+  | 'jg_route'
+  | 'jg_first';
 
 /** Lo que hizo un jugador en una partida (para la referencia por liga). */
 export interface BenchSample {
@@ -155,8 +158,8 @@ export class MetaStore {
       'INSERT INTO meta_matches (match_id, platform, patch, queue, duration, collected_at, has_timeline, skipped, profiles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     const insPart = this.db.prepare(
-      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner)
-       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier, @opponent, @partner)`,
+      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first)
+       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier, @opponent, @partner, @jgRoute, @jgFirst)`,
     );
     const touched = new Map<string, Group>();
     this.db.transaction(() => {
@@ -193,6 +196,8 @@ export class MetaStore {
             skillStart: p.skillStart,
             opponent: p.opponent ?? 0,
             partner: p.partner ?? 0,
+            jgRoute: p.jgRoute ?? null,
+            jgFirst: p.jgFirst ?? null,
             profile,
             tier: o.tier ?? '',
           });
@@ -336,8 +341,8 @@ export class MetaStore {
       for (const profile of missing) {
         this.db
           .prepare(
-            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner)
-             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?, opponent, partner
+            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first)
+             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?, opponent, partner, jg_route, jg_first
              FROM meta_participants WHERE match_id = ? AND profile = ?`,
           )
           .run(profile, tier, matchId, from);
@@ -423,6 +428,10 @@ export class MetaStore {
       add('spells', r.spells as string, win);
       if ((r.opponent as number) > 0) add('matchup', String(r.opponent), win);
       if ((r.partner as number) > 0) add('synergy', String(r.partner), win);
+      if (typeof r.jg_route === 'string' && r.jg_route) {
+        add('jg_route', r.jg_route, win);
+        if (typeof r.jg_first === 'number') add('jg_first', r.jg_route, win, String(r.jg_first));
+      }
       if ((r.boots as number) > 0) add('boots', String(r.boots), win);
       for (const k of ['start_items', 'first3', 'skill_order', 'skill_start'] as const) {
         const v = r[k] as string | null;
@@ -730,6 +739,23 @@ export class MetaStore {
     )
       .map((r) => r.patch)
       .sort((a, b) => comparePatches(b, a));
+  }
+
+  /** Todas las filas de una categoría con su `ctx` (p. ej. el minuto de `jg_first`), sin agrupar. */
+  ctxRows(
+    g: Group,
+    category: MetaCategory,
+  ): Array<{ key: string; ctx: string; games: number; wins: number }> {
+    return this.db
+      .prepare(
+        'SELECT key, ctx, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = ?',
+      )
+      .all(g.patch, prof(g), g.championId, g.role, category) as unknown as Array<{
+      key: string;
+      ctx: string;
+      games: number;
+      wins: number;
+    }>;
   }
 
   /** Todas las combinaciones campeón + rol de un parche y perfil, con partidas y victorias (tier list). */

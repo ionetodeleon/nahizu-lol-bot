@@ -23,6 +23,7 @@ export * from './goals';
 export * from './tilt';
 export * from './callouts';
 export * from './assistant';
+export * from './jungle';
 export * from './engine';
 export * from './settings';
 export * from './roles';

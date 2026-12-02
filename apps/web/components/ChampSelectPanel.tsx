@@ -6,6 +6,7 @@ import type {
 } from '@lolcoach/shared';
 
 import { POSITION_LABEL, splashUrl } from '@/lib/format';
+import { JungleRouteCard } from './JungleRouteCard';
 
 type Champions = ReadonlyMap<number, Champion>;
 
@@ -181,6 +182,9 @@ export function ChampSelectPanel({
         />
       </div>
       {draft}
+      {state.myPosition === 'jungle' && state.myChampionId > 0 && (
+        <JungleRouteCard championId={state.myChampionId} side={state.mySide} active />
+      )}
       {pregame}
       {matchup}
     </div>

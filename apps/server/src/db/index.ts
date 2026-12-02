@@ -350,6 +350,14 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE TABLE weekly_goal_weeks (week_start INTEGER PRIMARY KEY, proposed_at INTEGER NOT NULL);
     `,
   },
+  {
+    id: 12,
+    sql: `
+      -- Rutas de apertura de la jungla (ver jungle.ts): ruta con su lado del mapa y minuto del primer gank/cangrejo. NULL = no es jungla o no hubo ruta reconocible.
+      ALTER TABLE meta_participants ADD COLUMN jg_route TEXT;
+      ALTER TABLE meta_participants ADD COLUMN jg_first INTEGER;
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

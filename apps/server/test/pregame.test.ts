@@ -92,6 +92,7 @@ const cs = (over: Partial<ChampSelectState> = {}): ChampSelectState => ({
   enemyRoles: [],
   laneOpponents: [],
   queueId: null,
+  mySide: null,
   ...over,
 });
 const them = (ids: number[]) =>

@@ -12,6 +12,7 @@ import {
 } from '@lolcoach/shared';
 import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { JungleRouteCard } from './JungleRouteCard';
 import { MatchupCard } from './MatchupCard';
 import { usePower } from '@/lib/usePower';
 import { useVoiceAnnouncements } from '@/lib/useVoiceAnnouncements';
@@ -90,6 +91,14 @@ export function InGamePanel({
         <ObjectivesStrip snapshot={snapshot} />
         <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
         {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
+        {me?.position === 'jungle' && snapshot.gameTime < 150 && (
+          <JungleRouteCard
+            championId={me.championId}
+            side={me.team === 'ORDER' ? 'blue' : 'red'}
+            active
+            compact
+          />
+        )}
       </div>
       <div className="order-1 grid flex-1 grid-cols-1 gap-4 lg:order-none lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (

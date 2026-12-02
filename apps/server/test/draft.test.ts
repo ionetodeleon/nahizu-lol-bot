@@ -75,6 +75,7 @@ describe('DraftService', () => {
     enemyRoles: [],
     laneOpponents: [],
     queueId: 420,
+    mySide: null,
     ...over,
   });
 

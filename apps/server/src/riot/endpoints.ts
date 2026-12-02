@@ -141,11 +141,30 @@ export const TimelineEvent = z.object({
   afterId: z.number().int().optional(),
   skillSlot: z.number().int().optional(),
   levelUpType: z.string().optional(),
+  killerId: z.number().int().optional(),
+  assistingParticipantIds: z.array(z.number().int()).optional(),
 });
 export type TimelineEvent = z.infer<typeof TimelineEvent>;
 
 export const Timeline = z.object({
-  info: z.object({ frames: z.array(z.object({ events: z.array(TimelineEvent).default([]) })) }),
+  info: z.object({
+    frames: z.array(
+      z.object({
+        timestamp: z.number().optional(),
+        events: z.array(TimelineEvent).default([]),
+        /** Posición y conteo de monstruos de jungla de cada jugador, un cuadro por minuto (para las rutas de jungla). */
+        participantFrames: z
+          .record(
+            z.string(),
+            z.object({
+              position: z.object({ x: z.number(), y: z.number() }).optional(),
+              jungleMinionsKilled: z.number().optional(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+  }),
 });
 export type Timeline = z.infer<typeof Timeline>;
 

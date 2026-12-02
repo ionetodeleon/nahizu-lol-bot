@@ -1,6 +1,6 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T18:26:28.824Z
+Corrida: 2026-12-02T18:33:22.629Z
 
 **68/68 comprobaciones OK**
 
@@ -57,7 +57,7 @@ Corrida: 2026-12-02T18:26:28.824Z
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
 | ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias |
 | ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
-| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 4200 partidas de la meta). |
+| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 6300 partidas de la meta). |
 | ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
 | ✅ | 9 · Lobby: maestrías (5) |  |
 | ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas · |

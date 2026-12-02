@@ -117,7 +117,7 @@ const SPECS: Spec[] = [
 const OPPONENTS = [222, 51, 202, 222, 51]; // Jinx, Caitlyn, Jhin…
 const PARTNERS = [412, 12, 412, 111, 12]; // Thresh, Alistar, Nautilus…
 const TAGS: ThreatTag[] = ['ad_heavy', 'ap_heavy', 'tanky', 'burst_assassins', 'heavy_cc'];
-const SEED_VERSION = 'sim-seed-3';
+const SEED_VERSION = 'sim-seed-4';
 
 /** Pesos → opción (determinístico: `i` recorre los pesos en orden). */
 function pick(options: Array<[number, number]>, i: number): number {
@@ -176,6 +176,44 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
         );
       }
     }
+  // Jungla: rutas de apertura de Lee Sin (para ver el minimapa en el simulador).
+  const jg = (route: string, first: number, games: number, wins: number): void => {
+    for (let i = 0; i < games; i++)
+      store.insertMatch(
+        {
+          matchId: `sim-jg-${route}-${i}`,
+          platform: 'la2',
+          patch,
+          queue: 420,
+          duration: 1800,
+          hasTimeline: true,
+        },
+        [
+          {
+            championId: 64,
+            role: 'JUNGLE',
+            win: i < wins,
+            runePage: '8000:8010,9111,9104,8299|8200:8226,8210|5005,5008,5011',
+            keystone: 8010,
+            shards: '5005,5008,5011',
+            spells: '4,11',
+            boots: 3006,
+            itemsFinal: [6692],
+            enemyTags: [],
+            startItems: '1102,2003',
+            first3: '6692>3111>3071',
+            skillOrder: 'Q>W>E',
+            skillStart: 'QWE',
+            jgRoute: route,
+            jgFirst: first + (i % 2),
+          },
+        ],
+        { profiles: ['standard'] },
+      );
+  };
+  jg('blue:blue>gromp>wolves>raptors>red>krugs', 3, 48, 29);
+  jg('blue:gromp>blue>red>krugs>scuttle_bot', 4, 36, 18);
+  jg('red:red>krugs>raptors>blue>wolves>gromp', 3, 44, 26);
   store.aggregateAll();
   store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
   store.kvSet('meta_label:high_elo', 'Alto elo · Maestro+ (la2, na1, kr)');

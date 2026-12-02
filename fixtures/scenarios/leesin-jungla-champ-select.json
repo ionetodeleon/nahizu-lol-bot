@@ -1,0 +1,126 @@
+{
+  "name": "leesin-jungla-champ-select",
+  "title": "Lee Sin de jungla: ruta de apertura",
+  "description": "Champ select de Lee Sin en la jungla con la ruta de apertura sugerida (minimapa, n, winrate y minuto del primer gank).",
+  "bug": "Champ select: roles estimados e importación (Destello en D/F)",
+  "me": {
+    "champion": "LeeSin",
+    "position": "jungle"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Warwick"
+    },
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Caitlyn"
+    },
+    {
+      "champion": "Lux"
+    }
+  ],
+  "champSelect": {
+    "steps": [
+      {
+        "atSec": 0,
+        "me": "LeeSin",
+        "locked": false,
+        "allies": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "enemies": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 4,
+        "me": "LeeSin",
+        "locked": false,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "",
+          "Leona"
+        ],
+        "enemies": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 8,
+        "me": "LeeSin",
+        "locked": true,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "Ahri",
+          "Leona"
+        ],
+        "enemies": [
+          "Darius",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 12,
+        "me": "LeeSin",
+        "locked": true,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "Ahri",
+          "Leona"
+        ],
+        "enemies": [
+          "Darius",
+          "Warwick",
+          "Zed",
+          "Caitlyn",
+          "Lux"
+        ],
+        "phase": "FINALIZATION"
+      }
+    ]
+  },
+  "expect": []
+}
