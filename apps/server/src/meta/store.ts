@@ -182,10 +182,14 @@ export class MetaStore {
     platform: string,
     olderThanMs: number,
     limit: number,
-    o: { onlyUseful?: boolean; tiers?: string[] } = {},
+    o: { onlyUseful?: boolean; tiers?: string[]; excludeTiers?: string[] } = {},
   ): Array<{ puuid: string; tier: string }> {
     const useful = o.onlyUseful ? 'AND mastery_checked > 0 AND useful = 1' : '';
-    const tiers = o.tiers?.length ? `AND UPPER(tier) IN (${o.tiers.map(() => '?').join(',')})` : '';
+    const tiers =
+      (o.tiers?.length ? `AND UPPER(tier) IN (${o.tiers.map(() => '?').join(',')})` : '') +
+      (o.excludeTiers?.length
+        ? ` AND UPPER(tier) NOT IN (${o.excludeTiers.map(() => '?').join(',')})`
+        : '');
     return this.db
       .prepare(
         `SELECT puuid, tier FROM meta_players WHERE platform = ? AND last_checked < ? ${useful} ${tiers} ORDER BY priority DESC, last_checked ASC LIMIT ?`,
@@ -194,6 +198,7 @@ export class MetaStore {
         platform,
         this.now() - olderThanMs,
         ...(o.tiers?.map((t) => t.toUpperCase()) ?? []),
+        ...(o.excludeTiers?.map((t) => t.toUpperCase()) ?? []),
         limit,
       ) as Array<{
       puuid: string;

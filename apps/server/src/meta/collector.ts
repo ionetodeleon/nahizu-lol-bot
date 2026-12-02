@@ -1,4 +1,16 @@
-import type { Champion, ItemIndex, Platform, ThreatTag } from '@lolcoach/shared';
+import {
+  DIVISIONS,
+  TIERS,
+  isApex,
+  tierRank,
+  tiersFrom,
+  type Champion,
+  type ItemIndex,
+  type MetaProfile,
+  type Platform,
+  type ThreatTag,
+  type Tier,
+} from '@lolcoach/shared';
 import { RiotAuthError } from '../riot/client';
 import {
   LADDER_TIERS,
@@ -21,6 +33,19 @@ export interface CollectorOptions {
   };
   platforms: Platform[];
   tiers?: LadderTier[];
+  /**
+   * Perfiles de la meta. Sin esto (modo simple) todo va al perfil estándar y solo se mira Master+.
+   * Con esto: "Builds (estándar)" muestrea desde `standardMinTier` en `standardPlatforms` (parejo entre ligas y regiones) y
+   * "Meta Korea" toma Master+ de `highEloPlatforms`; `highEloShare` es la parte del esfuerzo que va a Master+ en esas plataformas.
+   */
+  profiles?: {
+    standardMinTier: Tier;
+    standardPlatforms: Platform[];
+    highEloPlatforms: Platform[];
+    highEloShare: number;
+  };
+  /** Páginas de una liga con divisiones que se piden cuando quedan pocos jugadores sin revisar en ella. */
+  cellRefillBelow?: number;
   /** Ids numéricos de campeones de interés. Vacío/ausente = todos (sin filtro por maestría). */
   champions?: ReadonlySet<number> | undefined;
   /** Parche vigente (de Data Dragon): se descartan partidas de parches ANTERIORES. */
@@ -57,6 +82,14 @@ export interface CollectorStats {
   playersUseful: number;
   /** Partidas que NO se pidieron porque la lista ya había llegado a un parche anterior. */
   matchesSpared: number;
+  /** Partidas útiles por perfil (una partida de un Master de Corea cuenta en los dos). */
+  byProfile: Record<MetaProfile, number>;
+}
+
+/** A qué perfiles sirve un jugador (según su liga y plataforma). */
+interface Member {
+  profiles: MetaProfile[];
+  tier: string;
 }
 
 type MatchOutcome = 'used' | 'skipped' | 'old' | 'aborted';
@@ -87,6 +120,7 @@ export class MetaCollector {
     masteryChecked: 0,
     playersUseful: 0,
     matchesSpared: 0,
+    byProfile: { standard: 0, high_elo: 0 },
   };
   private readonly pending = new Map<string, Group>();
   private newSinceAggregate = 0;
@@ -109,25 +143,90 @@ export class MetaCollector {
     return this.o.matchesPerPlayer ?? 20;
   }
 
-  /** Actualiza la lista de jugadores de UNA plataforma desde la escalera si pasó el intervalo. */
+  /** Perfiles a los que sirve un jugador de esa plataforma y liga. */
+  profilesFor(platform: Platform, tier: string): MetaProfile[] {
+    const cfg = this.o.profiles;
+    if (!cfg) return ['standard'];
+    const out: MetaProfile[] = [];
+    if (cfg.standardPlatforms.includes(platform) && tierRank(tier) >= tierRank(cfg.standardMinTier))
+      out.push('standard');
+    if (cfg.highEloPlatforms.includes(platform) && isApex(tier)) out.push('high_elo');
+    return out;
+  }
+
+  /** Ligas que hay que mirar en una plataforma. */
+  private tiersFor(platform: Platform): Tier[] {
+    const cfg = this.o.profiles;
+    if (!cfg) return [];
+    const set = new Set<Tier>();
+    if (cfg.standardPlatforms.includes(platform))
+      for (const t of tiersFrom(cfg.standardMinTier)) set.add(t);
+    if (cfg.highEloPlatforms.includes(platform)) for (const t of tiersFrom('MASTER')) set.add(t);
+    return TIERS.filter((t) => set.has(t));
+  }
+
+  /**
+   * Actualiza la lista de jugadores de UNA plataforma. Master+ se pide entero cada tanto; las ligas con divisiones (Esmeralda y abajo)
+   * se piden por páginas y de a una celda (liga × división) cuando quedan pocos jugadores sin revisar en ella: así el muestreo es parejo
+   * entre ligas y no se pide de más (cada página son ~205 jugadores).
+   */
   async refreshLadder(platform: Platform, signal?: AbortSignal, force = false): Promise<void> {
+    const cfg = this.o.profiles;
+    const tiers: LadderTier[] = cfg
+      ? this.tiersFor(platform)
+          .filter(isApex)
+          .map((t) => t.toLowerCase() as LadderTier)
+      : [...(this.o.tiers ?? LADDER_TIERS)];
     const stamp = `ladder:${platform}`;
     const last = Number(this.o.store.kvGet(stamp) ?? 0);
-    if (!force && this.now() - last < (this.o.ladderRefreshMs ?? 6 * HOUR)) return;
-    for (const tier of this.o.tiers ?? LADDER_TIERS) {
-      if (signal?.aborted) return;
-      const list = await this.o.api.ladder(platform, tier);
-      const puuids = (list?.entries ?? []).flatMap((e) => (e.puuid ? [e.puuid] : []));
-      this.stats.ladderEntriesWithoutPuuid += (list?.entries.length ?? 0) - puuids.length;
-      this.o.store.upsertPlayers(platform, tier.toUpperCase(), puuids);
-      this.o.log.info({ platform, tier, players: puuids.length }, 'Meta: escalera actualizada');
+    if (force || this.now() - last >= (this.o.ladderRefreshMs ?? 6 * HOUR)) {
+      for (const tier of tiers) {
+        if (signal?.aborted) return;
+        const list = await this.o.api.ladder(platform, tier);
+        const puuids = (list?.entries ?? []).flatMap((e) => (e.puuid ? [e.puuid] : []));
+        this.stats.ladderEntriesWithoutPuuid += (list?.entries.length ?? 0) - puuids.length;
+        this.o.store.upsertPlayers(platform, tier.toUpperCase(), puuids);
+        this.o.log.info({ platform, tier, players: puuids.length }, 'Meta: escalera actualizada');
+      }
+      this.o.store.kvSet(stamp, String(this.now()));
     }
-    this.o.store.kvSet(stamp, String(this.now()));
+    if (!cfg) return;
+    const recheck = this.o.recheckMs ?? 6 * HOUR;
+    for (const tier of this.tiersFor(platform).filter((t) => !isApex(t))) {
+      for (const division of DIVISIONS) {
+        if (signal?.aborted) return;
+        const cell = this.o.store.cell(platform, tier, division);
+        if (cell.exhausted) {
+          // Pasó la última página: se reinicia cuando ya se revisó a todos (las ligas cambian con el tiempo).
+          if (this.o.store.pendingInCell(platform, tier, division, recheck) === 0)
+            this.o.store.saveCell(platform, tier, division, 1, false);
+          continue;
+        }
+        if (
+          this.o.store.pendingInCell(platform, tier, division, recheck) >=
+          (this.o.cellRefillBelow ?? 40)
+        )
+          continue;
+        const page = await this.o.api.leaguePage(platform, tier, division, cell.nextPage);
+        const puuids = page.flatMap((e) => (e.puuid ? [e.puuid] : []));
+        this.o.store.upsertPlayers(platform, tier, puuids, division);
+        this.o.store.saveCell(platform, tier, division, cell.nextPage + 1, page.length === 0);
+        this.o.log.info(
+          { platform, tier, division, page: cell.nextPage, players: puuids.length },
+          'Meta: página de liga agregada',
+        );
+      }
+    }
   }
 
   /** Todas las plataformas (en paralelo). */
   async refreshLadders(signal?: AbortSignal, force = false): Promise<void> {
     await Promise.all(this.o.platforms.map((p) => this.refreshLadder(p, signal, force)));
+  }
+
+  private queue(groups: Group[]): void {
+    for (const g of groups)
+      this.pending.set(`${g.patch}|${g.championId}|${g.role}|${g.profile ?? ''}`, g);
   }
 
   private flush(): void {
@@ -161,6 +260,7 @@ export class MetaCollector {
   private async collectMatch(
     platform: Platform,
     matchId: string,
+    member: Member,
     signal?: AbortSignal,
   ): Promise<MatchOutcome> {
     const { api, store, items, championsMap } = this.o;
@@ -229,8 +329,9 @@ export class MetaCollector {
         tagsByTeam,
       }),
     );
-    const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows);
-    for (const g of touched) this.pending.set(`${g.patch}|${g.championId}|${g.role}`, g);
+    const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows, member);
+    this.queue(touched);
+    for (const pr of member.profiles) this.stats.byProfile[pr]++;
     this.stats.matchesUsed++;
     if (++this.newSinceAggregate >= (this.o.aggregateEvery ?? 25)) this.flush();
     return 'used';
@@ -244,7 +345,14 @@ export class MetaCollector {
   }
 
   /** Todas las partidas nuevas de un jugador (del más nuevo al más viejo; se corta al llegar a un parche anterior). Devuelve cuántas se usaron. */
-  async collectPlayer(platform: Platform, puuid: string, signal?: AbortSignal): Promise<number> {
+  async collectPlayer(
+    platform: Platform,
+    puuid: string,
+    signal?: AbortSignal,
+    tier = '',
+  ): Promise<number> {
+    const member: Member = { profiles: this.profilesFor(platform, tier), tier };
+    if (member.profiles.length === 0) return 0;
     const ids = await this.o.api.matchIds(platform, puuid, {
       count: this.matchesPerPlayer,
       startTime: this.startTimeSec(platform),
@@ -252,9 +360,13 @@ export class MetaCollector {
     let used = 0;
     for (const [i, id] of ids.entries()) {
       if (signal?.aborted) return used;
-      if (this.o.store.hasMatch(id)) continue; // dedup por matchId: ni se pide
+      if (this.o.store.hasMatch(id)) {
+        // Dedup por matchId: ni se pide. Pero si ya está y ahora sirve a otro perfil, se copian sus filas.
+        this.queue(this.o.store.addMatchProfiles(id, member.profiles, tier));
+        continue;
+      }
       try {
-        const out = await this.collectMatch(platform, id, signal);
+        const out = await this.collectMatch(platform, id, member, signal);
         if (out === 'used') used++;
         if (out === 'old') {
           this.stats.matchesSpared += ids.length - i - 1; // el resto es todavía más viejo: no se pide
@@ -270,6 +382,27 @@ export class MetaCollector {
       }
     }
     return used;
+  }
+
+  /** Próximos jugadores. En una plataforma con Meta Korea, `highEloShare` del lote son Master+ y el resto las demás ligas (muestreo parejo). */
+  private duePlayers(platform: Platform, recheck: number, batch: number) {
+    const onlyUseful = !!this.wanted;
+    const cfg = this.o.profiles;
+    if (!cfg || !cfg.highEloPlatforms.includes(platform))
+      return this.o.store.duePlayers(platform, recheck, batch, { onlyUseful });
+    const apex = ['MASTER', 'GRANDMASTER', 'CHALLENGER'];
+    const nHigh = cfg.standardPlatforms.includes(platform)
+      ? Math.max(1, Math.round(batch * cfg.highEloShare))
+      : batch;
+    return [
+      ...this.o.store.duePlayers(platform, recheck, nHigh, { onlyUseful, tiers: apex }),
+      ...(batch - nHigh > 0
+        ? this.o.store.duePlayers(platform, recheck, batch - nHigh, {
+            onlyUseful,
+            excludeTiers: apex,
+          })
+        : []),
+    ];
   }
 
   /**
@@ -312,14 +445,14 @@ export class MetaCollector {
         }
       }
 
-      const due = store
-        .duePlayers(platform, recheck, batch, { onlyUseful: !!this.wanted })
-        .filter((p) => !doneThisPass.has(p.puuid));
-      for (const { puuid } of due) {
+      const due = this.duePlayers(platform, recheck, batch).filter(
+        (p) => !doneThisPass.has(p.puuid),
+      );
+      for (const { puuid, tier } of due) {
         if (signal?.aborted) break;
         doneThisPass.add(puuid);
         try {
-          await this.collectPlayer(platform, puuid, signal);
+          await this.collectPlayer(platform, puuid, signal, tier);
           store.markChecked(platform, puuid);
           this.stats.players++;
           processed++;

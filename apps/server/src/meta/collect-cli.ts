@@ -4,6 +4,7 @@
  * Variables (.env): RIOT_API_KEY (obligatoria), META_PLATFORMS (la2,kr,na1…), META_TIERS, META_CHAMPIONS (Yone,Ahri…), META_MIN_SAMPLE,
  * META_MATCHES_PER_PLAYER, META_MAX_AGE_DAYS.
  */
+import { PROFILE_NAME, TIER_NAME_ES } from '@lolcoach/shared';
 import { loadConfig } from '../config';
 import { createLogger } from '../logger';
 import { SqliteCache } from '../riot/cache';
@@ -37,12 +38,20 @@ if (config.meta.champions.length > 0) {
 }
 
 const client = new RiotClient({ apiKey: config.riotApiKey, cache: new SqliteCache(rt.db), log });
+const collectPlatforms = [
+  ...new Set([...config.meta.standardPlatforms, ...config.meta.highEloPlatforms]),
+];
 const collector = new MetaCollector({
   api: new RiotApi(client),
   store: rt.store,
   log,
-  platforms: config.meta.platforms,
-  tiers: config.meta.tiers,
+  platforms: collectPlatforms,
+  profiles: {
+    standardMinTier: config.meta.standardMinTier,
+    standardPlatforms: config.meta.standardPlatforms,
+    highEloPlatforms: config.meta.highEloPlatforms,
+    highEloShare: config.meta.highEloShare,
+  },
   champions,
   currentPatch: () => rt.patch,
   items: rt.items,
@@ -54,7 +63,10 @@ const collector = new MetaCollector({
 out(`Nahizu Sensei — recolector de la meta`);
 out(`  Parche vigente : ${rt.patch} (Data Dragon ${rt.ddragonVersion})`);
 out(
-  `  Plataformas    : ${config.meta.platforms.join(', ')}  ·  ligas: ${config.meta.tiers.join(', ')}`,
+  `  ${PROFILE_NAME.standard.padEnd(14)} : ${TIER_NAME_ES[config.meta.standardMinTier]}+ en ${config.meta.standardPlatforms.join(', ')}  (${Math.round((1 - config.meta.highEloShare) * 100)}% del esfuerzo)`,
+);
+out(
+  `  ${PROFILE_NAME.high_elo.padEnd(14)} : Maestro+ en ${config.meta.highEloPlatforms.join(', ')}  (${Math.round(config.meta.highEloShare * 100)}% del esfuerzo)`,
 );
 out(
   `  Campeones      : ${champions ? [...champions].map((k) => rt.championsMap.get(k)?.name ?? k).join(', ') : 'todos'}`,
@@ -80,7 +92,7 @@ process.on('SIGINT', () => {
 const progress = setInterval(() => {
   const s = collector.stats;
   out(
-    `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
+    `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · estándar ${s.byProfile.standard} / Corea ${s.byProfile.high_elo} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
   );
 }, 30_000);
 

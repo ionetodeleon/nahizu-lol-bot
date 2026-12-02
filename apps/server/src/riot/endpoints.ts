@@ -23,6 +23,10 @@ export const LeagueList = z.object({
 });
 export type LeagueList = z.infer<typeof LeagueList>;
 
+/** league-v4 `entries/{queue}/{tier}/{division}`: una página (hasta ~205 jugadores) de una liga con divisiones (Hierro a Diamante). */
+export const LeaguePage = z.array(z.object({ puuid: z.string().optional() }));
+export type LeaguePage = z.infer<typeof LeaguePage>;
+
 export const PlatformData = z.object({ id: z.string() });
 
 export const MasteryTop = z.array(
@@ -174,6 +178,22 @@ export class RiotApi {
         ttlMs: TTL.ladder,
       },
     );
+  }
+
+  /** Una página de una liga con divisiones. Devuelve `[]` al pasar la última página. */
+  async leaguePage(
+    platform: Platform,
+    tier: string,
+    division: string,
+    page: number,
+    queue = 'RANKED_SOLO_5x5',
+  ): Promise<LeaguePage> {
+    const res = await this.client.get(
+      platformHost(platform),
+      `/lol/league/v4/entries/${queue}/${tier.toUpperCase()}/${division}`,
+      { schema: LeaguePage, priority: Priority.meta, ttlMs: TTL.ladder, query: { page } },
+    );
+    return res ?? [];
   }
 
   async matchIds(
