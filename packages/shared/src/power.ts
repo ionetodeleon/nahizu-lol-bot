@@ -121,7 +121,7 @@ export function powerWindow(
 ): PowerWindow {
   const diff = Math.round((powerOf(me) - powerOf(opp)) * 10) / 10;
   const { enter, exit } = WINDOW_THRESHOLDS;
-  let state: WindowState = 'even';
+  let state: WindowState;
   if (prev === 'trade') state = diff >= exit ? 'trade' : diff <= -enter ? 'safe' : 'even';
   else if (prev === 'safe') state = diff <= -exit ? 'safe' : diff >= enter ? 'trade' : 'even';
   else state = diff >= enter ? 'trade' : diff <= -enter ? 'safe' : 'even';
