@@ -4,7 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 /** Dirección del proxy compartido (Vercel). Se cambia con `PROXY_URL`; si ponés otra, editá esta línea para que el instalador la traiga. */
-export const DEFAULT_PROXY_URL = 'https://nahizu-proxy.vercel.app';
+export const DEFAULT_PROXY_URL = 'https://nahizu-lol-bot-proxy.vercel.app';
 
 /**
  * `proxy` = sin keys en la PC: Riot y la IA salen por el proxy con un código de invitación (lo normal en el instalador).
