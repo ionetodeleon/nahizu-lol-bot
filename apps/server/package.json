@@ -12,6 +12,7 @@
     "ddragon:audit": "tsx --env-file-if-exists=../../.env src/ddragon/audit-cli.ts",
     "lcu:check": "tsx --env-file-if-exists=../../.env src/lcu/check-cli.ts",
     "fixtures:build": "tsx src/mock/make-fixtures.ts",
+    "sim:check": "tsx src/sim/check-cli.ts",
     "record": "tsx --env-file-if-exists=../../.env src/record/record-cli.ts",
     "engine:demo": "tsx --env-file-if-exists=../../.env src/engine-demo-cli.ts",
     "meta:collect": "tsx --env-file-if-exists=../../.env src/meta/collect-cli.ts",

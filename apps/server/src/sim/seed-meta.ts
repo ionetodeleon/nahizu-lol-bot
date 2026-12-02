@@ -1,0 +1,179 @@
+import type { MetaProfile, ThreatTag } from '@lolcoach/shared';
+import type { ParticipantRow } from '../meta/extract';
+import type { MetaStore } from '../meta/store';
+
+/**
+ * Meta SINTÉTICA para el simulador: da datos a "Builds (estándar)" y "Meta Korea" para los campeones de los escenarios, sin recolectar nada.
+ * Las cifras no son reales (sirven para ver la tarjeta, la comparación y las ranuras 4–6); con la meta real no se usa.
+ */
+interface Spec {
+  championId: number;
+  role: string;
+  boots: number;
+  runePages: string[];
+  startItems: string;
+  skill: string;
+  profiles: Record<
+    MetaProfile,
+    {
+      n: number;
+      /** Orden de compra de legendarios: la ranura k se elige entre las opciones de `slots[k]` según su peso. */
+      core: [number, number, number];
+      slots: Record<4 | 5 | 6, Array<[number, number]>>;
+      wins: number;
+    }
+  >;
+}
+
+const SPECS: Spec[] = [
+  {
+    championId: 360, // Samira
+    role: 'BOTTOM',
+    boots: 3006,
+    runePages: [
+      '8000:8008,9111,9104,8014|8300:8304,8347|5005,5008,5011',
+      '8000:8005,9111,9104,8014|8300:8304,8347|5005,5008,5011',
+    ],
+    startItems: '1055,2003',
+    skill: 'Q>E>W',
+    profiles: {
+      standard: {
+        n: 640,
+        core: [3031, 6676, 6673],
+        slots: {
+          4: [
+            [3036, 5],
+            [3033, 3],
+            [3026, 2],
+          ],
+          5: [
+            [3033, 4],
+            [3026, 3],
+            [3156, 1],
+          ],
+          6: [
+            [3026, 4],
+            [3156, 3],
+            [3139, 1],
+          ],
+        },
+        wins: 0.53,
+      },
+      high_elo: {
+        n: 210,
+        core: [6673, 3031, 6676],
+        slots: {
+          4: [
+            [3036, 4],
+            [3026, 4],
+          ],
+          5: [
+            [3033, 5],
+            [3156, 2],
+          ],
+          6: [
+            [3026, 3],
+            [3139, 2],
+          ],
+        },
+        wins: 0.5,
+      },
+    },
+  },
+  {
+    championId: 777, // Yone
+    role: 'MIDDLE',
+    boots: 3006,
+    runePages: ['8000:8008,9111,9104,8014|8100:8126,8105|5005,5008,5011'],
+    startItems: '1055,2003',
+    skill: 'Q>W>E',
+    profiles: {
+      standard: {
+        n: 420,
+        core: [3031, 3036, 3156],
+        slots: {
+          4: [
+            [3033, 4],
+            [3026, 3],
+          ],
+          5: [
+            [3026, 4],
+            [3156, 2],
+          ],
+          6: [[3156, 3]],
+        },
+        wins: 0.51,
+      },
+      high_elo: {
+        n: 160,
+        core: [3031, 3036, 3156],
+        slots: { 4: [[3033, 3]], 5: [[3026, 3]], 6: [[3156, 2]] },
+        wins: 0.5,
+      },
+    },
+  },
+];
+
+const TAGS: ThreatTag[] = ['ad_heavy', 'ap_heavy', 'tanky', 'burst_assassins', 'heavy_cc'];
+const SEED_VERSION = 'sim-seed-1';
+
+/** Pesos → opción (determinístico: `i` recorre los pesos en orden). */
+function pick(options: Array<[number, number]>, i: number): number {
+  const total = options.reduce((a, [, w]) => a + w, 0);
+  let r = i % total;
+  for (const [id, w] of options) {
+    if (r < w) return id;
+    r -= w;
+  }
+  return options[0]![0];
+}
+
+export function seedSimMeta(store: MetaStore, patch: string): boolean {
+  if (store.kvGet('sim_seed') === `${SEED_VERSION}:${patch}`) return false;
+  let n = 0;
+  for (const spec of SPECS)
+    for (const profile of ['standard', 'high_elo'] as const) {
+      const p = spec.profiles[profile];
+      for (let i = 0; i < p.n; i++) {
+        const order = [
+          ...p.core,
+          pick(p.slots[4], i),
+          pick(p.slots[5], i + 1),
+          pick(p.slots[6], i + 2),
+        ];
+        const row: ParticipantRow = {
+          championId: spec.championId,
+          role: spec.role,
+          win: i % 100 < p.wins * 100,
+          runePage: spec.runePages[i % spec.runePages.length]!,
+          keystone: Number(spec.runePages[i % spec.runePages.length]!.split(':')[1]!.split(',')[0]),
+          shards: '5005,5008,5011',
+          spells: '4,7',
+          boots: spec.boots,
+          itemsFinal: [...new Set(order)],
+          enemyTags: [TAGS[i % TAGS.length]!, TAGS[(i + 2) % TAGS.length]!],
+          startItems: spec.startItems,
+          first3: order.join('>'),
+          skillOrder: spec.skill,
+          skillStart: 'QEW',
+        };
+        store.insertMatch(
+          {
+            matchId: `sim-${spec.championId}-${profile}-${n++}`,
+            platform: 'la2',
+            patch,
+            queue: 420,
+            duration: 1800,
+            hasTimeline: true,
+          },
+          [row],
+          { profiles: [profile] },
+        );
+      }
+    }
+  store.aggregateAll();
+  store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
+  store.kvSet('meta_label:high_elo', 'Meta Korea · Maestro+ (kr)');
+  store.kvSet('sim_seed', `${SEED_VERSION}:${patch}`);
+  return true;
+}

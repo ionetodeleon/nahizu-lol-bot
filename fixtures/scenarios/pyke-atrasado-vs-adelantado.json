@@ -1,0 +1,230 @@
+{
+  "name": "pyke-atrasado-vs-adelantado",
+  "title": "Pyke atrasado vs Pyke adelantado (punto 2)",
+  "description": "El MISMO Pyke enemigo: primero va 0/5/1 sin ítems (no es amenaza) y después 8/1/4 con tres ítems (sí lo es). La amenaza depende de cómo viene la partida, no solo del campeón.",
+  "bug": "Feedback #2, punto 2: amenaza según el estado del enemigo",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Pyke"
+    },
+    {
+      "champion": "Jinx"
+    },
+    {
+      "champion": "Malphite"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Sejuani"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 900,
+        "gold": 1500,
+        "me": {
+          "level": 9,
+          "cs": 110,
+          "kills": 3,
+          "deaths": 2,
+          "assists": 4,
+          "items": [
+            3006,
+            1036,
+            1018,
+            1037
+          ]
+        },
+        "allies": [
+          {
+            "kills": 1,
+            "deaths": 2,
+            "assists": 5,
+            "items": [
+              3865
+            ]
+          },
+          {
+            "kills": 2,
+            "deaths": 2,
+            "items": [
+              3047
+            ]
+          },
+          {
+            "kills": 2,
+            "deaths": 2,
+            "items": [
+              3089
+            ]
+          },
+          {
+            "kills": 2,
+            "deaths": 2,
+            "items": [
+              3071
+            ]
+          }
+        ],
+        "enemies": [
+          {
+            "level": 7,
+            "kills": 0,
+            "deaths": 5,
+            "assists": 1,
+            "items": [
+              3865
+            ]
+          },
+          {
+            "level": 9,
+            "kills": 2,
+            "deaths": 2,
+            "assists": 2,
+            "items": [
+              3006,
+              1038
+            ]
+          },
+          {
+            "level": 8,
+            "kills": 2,
+            "deaths": 2,
+            "assists": 2,
+            "items": [
+              3047
+            ]
+          },
+          {
+            "level": 9,
+            "kills": 2,
+            "deaths": 2,
+            "assists": 2,
+            "items": [
+              3089
+            ]
+          },
+          {
+            "level": 8,
+            "kills": 2,
+            "deaths": 2,
+            "assists": 2,
+            "items": [
+              1011
+            ]
+          }
+        ],
+        "note": "Pyke va 0/5/1 con 1 ítem: atrasado"
+      },
+      {
+        "t": 1500,
+        "gold": 1800,
+        "me": {
+          "level": 13,
+          "cs": 190,
+          "kills": 4,
+          "deaths": 3,
+          "assists": 6,
+          "items": [
+            3006,
+            3031,
+            1018,
+            1037
+          ]
+        },
+        "enemies": [
+          {
+            "level": 12,
+            "kills": 8,
+            "deaths": 1,
+            "assists": 4,
+            "items": [
+              3142,
+              3814,
+              3047
+            ]
+          },
+          {
+            "level": 12,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3006,
+              3031
+            ]
+          },
+          {
+            "level": 11,
+            "kills": 2,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3047,
+              3143
+            ]
+          },
+          {
+            "level": 12,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3089,
+              3116
+            ]
+          },
+          {
+            "level": 11,
+            "kills": 2,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3083
+            ]
+          }
+        ],
+        "note": "Pyke va 8/1/4 con 3 ítems: adelantado"
+      }
+    ]
+  },
+  "expect": [
+    {
+      "at": 900,
+      "notThreat": [
+        "Pyke"
+      ],
+      "note": "atrasado: no es la amenaza"
+    },
+    {
+      "at": 1500,
+      "mainThreat": "Pyke",
+      "note": "adelantado: sí"
+    }
+  ]
+}

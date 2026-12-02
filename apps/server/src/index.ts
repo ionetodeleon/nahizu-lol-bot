@@ -19,6 +19,7 @@ import { MetaSync } from './meta/sync';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
 import { FakeLcu } from './sim/fake-lcu';
+import { seedSimMeta } from './sim/seed-meta';
 import { SimService } from './sim/service';
 import { GamePipeline } from './pipeline';
 import { ScoutingService } from './scouting/service';
@@ -204,7 +205,6 @@ let liveClient: LiveClientService | undefined;
 let mock: MockService | undefined;
 
 if (config.sim && fakeLcu) {
-  // SIM=1: simulador con escenarios y controles (`/dev`).
   sim = new SimService({
     state,
     pipeline,
@@ -255,6 +255,11 @@ if (config.sim && fakeLcu) {
 void ddragon
   .refresh()
   .catch((err) => log.error({ err }, 'Data Dragon: fallo inesperado'))
+  .then(() => {
+    // SIM: datos de meta sintéticos (los dos perfiles) para ver tarjetas, ranuras y comparación sin recolectar nada.
+    if (config.sim && currentPatch() && seedSimMeta(metaStore, currentPatch()))
+      log.info('SIM: meta sintética cargada (Samira y Yone, estándar y Meta Korea)');
+  })
   .then(() => metaSync.sync()); // `sync` nunca lanza
 // Cada 6 horas (y cuando cambia el parche) se vuelve a mirar el manifiesto: es un pedido chico con ETag.
 setInterval(() => void metaSync.sync(), 6 * 3600_000).unref();

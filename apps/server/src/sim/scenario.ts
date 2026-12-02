@@ -73,6 +73,12 @@ export const Expectation = z.object({
   notThreat: z.array(z.string()).optional(),
   /** Cantidad de veces que cambió el próximo ítem entre el cuadro anterior y este (para detectar saltos). */
   maxNextChanges: z.number().int().optional(),
+  /** Cantidad de eventos de cada tipo acumulados hasta ese segundo (`enemy_item_sold: 1`): detecta ventas falsas y eventos de más. */
+  eventCount: z.record(z.string(), z.number().int()).optional(),
+  /** Cantidad de opciones de ranura (4–6) que muestra la tarjeta, como mínimo. */
+  minSlotOptions: z.number().int().optional(),
+  /** Perfil de la meta con el que se arma la recomendación. */
+  profile: z.enum(['standard', 'high_elo']).optional(),
   note: z.string().optional(),
 });
 export type Expectation = z.infer<typeof Expectation>;
@@ -89,6 +95,10 @@ export const SimScenario = z.object({
   champSelect: z.object({ steps: z.array(ChampSelectStep).min(1) }).optional(),
   game: z.object({ mode: z.string().default('CLASSIC'), frames: z.array(Frame).min(1) }).optional(),
   expect: z.array(Expectation).default([]),
+  /** Cuántas veces puede "volver atrás" el próximo ítem (A→B→A) durante la partida. Por defecto 0. */
+  maxFlipFlops: z.number().int().min(0).default(0),
+  /** Perfil de la meta con el que se prueba (el chequeo automático). En el simulador en vivo se cambia desde la tarjeta. */
+  metaProfile: z.enum(['standard', 'high_elo']).default('standard'),
 });
 export type SimScenario = z.infer<typeof SimScenario>;
 

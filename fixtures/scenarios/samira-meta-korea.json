@@ -1,0 +1,118 @@
+{
+  "name": "samira-meta-korea",
+  "title": "Samira con \"Meta Korea\"",
+  "description": "Core de Meta Korea: Arco de Escudo Inmortal primero. Se llega desde la tarjeta con el interruptor de perfil.",
+  "bug": "Perfiles de la meta",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Warwick"
+    },
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Caitlyn"
+    },
+    {
+      "champion": "Lux"
+    }
+  ],
+  "metaProfile": "high_elo",
+  "game": {
+    "frames": [
+      {
+        "t": 300,
+        "gold": 1000,
+        "me": {
+          "level": 4,
+          "cs": 30,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 4,
+            "items": [
+              1055
+            ]
+          },
+          {
+            "level": 4,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 4,
+            "items": [
+              1054
+            ]
+          },
+          {
+            "level": 4,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 4,
+            "items": [
+              1055
+            ]
+          }
+        ]
+      },
+      {
+        "t": 900,
+        "gold": 1500,
+        "me": {
+          "level": 9,
+          "cs": 120,
+          "kills": 2,
+          "items": [
+            3006,
+            1036,
+            1037,
+            1018
+          ]
+        }
+      }
+    ]
+  },
+  "expect": [
+    {
+      "at": 300,
+      "profile": "high_elo",
+      "next": [
+        6673
+      ]
+    }
+  ]
+}

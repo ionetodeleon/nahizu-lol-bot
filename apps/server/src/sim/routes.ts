@@ -35,14 +35,12 @@ const Control = z.discriminatedUnion('action', [
 /** `/api/dev/*`: solo existen con `SIM=1`. */
 export function registerSimRoutes(app: FastifyInstance, sim: SimService): void {
   const fail = (reply: FastifyReply, err: unknown) =>
-    reply
-      .code(400)
-      .send({
-        error:
-          err instanceof z.ZodError
-            ? err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
-            : String(err instanceof Error ? err.message : err),
-      });
+    reply.code(400).send({
+      error:
+        err instanceof z.ZodError
+          ? err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+          : String(err instanceof Error ? err.message : err),
+    });
 
   app.get('/api/dev/state', async () => sim.status());
 

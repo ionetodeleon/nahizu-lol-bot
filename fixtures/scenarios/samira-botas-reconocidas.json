@@ -1,0 +1,35 @@
+{
+  "name": "samira-botas-reconocidas",
+  "title": "Samira con Botas del Berserker (punto 1)",
+  "description": "Samira ADC ya compró Botas del Berserker (3006). La app no tiene que decir que faltan botas ni volver a recomendarlas. Después las mejora por misión (Grebas de Armacero, 3172): sigue siendo tener botas.",
+  "bug": "Feedback #2, punto 1: botas no reconocidas",
+  "me": { "champion": "Samira", "position": "bottom", "spells": ["SummonerFlash", "SummonerHeal"] },
+  "allies": [
+    { "champion": "Leona", "position": "utility" },
+    { "champion": "Ornn", "position": "top" },
+    { "champion": "Ahri", "position": "middle" },
+    { "champion": "Vi", "position": "jungle" }
+  ],
+  "enemies": [
+    { "champion": "Darius" },
+    { "champion": "Warwick" },
+    { "champion": "Zed" },
+    { "champion": "Caitlyn" },
+    { "champion": "Lux" }
+  ],
+  "game": {
+    "frames": [
+      { "t": 60, "gold": 500, "me": { "level": 1, "items": [1055, 2003] }, "note": "Salí a la línea con la Espada de Doran" },
+      { "t": 360, "gold": 1250, "me": { "level": 4, "cs": 38, "items": [1055, 2003, 1036] }, "note": "Volví a la base con ~1250 de oro" },
+      { "t": 480, "gold": 150, "me": { "level": 5, "cs": 52, "items": [1055, 1036, 3006] }, "note": "Compré las Botas del Berserker" },
+      { "t": 720, "gold": 900, "me": { "level": 7, "cs": 81, "kills": 2, "items": [1055, 1036, 3006, 1018] } },
+      { "t": 900, "gold": 400, "me": { "level": 9, "cs": 110, "kills": 3, "items": [3006, 1036, 1018, 1037] } },
+      { "t": 1200, "gold": 700, "me": { "level": 11, "cs": 150, "kills": 4, "items": [3172, 1036, 1018, 1037] }, "note": "Las botas se mejoraron por misión (no es una compra)" }
+    ]
+  },
+  "expect": [
+    { "at": 480, "bootsHint": false, "note": "tiene Berserker: no avisa que faltan botas" },
+    { "at": 720, "bootsHint": false, "notNext": [1001, 3006, 3047, 3111, 3158, 3020, 3009] },
+    { "at": 1200, "bootsHint": false, "notNext": [1001, 3006, 3047, 3111, 3158, 3020, 3009, 3172], "note": "con las botas de misión tampoco" }
+  ]
+}

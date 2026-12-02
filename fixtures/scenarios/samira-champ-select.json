@@ -1,0 +1,126 @@
+{
+  "name": "samira-champ-select",
+  "title": "Champ select de Samira: roles, runas, hechizos e \"Importar todo\" (punto 8)",
+  "description": "Samira ADC en champ select: primero ve a los aliados, después los enemigos van apareciendo (sin posición: en ranked no se conoce). Se estima el rol de cada enemigo y el rival de línea. \"Importar todo\" al cliente FALSO deja Destello en D o F según el ajuste.",
+  "bug": "Champ select: roles estimados e importación (Destello en D/F)",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Warwick"
+    },
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Caitlyn"
+    },
+    {
+      "champion": "Lux"
+    }
+  ],
+  "champSelect": {
+    "steps": [
+      {
+        "atSec": 0,
+        "me": "Samira",
+        "locked": false,
+        "allies": [
+          "",
+          "",
+          "",
+          ""
+        ],
+        "enemies": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 4,
+        "me": "Samira",
+        "locked": false,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "",
+          "Leona"
+        ],
+        "enemies": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 8,
+        "me": "Samira",
+        "locked": true,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "Ahri",
+          "Leona"
+        ],
+        "enemies": [
+          "Darius",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "phase": "BAN_PICK"
+      },
+      {
+        "atSec": 12,
+        "me": "Samira",
+        "locked": true,
+        "allies": [
+          "Ornn",
+          "Vi",
+          "Ahri",
+          "Leona"
+        ],
+        "enemies": [
+          "Darius",
+          "Warwick",
+          "Zed",
+          "Caitlyn",
+          "Lux"
+        ],
+        "phase": "FINALIZATION"
+      }
+    ]
+  },
+  "expect": []
+}

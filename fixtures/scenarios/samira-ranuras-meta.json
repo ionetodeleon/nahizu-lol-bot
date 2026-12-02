@@ -1,0 +1,183 @@
+{
+  "name": "samira-ranuras-meta",
+  "title": "Ranuras 4–6 con la meta, su n y winrate (punto 5)",
+  "description": "Con 3, 4 y 5 legendarios la tarjeta muestra la ranura (4, 5, 6) y las opciones de la meta con su porcentaje y su n. Usa la meta sintética 'Builds (estándar)'.",
+  "bug": "Feedback #2, punto 5: ranuras 4–6 según la meta con n y winrate",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Warwick"
+    },
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Caitlyn"
+    },
+    {
+      "champion": "Lux"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 1500,
+        "gold": 3900,
+        "me": {
+          "level": 14,
+          "kills": 5,
+          "deaths": 2,
+          "assists": 6,
+          "cs": 210,
+          "items": [
+            3006,
+            3031,
+            6676,
+            6673
+          ]
+        },
+        "enemies": [
+          {
+            "level": 14,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 4,
+            "items": [
+              3047,
+              3143,
+              3075
+            ]
+          },
+          {
+            "level": 13,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3006,
+              3031
+            ]
+          },
+          {
+            "level": 14,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3142,
+              3814
+            ]
+          },
+          {
+            "level": 13,
+            "kills": 3,
+            "deaths": 3,
+            "assists": 3,
+            "items": [
+              3006,
+              3031,
+              3036
+            ]
+          },
+          {
+            "level": 13,
+            "kills": 2,
+            "deaths": 3,
+            "assists": 5,
+            "items": [
+              3020,
+              3089,
+              3116
+            ]
+          }
+        ],
+        "note": "3 legendarios + botas: ranura 4"
+      },
+      {
+        "t": 2100,
+        "gold": 3900,
+        "me": {
+          "level": 17,
+          "kills": 9,
+          "deaths": 3,
+          "assists": 10,
+          "cs": 280,
+          "items": [
+            3006,
+            3031,
+            6676,
+            6673,
+            3036
+          ]
+        },
+        "note": "4 legendarios: ranura 5"
+      },
+      {
+        "t": 2600,
+        "gold": 3900,
+        "me": {
+          "level": 18,
+          "kills": 12,
+          "deaths": 4,
+          "assists": 14,
+          "cs": 340,
+          "items": [
+            3006,
+            3031,
+            6676,
+            6673,
+            3036,
+            3033
+          ]
+        },
+        "note": "5 legendarios: ranura 6"
+      }
+    ]
+  },
+  "maxFlipFlops": 3,
+  "expect": [
+    {
+      "at": 1500,
+      "stage": "situational",
+      "minSlotOptions": 2,
+      "profile": "standard",
+      "note": "ranura 4"
+    },
+    {
+      "at": 2100,
+      "stage": "situational",
+      "minSlotOptions": 2,
+      "note": "ranura 5"
+    },
+    {
+      "at": 2600,
+      "stage": "situational",
+      "minSlotOptions": 2,
+      "note": "ranura 6"
+    }
+  ]
+}

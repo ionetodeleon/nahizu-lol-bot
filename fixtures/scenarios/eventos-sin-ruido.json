@@ -1,0 +1,260 @@
+{
+  "name": "eventos-sin-ruido",
+  "title": "Eventos sin ventas falsas",
+  "description": "Compras que funden componentes en un legendario, botas mejoradas por misión, pociones y centinelas. Solo hay una venta real. Los eventos no muestran ids pelados.",
+  "bug": "Feedback anterior: ventas falsas, ids sueltos y consumibles en los eventos",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    },
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Warwick"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 240,
+        "gold": 400,
+        "me": {
+          "level": 3,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 3,
+            "items": [
+              1055,
+              2003
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056,
+              2003
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1054
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1055
+            ]
+          }
+        ],
+        "note": "Línea inicial"
+      },
+      {
+        "t": 420,
+        "gold": 900,
+        "me": {
+          "level": 5,
+          "items": [
+            1055,
+            2003,
+            1036
+          ]
+        },
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052
+            ]
+          },
+          {
+            "items": [
+              1054,
+              1001
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1001
+            ]
+          },
+          {
+            "items": [
+              1055,
+              1001
+            ]
+          }
+        ],
+        "note": "Zed compra Espada larga; los otros compran Botas básicas"
+      },
+      {
+        "t": 600,
+        "gold": 500,
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036,
+              1037
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052,
+              3020
+            ]
+          },
+          {
+            "items": [
+              1054,
+              3047
+            ]
+          },
+          {
+            "items": [
+              1056,
+              3020
+            ]
+          },
+          {
+            "items": [
+              1055,
+              3006
+            ]
+          }
+        ],
+        "note": "Las Botas básicas se mejoran PAGANDO (son compras)"
+      },
+      {
+        "t": 780,
+        "gold": 800,
+        "enemies": [
+          {
+            "items": [
+              1055,
+              3142
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052,
+              3020,
+              1026
+            ]
+          },
+          null,
+          null,
+          null
+        ],
+        "note": "Zed completa Youmuu: Espada larga + Picacha se funden en el legendario (NO son ventas)"
+      },
+      {
+        "t": 900,
+        "gold": 300,
+        "enemies": [
+          null,
+          null,
+          null,
+          {
+            "items": [
+              3020
+            ]
+          },
+          null
+        ],
+        "note": "Veigar VENDE la Sortija de Doran (esta sí es una venta real)"
+      },
+      {
+        "t": 1080,
+        "gold": 1500,
+        "enemies": [
+          null,
+          null,
+          null,
+          null,
+          {
+            "items": [
+              1055,
+              3172
+            ]
+          }
+        ],
+        "note": "Warwick: sus Grebas del Berserker se mejoran por misión (mejora automática, no es compra ni venta)"
+      }
+    ]
+  },
+  "maxFlipFlops": 9,
+  "expect": [
+    {
+      "at": 780,
+      "eventCount": {
+        "enemy_item_sold": 0
+      },
+      "note": "fundir componentes no es vender"
+    },
+    {
+      "at": 900,
+      "eventCount": {
+        "enemy_item_sold": 1
+      },
+      "note": "una sola venta real"
+    },
+    {
+      "at": 1080,
+      "eventCount": {
+        "enemy_item_sold": 1,
+        "enemy_item_upgraded": 1
+      }
+    }
+  ]
+}
