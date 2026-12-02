@@ -18,6 +18,7 @@
     "meta:status": "tsx --env-file-if-exists=../../.env src/meta/status-cli.ts",
     "meta:aggregate": "tsx --env-file-if-exists=../../.env src/meta/aggregate-cli.ts",
     "bundle": "node scripts/bundle.mjs",
+    "meta:probe-opgg": "tsx --env-file-if-exists=../../.env src/meta/probe-opgg-cli.ts",
     "meta:prune": "tsx --env-file-if-exists=../../.env src/meta/prune-cli.ts",
     "meta:publish": "tsx --env-file-if-exists=../../.env src/meta/publish-cli.ts"
   },

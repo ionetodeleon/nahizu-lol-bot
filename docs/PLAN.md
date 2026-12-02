@@ -188,6 +188,10 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
     - UI: lista compacta por enemigo con cuenta regresiva, pendientes en gris, corregir/borrar con click, texto copiable para el chat ("jhin no f 14:32"); aviso visual y, opcional, por voz
       (reusa la cola de la feature 6). Opcional con Tauri: overlay chico (ventana transparente siempre encima, sin inyección).
 
+### Pendientes acordados con el usuario
+- **Key de producción de Riot** (acelera la recolección ~5x y deja la app en regla). Requiere una URL pública con qué es, quién lo hace, cómo se usa, privacidad y términos (landing estática en Vercel o GitHub Pages, gratis). Se hace después del release `v0.1.0`; el texto y el HTML los preparo cuando el usuario lo pida.
+- **OP.GG MCP** (`https://mcp-api.op.gg/mcp`, oficial): sonda `pnpm meta:probe-opgg [campeón] [posición]` para decidir si sirve como fuente opcional del perfil estándar (el entorno de desarrollo no llega a ese host: la corre el usuario). No reemplaza la recolección propia hasta revisar qué datos trae (ranuras 4–6, contexto por enemigos) y sus términos de uso.
+
 ## Reglas de Riot (transversales)
 
 No mostrar información oculta (CD de hechizos/ultis enemigas, des-anonimizar champ select), no automatizar inputs, solo recomendar.
