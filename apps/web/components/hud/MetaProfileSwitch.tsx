@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { META_PROFILES, PROFILE_NAME, type MetaInfo, type MetaProfile } from '@lolcoach/shared';
+import { SR_PROFILES, PROFILE_NAME, type MetaInfo, type SrProfile } from '@lolcoach/shared';
 import { itemName, num } from '@/lib/format';
 import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
@@ -13,7 +13,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
 export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: DdragonMaps }) {
   const [error, setError] = useState<string | null>(null);
   const diff = meta.others.find((o) => o.coreDiffers);
-  const choose = async (profile: MetaProfile) => {
+  const choose = async (profile: SrProfile) => {
     if (profile !== meta.profile) setError(await putSettings({ metaProfile: profile }));
   };
   return (
@@ -27,7 +27,7 @@ export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: Ddrago
           role="group"
           aria-label="Perfil de la meta"
         >
-          {META_PROFILES.map((p) => (
+          {SR_PROFILES.map((p) => (
             <button
               key={p}
               type="button"

@@ -120,7 +120,7 @@ export class MetaCollector {
     masteryChecked: 0,
     playersUseful: 0,
     matchesSpared: 0,
-    byProfile: { standard: 0, high_elo: 0 },
+    byProfile: { standard: 0, high_elo: 0, aram: 0, mayhem: 0, urf: 0 },
   };
   private readonly pending = new Map<string, Group>();
   private newSinceAggregate = 0;

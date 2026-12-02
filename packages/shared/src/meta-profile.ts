@@ -4,14 +4,63 @@ import { z } from 'zod';
  * Perfiles de la meta. Las builds por defecto son un **estándar** como el de u.gg / op.gg / MetaSRC (Esmeralda+ o lo configurado, varias regiones, máxima muestra);
  * el perfil de **alto elo** es una vista aparte: Master+ de las regiones configuradas (por defecto la2, na1 y kr). Se guardan, se publican y se muestran por separado.
  */
-export const MetaProfile = z.enum(['standard', 'high_elo']);
+export const MetaProfile = z.enum(['standard', 'high_elo', 'aram', 'mayhem', 'urf']);
 export type MetaProfile = z.infer<typeof MetaProfile>;
-export const META_PROFILES: readonly MetaProfile[] = ['standard', 'high_elo'];
+
+/** Los dos perfiles de la Grieta (los que el usuario puede alternar). */
+export const SrProfile = z.enum(['standard', 'high_elo']);
+export type SrProfile = z.infer<typeof SrProfile>;
+export const SR_PROFILES: readonly SrProfile[] = ['standard', 'high_elo'];
+
+/**
+ * Perfiles por MODO de juego: sin rango ni posiciones. Cada uno se recolecta, se guarda, se publica y se baja como su propio perfil, con su `n`.
+ * (Arena no está: sus ítems y aumentos funcionan distinto y queda para después.)
+ */
+export const MODE_PROFILES = ['aram', 'mayhem', 'urf'] as const;
+export type ModeProfile = (typeof MODE_PROFILES)[number];
+export const isModeProfile = (p: string): p is ModeProfile =>
+  (MODE_PROFILES as readonly string[]).includes(p);
+
+/** Todos los perfiles que se recolectan, publican y descargan. */
+export const META_PROFILES: readonly MetaProfile[] = ['standard', 'high_elo', ...MODE_PROFILES];
+
+/** En los modos sin posición todas las filas van bajo este "rol". */
+export const MODE_ROLE = 'ALL';
+
+/** Colas de Riot de cada modo (`queueId`). ARAM = 450; ARAM Caos = 2400; URF = 900 (ARURF), 1900 (URF a elección) y 1010 (URF nevado). */
+export const MODE_QUEUES: Readonly<Record<ModeProfile, readonly number[]>> = {
+  aram: [450],
+  mayhem: [2400],
+  urf: [900, 1900, 1010],
+};
+
+export function profileForQueue(queueId: number): ModeProfile | null {
+  for (const p of MODE_PROFILES) if (MODE_QUEUES[p].includes(queueId)) return p;
+  return null;
+}
+
+/** `gameMode` de la Live API → perfil del modo (ARAM, KIWI = ARAM Caos, URF/ARURF). `null` = Grieta u otro modo sin meta propia. */
+export function profileForLiveMode(gameMode: string): ModeProfile | null {
+  switch (gameMode.toUpperCase()) {
+    case 'ARAM':
+      return 'aram';
+    case 'KIWI':
+      return 'mayhem';
+    case 'URF':
+    case 'ARURF':
+      return 'urf';
+    default:
+      return null;
+  }
+}
 
 /** Los dos únicos nombres que ve el usuario: "Builds (estándar)" y "Alto elo". */
 export const PROFILE_NAME: Record<MetaProfile, string> = {
   standard: 'Builds (estándar)',
   high_elo: 'Alto elo',
+  aram: 'ARAM',
+  mayhem: 'ARAM Caos',
+  urf: 'URF',
 };
 
 /** Ligas de la escalera, de menor a mayor. */

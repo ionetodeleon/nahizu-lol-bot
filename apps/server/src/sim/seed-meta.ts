@@ -1,4 +1,4 @@
-import type { MetaProfile, ThreatTag } from '@lolcoach/shared';
+import type { SrProfile, ThreatTag } from '@lolcoach/shared';
 import type { ParticipantRow } from '../meta/extract';
 import type { MetaStore } from '../meta/store';
 
@@ -14,7 +14,7 @@ interface Spec {
   startItems: string;
   skill: string;
   profiles: Record<
-    MetaProfile,
+    SrProfile,
     {
       n: number;
       /** Orden de compra de legendarios: la ranura k se elige entre las opciones de `slots[k]` según su peso. */

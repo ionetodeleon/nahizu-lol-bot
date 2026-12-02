@@ -1,5 +1,5 @@
 import {
-  META_PROFILES,
+  SR_PROFILES,
   PROFILE_NAME,
   type MetaInfo,
   type MetaProfile,
@@ -58,7 +58,7 @@ export class MetaService {
   ): { profile: MetaProfile; resolved: ResolvedPatch; fallback: boolean } | null {
     const want = this.requestedProfile();
     const patch = this.currentPatch();
-    const order = [want, ...META_PROFILES.filter((p) => p !== want)];
+    const order = [want, ...SR_PROFILES.filter((p) => p !== want)];
     for (const [i, profile] of order.entries()) {
       const resolved = this.store.resolvePatch(championId, role, patch, profile);
       if (resolved) return { profile, resolved, fallback: i > 0 };
@@ -81,7 +81,7 @@ export class MetaService {
     const patch = this.currentPatch();
     const mine = this.store.coreSlots({ patch, championId, role, profile });
     const others: MetaInfo['others'] = [];
-    for (const other of META_PROFILES) {
+    for (const other of SR_PROFILES) {
       if (other === profile) continue;
       const r = this.store.resolvePatch(championId, role, patch, other);
       if (!r) continue;
@@ -158,7 +158,7 @@ export class MetaService {
     const patch = this.currentPatch();
     return (
       this.store.mostPlayedRole(championId, patch, this.requestedProfile()) ??
-      META_PROFILES.map((p) => this.store.mostPlayedRole(championId, patch, p)).find(Boolean) ??
+      SR_PROFILES.map((p) => this.store.mostPlayedRole(championId, patch, p)).find(Boolean) ??
       null
     );
   }
