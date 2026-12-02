@@ -140,6 +140,30 @@ export const ItemRecommendation = z.object({
   exception: z.string().nullable().optional(),
   /** Ítems iniciales a comprar (solo en la etapa de iniciales). */
   startingIds: z.array(z.number().int()).optional(),
+  /** Muestra de la meta detrás de la opción recomendada (`preliminary`: menos partidas que la mínima). */
+  sample: z
+    .object({
+      games: z.number().int(),
+      winrate: z.number().nullable(),
+      minSample: z.number().int(),
+      preliminary: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  /** Los tres pasos del core de la meta con su `n` (solo si el core salió de la meta). */
+  coreSteps: z
+    .array(
+      z.object({
+        itemId: z.number().int(),
+        games: z.number().int(),
+        winrate: z.number(),
+        preliminary: z.boolean(),
+      }),
+    )
+    .nullable()
+    .optional(),
+  bootsSource: z.enum(['meta', 'plantilla']).nullable().optional(),
+  situationalSource: z.enum(['meta', 'plantilla']).nullable().optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;
 

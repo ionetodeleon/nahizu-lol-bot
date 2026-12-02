@@ -11,6 +11,8 @@ export const ArchetypeTemplate = z.object({
   /** 3 pools (primer, segundo y tercer ítem core), cada uno en orden de preferencia. */
   core: z.array(z.array(z.number().int()).min(1)).length(3),
   botas: z.array(z.number().int()).min(1),
+  /** Ítems que, además del core, puede recomendar como situacionales cuando no hay meta del campeón. */
+  situacionalesExtra: z.array(z.number().int()).default([]),
 });
 export type ArchetypeTemplate = z.infer<typeof ArchetypeTemplate>;
 
@@ -39,6 +41,7 @@ export function templateItemIds(file: ArchetypeFile = ARCHETYPES): number[] {
     a.iniciales.forEach((i) => ids.add(i));
     a.botas.forEach((i) => ids.add(i));
     a.core.flat().forEach((i) => ids.add(i));
+    a.situacionalesExtra.forEach((i) => ids.add(i));
   }
   for (const k of Object.keys(file.condicionales)) ids.add(Number(k));
   return [...ids].sort((a, b) => a - b);

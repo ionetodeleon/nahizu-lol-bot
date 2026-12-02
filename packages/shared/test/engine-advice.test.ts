@@ -8,6 +8,7 @@ import {
   eligibleFor,
   explain,
   itemFlags,
+  passiveConflict,
   toItemRecommendation,
 } from '../src';
 import { CHAMPION_MAP, CHAMPS as C, INDEX, player, snapshot } from './helpers/catalog';
@@ -70,22 +71,11 @@ describe('rol del campeón e ítems elegibles', () => {
     expect(ids).not.toContain(9001); // requiredChampion: Viktor
     expect(ids).not.toContain(3089); // ya lo tiene
     expect(ids).not.toContain(3041); // Mejai excluido
-    const v = buildAdvice({
-      ...base,
-      snapshot: snapshot(player({ champ: C.Viktor!, position: 'middle' }), adTankTeam()),
-      topN: 40,
-    });
-    expect(v.candidates.map((c) => c.item.id)).toContain(9001); // el de Viktor sí, para Viktor
   });
 
   it('un componente con la misma pasiva NO excluye al ítem que se arma con él (Tiamat → hidras)', () => {
-    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3077]), adTankTeam()), topN: 40 });
-    const ids = a.candidates.map((c) => c.item.id);
-    expect(ids).toContain(3074);
-    expect(ids).toContain(3748);
-    expect(
-      a.candidates.find((c) => c.item.id === 3074)?.reasons.some((r) => r.code === 'progress'),
-    ).toBe(true);
+    expect(passiveConflict(INDEX.get(3074)!, [3077], INDEX)).toBe(false);
+    expect(passiveConflict(INDEX.get(3748)!, [3077], INDEX)).toBe(false);
   });
 
   it('mejoras gratuitas de evento (cuestan lo mismo que su base) no son candidatas', () => {
@@ -98,10 +88,8 @@ describe('rol del campeón e ítems elegibles', () => {
   });
 
   it('pasivas en conflicto: con Hidra Voraz no se recomienda Hidra Titánica', () => {
-    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3074]), adTankTeam()), topN: 40 });
-    expect(a.candidates.map((c) => c.item.id)).not.toContain(3748);
-    const b = buildAdvice({ ...base, snapshot: snapshot(yone([]), adTankTeam()), topN: 40 });
-    expect(b.candidates.map((c) => c.item.id)).toContain(3748);
+    expect(passiveConflict(INDEX.get(3748)!, [3074], INDEX)).toBe(true);
+    expect(passiveConflict(INDEX.get(3748)!, [], INDEX)).toBe(false);
   });
 });
 
@@ -178,10 +166,7 @@ describe('recomendación según la composición enemiga (Yone mid)', () => {
     });
     expect(heal.threat.tags).toContain('heavy_healing');
     expect(
-      heal.candidates.find((c) => c.item.id === 3075)?.reasons.some((r) => r.code === 'vs_healing'),
-    ).toBe(true);
-    expect(
-      heal.candidates.find((c) => c.item.id === 6609)?.reasons.some((r) => r.code === 'vs_healing'),
+      heal.candidates.find((c) => c.item.id === 3033)?.reasons.some((r) => r.code === 'vs_healing'),
     ).toBe(true);
   });
 
@@ -341,19 +326,19 @@ describe('meta enchufable', () => {
       ...base,
       snapshot: s,
       topN: 40,
-      meta: metaFor({ 3053: { winrate: 0.62, games: 400, reliable: true } }),
+      meta: metaFor({ 3156: { winrate: 0.62, games: 400, reliable: true } }),
     });
     const unreliable = buildAdvice({
       ...base,
       snapshot: s,
       topN: 40,
-      meta: metaFor({ 3053: { winrate: 0.9, games: 3, reliable: false } }),
+      meta: metaFor({ 3156: { winrate: 0.9, games: 3, reliable: false } }),
     });
-    const score = (a: typeof none) => a.candidates.find((c) => c.item.id === 3053)!.score;
+    const score = (a: typeof none) => a.candidates.find((c) => c.item.id === 3156)!.score;
     expect(score(reliable)).toBeGreaterThan(score(none));
     expect(score(unreliable)).toBe(score(none));
     const meta = reliable.candidates
-      .find((c) => c.item.id === 3053)!
+      .find((c) => c.item.id === 3156)!
       .reasons.find((r) => r.code === 'meta');
     expect(meta).toMatchObject({ detail: 0.62, detail2: 400 });
   });

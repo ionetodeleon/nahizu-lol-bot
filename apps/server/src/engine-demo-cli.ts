@@ -135,20 +135,23 @@ if (args.includes('--builds')) {
     );
     out();
     out(`── vs ${label} (${names.join(', ')})`);
-    const metaTag = withMeta
-      ? `meta ${withMeta.info.patch}${withMeta.info.fallback ? ' (parche anterior)' : ''}, n=${withMeta.info.games}`
+    const metaBase = withMeta
+      ? `meta ${withMeta.info.patch}${withMeta.info.fallback ? ' (parche anterior)' : ''}`
       : 'plantilla';
     steps.forEach((st, i) => {
+      const n =
+        st.n !== null ? `n=${st.n}` : withMeta ? `n=${withMeta.info.games} del campeón` : '';
+      const prelim = st.preliminary ? ' · DATO PRELIMINAR' : '';
       const src =
         st.source === 'meta'
-          ? metaTag
+          ? `${metaBase}, ${n}${prelim}${st.stage === 'situational' ? ' · pool de ítems finales de la meta' : ''}`
           : st.source === 'plantilla'
             ? 'plantilla'
             : st.source === 'defecto'
-              ? 'botas por defecto del arquetipo'
+              ? 'botas por defecto del arquetipo (sin meta de botas)'
               : st.source === 'situacional'
-                ? 'cambio situacional de botas'
-                : 'según la composición';
+                ? 'cambio situacional de botas (umbral de la composición)'
+                : 'pool del arquetipo, ordenado por la composición';
       out(
         `  ${String(i + 1).padStart(2)}. [${st.stage}${st.coreIndex ? ` ${st.coreIndex}` : ''}] ${st.items.map((it) => it.name).join(' + ')}  ← ${src}`,
       );

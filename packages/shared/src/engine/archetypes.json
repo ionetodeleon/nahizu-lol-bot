@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_nota": "Plantillas de build por arquetipo. Se usan SOLO cuando la meta del campeón/rol no tiene muestra suficiente (la meta manda). Editable a mano: ids de Data Dragon (parche 16.23.1). 'core' = 3 pools (primer, segundo y tercer ítem core) en orden de preferencia; NO puede llevar ítems condicionales (están en 'condicionales'). La composición enemiga NO cambia el core, solo situacionales (4º a 6º ítem) y botas. 'botas': la primera es la de por defecto del arquetipo; las otras solo se ofrecen como cambio situacional si cumplen su condición en 'botasSituacionales' (cc_alto: mucho control duro; autoataques_ad: equipo AD con 3+ tiradores/autoataque). 'condicionales': ítems que solo aparecen como situacionales cuando se cumple su condición (armadura, curacion, escudos, resistencia_magica). 'situacionales': 'anti' = solo defensivos con función concreta; 'completo' = cualquier ítem coherente.",
+  "_nota": "Plantillas de build por arquetipo. Se usan SOLO cuando la meta del campeón/rol no tiene muestra suficiente (la meta manda). Editable a mano: ids de Data Dragon (parche 16.23.1). 'core' = 3 pools (primer, segundo y tercer ítem core) en orden de preferencia; NO puede llevar ítems condicionales (están en 'condicionales'). La composición enemiga NO cambia el core, solo situacionales (4º a 6º ítem) y botas. 'botas': la primera es la de por defecto del arquetipo; las otras solo se ofrecen como cambio situacional si cumplen su condición en 'botasSituacionales' (cc_alto: mucho control duro; autoataques_ad: equipo AD con 3+ tiradores/autoataque). 'condicionales': ítems que solo aparecen como situacionales cuando se cumple su condición (armadura, curacion, escudos, resistencia_magica). 'situacionales': 'anti' = solo defensivos con función concreta; 'completo' = cualquier ítem coherente. 'situacionalesExtra': ítems (además del core) que el arquetipo puede recomendar como situacionales cuando NO hay meta del campeón; con meta, los situacionales salen primero de lo que la meta construye en ese campeón/rol (ítems 4 a 6) y la composición solo ordena entre ellos. Los ids de 'situacionalesExtra' son estimados: ajustarlos con la comparación de la meta.",
   "overrides": {
     "Yone": "crit_melee",
     "Yasuo": "crit_melee",
@@ -54,7 +54,8 @@
         [3046, 3085, 3094, 6675, 3095],
         [3072, 6676, 3032]
       ],
-      "botas": [3006, 3047, 3111]
+      "botas": [3006, 3047, 3111],
+      "situacionalesExtra": [3026, 3139, 3036, 3033, 6695, 3156]
     },
     "adc_onhit": {
       "etiqueta": "ADC on-hit",
@@ -66,7 +67,8 @@
         [3091, 3302, 3153, 3115],
         [3153, 3087, 3085, 3091]
       ],
-      "botas": [3006, 3047, 3111]
+      "botas": [3006, 3047, 3111],
+      "situacionalesExtra": [3026, 3139, 3036, 3033, 6695, 3156]
     },
     "crit_melee": {
       "etiqueta": "Luchador crítico",
@@ -78,7 +80,8 @@
         [3046, 6694, 3156],
         [3072, 6333, 3026]
       ],
-      "botas": [3006, 3047, 3111]
+      "botas": [3006, 3047, 3111],
+      "situacionalesExtra": [3026, 3139, 3156, 3036, 3033, 6695, 6333, 3814]
     },
     "mage_burst": {
       "etiqueta": "Mago de ráfaga",
@@ -90,7 +93,8 @@
         [3089, 4628, 3137],
         [3089, 3157, 3102]
       ],
-      "botas": [3020, 3111, 3158]
+      "botas": [3020, 3111, 3158],
+      "situacionalesExtra": [3157, 3102, 3135, 3165, 3137, 3116, 3089, 4633]
     },
     "mage_battle": {
       "etiqueta": "Mago de batalla",
@@ -102,7 +106,8 @@
         [3157, 3089, 8010],
         [3089, 3102, 3157]
       ],
-      "botas": [3020, 3111, 3158]
+      "botas": [3020, 3111, 3158],
+      "situacionalesExtra": [3102, 3135, 3165, 3137, 3089, 4633]
     },
     "assassin_ad": {
       "etiqueta": "Asesino AD",
@@ -114,7 +119,8 @@
         [6694, 3814, 6696],
         [3026, 3814, 6333]
       ],
-      "botas": [3158, 3047, 3111]
+      "botas": [3158, 3047, 3111],
+      "situacionalesExtra": [3156, 3139, 3036, 3033, 6695, 3071, 3142, 6333]
     },
     "assassin_ap": {
       "etiqueta": "Asesino AP",
@@ -126,7 +132,8 @@
         [3157, 4633],
         [3089, 3102]
       ],
-      "botas": [3020, 3158]
+      "botas": [3020, 3158],
+      "situacionalesExtra": [3157, 3102, 3135, 3165, 3137, 4633]
     },
     "bruiser": {
       "etiqueta": "Bruiser",
@@ -138,7 +145,8 @@
         [3053, 3071, 3156, 3161],
         [6333, 3026, 3156, 3053]
       ],
-      "botas": [3047, 3111, 3158]
+      "botas": [3047, 3111, 3158],
+      "situacionalesExtra": [3075, 3143, 3065, 3036, 3033, 6695, 3814, 3139, 6664]
     },
     "tank": {
       "etiqueta": "Tanque",
@@ -150,7 +158,8 @@
         [3075, 3143, 3065, 4401],
         [3110, 3742, 6664, 3109]
       ],
-      "botas": [3047, 3111]
+      "botas": [3047, 3111],
+      "situacionalesExtra": [3143, 3065, 6664, 3222, 3102, 3157, 3036, 3033, 3075, 3742, 3084, 3083]
     },
     "enchanter": {
       "etiqueta": "Encantador",
@@ -162,7 +171,8 @@
         [3504, 3107, 3222, 2065],
         [3222, 3157, 3165, 3102]
       ],
-      "botas": [3158, 3111]
+      "botas": [3158, 3111],
+      "situacionalesExtra": [3157, 3102, 3165, 3222, 3107]
     },
     "juggernaut": {
       "etiqueta": "Juggernaut",
@@ -174,7 +184,8 @@
         [3053, 6333, 3742],
         [6333, 3156, 3026]
       ],
-      "botas": [3047, 3111]
+      "botas": [3047, 3111],
+      "situacionalesExtra": [3075, 3143, 3065, 3036, 3033, 6695, 3814, 3156, 3139]
     },
     "skirmisher_ad": {
       "etiqueta": "Peleador de duelo",
@@ -186,7 +197,8 @@
         [3053, 6333, 3071],
         [3156, 3026, 6333]
       ],
-      "botas": [3047, 3111, 3158]
+      "botas": [3047, 3111, 3158],
+      "situacionalesExtra": [3026, 3139, 3036, 3033, 6695, 3071, 3814, 3142]
     }
   }
 }

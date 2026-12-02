@@ -59,6 +59,17 @@ export interface BuildPlan {
   rest: Item[];
   /** Datos de la meta detrás del core (si el core salió de la meta). */
   metaCore: { games: number; winrate: number } | null;
+  /** Cada paso del core de la meta con su muestra (`preliminary`: por debajo de la muestra mínima). `null` si el core sale de la plantilla. */
+  coreSteps: Array<{ itemId: number; games: number; winrate: number; preliminary: boolean }> | null;
+  /** Muestra de la meta detrás de la opción recomendada del paso actual (si la hay). */
+  sample: { games: number; winrate: number | null; minSample: number; preliminary: boolean } | null;
+  /** Botas por defecto: de la meta (la más jugada y ganadora) o del arquetipo. */
+  bootsDefaultId: number | null;
+  bootsSource: 'meta' | 'plantilla';
+  /** De dónde salen los situacionales: lo que la meta construye en ese campeón/rol o el pool del arquetipo. */
+  situationalSource: 'meta' | 'plantilla';
+  /** Situacionales ya filtrados por pool y condiciones, ordenados por la composición (para los candidatos). */
+  situational: ScoredItem[];
 }
 
 export interface PlanBuildInput {
@@ -120,12 +131,28 @@ export function conditionMet(
   }
 }
 
-/** Umbrales para cambiar las botas por defecto del arquetipo por unas situacionales. */
+/** Umbrales para cambiar las botas por defecto por unas situacionales. */
 export const BOOTS_SWAP = { adShare: 0.6, autoAttackers: 3 } as const;
 
+/** Botas por defecto: la más jugada y ganadora de la meta (con muestra) o, si no hay, la primera de la plantilla del arquetipo. */
+export function defaultBoots(
+  champion: Champion | undefined,
+  index: ItemIndex,
+  meta: MetaProvider | undefined,
+  query: { championKey: number; position: string; tags: ThreatProfile['tags'] },
+  file: ArchetypeFile = ARCHETYPES,
+): { id: number; source: 'meta' | 'plantilla'; games: number; winrate: number | null } {
+  const tpl = file.archetypes[archetypeOf(champion, file)] ?? file.archetypes.bruiser!;
+  const m = meta?.bootsDefault?.(query);
+  const it = m ? index.get(m.id) : undefined;
+  if (m?.reliable && it && it.purchasable && it.kind === 'boots')
+    return { id: m.id, source: 'meta', games: m.games, winrate: m.winrate };
+  return { id: tpl.botas[0]!, source: 'plantilla', games: 0, winrate: null };
+}
+
 /**
- * Botas en orden de recomendación: la de por defecto del arquetipo (la primera de `botas`) y, solo si la composición lo justifica,
- * antes de ella las situacionales de la plantilla: Mercurio con mucho control duro, Punteras de acero con un equipo AD de autoataques.
+ * Botas en orden de recomendación: la de por defecto (la de la meta si tiene muestra; si no, la del arquetipo) y, solo si la composición
+ * lo justifica, antes de ella las situacionales de la plantilla: Mercurio con mucho control duro, Punteras de acero con un equipo AD de autoataques.
  */
 export function bootsFor(
   input: {
@@ -134,6 +161,8 @@ export function bootsFor(
     threat: ThreatProfile;
     boots: readonly ScoredItem[];
     score: (item: Item) => ScoredItem;
+    meta?: MetaProvider | undefined;
+    query?: { championKey: number; position: string; tags: ThreatProfile['tags'] };
   },
   file: ArchetypeFile = ARCHETYPES,
 ): ScoredItem[] {
@@ -155,10 +184,11 @@ export function bootsFor(
       );
     return false;
   };
-  const def = tpl.botas[0]!;
+  const query = input.query ?? { championKey: 0, position: '', tags: t.tags };
+  let def = defaultBoots(input.champion, input.index, input.meta, query, file).id;
+  if (!get(def)) def = tpl.botas[0]!; // la de la meta puede no estar disponible para este campeón
   const swaps = tpl.botas
-    .slice(1)
-    .filter((id) => id !== def && fires(id))
+    .filter((id) => id !== def && file.botasSituacionales[String(id)] && fires(id))
     // Control duro primero (Mercurio), después Punteras.
     .sort(
       (a, b) =>
@@ -218,16 +248,46 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     return !c || conditionMet(c, threat);
   };
   const situationalAll = input.situational.filter((c) => conditionOk(c.item.id));
-  const sitPool = situationalAll
-    .filter((c) => !ownedSet.has(c.item.id))
-    .filter((c) => {
-      const st = input.meta?.itemStat?.(c.item.id, query);
-      return coherentFor(c.item, role, tpl.situacionales, st);
-    });
+  const coherentOnly = (list: readonly ScoredItem[]) =>
+    list
+      .filter((c) => !ownedSet.has(c.item.id))
+      .filter((c) => {
+        const st = input.meta?.itemStat?.(c.item.id, query);
+        return coherentFor(c.item, role, tpl.situacionales, st);
+      });
+  // Situacionales (ítems 4 a 6): primero lo que la META construye en este campeón/rol (fuera del core); la composición solo ordena entre esos.
+  // Sin meta: únicamente ítems del pool del arquetipo (core + situacionalesExtra), nunca el catálogo entero.
+  const coreIds = new Set<number>(useMeta && metaCore ? metaCore.ids : []);
+  const metaPoolIds = new Set(
+    (input.meta?.situationalPool?.(query) ?? [])
+      .map((x) => x.id)
+      .filter((id) => isLegendary(index, id) && !coreIds.has(id)),
+  );
+  const archetypePool = new Set<number>([...tpl.core.flat(), ...tpl.situacionalesExtra]);
+  const inPool = (set: ReadonlySet<number>) => situationalAll.filter((c) => set.has(c.item.id));
+  let situationalSource: 'meta' | 'plantilla' = 'plantilla';
+  let sitList = coherentOnly(inPool(archetypePool));
+  if (metaPoolIds.size > 0) {
+    const fromMeta = coherentOnly(inPool(metaPoolIds));
+    if (fromMeta.length >= 2) {
+      situationalSource = 'meta';
+      // Si la meta deja pocos, se completa con el pool del arquetipo (detrás de los de la meta).
+      sitList =
+        fromMeta.length >= 4
+          ? fromMeta
+          : [
+              ...fromMeta,
+              ...coherentOnly(inPool(archetypePool)).filter((c) => !fromMeta.includes(c)),
+            ];
+    }
+  }
+  // Un campeón sin pool útil (arquetipo desconocido, catálogo raro): se cae a todo lo coherente en vez de no recomendar nada.
+  const sitPool = sitList.length >= 2 ? sitList : coherentOnly(situationalAll);
   const bootsRanked = bootsFor(
-    { champion, index, threat, boots: input.boots, score: input.score },
+    { champion, index, threat, boots: input.boots, score: input.score, meta: input.meta, query },
     file,
   );
+  const bootsDef = defaultBoots(champion, index, input.meta, query, file);
 
   // ── Etapa actual
   const notes: string[] = [];
@@ -373,6 +433,31 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     if (!rest.some((r) => r.passives.some((p) => c.item.passives.includes(p)))) push(c.item);
   }
 
+  // Muestra de la meta detrás de la opción recomendada: paso del core (n de ESE paso), botas por defecto o situacional.
+  const minSample = input.meta?.minSample ?? 30;
+  function sampleFor(): BuildPlan['sample'] {
+    const top = options[0]?.item.id;
+    if (top === undefined) return null;
+    const mk = (games: number, winrate: number | null): NonNullable<BuildPlan['sample']> => ({
+      games,
+      winrate,
+      minSample,
+      preliminary: games < minSample,
+    });
+    if (stage === 'core' && useMeta && coreIndex !== null) {
+      const step = metaCore?.steps?.[Math.min(coreIndex - 1, 2)];
+      if (step && step.id === top) return mk(step.games, step.winrate);
+      return null;
+    }
+    if (stage === 'boots' && bootsDef.source === 'meta' && top === bootsDef.id)
+      return mk(bootsDef.games, bootsDef.winrate);
+    if (stage === 'situational') {
+      const st = input.meta?.itemStat?.(top, query);
+      return st ? mk(st.games, st.winrate) : null;
+    }
+    return null;
+  }
+
   return {
     archetype: { id: archId, label: tpl.etiqueta },
     coreSource: useMeta ? 'meta' : 'plantilla',
@@ -385,5 +470,19 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     exception,
     rest: rest.slice(0, 5),
     metaCore: useMeta && metaCore ? { games: metaCore.games, winrate: metaCore.winrate } : null,
+    coreSteps:
+      useMeta && metaCore?.steps
+        ? metaCore.steps.map((x) => ({
+            itemId: x.id,
+            games: x.games,
+            winrate: x.winrate,
+            preliminary: x.games < minSample,
+          }))
+        : null,
+    sample: sampleFor(),
+    bootsDefaultId: bootsDef.id,
+    bootsSource: bootsDef.source,
+    situationalSource,
+    situational: sitPool,
   };
 }

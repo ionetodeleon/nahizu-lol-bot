@@ -311,7 +311,7 @@ describe('prompt para el LLM', () => {
       'Sombrero Mortífero de Rabadon',
     );
     expect(p.amenaza.danoMagico).toBeGreaterThan(0.5);
-    expect(p.candidatas.length).toBeGreaterThanOrEqual(5);
+    expect(p.candidatas.length).toBeGreaterThanOrEqual(3);
     expect(p.candidatas[0]).toMatchObject({
       id: expect.any(Number),
       nombre: expect.any(String),

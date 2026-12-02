@@ -142,7 +142,6 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     })
     .map(score)
     .sort(byScore);
-  const candidates = scoredLegendaries.slice(0, input.topN ?? 6);
   const ownedLegendaries = ownedList.filter((id) => index.get(id)?.kind === 'legendary').length;
   const hasBoots = ownedList.some((id) => isUpgradedBoots(index, id));
   // Botas: la de por defecto del arquetipo; Mercurio / Punteras solo como cambio situacional con umbrales claros.
@@ -154,6 +153,8 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
         threat,
         boots: bootsCandidates(filter).map(score).sort(byScore),
         score,
+        meta,
+        query: { championKey: me.championId ?? 0, position: me.position, tags: threat.tags },
       }).slice(0, 3);
 
   const build = planBuild({
@@ -172,6 +173,9 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     meta,
     config: input.buildConfig ?? DEFAULT_BUILD_CONFIG,
   });
+
+  // Candidatos situacionales: ya salen de la meta del campeón (o del pool del arquetipo) y ordenados por la composición.
+  const candidates = build.situational.slice(0, input.topN ?? 6);
 
   // El LLM solo elige entre las opciones del paso actual de la estructura (nunca la reemplaza).
   const llmPick = input.choice
@@ -357,5 +361,10 @@ export function toItemRecommendation(
     coreSource: advice.build?.coreSource ?? null,
     exception: advice.build?.exception ?? null,
     startingIds: advice.build?.stage === 'starting' ? advice.build.startingIds : [],
+    // Muestra de la meta detrás de cada paso: la UI muestra la `n` y marca "dato preliminar" si es chica.
+    sample: advice.build?.sample ?? null,
+    coreSteps: advice.build?.coreSteps ?? null,
+    bootsSource: advice.build?.bootsSource ?? null,
+    situationalSource: advice.build?.situationalSource ?? null,
   };
 }

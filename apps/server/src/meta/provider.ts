@@ -138,6 +138,7 @@ export class MetaService {
     };
     const g = { patch: data.resolved.patch, championId: data.championId, role: data.role };
     // Core y iniciales de la meta, ítem por ítem (ver `coreSlots`); si no alcanza la muestra, la plantilla del arquetipo.
+    provider.minSample = minSample;
     provider.coreBuild = () => {
       const core = this.store.coreSlots(g);
       if (!core) return undefined;
@@ -146,8 +147,28 @@ export class MetaService {
         games: core.steps[0]!.games,
         winrate: core.steps[0]!.wins / core.steps[0]!.games,
         reliable: core.reliable,
+        steps: core.steps.map((x) => ({ id: x.id, games: x.games, winrate: x.wins / x.games })),
       };
     };
+    provider.bootsDefault = () => {
+      const top = this.store.stats(g, 'boots', { limit: 1, onlyReliable: true })[0];
+      const id = top ? Number(top.key) : 0;
+      return top && id > 0
+        ? { id, games: top.games, winrate: top.winrate, reliable: top.reliable }
+        : undefined;
+    };
+    // Lo que la meta termina construyendo en este campeón/rol (≥5 % de sus partidas): de ahí salen primero los situacionales.
+    provider.situationalPool = () =>
+      [...data.base.values()]
+        .filter((x) => x.pickrate >= 0.05 && x.games >= 3)
+        .map((x) => ({
+          id: Number(x.key),
+          games: x.games,
+          winrate: x.winrate,
+          pickrate: x.pickrate,
+        }))
+        .filter((x) => x.id > 0)
+        .sort((a, b) => b.pickrate - a.pickrate);
     provider.startItems = () => {
       const m = this.store.startMode(g);
       return m?.reliable ? m.ids : undefined;

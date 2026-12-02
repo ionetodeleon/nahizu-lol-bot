@@ -80,6 +80,41 @@ function MetaLine({
 
 const num = (n: number) => Math.round(n).toLocaleString('es-MX');
 
+/** Muestra de la meta detrás del paso: la `n` y, si es menor que la mínima, "dato preliminar". */
+function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
+  if (!sample) return null;
+  return (
+    <div className="mt-1 flex items-center gap-2 text-xs text-dim" data-testid="sample">
+      <span>n={num(sample.games)}</span>
+      {sample.winrate !== null && <span>{Math.round(sample.winrate * 100)}% de victorias</span>}
+      {sample.preliminary && (
+        <span
+          className="rounded bg-accent/15 px-1.5 py-0.5 font-semibold text-accent"
+          title={`Menos de ${num(sample.minSample)} partidas: puede cambiar con más datos`}
+          data-testid="preliminary"
+        >
+          dato preliminar
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Los tres pasos del core de la meta, cada uno con su `n` (el segundo y el tercero suelen tener menos partidas). */
+function CoreSteps({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }) {
+  if (!rec.coreSteps || rec.coreSteps.length === 0) return null;
+  return (
+    <ol className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-dim" data-testid="core-steps">
+      {rec.coreSteps.map((s, i) => (
+        <li key={s.itemId} className={rec.coreIndex === i + 1 ? 'text-ink' : ''}>
+          {i + 1}. {itemName(maps, s.itemId)} · n={num(s.games)}
+          {s.preliminary && <span className="ml-1 text-accent">(preliminar)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
 /** Etapa de la build en la que estás: iniciales → core → botas → situacionales. */
 function stageLabel(rec: ItemRecommendation): string {
@@ -120,11 +155,14 @@ function NextItemCard({
       aria-label="Próximo ítem"
     >
       <div className="flex items-center justify-between">
-        <div
-          className="text-sm font-semibold uppercase tracking-wide text-accent"
-          data-testid="stage-label"
-        >
-          {stageLabel(rec)}
+        <div>
+          <div
+            className="text-sm font-semibold uppercase tracking-wide text-accent"
+            data-testid="stage-label"
+          >
+            {stageLabel(rec)}
+          </div>
+          <SampleChip sample={rec.sample} />
         </div>
         <div className="flex items-center gap-3 text-sm text-dim">
           <span data-testid="source-badge">
@@ -198,6 +236,7 @@ function NextItemCard({
             : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
         </p>
       )}
+      <CoreSteps rec={rec} maps={maps} />
       <MetaLine meta={rec.meta} progress={rec.metaProgress} />
     </section>
   );

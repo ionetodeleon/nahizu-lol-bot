@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ARCHETYPES, archetypeOf, buildAdvice, simulateBuild, templateItemIds } from '../src';
+import {
+  ARCHETYPES,
+  archetypeOf,
+  buildAdvice,
+  simulateBuild,
+  templateItemIds,
+  toItemRecommendation,
+  type MetaProvider,
+} from '../src';
 import {
   COMPS,
   REAL_CHAMPION_MAP,
@@ -272,5 +280,147 @@ describe('plantillas por arquetipo (JSON editable)', () => {
       expect(t.core, name).toHaveLength(3);
       expect(t.botas.length, name).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('botas, situacionales y muestra desde la meta', () => {
+  const full = (over: Partial<MetaProvider>): MetaProvider => ({
+    itemStat: () => undefined,
+    minSample: 30,
+    ...over,
+  });
+  const run = (
+    ids: number[],
+    comp: ReturnType<(typeof COMPS)[keyof typeof COMPS]>,
+    meta?: MetaProvider,
+    champ: keyof typeof C = 'Samira',
+    time = 900,
+  ) =>
+    buildAdvice({
+      ...base,
+      snapshot: rsnapshot(me(champ, ids), comp, { time, gold: 4000 }),
+      meta,
+      topN: 40,
+    });
+
+  it('botas: con muestra de la meta, la más jugada y ganadora es el default; sin muestra, la del arquetipo', () => {
+    const meta = full({
+      bootsDefault: () => ({ id: 3047, games: 80, winrate: 0.55, reliable: true }),
+    });
+    const a = run([3031], COMPS.ap(), meta);
+    expect(a.build?.stage).toBe('boots');
+    expect(a.build?.options.map((o) => o.item.id)).toEqual([3047]);
+    expect(a.build?.bootsSource).toBe('meta');
+    expect(a.build?.sample).toMatchObject({ games: 80, preliminary: false });
+    const weak = full({
+      bootsDefault: () => ({ id: 3047, games: 5, winrate: 0.9, reliable: false }),
+    });
+    const b = run([3031], COMPS.ap(), weak);
+    expect(b.build?.options.map((o) => o.item.id)).toEqual([3006]);
+    expect(b.build?.bootsSource).toBe('plantilla');
+  });
+
+  it('botas: la composición solo cambia el default con los umbrales (Mercurio con control alto)', () => {
+    const meta = full({
+      bootsDefault: () => ({ id: 3047, games: 80, winrate: 0.55, reliable: true }),
+    });
+    const cc = [C.Alistar, C.Sejuani, C.Ornn, C.Janna, C.Karma].map((c) => rplayer(c));
+    const a = run([3031], cc, meta);
+    expect(a.build?.options.map((o) => o.item.id)).toEqual([3111, 3047]);
+  });
+
+  it('situacionales: salen del pool que la meta construye en ese campeón, no del catálogo; la composición ordena entre ellos', () => {
+    const pool = [3156, 3026, 3139, 3036, 3033].map((id, i) => ({
+      id,
+      games: 50 - i,
+      winrate: 0.5,
+      pickrate: 0.3,
+    }));
+    const meta = full({ situationalPool: () => pool });
+    const owned = [3031, 3072, 6676, 3006];
+    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) => rplayer(c));
+    const ap = run(owned, squishy, meta);
+    const ad = run(owned, COMPS.ad(), meta);
+    expect(ap.build?.situationalSource).toBe('meta');
+    const ids = (a: typeof ap) => a.build!.options.map((o) => o.item.id);
+    // Los de la meta van primero (los condicionales sin cumplir quedan afuera); si faltan, se completa con el pool del arquetipo.
+    const poolIds = pool.map((p) => p.id);
+    for (const id of ids(ap).slice(0, 3)) expect(poolIds, `ap ${id}`).toContain(id);
+    for (const id of ids(ad).slice(0, 4)) expect(poolIds, `ad ${id}`).toContain(id);
+    expect(ids(ap)).not.toContain(3075); // Cota de Espinas no se arma en este campeón
+    expect(ids(ap)).not.toContain(3078); // Trinidad tampoco
+    expect(ids(ap)[0]).toBe(3156); // contra AP: Maw antes que Ángel Guardián
+    expect(ids(ad)).toContain(3036); // contra tanques: Dominik
+    expect(ids(ap)).not.toContain(3036); // …y contra AP frágil no
+  });
+
+  it('situacionales: los del core de la meta no se repiten en el pool', () => {
+    const meta = full({
+      coreBuild: () => ({ ids: [3031, 3072, 6676], games: 100, winrate: 0.5, reliable: true }),
+      situationalPool: () =>
+        [3031, 3072, 6676, 3156, 3026].map((id) => ({
+          id,
+          games: 40,
+          winrate: 0.5,
+          pickrate: 0.3,
+        })),
+    });
+    const a = run([3031, 3072, 6676, 3006], COMPS.ap(), meta);
+    const ids = a.build!.options.map((o) => o.item.id);
+    for (const core of [3031, 3072, 6676]) expect(ids).not.toContain(core);
+    expect(ids.slice(0, 2).sort()).toEqual([3026, 3156]); // primero lo de la meta; después, si faltan, el pool del arquetipo
+  });
+
+  it('sin meta: solo ítems del pool del arquetipo (nunca Cota de Espinas ni Trinidad en un luchador crítico)', () => {
+    const tpl = ARCHETYPES.archetypes.crit_melee!;
+    const allowed = new Set([...tpl.core.flat(), ...tpl.situacionalesExtra]);
+    for (const comp of [COMPS.ad(), COMPS.ap(), COMPS.mixed()]) {
+      const a = run([3031, 3072, 6333, 3006], comp, undefined, 'Yone');
+      expect(a.build?.situationalSource).toBe('plantilla');
+      for (const o of a.build!.options)
+        expect(allowed.has(o.item.id), String(o.item.id)).toBe(true);
+      for (const c of a.candidates) expect(allowed.has(c.item.id), String(c.item.id)).toBe(true);
+      expect(a.build!.options.map((o) => o.item.id)).not.toContain(3075);
+      expect(a.build!.options.map((o) => o.item.id)).not.toContain(3078);
+    }
+  });
+
+  it('muestra por paso del core: n de cada ítem y "dato preliminar" bajo el mínimo', () => {
+    const meta = full({
+      coreBuild: () => ({
+        ids: [3031, 3036, 6333],
+        games: 105,
+        winrate: 0.55,
+        reliable: true,
+        steps: [
+          { id: 3031, games: 105, winrate: 0.55 },
+          { id: 3036, games: 32, winrate: 0.6 },
+          { id: 6333, games: 17, winrate: 0.7 },
+        ],
+      }),
+    });
+    const at = (ids: number[]) => run(ids, COMPS.ap(), meta, 'Yone');
+    const first = at([1055]);
+    expect(first.build?.sample).toMatchObject({ games: 105, preliminary: false, minSample: 30 });
+    const second = at([3031, 3006]);
+    expect(second.build?.coreIndex).toBe(2);
+    expect(second.build?.sample).toMatchObject({ games: 32, preliminary: false });
+    const third = at([3031, 3036, 3006]);
+    expect(third.build?.coreIndex).toBe(3);
+    expect(third.build?.sample).toMatchObject({ games: 17, preliminary: true });
+    expect(third.build?.coreSteps?.map((x) => [x.games, x.preliminary])).toEqual([
+      [105, false],
+      [32, false],
+      [17, true],
+    ]);
+    const rec = toItemRecommendation(third, 900)!;
+    expect(rec.sample).toMatchObject({ games: 17, preliminary: true });
+    expect(rec.coreSteps).toHaveLength(3);
+  });
+
+  it('con core de la plantilla no hay muestra (no se inventa una n)', () => {
+    const a = run([1055], COMPS.ap(), undefined, 'Yone');
+    expect(a.build?.sample).toBeNull();
+    expect(a.build?.coreSteps).toBeNull();
   });
 });

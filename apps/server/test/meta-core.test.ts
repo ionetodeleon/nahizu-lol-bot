@@ -86,6 +86,56 @@ describe('core de la meta ítem por ítem (el bug: first3 entero nunca llegaba a
   });
 });
 
+describe('botas, situacionales y muestra por paso desde SQLite', () => {
+  function seed2() {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    for (let i = 0; i < 40; i++)
+      store.insertMatch(
+        {
+          matchId: `b${i}`,
+          platform: 'la2',
+          patch: '16.23',
+          queue: 420,
+          duration: 1800,
+          hasTimeline: true,
+        },
+        [
+          {
+            ...row('3031>3036>3033', i % 2 === 0),
+            boots: i < 28 ? 3047 : 3006,
+            itemsFinal: i < 30 ? [3031, 3036, 3033, 3156] : [3031, 3036, 3033, 3026, 3139],
+          },
+        ],
+      );
+    store.aggregateAll();
+    return store;
+  }
+  const q = { championKey: 777, position: 'middle', tags: [] as const };
+
+  it('botas por defecto = la más jugada y ganadora con muestra', () => {
+    const provider = new MetaService(seed2(), () => '16.23').forChampion(777, 'middle')!.provider;
+    expect(provider.bootsDefault?.(q)).toMatchObject({ id: 3047, games: 28, reliable: true });
+  });
+
+  it('el pool de situacionales es lo que se termina construyendo (con su pickrate) y trae la muestra mínima', () => {
+    const provider = new MetaService(seed2(), () => '16.23').forChampion(777, 'middle')!.provider;
+    const pool = provider.situationalPool?.(q) ?? [];
+    expect(pool.find((x) => x.id === 3156)).toMatchObject({ games: 30 });
+    expect(pool.find((x) => x.id === 3026)!.pickrate).toBeCloseTo(0.25, 2);
+    expect(provider.minSample).toBe(10);
+  });
+
+  it('el core trae la muestra de CADA paso', () => {
+    const provider = new MetaService(seed2(), () => '16.23').forChampion(777, 'middle')!.provider;
+    const core = provider.coreBuild?.(q);
+    expect(core?.steps?.map((x) => [x.id, x.games])).toEqual([
+      [3031, 40],
+      [3036, 40],
+      [3033, 40],
+    ]);
+  });
+});
+
 describe('comparación meta vs plantilla', () => {
   const champ = (id: string, tags: string[]): Champion => ({
     id,

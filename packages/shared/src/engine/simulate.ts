@@ -2,7 +2,6 @@ import type { Item } from '../ddragon';
 import type { LiveSnapshot } from '../game';
 import { normalizeItemId } from '../items';
 import { buildAdvice, type BuildAdvice, type EngineInput } from './advice';
-import { ARCHETYPES } from './archetypes';
 import type { BuildStage } from './build-plan';
 
 export interface SimulatedStep {
@@ -12,6 +11,9 @@ export interface SimulatedStep {
   items: Item[];
   reason: string;
   /** De dónde salió el paso: `meta` o `plantilla` (iniciales y core), `defecto`/`situacional` (botas) o `composición` (situacionales). */
+  /** Partidas de la meta detrás del paso (si salió de la meta). */
+  n: number | null;
+  preliminary: boolean;
   source: 'meta' | 'plantilla' | 'defecto' | 'situacional' | 'composición';
 }
 
@@ -52,15 +54,21 @@ export function simulateBuild(
         : b.stage === 'core'
           ? b.coreSource
           : b.stage === 'boots'
-            ? advice.next.item.id === (ARCHETYPES.archetypes[b.archetype.id]?.botas[0] ?? 0)
-              ? 'defecto'
+            ? advice.next.item.id === b.bootsDefaultId
+              ? b.bootsSource === 'meta'
+                ? 'meta'
+                : 'defecto'
               : 'situacional'
-            : 'composición';
+            : b.situationalSource === 'meta'
+              ? 'meta'
+              : 'composición';
     steps.push({
       stage: b.stage,
       coreIndex: b.coreIndex,
       items: bought,
       reason: advice.reason,
+      n: b.sample?.games ?? null,
+      preliminary: b.sample?.preliminary ?? false,
       source,
     });
     items = [
