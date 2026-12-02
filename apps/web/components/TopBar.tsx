@@ -1,0 +1,93 @@
+'use client';
+
+import type { ConnectionStatus } from '@lolcoach/shared';
+import { ConnectionDots } from './ConnectionDots';
+
+function IconButton({
+  label,
+  onClick,
+  pressed,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  pressed?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      className={`grid size-8 place-items-center rounded-lg border text-sm transition-colors hover:border-accent hover:text-ink ${
+        pressed ? 'border-accent/60 text-ink' : 'border-line text-dim'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Barra superior: marca + título contextual de una línea a la izquierda; conexiones, sonido y menús como iconos discretos a la derecha. */
+export function TopBar({
+  title,
+  subtitle,
+  connections,
+  soundOn,
+  onToggleSound,
+  onOpenSettings,
+  onOpenAbout,
+}: {
+  title: string;
+  subtitle?: string | null | undefined;
+  connections: ConnectionStatus | null;
+  soundOn: boolean;
+  onToggleSound: () => void;
+  onOpenSettings?: (() => void) | undefined;
+  onOpenAbout?: (() => void) | undefined;
+}) {
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between gap-6 border-b border-line/70 px-6">
+      <div className="flex min-w-0 items-center gap-4">
+        <span
+          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-sm font-black text-bg"
+          aria-label="Nahizu Sensei"
+          title="Nahizu Sensei"
+        >
+          NS
+        </span>
+        <h1
+          className="num truncate text-xl font-semibold tracking-tight"
+          data-testid="context-title"
+        >
+          {title}
+        </h1>
+        {subtitle && <span className="truncate text-sm text-dim">{subtitle}</span>}
+      </div>
+      <div className="flex shrink-0 items-center gap-4">
+        <ConnectionDots status={connections} />
+        <div className="flex items-center gap-2">
+          <IconButton
+            label={soundOn ? 'Sonido activado' : 'Sonido apagado'}
+            onClick={onToggleSound}
+            pressed={soundOn}
+          >
+            {soundOn ? '🔊' : '🔇'}
+          </IconButton>
+          {onOpenSettings && (
+            <IconButton label="Configuración" onClick={onOpenSettings}>
+              ⚙
+            </IconButton>
+          )}
+          {onOpenAbout && (
+            <IconButton label="Acerca de" onClick={onOpenAbout}>
+              ⓘ
+            </IconButton>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

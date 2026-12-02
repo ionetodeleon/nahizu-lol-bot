@@ -3,19 +3,13 @@
 import { rankLabel, winrateOf, type ScoutedPlayer, type ScoutTag } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
+/** Rojo = amenaza (un rival en racha o smurf), verde = ventaja (primera vez, racha de derrotas), dorado = OTP (dato a tener en cuenta). */
 const TAG_STYLE: Record<ScoutTag['id'], string> = {
-  otp: 'border-accent/60 bg-accent/10 text-accent',
-  first_time: 'border-ok/50 bg-ok/10 text-ok',
-  win_streak: 'border-bad/50 bg-bad/10 text-bad', // un rival en racha es una amenaza
-  loss_streak: 'border-ok/50 bg-ok/10 text-ok',
-  smurf: 'border-bad/50 bg-bad/10 text-bad',
-};
-
-const STATUS_TEXT: Record<ScoutedPlayer['status'], string> = {
-  pending: 'Consultando…',
-  partial: 'Buscando partidas recientes…',
-  done: '',
-  error: '',
+  otp: 'border-accent/50 bg-accent/10 text-accent',
+  first_time: 'border-ok/40 bg-ok/10 text-ok',
+  win_streak: 'border-bad/40 bg-bad/10 text-bad',
+  loss_streak: 'border-ok/40 bg-ok/10 text-ok',
+  smurf: 'border-bad/40 bg-bad/10 text-bad',
 };
 
 function Row({ p, maps }: { p: ScoutedPlayer; maps: DdragonMaps }) {
@@ -23,63 +17,59 @@ function Row({ p, maps }: { p: ScoutedPlayer; maps: DdragonMaps }) {
   const wr = p.rank ? winrateOf(p.rank) : null;
   return (
     <li
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-2 first:border-t-0"
+      className="flex flex-col gap-1.5 border-t border-line py-2.5 first:border-t-0"
       data-testid="scout-row"
     >
-      <div className="flex w-56 items-center gap-2">
+      <div className="flex items-center gap-2.5">
         {champion ? (
           <img
             src={champion.icon}
             alt={champion.name}
-            className="size-9 rounded-lg border border-line"
+            className="size-8 rounded-md border border-line"
           />
         ) : (
-          <div className="size-9 rounded-lg border border-dashed border-line" aria-hidden />
+          <div className="size-8 rounded-md border border-dashed border-line" aria-hidden />
         )}
-        <div className="min-w-0">
-          <div className="truncate font-semibold">{p.name}</div>
-          <div className="text-xs text-dim">{p.championName}</div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold">{p.name}</div>
+          <div className="num truncate text-xs text-dim">
+            {p.rank ? (
+              <>
+                {rankLabel(p.rank)}
+                {wr !== null ? ` · ${Math.round(wr * 100)}% (${p.rank.wins + p.rank.losses})` : ''}
+              </>
+            ) : p.status === 'pending' ? (
+              'Consultando…'
+            ) : (
+              'Sin rango'
+            )}
+            {p.mastery ? ` · M${p.mastery.level} ${Math.round(p.mastery.points / 1000)}k` : ''}
+          </div>
         </div>
       </div>
-      <div className="w-52 text-sm">
-        {p.rank ? (
-          <>
-            <span className="font-semibold">{rankLabel(p.rank)}</span>
-            <span className="ml-2 text-dim">
-              {wr !== null ? `${Math.round(wr * 100)}%` : ''} ({p.rank.wins + p.rank.losses})
+      {(p.tags.length > 0 || p.error || p.status === 'partial') && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {p.tags.map((t) => (
+            <span
+              key={t.id}
+              title={t.detail}
+              className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${TAG_STYLE[t.id]}`}
+              data-testid="scout-tag"
+            >
+              {t.label}
             </span>
-          </>
-        ) : p.status === 'pending' ? (
-          <span className="text-dim">{STATUS_TEXT.pending}</span>
-        ) : (
-          <span className="text-dim">Sin rango</span>
-        )}
-      </div>
-      <div className="w-44 text-sm text-dim">
-        {p.mastery ? `Maestría ${p.mastery.level} · ${Math.round(p.mastery.points / 1000)}k` : ''}
-        {p.recent ? ` · ${p.recent.wins}/${p.recent.games} últimas` : ''}
-      </div>
-      <div className="flex flex-1 flex-wrap items-center gap-1.5">
-        {p.tags.map((t) => (
-          <span
-            key={t.id}
-            title={t.detail}
-            className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${TAG_STYLE[t.id]}`}
-            data-testid="scout-tag"
-          >
-            {t.label}
-          </span>
-        ))}
-        {p.status === 'partial' && !p.error && (
-          <span className="text-xs text-dim">{STATUS_TEXT.partial}</span>
-        )}
-        {p.error && <span className="text-xs text-dim">{p.error}</span>}
-      </div>
+          ))}
+          {p.status === 'partial' && !p.error && (
+            <span className="text-xs text-dim">Buscando partidas…</span>
+          )}
+          {p.error && <span className="text-xs text-dim">{p.error}</span>}
+        </div>
+      )}
     </li>
   );
 }
 
-/** Panel plegable de scouting: solo rivales con nombre visible y datos públicos de la API de Riot. */
+/** Scouting de rivales: solo nombres visibles y datos públicos de la API de Riot. Va dentro del panel lateral plegable. */
 export function ScoutingPanel({
   players,
   maps,
@@ -92,21 +82,17 @@ export function ScoutingPanel({
   if (riotState === 'disabled')
     return (
       <p className="text-sm text-dim" data-testid="scout-disabled">
-        Para ver rango, maestría y etiquetas de los rivales hace falta una key de Riot (
-        <code>RIOT_API_KEY</code>).
+        Para ver rango, maestría y etiquetas de los rivales hace falta una key de Riot
+        (Configuración).
       </p>
     );
-  if (players.length === 0) return null;
+  if (players.length === 0)
+    return <p className="text-sm text-dim">Sin rivales con nombre visible todavía.</p>;
   return (
-    <details open className="rounded-2xl border border-line bg-panel p-4" data-testid="scouting">
-      <summary className="cursor-pointer text-sm font-semibold uppercase tracking-wide text-dim">
-        Scouting de rivales
-      </summary>
-      <ul className="mt-2">
-        {players.map((p) => (
-          <Row key={p.name} p={p} maps={maps} />
-        ))}
-      </ul>
-    </details>
+    <ul data-testid="scouting">
+      {players.map((p) => (
+        <Row key={p.name} p={p} maps={maps} />
+      ))}
+    </ul>
   );
 }

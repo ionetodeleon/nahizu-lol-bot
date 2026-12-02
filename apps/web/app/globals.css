@@ -1,19 +1,68 @@
 @import 'tailwindcss';
 
+/*
+ * Color solo con significado:
+ *   dorado (accent) = comprar / acción · rojo (bad) = amenaza · verde (ok) = ventaja.
+ * Todo lo demás es neutro (ink / dim / line). Nada decorativo.
+ */
 @theme {
-  --color-bg: #0b0e14;
-  --color-panel: #141925;
-  --color-line: #263044;
-  --color-ink: #eef2f8;
-  --color-dim: #93a0b8;
+  --color-bg: #090c12;
+  --color-panel: #121722;
+  --color-raised: #182032;
+  --color-line: #232c3f;
+  --color-ink: #f1f4fa;
+  --color-dim: #8e9ab2;
   --color-accent: #f0b232;
   --color-ok: #3ddc97;
   --color-bad: #ff5c6c;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+/* El fondo lo pinta solo <html>: así el splash art de champ select (z-index negativo) no queda tapado por el <body>. */
+html {
+  background: var(--color-bg);
+}
 html,
 body {
-  background: var(--color-bg);
   color: var(--color-ink);
   height: 100%;
+}
+
+/* Los números nunca "bailan" cuando cambian (oro, tiempo, KDA). */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/* Animación sutil cuando cambia la recomendación. */
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.swap-in {
+  animation: swap-in 280ms ease-out both;
+}
+@keyframes flash-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.flash-ring {
+  animation: flash-ring 900ms ease-out 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-in,
+  .flash-ring {
+    animation: none;
+  }
 }

@@ -5,13 +5,7 @@ import type {
   InferredEnemyRole,
 } from '@lolcoach/shared';
 
-const POSITION_LABEL: Record<string, string> = {
-  top: 'Superior',
-  jungle: 'Jungla',
-  middle: 'Central',
-  bottom: 'Inferior',
-  utility: 'Soporte',
-};
+import { POSITION_LABEL, splashUrl } from '@/lib/format';
 
 type Champions = ReadonlyMap<number, Champion>;
 
@@ -103,7 +97,15 @@ export function ChampSelectPanel({
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
   const lane = state.laneOpponents ?? [];
   return (
-    <div className="flex flex-col gap-8">
+    <div className="relative flex flex-col gap-8 p-8">
+      {/* Splash art del campeón de fondo, con capa oscura para mantener el contraste. */}
+      {mine && (
+        <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden data-testid="splash">
+          <img src={splashUrl(mine.id)} alt="" className="size-full object-cover object-top" />
+          <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/65 to-bg" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent" />
+        </div>
+      )}
       <div className="flex items-center gap-10">
         <div className="flex items-center gap-5">
           <Portrait champion={mine} size="size-28" />

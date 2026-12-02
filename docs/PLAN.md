@@ -108,7 +108,7 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
 - `account-v1`, `league-v4`, maestría, `match-v5`, `spectator-v5` con el `RiotClient` de la fase 5. Etiquetas (OTP, Primera vez, En racha, Smurf probable…).
   Solo con nombres visibles; nada de des-anonimizar champ select.
 
-### Fase 9 — Pulido y rediseño de la UI
+### Fase 9 — Pulido y rediseño de la UI (implementada)
 
 Criterio de diseño (acordado con el usuario; la captura de referencia es un _mockup_: se respeta la jerarquía y el layout, no los valores):
 

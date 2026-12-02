@@ -1,0 +1,264 @@
+import type { ItemRecommendation, LiveSnapshot } from '@lolcoach/shared';
+import type { DdragonMaps } from '@/lib/useDdragon';
+import { itemName, num } from '@/lib/format';
+
+const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
+
+/** Etapa de la build en la que estás: iniciales → core → botas → situacionales. */
+export function stageLabel(rec: ItemRecommendation): string {
+  switch (rec.stage) {
+    case 'starting':
+      return 'Ítems iniciales';
+    case 'core': {
+      const n = rec.coreIndex ?? 1;
+      return `${ORDINAL_F[Math.min(n, 3)]} ítem core · ${rec.coreSource === 'meta' ? 'de la meta' : 'de la plantilla'}`;
+    }
+    case 'boots':
+      return 'Botas';
+    default:
+      return 'Situacional · según el equipo enemigo';
+  }
+}
+
+/** Muestra de la meta detrás del paso: la `n` y, si es menor que la mínima, "dato preliminar". */
+function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
+  if (!sample) return null;
+  return (
+    <div className="num flex items-center gap-2 text-sm text-dim" data-testid="sample">
+      <span>n={num(sample.games)}</span>
+      {sample.winrate !== null && <span>· {Math.round(sample.winrate * 100)}% de victorias</span>}
+      {sample.preliminary && (
+        <span
+          className="rounded bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent"
+          title={`Menos de ${num(sample.minSample)} partidas: puede cambiar con más datos`}
+          data-testid="preliminary"
+        >
+          dato preliminar
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Los pasos del core de la meta, cada uno con su `n` (el segundo y el tercero suelen tener menos partidas). */
+function CoreSteps({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }) {
+  if (!rec.coreSteps || rec.coreSteps.length === 0) return null;
+  return (
+    <ol className="num flex flex-wrap gap-x-5 gap-y-1 text-sm text-dim" data-testid="core-steps">
+      {rec.coreSteps.map((s, i) => (
+        <li key={s.itemId} className={rec.coreIndex === i + 1 ? 'font-semibold text-ink' : ''}>
+          {i + 1}. {itemName(maps, s.itemId)} · n={num(s.games)}
+          {s.preliminary && <span className="ml-1 text-accent">(preliminar)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function MetaLine({
+  meta,
+  progress,
+}: {
+  meta: ItemRecommendation['meta'];
+  progress: ItemRecommendation['metaProgress'];
+}) {
+  const avance = progress ? `${num(progress.games)}/${num(progress.minSample)}` : null;
+  if (!meta)
+    return (
+      <p className="text-sm text-dim" data-testid="meta-line">
+        {progress
+          ? `Meta: ${avance} partidas del parche ${progress.patch} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
+          : 'Sin datos de meta para este campeón: recomendación según la composición enemiga.'}
+      </p>
+    );
+  if (meta.fallback)
+    return (
+      <p className="text-sm text-accent" data-testid="meta-line">
+        ⚠ Pocos datos del parche {meta.currentPatch} ({avance ?? `${meta.currentGames} partidas`}):
+        uso el {meta.patch} ({num(meta.games)} partidas).
+      </p>
+    );
+  return (
+    <p className="text-sm text-dim" data-testid="meta-line">
+      Datos del parche {meta.patch} · {num(meta.games)} partidas de alto elo
+    </p>
+  );
+}
+
+/** El protagonista: ícono grande, nombre, barra de oro y "Comprá ahora" con lo que sobra. */
+export function NextItemHero({
+  rec,
+  snapshot,
+  maps,
+  onRecalculate,
+}: {
+  rec: ItemRecommendation;
+  snapshot: LiveSnapshot;
+  maps: DdragonMaps;
+  /** Solo si hay IA configurada. */
+  onRecalculate?: (() => void) | undefined;
+}) {
+  const item = maps.items.get(rec.nextItemId);
+  const gold = snapshot.activePlayer.currentGold;
+  const have = Math.max(0, rec.completionCost - rec.goldMissing);
+  const pct = rec.completionCost > 0 ? Math.min(100, (have / rec.completionCost) * 100) : 100;
+  const buyNow = rec.buyNowIds.map((id) => ({ id, item: maps.items.get(id) }));
+  const spend = buyNow.reduce((a, b) => a + (b.item?.goldTotal ?? 0), 0);
+  const leftover = Math.max(0, gold - spend);
+  const starting = rec.stage === 'starting' && (rec.startingIds?.length ?? 0) > 0;
+
+  return (
+    <section
+      className="flex h-full flex-col justify-between gap-5 rounded-2xl border border-accent/50 bg-panel p-8 shadow-[0_0_0_1px_rgba(240,178,50,0.06)]"
+      aria-label="Próximo ítem"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <div
+            className="text-sm font-semibold uppercase tracking-[0.14em] text-accent"
+            data-testid="stage-label"
+          >
+            {stageLabel(rec)}
+          </div>
+          <SampleChip sample={rec.sample} />
+        </div>
+        <div className="flex items-center gap-3 text-sm text-dim">
+          <span data-testid="source-badge">
+            {rec.source === 'llm' ? 'Elegido por la IA' : 'Según el motor'}
+          </span>
+          {onRecalculate && (
+            <button
+              type="button"
+              onClick={onRecalculate}
+              className="rounded-lg border border-line px-3 py-1 text-ink hover:border-accent"
+            >
+              Recalcular
+            </button>
+          )}
+        </div>
+      </div>
+
+      {rec.exception && (
+        <p
+          className="rounded-lg border border-accent/50 bg-accent/10 px-4 py-2 text-base"
+          data-testid="exception-note"
+        >
+          {rec.exception}
+        </p>
+      )}
+      {rec.note && (
+        <p className="rounded-lg bg-raised px-4 py-2 text-base" data-testid="deviation-note">
+          {rec.note}
+        </p>
+      )}
+
+      <div className="flex items-center gap-8">
+        {starting ? (
+          <div className="flex gap-3">
+            {(rec.startingIds ?? []).map((id) => {
+              const it = maps.items.get(id);
+              return it ? (
+                <img
+                  key={id}
+                  src={it.icon}
+                  alt={it.name}
+                  className="size-28 rounded-2xl border border-line"
+                />
+              ) : (
+                <div
+                  key={id}
+                  className="size-28 rounded-2xl border border-dashed border-line"
+                  aria-hidden
+                />
+              );
+            })}
+          </div>
+        ) : item ? (
+          <img
+            src={item.icon}
+            alt={item.name}
+            className="size-48 rounded-2xl border-2 border-accent/60"
+          />
+        ) : (
+          <div className="size-48 rounded-2xl border border-dashed border-line" aria-hidden />
+        )}
+        <div className="min-w-0">
+          <div
+            className="text-6xl font-bold leading-[1.05] tracking-tight"
+            data-testid="next-item-name"
+          >
+            {starting
+              ? (rec.startingIds ?? []).map((id) => itemName(maps, id)).join(' + ')
+              : itemName(maps, rec.nextItemId)}
+          </div>
+          <p className="mt-3 max-w-3xl text-xl leading-snug text-dim">{rec.reason}</p>
+        </div>
+      </div>
+
+      <div>
+        <div className="num flex items-baseline justify-between text-2xl">
+          <span>
+            <span className="font-bold">{num(Math.min(gold, rec.completionCost))}</span>
+            <span className="text-dim"> / {num(rec.completionCost)} de oro</span>
+          </span>
+          <span className={rec.goldMissing > 0 ? 'text-dim' : 'font-semibold text-accent'}>
+            {rec.goldMissing > 0 ? `te faltan ${num(rec.goldMissing)}` : 'ya te alcanza'}
+          </span>
+        </div>
+        <div
+          className="mt-2 h-3.5 overflow-hidden rounded-full bg-line"
+          role="progressbar"
+          aria-valuenow={Math.round(pct)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-500"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+
+      {buyNow.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-4 rounded-xl bg-accent/10 px-5 py-3.5"
+          data-testid="buy-now"
+        >
+          <span className="text-lg font-semibold text-accent">Comprá ahora</span>
+          <span className="flex flex-wrap items-center gap-3">
+            {buyNow.map((b, i) => (
+              <span key={`${b.id}-${i}`} className="flex items-center gap-2 text-lg">
+                {b.item && (
+                  <img src={b.item.icon} alt="" className="size-9 rounded border border-line" />
+                )}
+                {itemName(maps, b.id)}
+                {i < buyNow.length - 1 && <span className="text-dim">+</span>}
+              </span>
+            ))}
+          </span>
+          <span className="num ml-auto text-base text-dim" data-testid="leftover">
+            te sobran {num(leftover)}
+          </span>
+        </div>
+      ) : (
+        <div className="rounded-xl bg-raised px-5 py-3.5 text-lg text-dim">
+          Todavía no te alcanza para nada de esta build.
+        </div>
+      )}
+
+      {rec.boots && (
+        <p className="text-base text-dim" data-testid="boots-hint">
+          <span className="font-semibold text-accent">Te faltan botas:</span>{' '}
+          {itemName(maps, rec.boots.itemId)}
+          {rec.boots.affordable
+            ? ' (ya te alcanza)'
+            : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
+        </p>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <CoreSteps rec={rec} maps={maps} />
+        <MetaLine meta={rec.meta} progress={rec.metaProgress} />
+      </div>
+    </section>
+  );
+}
