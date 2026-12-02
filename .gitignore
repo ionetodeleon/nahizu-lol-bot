@@ -19,3 +19,4 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/binaries/
 apps/desktop/src-tauri/resources/server.mjs
 .nahizu-data/
+data-sim/

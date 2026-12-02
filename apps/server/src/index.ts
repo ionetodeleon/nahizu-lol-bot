@@ -89,11 +89,13 @@ state.champSelectEnricher = (s) => {
 // Capa LLM (opcional): elige entre las candidatas del motor. Sin key, o si falla, la app sigue con la heurística.
 // (El asesor necesita avisarle al pipeline cuando llega una respuesta, y el pipeline necesita al asesor: se enlazan por esta referencia.)
 const ref: { pipeline?: GamePipeline } = {};
-const llmClient = config.llmApiKey
+// En el simulador la IA es una falsa que vive en este mismo server (`/api/dev/llm`): no hace falta key ni se gasta nada.
+const llmKey = config.sim ? 'sim-fake-key' : config.llmApiKey;
+const llmClient = llmKey
   ? new LlmClient({
-      apiKey: config.llmApiKey,
-      baseUrl: config.llmBaseUrl,
-      model: config.llmModel,
+      apiKey: llmKey,
+      baseUrl: config.sim ? `http://127.0.0.1:${config.port}/api/dev/llm/v1` : config.llmBaseUrl,
+      model: config.sim ? 'sim' : config.llmModel,
       log,
     })
   : undefined;

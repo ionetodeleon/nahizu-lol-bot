@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { SimAction } from './engine';
+import { fakeCompletion } from './fake-llm';
 import type { SimService } from './service';
 
 const Phase = z.enum(['Lobby', 'ChampSelect', 'InProgress', 'EndOfGame']);
@@ -43,6 +44,9 @@ export function registerSimRoutes(app: FastifyInstance, sim: SimService): void {
     });
 
   app.get('/api/dev/state', async () => sim.status());
+
+  // IA falsa (OpenAI-compatible): la app la usa como `LLM_BASE_URL` cuando corre en modo simulador.
+  app.post('/api/dev/llm/v1/chat/completions', async (req) => fakeCompletion(req.body));
 
   app.post('/api/dev/control', async (req, reply) => {
     const parsed = Control.safeParse(req.body);

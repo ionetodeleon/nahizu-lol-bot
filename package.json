@@ -21,6 +21,7 @@
     "ddragon:audit": "pnpm --filter @lolcoach/server ddragon:audit",
     "lcu:check": "pnpm --filter @lolcoach/server lcu:check",
     "fixtures:build": "pnpm --filter @lolcoach/server fixtures:build",
+    "dev:mock": "node scripts/dev-mock.mjs",
     "sim:check": "pnpm --filter @lolcoach/server sim:check",
     "fixtures:ddragon": "tsx fixtures/ddragon/make.ts",
     "record": "pnpm --filter @lolcoach/server record",
