@@ -1,7 +1,7 @@
 {
   "name": "objetivos-e-inhibidores",
-  "title": "Objetivos e inhibidores",
-  "description": "Dragones de ambos equipos (alma casi lista), heraldo caído, barón por aparecer e inhibidores caídos con su cuenta regresiva.",
+  "title": "Objetivos, inhibidores y ventana de poder",
+  "description": "Dragones de ambos equipos (alma casi lista), heraldo caído, barón por aparecer, inhibidores caídos con su cuenta regresiva, y la ventana de poder contra el rival de línea (Zed, abajo) con los picos de todos.",
   "me": {
     "champion": "Samira",
     "position": "bottom"
@@ -26,19 +26,24 @@
   ],
   "enemies": [
     {
-      "champion": "Zed"
+      "champion": "Zed",
+      "position": "bottom"
     },
     {
-      "champion": "Syndra"
+      "champion": "Syndra",
+      "position": "middle"
     },
     {
-      "champion": "Darius"
+      "champion": "Darius",
+      "position": "top"
     },
     {
-      "champion": "Veigar"
+      "champion": "Veigar",
+      "position": "utility"
     },
     {
-      "champion": "Warwick"
+      "champion": "Warwick",
+      "position": "jungle"
     }
   ],
   "game": {
@@ -47,29 +52,131 @@
         "t": 60,
         "gold": 500,
         "me": {
-          "level": 1
-        }
+          "level": 1,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 1,
+            "items": [
+              1055
+            ]
+          },
+          null,
+          null,
+          null,
+          null
+        ]
       },
       {
         "t": 300,
         "gold": 900,
         "me": {
-          "level": 6
-        }
+          "level": 5,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 6,
+            "items": [
+              3111
+            ]
+          },
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      {
+        "t": 600,
+        "gold": 1500,
+        "me": {
+          "level": 9,
+          "kills": 1,
+          "items": [
+            3031,
+            1055
+          ]
+        },
+        "enemies": [
+          {
+            "level": 10,
+            "kills": 4,
+            "items": [
+              3111,
+              6653
+            ]
+          },
+          null,
+          null,
+          null,
+          null
+        ]
       },
       {
         "t": 900,
         "gold": 1800,
         "me": {
-          "level": 11
-        }
+          "level": 12,
+          "kills": 3,
+          "items": [
+            3031,
+            3111,
+            1055
+          ]
+        },
+        "enemies": [
+          {
+            "level": 12,
+            "kills": 4,
+            "items": [
+              3111,
+              6653,
+              3157
+            ]
+          },
+          null,
+          null,
+          null,
+          null
+        ]
       },
       {
         "t": 1260,
         "gold": 2400,
         "me": {
-          "level": 15
-        }
+          "level": 15,
+          "kills": 8,
+          "items": [
+            3031,
+            3111,
+            3036,
+            1055
+          ]
+        },
+        "enemies": [
+          {
+            "level": 14,
+            "kills": 4,
+            "deaths": 3,
+            "items": [
+              3111,
+              6653,
+              3157
+            ]
+          },
+          null,
+          null,
+          null,
+          null
+        ]
       }
     ],
     "events": [

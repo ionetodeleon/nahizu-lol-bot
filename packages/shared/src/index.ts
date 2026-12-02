@@ -13,6 +13,7 @@ export * from './postgame';
 export * from './draft';
 export * from './matchup';
 export * from './insights';
+export * from './power';
 export * from './engine';
 export * from './settings';
 export * from './roles';

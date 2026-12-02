@@ -12,6 +12,8 @@ import {
 import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MatchupCard } from './MatchupCard';
+import { usePower } from '@/lib/usePower';
+import { PeaksTimeline, PowerCard } from './hud/PowerCard';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
@@ -41,6 +43,7 @@ export function InGamePanel({
   onRecalculate?: (() => void) | undefined;
 }) {
   const chime = useChime();
+  const power = usePower(snapshot, maps);
   // Aviso sonoro (si está activado) solo cuando CAMBIA el ítem recomendado, no con cada actualización.
   const lastKey = useRef<string | null>(null);
   const key = recommendation ? `${recommendation.stage}:${recommendation.nextItemId}` : null;
@@ -71,7 +74,9 @@ export function InGamePanel({
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
+      <PowerCard window={power.window} />
       <ObjectivesStrip snapshot={snapshot} />
+      <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
       {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
       <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (
