@@ -5,6 +5,7 @@ import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { TiltBanner } from '@/components/TiltBanner';
 import { VoiceUnlock } from '@/components/ui/VoiceUnlock';
 import { PatchScreen } from '@/components/PatchScreen';
+import { useSttAvailable } from '@/lib/useSttAvailable';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { usePatchSummary } from '@/lib/usePatch';
 import { ChampionExplorer } from '@/components/ChampionExplorer';
@@ -60,6 +61,7 @@ export default function HomePage() {
   // Con la partida en curso la pantalla (sobre todo la del celular) no se apaga.
   useWakeLock(state.serverUp && (view === 'in_game' || view === 'loading'));
   // Explorador de campeones: disponible en el lobby y en el champ select (ahí ofrece «Importar runas»).
+  const sttAvailable = useSttAvailable();
   const [explore, setExplore] = useState(false);
   const [patchTab, setPatchTab] = useState(false);
   const patchSummary = usePatchSummary();
@@ -199,6 +201,7 @@ export default function HomePage() {
               threat={state.threat}
               matchup={state.matchup}
               history={state.history}
+              sttAvailable={sttAvailable}
               soundOn={soundOn}
               onRecalculate={
                 c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'

@@ -43,6 +43,10 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Voz a texto (tecla para hablar): audio → texto. Sin IA configurada, no existe. */
+  stt?: (audio: Buffer, mime: string) => Promise<string>;
+  /** Asistente: pregunta → respuesta con los datos de la partida. */
+  assistant?: (question: string) => Promise<{ answer: string; source: 'ia' | 'datos' | 'none' }>;
   /** Objetivos semanales. */
   goals?: GoalsService;
   /** Acceso desde la red local (el celular como segundo monitor). */
@@ -235,6 +239,37 @@ export async function buildApp(
     const id = Number(req.params.id);
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
+  });
+
+  // Voz a texto y asistente. El audio se manda tal cual al proveedor (Whisper) y no se guarda.
+  app.addContentTypeParser(
+    /^audio\//,
+    { parseAs: 'buffer', bodyLimit: 4 * 1024 * 1024 },
+    (_req, body, done) => done(null, body),
+  );
+  // ¿Hay IA para pasar la voz a texto? (la web decide si graba el audio o usa el reconocimiento del navegador)
+  app.get('/api/voice', async () => ({ stt: !!deps.stt }));
+  app.post('/api/stt', async (req, reply) => {
+    if (!deps.stt)
+      return reply.code(503).send({ error: 'No hay IA configurada para pasar tu voz a texto.' });
+    const audio = req.body as Buffer;
+    if (!Buffer.isBuffer(audio) || audio.length < 800)
+      return reply
+        .code(400)
+        .send({ error: 'No se escuchó nada: mantené apretada la tecla mientras hablás.' });
+    try {
+      return { text: await deps.stt(audio, String(req.headers['content-type'] ?? 'audio/webm')) };
+    } catch {
+      return reply
+        .code(502)
+        .send({ error: 'No pude pasar tu voz a texto. Probá de nuevo o escribí la pregunta.' });
+    }
+  });
+  app.post('/api/assistant', async (req, reply) => {
+    const q = z.object({ question: z.string().min(2).max(300) }).safeParse(req.body);
+    if (!q.success || !deps.assistant)
+      return reply.code(400).send({ error: 'Escribí una pregunta.' });
+    return deps.assistant(q.data.question);
   });
 
   // Objetivos semanales: ver, agregar, editar y descartar.

@@ -21,6 +21,8 @@ export * from './voice';
 export * from './vision';
 export * from './goals';
 export * from './tilt';
+export * from './callouts';
+export * from './assistant';
 export * from './engine';
 export * from './settings';
 export * from './roles';

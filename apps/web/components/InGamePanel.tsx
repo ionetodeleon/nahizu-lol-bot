@@ -16,6 +16,7 @@ import { MatchupCard } from './MatchupCard';
 import { usePower } from '@/lib/usePower';
 import { useVoiceAnnouncements } from '@/lib/useVoiceAnnouncements';
 import { PeaksTimeline, PowerCard } from './hud/PowerCard';
+import { VoiceCommands } from './hud/VoiceCommands';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
@@ -33,6 +34,7 @@ export function InGamePanel({
   threat,
   matchup,
   history,
+  sttAvailable,
   soundOn,
   onRecalculate,
 }: {
@@ -44,6 +46,8 @@ export function InGamePanel({
   matchup?: MatchupSheet | null;
   /** Cambios de recomendación (para decir el motivo en voz alta). */
   history?: readonly HistoryEntry[];
+  /** Hay IA para pasar la voz a texto (Whisper). */
+  sttAvailable?: boolean;
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
 }) {
@@ -108,7 +112,8 @@ export function InGamePanel({
           {recommendation && <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} />}
         </div>
       </div>
-      <div className="order-3 lg:order-none">
+      <div className="order-3 flex flex-col gap-4 lg:order-none">
+        <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />
         <EnemyRow enemies={enemies} threat={threat} maps={maps} />
       </div>
     </div>

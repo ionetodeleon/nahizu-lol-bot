@@ -60,6 +60,17 @@ export function registerSimRoutes(
 
   // IA falsa (OpenAI-compatible): la app la usa como `LLM_BASE_URL` cuando corre en modo simulador.
   app.post('/api/dev/llm/v1/chat/completions', async (req) => fakeCompletion(req.body));
+  // El SDK manda el audio como multipart: la IA falsa lo acepta tal cual (no lo mira).
+  app.addContentTypeParser('multipart/form-data', { parseAs: 'buffer' }, (_req, body, done) =>
+    done(null, body),
+  );
+  // Voz a texto falsa: devuelve lo que se haya dejado con `POST /api/dev/stt-text { text }` (o una frase de ejemplo), para probar la tecla para hablar sin micrófono.
+  let nextTranscript = 'jhin gastó flash';
+  app.post('/api/dev/stt-text', async (req) => {
+    nextTranscript = String((req.body as { text?: string })?.text ?? '');
+    return { ok: true };
+  });
+  app.post('/api/dev/llm/v1/audio/transcriptions', async () => ({ text: nextTranscript }));
 
   app.post('/api/dev/control', async (req, reply) => {
     const sim = need(reply);

@@ -1,7 +1,16 @@
 import { z } from 'zod';
 
 /** Qué eventos hablan (cada uno se puede activar o desactivar). */
-export const VOICE_EVENTS = ['item', 'afford', 'power', 'objectives', 'skill', 'peaks'] as const;
+export const VOICE_EVENTS = [
+  'item',
+  'afford',
+  'power',
+  'objectives',
+  'skill',
+  'peaks',
+  'timers',
+  'assistant',
+] as const;
 export type VoiceEvent = (typeof VOICE_EVENTS)[number];
 
 export const VOICE_EVENT_LABEL: Record<VoiceEvent, string> = {
@@ -11,6 +20,8 @@ export const VOICE_EVENT_LABEL: Record<VoiceEvent, string> = {
   objectives: 'Dragón, barón e inhibidores por aparecer',
   skill: 'Habilidad para subir',
   peaks: 'Picos de poder enemigos',
+  timers: 'Vuelve un hechizo enemigo que anotaste',
+  assistant: 'Leer en voz alta las respuestas del asistente',
 };
 
 /** Ajustes de voz: viven en este dispositivo (cada uno tiene sus propias voces). Apagado por defecto. */
@@ -27,6 +38,8 @@ export const VoiceSettings = z.object({
     objectives: true,
     skill: false,
     peaks: false,
+    timers: true,
+    assistant: false,
   }),
 });
 export type VoiceSettings = z.infer<typeof VoiceSettings>;

@@ -4,7 +4,14 @@ import { findRepoRoot, loadConfig } from './config';
 import { DdragonClient } from './ddragon/client';
 import { offlineFetch } from './ddragon/offline';
 import { DdragonService } from './ddragon/service';
-import { createItemIndex } from '@lolcoach/shared';
+import {
+  ASSISTANT_SYSTEM,
+  AssistantAnswer,
+  answerFromRules,
+  buildAssistantContext,
+  createItemIndex,
+  normalizeItemId,
+} from '@lolcoach/shared';
 import { withInferredRoles } from './lcu/champ-select';
 import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
@@ -333,6 +340,51 @@ const { app } = await buildApp({
   collectMine,
   explorer: new ChampionExplorer(metaStore, currentPatch),
   goals: new GoalsService(db, postgame),
+  ...(llmClient ? { stt: (audio: Buffer, mime: string) => llmClient.transcribe(audio, mime) } : {}),
+  assistant: async (question: string) => {
+    const snap = state.snapshot;
+    if (!snap) return { answer: 'Esto funciona durante la partida.', source: 'none' as const };
+    const d = ddragon.get(config.ddragonLocale);
+    const items = d?.items ?? [];
+    const ctx = buildAssistantContext({
+      snapshot: snap,
+      recommendation: state.recommendation,
+      threat: state.threat,
+      pregame: state.pregame,
+      matchup: state.matchup,
+      itemName: (id) => items.find((i) => i.id === normalizeItemId(id))?.name ?? 'un ítem',
+      spellName: (id) => d?.spells.find((s) => s.key === id)?.name ?? `hechizo ${id}`,
+      runeName: (id) => personalNames.keystone(id),
+    });
+    const rule = answerFromRules(question, ctx);
+    if (rule) return { answer: rule, source: 'datos' as const };
+    if (!llmClient)
+      return {
+        answer:
+          'No tengo IA configurada para responder eso. Probá con: «qué me armo», «cuándo vuelve el dragón» o «qué runas uso».',
+        source: 'none' as const,
+      };
+    try {
+      const { data } = await llmClient.chatJson({
+        system: ASSISTANT_SYSTEM,
+        user: JSON.stringify({ pregunta: question, contexto: ctx }),
+        name: 'respuesta_del_asistente',
+        jsonSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['answer'],
+          properties: { answer: { type: 'string' } },
+        },
+        schema: AssistantAnswer,
+      });
+      return { answer: data.answer, source: 'ia' as const };
+    } catch {
+      return {
+        answer: 'No pude consultar a la IA ahora. Probá de nuevo en un rato.',
+        source: 'none' as const,
+      };
+    }
+  },
   lan: {
     token: lanToken,
     get server() {

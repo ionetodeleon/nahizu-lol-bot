@@ -1,4 +1,4 @@
-import OpenAI, { APIError } from 'openai';
+import OpenAI, { APIError, toFile } from 'openai';
 import type { ZodType } from 'zod';
 
 export class LlmError extends Error {}
@@ -40,6 +40,8 @@ export interface LlmClientOptions {
   model: string;
   log?: { debug(o: object, m?: string): void; warn(o: object, m?: string): void };
   timeoutMs?: number;
+  /** Modelo de voz a texto (por defecto `whisper-large-v3-turbo`). */
+  sttModel?: string;
   /** Reintentos ante 429 (respetando Retry-After) y ante 5xx/red. */
   max429?: number;
   maxServerErrors?: number;
@@ -117,6 +119,35 @@ export class LlmClient {
 
   private sleep(ms: number): Promise<void> {
     return this.o.sleep ? this.o.sleep(ms) : new Promise((r) => setTimeout(r, ms));
+  }
+
+  /**
+   * Voz a texto con Whisper (`whisper-large-v3-turbo` en Groq): el mismo endpoint y la misma key (o el acceso compartido) que el resto de la IA, en español.
+   * Solo el audio que el usuario grabó con la tecla para hablar: nada de capturar el sistema ni Discord.
+   */
+  async transcribe(audio: Buffer, mime: string): Promise<string> {
+    const ext = /mp4|m4a|aac/.test(mime)
+      ? 'm4a'
+      : /ogg/.test(mime)
+        ? 'ogg'
+        : /wav/.test(mime)
+          ? 'wav'
+          : 'webm';
+    try {
+      const file = await toFile(audio, `voz.${ext}`, { type: mime || 'audio/webm' });
+      const r = await this.openai.audio.transcriptions.create({
+        file,
+        model: this.o.sttModel ?? 'whisper-large-v3-turbo',
+        language: 'es',
+      });
+      return (r.text ?? '').trim();
+    } catch (err) {
+      if (err instanceof APIError && (err.status === 401 || err.status === 403))
+        throw new LlmAuthError(`El proveedor rechazó la key (${err.status}).`);
+      if (err instanceof APIError && err.status === 429)
+        throw new LlmRateLimitError('Se acabó la cuota de voz por ahora.');
+      throw new LlmError(`No pude transcribir el audio: ${String(err)}`);
+    }
   }
 
   /** Una llamada al modelo con sus reintentos de red/429 y la degradación de modo. Devuelve el texto. */
