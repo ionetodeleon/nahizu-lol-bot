@@ -1,12 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import {
-  WINDOW_LABEL,
-  type LiveSnapshot,
-  type PeakEvent,
-  type PowerWindow,
-} from '@lolcoach/shared';
+import { WINDOW_LABEL, type PeakEvent, type PowerWindow } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
 import { mmss } from '@/lib/format';
 
@@ -71,7 +66,6 @@ export function PeaksTimeline({
     // Solo los rojos (te afectan) avisan con un toast; lo demás queda en la línea de tiempo.
     const bad = fresh.filter((e) => e.tone === 'bad');
     if (bad.length > 0) toast('info', bad.map((e) => e.text).join(' · '));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   if (events.length === 0 && !teamPeak) return null;
   return (

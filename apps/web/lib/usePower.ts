@@ -80,7 +80,6 @@ export function usePower(snapshot: LiveSnapshot | null, maps: DdragonMaps): Powe
     prev.current = { views, t: snapshot.gameTime };
     setState({ window: w, events: events.current, teamPeak: teamInPeak(views), fresh });
     // Se recalcula con cada cambio del tiempo de partida.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t, maps.items.size]);
   return state;
 }
