@@ -2,6 +2,8 @@
 
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
+import { PatchScreen } from '@/components/PatchScreen';
+import { usePatchSummary } from '@/lib/usePatch';
 import { ChampionExplorer } from '@/components/ChampionExplorer';
 import { DraftCard } from '@/components/DraftCard';
 import { MatchupCard } from '@/components/MatchupCard';
@@ -54,6 +56,8 @@ export default function HomePage() {
   const showSide = state.serverUp && view === 'in_game';
   // Explorador de campeones: disponible en el lobby y en el champ select (ahí ofrece «Importar runas»).
   const [explore, setExplore] = useState(false);
+  const [patchTab, setPatchTab] = useState(false);
+  const patchSummary = usePatchSummary();
   const canExplore = state.serverUp && (view === 'lobby' || view === 'champ_select');
 
   // Versión por debajo de la mínima del proxy: pantalla bloqueante con un solo botón.
@@ -103,20 +107,35 @@ export default function HomePage() {
                 [
                   [false, view === 'lobby' ? 'Perfil' : 'Champ select'],
                   [true, 'Campeones'],
+                  ...(view === 'lobby'
+                    ? ([
+                        [
+                          'patch',
+                          `Parche${patchSummary && patchSummary.mineCount > 0 ? ` (${patchSummary.mineCount})` : ''}`,
+                        ],
+                      ] as const)
+                    : []),
                 ] as const
               ).map(([isExplore, label]) => (
                 <button
                   key={label}
                   type="button"
                   role="tab"
-                  aria-selected={explore === isExplore}
-                  onClick={() => setExplore(isExplore)}
+                  aria-selected={
+                    isExplore === 'patch' ? patchTab : isExplore === explore && !patchTab
+                  }
+                  onClick={() => {
+                    setPatchTab(isExplore === 'patch');
+                    setExplore(isExplore === true);
+                  }}
                   className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
-                    explore === isExplore
+                    (isExplore === 'patch' ? patchTab : isExplore === explore && !patchTab)
                       ? 'border-accent/60 bg-accent/10 text-accent'
                       : 'border-line text-dim hover:text-ink'
                   }`}
-                  data-testid={isExplore ? 'tab-champions' : 'tab-main'}
+                  data-testid={
+                    isExplore === 'patch' ? 'tab-patch' : isExplore ? 'tab-champions' : 'tab-main'
+                  }
                 >
                   {label}
                 </button>
@@ -133,6 +152,8 @@ export default function HomePage() {
                 ? 'Cliente detectado, conectando…'
                 : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
             </Message>
+          ) : canExplore && view === 'lobby' && patchTab ? (
+            <PatchScreen summary={patchSummary} maps={maps} />
           ) : canExplore && explore ? (
             <ChampionExplorer
               maps={maps}

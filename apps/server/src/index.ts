@@ -30,6 +30,8 @@ import { ChampionSpells } from './matchup/spells';
 import { MatchupService } from './matchup/service';
 import { DraftService } from './draft/service';
 import { ChampionExplorer } from './explorer/service';
+import { DdragonStore } from './ddragon/store';
+import { PatchService } from './patch/service';
 import { PersonalService } from './personal/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
@@ -324,6 +326,30 @@ const { app } = await buildApp({
   personal,
   collectMine,
   explorer: new ChampionExplorer(metaStore, currentPatch),
+  patchSummary: new PatchService({
+    store: new DdragonStore(config.dataDir),
+    meta: metaStore,
+    locale: () => config.ddragonLocale,
+    version: () => ddragon.status().version,
+    championName: (id) =>
+      ddragon.get(config.ddragonLocale)?.champions.find((c) => c.key === id)?.name ?? `#${id}`,
+    myChampions: async () => {
+      const ids = new Set<number>(
+        personal
+          .champions()
+          .slice(0, 10)
+          .map((c) => c.championId),
+      );
+      const p = await profile.get(false).catch(() => null);
+      for (const m of p?.masteries ?? []) ids.add(m.championId);
+      const counts = new Map<number, number>();
+      for (const m of p?.matches ?? [])
+        counts.set(m.championId, (counts.get(m.championId) ?? 0) + 1);
+      for (const [id, n] of counts) if (n >= 2) ids.add(id);
+      return ids;
+    },
+    log,
+  }),
   get sim() {
     return sim;
   },

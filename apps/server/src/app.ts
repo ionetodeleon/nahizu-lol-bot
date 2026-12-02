@@ -14,6 +14,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { PatchService } from './patch/service';
 import type { ChampionExplorer } from './explorer/service';
 import type { PersonalService } from './personal/service';
 import type { PostGameService } from './postgame/service';
@@ -38,6 +39,8 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Resumen del parche personalizado. */
+  patchSummary?: PatchService;
   /** Explorador de campeones (tier list y detalle, sin internet). */
   explorer?: ChampionExplorer;
   /** Build personal («Mis estadísticas»). */
@@ -223,6 +226,11 @@ export async function buildApp(
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
+
+  // Resumen del parche: qué cambió desde el parche anterior y qué de eso te afecta.
+  app.get('/api/patch', async () => ({
+    summary: (await deps.patchSummary?.summary().catch(() => null)) ?? null,
+  }));
 
   // Explorador de campeones: perfiles con datos, tier list por rol y detalle de un campeón (todo de la meta guardada).
   const PROFILES = ['standard', 'high_elo', 'aram', 'mayhem', 'urf'] as const;

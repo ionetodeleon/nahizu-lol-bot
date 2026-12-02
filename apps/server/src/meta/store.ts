@@ -696,6 +696,42 @@ export class MetaStore {
     return r ?? { games: 0, wins: 0 };
   }
 
+  /** Los ítems y runas que MÁS usás (de tus partidas): para decir qué cambios del parche te afectan. */
+  personalUsage(): { items: number[]; runes: number[] } {
+    const rows = this.db
+      .prepare(
+        "SELECT items_final AS items, rune_page AS page, keystone FROM meta_participants WHERE profile = 'personal'",
+      )
+      .all() as Array<{ items: string; page: string; keystone: number }>;
+    const count = (m: Map<number, number>, id: number) => m.set(id, (m.get(id) ?? 0) + 1);
+    const items = new Map<number, number>();
+    const runes = new Map<number, number>();
+    for (const r of rows) {
+      for (const id of JSON.parse(r.items) as number[]) count(items, id);
+      count(runes, r.keystone);
+      for (const m of r.page.matchAll(/\d+/g)) count(runes, Number(m[0]));
+    }
+    const top = (m: Map<number, number>, n: number) =>
+      [...m.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, n)
+        .map(([id]) => id);
+    return { items: top(items, 25), runes: top(runes, 20) };
+  }
+
+  /** Parches con datos del perfil, del más nuevo al más viejo. */
+  patchesWithData(profile: MetaProfile = DEFAULT_PROFILE): string[] {
+    return (
+      this.db
+        .prepare('SELECT DISTINCT patch FROM meta_agg WHERE profile = ?')
+        .all(profile) as Array<{
+        patch: string;
+      }>
+    )
+      .map((r) => r.patch)
+      .sort((a, b) => comparePatches(b, a));
+  }
+
   /** Todas las combinaciones campeón + rol de un parche y perfil, con partidas y victorias (tier list). */
   roleTotals(
     patch: string,
