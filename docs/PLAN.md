@@ -195,7 +195,7 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
 `pnpm dev:mock` + `/dev` (escenarios por bug, cliente de LoL falso, IA falsa, meta sintética, Data Dragon offline), `pnpm sim:check` y `pnpm sim:verify` con capturas en `docs/sim-verify/` (DECISIONS 161–163). Logo e íconos: `pnpm logo:build` (DECISIONS 164).
 
 ### Pendientes (pedidos y no hechos todavía)
-- **Pantalla de perfil (lobby)** estilo op.gg/u.gg: ver el pedido original (cabecera ranked por LCU, LP, últimas 20, radar, campeones, roles, historial con puntaje y detalle, dúos, foco). Funciona sin key por la LCU.
+- **Pantalla de perfil (lobby)**: hecha la primera versión (DECISIONS 166): rango, LP, últimas 20, radar, campeones, roles, historial paginado con puntaje e insignias. Faltan línea de tiempo y rival de línea por partida, dúos, maestrías, el foco (#7) y referencias por liga.
 - **`apps/proxy` (Vercel + Upstash)** con códigos de invitación `NAHIZU-XXXX-XXXX`, cuotas por código y tope global, límite de Riot centralizado y modo `proxy` por defecto en el `.exe`. Importante: Riot exige la Production Key aprobada para atender a otros jugadores.
 - Release `v0.2.0` con todo lo nuevo (el `v0.1.0` publicado es anterior a perfiles, simulador y logo).
 

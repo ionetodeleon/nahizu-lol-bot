@@ -204,9 +204,24 @@ async function layout(page, label, { vertical }) {
   await post({ action: 'csStep', step: 3 });
   await settle(p, 1500);
   await layout(p, '8 · 1920×1080 Champ select', { vertical: true });
+  // 9 · Lobby = perfil
   await post({ action: 'phase', phase: 'Lobby' });
-  await settle(p, 900);
-  await shot('09-lobby');
+  await settle(p, 2200);
+  ok('9 · Lobby: muestra el rango (Platino IV · 38 PL)', /Platino IV/.test((await text(p, 'profile-rank')) ?? '') && /38 PL/.test((await text(p, 'profile-rank')) ?? ''), (await text(p, 'profile-rank'))?.slice(0, 120) ?? 'sin perfil');
+  ok('9 · Lobby: gráfico de LP', (await T(p, 'profile-lp-chart').count()) > 0, '');
+  ok('9 · Lobby: resumen de las últimas 20', /20 partidas/i.test((await T(p, 'profile-summary').locator('h3').innerText().catch(() => '')) ?? ''), '');
+  ok('9 · Lobby: radar de desempeño', (await T(p, 'profile-radar').count()) > 0, '');
+  ok('9 · Lobby: tabla de campeones con Samira primera', /Samira/.test(((await text(p, 'profile-champions')) ?? '').slice(0, 200)), '');
+  ok('9 · Lobby: 10 partidas en la primera página', (await p.locator('[data-testid="history-row"]').count()) === 10, String(await p.locator('[data-testid="history-row"]').count()));
+  const score = await p.locator('[data-testid="history-score"]').first().innerText();
+  ok('9 · Lobby: puntaje 0–10 en cada partida', Number(score) >= 0 && Number(score) <= 10, score);
+  await p.locator('[data-testid="history-row"] button').first().click();
+  ok('9 · Lobby: detalle expandible', (await T(p, 'history-detail').count()) === 1, '');
+  await shot('09a-lobby-perfil');
+  await T(p, 'history-next').click();
+  await settle(p, 400);
+  ok('9 · Lobby: paginado (página 2 de 2, 10 filas)', (await text(p, 'history-page')) === 'Página 2 de 2' && (await p.locator('[data-testid="history-row"]').count()) === 10, (await text(p, 'history-page')) ?? '');
+  await layout(p, '9 · 1920×1080 Lobby', { vertical: false });
   ok('8 · 1920×1080: sin errores de consola', big.errors.length === 0, big.errors.slice(0, 3).join(' | '));
   await big.ctx.close();
 
@@ -222,6 +237,10 @@ async function layout(page, label, { vertical }) {
   await settle(q, 1500);
   await layout(q, '8 · 390×844 Champ select', { vertical: false });
   await q.screenshot({ path: path.join(OUT, '11-telefono-champ-select.png'), fullPage: true });
+  await post({ action: 'phase', phase: 'Lobby' });
+  await settle(q, 2200);
+  await layout(q, '9 · 390×844 Lobby (perfil)', { vertical: false });
+  await q.screenshot({ path: path.join(OUT, '12-telefono-perfil.png'), fullPage: true });
   ok('8 · 390×844: sin errores de consola', phone.errors.length === 0, phone.errors.slice(0, 3).join(' | '));
   await phone.ctx.close();
   await browser.close();

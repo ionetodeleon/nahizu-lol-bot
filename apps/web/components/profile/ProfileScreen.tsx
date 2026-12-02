@@ -1,0 +1,543 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  RADAR_AXES,
+  badges,
+  championTable,
+  csPerMin,
+  kdaOf,
+  lpSeries,
+  paginate,
+  performanceScore,
+  radar,
+  roleDistribution,
+  summarize,
+  type ProfileData,
+  type ProfileMatch,
+} from '@lolcoach/shared';
+import { POSITION_LABEL, itemName, num } from '@/lib/format';
+import type { DdragonMaps } from '@/lib/useDdragon';
+import { useProfile } from '@/lib/useProfile';
+
+const TIER_ES: Record<string, string> = {
+  IRON: 'Hierro',
+  BRONZE: 'Bronce',
+  SILVER: 'Plata',
+  GOLD: 'Oro',
+  PLATINUM: 'Platino',
+  EMERALD: 'Esmeralda',
+  DIAMOND: 'Diamante',
+  MASTER: 'Maestro',
+  GRANDMASTER: 'Gran Maestro',
+  CHALLENGER: 'Retador',
+};
+const tierName = (t: string, d: string) => `${TIER_ES[t] ?? t}${d && d !== 'NA' ? ` ${d}` : ''}`;
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function ago(ms: number, now: number): string {
+  const h = Math.max(0, now - ms) / 3_600_000;
+  return h < 1
+    ? 'hace minutos'
+    : h < 24
+      ? `hace ${Math.round(h)} h`
+      : `hace ${Math.round(h / 24)} d`;
+}
+
+function Card({
+  title,
+  children,
+  testId,
+}: {
+  title: string;
+  children: React.ReactNode;
+  testId?: string;
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-4 sm:p-5" data-testid={testId}>
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div
+      className="grid animate-pulse gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_26rem]"
+      data-testid="profile-skeleton"
+      aria-busy="true"
+    >
+      <div className="flex flex-col gap-4">
+        <div className="h-36 rounded-2xl bg-panel" />
+        <div className="h-48 rounded-2xl bg-panel" />
+        <div className="h-96 rounded-2xl bg-panel" />
+      </div>
+      <div className="flex flex-col gap-4">
+        <div className="h-64 rounded-2xl bg-panel" />
+        <div className="h-56 rounded-2xl bg-panel" />
+      </div>
+    </div>
+  );
+}
+
+function Icon({
+  src,
+  alt,
+  size = 'size-10',
+}: {
+  src: string | undefined;
+  alt: string;
+  size?: string;
+}) {
+  return src ? (
+    <img
+      src={src}
+      alt={alt}
+      title={alt}
+      className={`${size} shrink-0 rounded-lg border border-line`}
+    />
+  ) : (
+    <div
+      className={`${size} shrink-0 rounded-lg border border-dashed border-line`}
+      aria-hidden
+      title={alt}
+    />
+  );
+}
+
+function LpChart({ data }: { data: ProfileData }) {
+  const series = lpSeries(data.lpHistory);
+  if (series.length < 2)
+    return (
+      <p className="text-sm text-dim" data-testid="profile-lp-empty">
+        Todavía no hay historial de LP: se arma solo a medida que jugás y abrís la app.
+      </p>
+    );
+  const min = Math.min(...series.map((p) => p.value));
+  const max = Math.max(...series.map((p) => p.value));
+  const span = Math.max(1, max - min);
+  // Coordenadas en % del recuadro: el gráfico ocupa todo el ancho sin deformar el punto final.
+  const x = (i: number) => 1 + (i / (series.length - 1)) * 98;
+  const y = (v: number) => 94 - ((v - min) / span) * 88;
+  const pts = series.map((p, i) => `${x(i).toFixed(2)},${y(p.value).toFixed(2)}`).join(' ');
+  const first = series[0]!;
+  const last = series.at(-1)!;
+  const diff = last.value - first.value;
+  return (
+    <div data-testid="profile-lp-chart">
+      <div className="relative h-36 w-full">
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 size-full"
+          role="img"
+          aria-label="Historial de LP"
+        >
+          <polyline
+            points={pts}
+            fill="none"
+            stroke="var(--color-accent)"
+            strokeWidth="3"
+            vectorEffect="non-scaling-stroke"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span
+          className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent"
+          style={{ left: `${x(series.length - 1)}%`, top: `${y(last.value)}%` }}
+          title={last.label}
+        />
+      </div>
+      <div className="num mt-1 flex flex-wrap justify-between gap-x-4 text-xs text-dim">
+        <span>{first.label}</span>
+        <span className={diff >= 0 ? 'text-ok' : 'text-bad'}>
+          {diff >= 0 ? '+' : '−'}
+          {Math.abs(diff)} PL en {series.length} registros
+        </span>
+        <span>{last.label}</span>
+      </div>
+    </div>
+  );
+}
+
+function RadarChart({ matches }: { matches: readonly ProfileMatch[] }) {
+  const r = radar(matches);
+  const S = 220;
+  const c = S / 2;
+  const R = 78;
+  const ang = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+  const pt = (i: number, v: number) =>
+    `${(c + Math.cos(ang(i)) * R * (v / 100)).toFixed(1)},${(c + Math.sin(ang(i)) * R * (v / 100)).toFixed(1)}`;
+  const poly = (vals: number[]) => vals.map((v, i) => pt(i, v)).join(' ');
+  return (
+    <div data-testid="profile-radar">
+      <svg
+        viewBox={`0 0 ${S} ${S}`}
+        className="mx-auto h-56 w-full max-w-xs"
+        role="img"
+        aria-label="Radar de desempeño"
+      >
+        {[25, 50, 75, 100].map((g) => (
+          <polygon
+            key={g}
+            points={poly([g, g, g, g, g])}
+            fill="none"
+            stroke="var(--color-line)"
+            strokeWidth="1"
+          />
+        ))}
+        {RADAR_AXES.map((a, i) => (
+          <text
+            key={a}
+            x={c + Math.cos(ang(i)) * (R + 22)}
+            y={c + Math.sin(ang(i)) * (R + 16) + 4}
+            textAnchor="middle"
+            fontSize="10"
+            fill="var(--color-dim)"
+          >
+            {a}
+          </text>
+        ))}
+        <polygon
+          points={poly(r.reference)}
+          fill="rgba(142,154,178,0.15)"
+          stroke="var(--color-dim)"
+          strokeWidth="1.5"
+          strokeDasharray="4 3"
+        />
+        <polygon
+          points={poly(r.you)}
+          fill="rgba(240,178,50,0.25)"
+          stroke="var(--color-accent)"
+          strokeWidth="2.5"
+        />
+      </svg>
+      <p className="mt-1 text-xs text-dim">
+        <span className="text-accent">■</span> Vos (últimas {matches.length}) · <span>▭</span>{' '}
+        referencia aproximada por rol (no es de tu liga).
+      </p>
+    </div>
+  );
+}
+
+function scoreTone(s: number): string {
+  return s >= 7
+    ? 'border-ok/60 text-ok'
+    : s >= 4.5
+      ? 'border-line text-ink'
+      : 'border-bad/60 text-bad';
+}
+
+function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now: number }) {
+  const [open, setOpen] = useState(false);
+  const champ = maps.champions.get(m.championId);
+  const score = performanceScore(m);
+  const bs = badges(m);
+  return (
+    <li
+      className={`rounded-xl border ${m.win ? 'border-ok/30' : 'border-bad/30'} bg-raised/40`}
+      data-testid="history-row"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-3 text-left"
+      >
+        <Icon src={champ?.icon} alt={champ?.name ?? `Campeón ${m.championId}`} size="size-12" />
+        <div className="min-w-[6.5rem]">
+          <div className={`text-sm font-bold ${m.win ? 'text-ok' : 'text-bad'}`}>
+            {m.win ? 'Victoria' : 'Derrota'}
+          </div>
+          <div className="text-xs text-dim">
+            {POSITION_LABEL[m.role] ?? 'Sin rol'} · {mmss(m.durationSec)}
+          </div>
+        </div>
+        <div className="num min-w-[5.5rem]">
+          <div className="font-semibold">
+            {m.kills}/{m.deaths}/{m.assists}
+          </div>
+          <div className="text-xs text-dim">KDA {kdaOf(m).toFixed(1)}</div>
+        </div>
+        <div className="num min-w-[4.5rem] text-sm">
+          {csPerMin(m).toFixed(1)} <span className="text-xs text-dim">CS/min</span>
+        </div>
+        <div className="flex flex-1 flex-wrap items-center gap-1.5">
+          {bs.map((b) => (
+            <span
+              key={b.id}
+              className="rounded-full border border-accent/40 px-2 py-0.5 text-xs text-accent"
+              data-testid="history-badge"
+            >
+              {b.label}
+            </span>
+          ))}
+        </div>
+        <span className="text-xs text-dim">{ago(m.createdAt, now)}</span>
+        <span
+          className={`num grid size-11 place-items-center rounded-full border-2 text-base font-bold ${scoreTone(score)}`}
+          title="Puntaje de desempeño (0–10)"
+          data-testid="history-score"
+        >
+          {score.toFixed(1)}
+        </span>
+      </button>
+      {open && (
+        <div className="border-t border-line/60 p-3 text-sm" data-testid="history-detail">
+          <div className="flex flex-wrap gap-1.5">
+            {m.items.map((id, i) => (
+              <Icon
+                key={`${id}-${i}`}
+                src={maps.items.get(id)?.icon}
+                alt={itemName(maps, id)}
+                size="size-9"
+              />
+            ))}
+          </div>
+          <p className="num mt-2 flex flex-wrap gap-x-5 gap-y-1 text-dim">
+            {m.gold !== undefined && <span>Oro {num(m.gold)}</span>}
+            {m.damage !== undefined && <span>Daño a campeones {num(m.damage)}</span>}
+            {m.vision !== undefined && <span>Visión {num(m.vision)}</span>}
+            <span>Súbditos {m.cs}</span>
+          </p>
+          <p className="mt-1 text-xs text-dim">
+            La línea de tiempo y la comparación con tu rival de línea todavía no están en esta
+            versión.
+          </p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Pantalla de lobby = tu perfil (rango, últimas partidas, desempeño). Todo viene del cliente de LoL: no necesita key de Riot. */
+export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
+  const { data, loading, error } = useProfile(true);
+  const [page, setPage] = useState(0);
+  const now = data?.updatedAt ?? 0;
+  const matches = useMemo(
+    () => [...(data?.matches ?? [])].sort((a, b) => b.createdAt - a.createdAt),
+    [data],
+  );
+  if (loading && !data) return <Skeleton />;
+  if (!data || !data.available)
+    return (
+      <div
+        className="flex flex-1 flex-col items-start justify-center gap-3 p-6 sm:p-12"
+        data-testid="profile-unavailable"
+      >
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Estás en el lobby</h2>
+        <p className="max-w-2xl text-lg text-dim">
+          {error
+            ? 'No pude hablar con el server local.'
+            : (data?.reason ?? 'Todavía no hay datos de tu perfil.')}{' '}
+          Cuando arranque la selección de campeones te muestro runas y hechizos.
+        </p>
+      </div>
+    );
+
+  const solo = data.ranked.find(
+    (q) => q.queueType === 'RANKED_SOLO_5x5' && q.tier && q.tier !== 'NONE',
+  );
+  const flex = data.ranked.find(
+    (q) => q.queueType === 'RANKED_FLEX_SR' && q.tier && q.tier !== 'NONE',
+  );
+  const s = summarize(matches);
+  const champs = championTable(matches).slice(0, 6);
+  const roles = roleDistribution(matches);
+  const pg = paginate(matches, page, 10);
+  const total = (solo?.wins ?? 0) + (solo?.losses ?? 0);
+
+  return (
+    <div className="grid gap-4 p-3 sm:p-6 lg:grid-cols-[minmax(0,1fr)_26rem]" data-testid="profile">
+      <div className="flex min-w-0 flex-col gap-4">
+        <section
+          className="rounded-2xl border border-accent/40 bg-panel p-4 sm:p-6"
+          data-testid="profile-rank"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
+                Tu perfil
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {data.summoner ? `${data.summoner.gameName}#${data.summoner.tagLine}` : 'Invocador'}
+              </h2>
+              {data.summoner && <div className="text-sm text-dim">Nivel {data.summoner.level}</div>}
+            </div>
+            {solo ? (
+              <div className="text-right">
+                <div className="text-sm text-dim">Solo/Dúo</div>
+                <div className="text-2xl font-bold text-accent sm:text-3xl">
+                  {tierName(solo.tier, solo.division)}
+                </div>
+                <div className="num text-lg">{solo.lp} PL</div>
+              </div>
+            ) : (
+              <div className="text-sm text-dim">Sin rango en Solo/Dúo</div>
+            )}
+          </div>
+          {solo && (
+            <div className="mt-4">
+              <div className="num flex flex-wrap justify-between gap-x-4 text-sm">
+                <span>
+                  {solo.wins}V {solo.losses}D · {pct(total ? solo.wins / total : 0)} de victorias
+                </span>
+                <span className="text-dim">
+                  {solo.hotStreak ? '🔥 En racha · ' : ''}
+                  {data.highest
+                    ? `Mejor rango: ${tierName(data.highest.tier, data.highest.division)}`
+                    : ''}
+                  {flex ? ` · Flex ${tierName(flex.tier, flex.division)} ${flex.lp} PL` : ''}
+                </span>
+              </div>
+              <div
+                className="mt-2 h-2.5 overflow-hidden rounded-full bg-bad/40"
+                role="progressbar"
+                aria-valuenow={Math.round((total ? solo.wins / total : 0) * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full bg-ok"
+                  style={{ width: pct(total ? solo.wins / total : 0) }}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+
+        <Card title="Historial de LP" testId="profile-lp">
+          <LpChart data={data} />
+        </Card>
+
+        <Card title={`Últimas ${s.games} partidas`} testId="profile-summary">
+          {s.games === 0 ? (
+            <p className="text-sm text-dim">Todavía no hay partidas para mostrar.</p>
+          ) : (
+            <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
+              {[
+                ['Victorias', `${s.wins}V ${s.games - s.wins}D · ${pct(s.winrate)}`],
+                ['KDA', s.kda.toFixed(2)],
+                [
+                  'Promedio',
+                  `${s.kills.toFixed(1)}/${s.deaths.toFixed(1)}/${s.assists.toFixed(1)}`,
+                ],
+                ['CS/min', s.csPerMin.toFixed(1)],
+                [
+                  'Racha',
+                  s.streak > 0 ? `${s.streak} victorias` : `${Math.abs(s.streak)} derrotas`,
+                ],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs uppercase tracking-wide text-dim">{k}</dt>
+                  <dd className="text-lg font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
+
+        <Card title="Historial de partidas" testId="profile-history">
+          <ul className="flex flex-col gap-2">
+            {pg.rows.map((m) => (
+              <HistoryRow key={m.gameId} m={m} maps={maps} now={now} />
+            ))}
+            {pg.rows.length === 0 && <li className="text-sm text-dim">Sin partidas todavía.</li>}
+          </ul>
+          {pg.pages > 1 && (
+            <nav
+              className="mt-3 flex items-center justify-between gap-2 text-sm"
+              aria-label="Páginas del historial"
+            >
+              <button
+                type="button"
+                disabled={pg.page === 0}
+                onClick={() => setPage(pg.page - 1)}
+                className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
+                data-testid="history-prev"
+              >
+                ◀ Anterior
+              </button>
+              <span className="num text-dim" data-testid="history-page">
+                Página {pg.page + 1} de {pg.pages}
+              </span>
+              <button
+                type="button"
+                disabled={pg.page >= pg.pages - 1}
+                onClick={() => setPage(pg.page + 1)}
+                className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
+                data-testid="history-next"
+              >
+                Siguiente ▶
+              </button>
+            </nav>
+          )}
+        </Card>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <Card title="Desempeño" testId="profile-radar-card">
+          <RadarChart matches={matches} />
+        </Card>
+        <Card title="Campeones (últimas partidas)" testId="profile-champions">
+          <table className="num w-full text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-dim">
+              <tr>
+                <th className="pb-2 font-medium">Campeón</th>
+                <th className="pb-2 font-medium">Part.</th>
+                <th className="pb-2 font-medium">Victorias</th>
+                <th className="pb-2 text-right font-medium">KDA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {champs.map((c) => {
+                const ch = maps.champions.get(c.championId);
+                return (
+                  <tr key={c.championId} className="border-t border-line/60">
+                    <td className="py-1.5">
+                      <span className="flex items-center gap-2">
+                        <Icon
+                          src={ch?.icon}
+                          alt={ch?.name ?? `Campeón ${c.championId}`}
+                          size="size-8"
+                        />
+                        <span className="break-words">{ch?.name ?? `#${c.championId}`}</span>
+                      </span>
+                    </td>
+                    <td>{c.games}</td>
+                    <td>{pct(c.winrate)}</td>
+                    <td className="text-right">{c.kda.toFixed(1)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Card>
+        <Card title="Roles" testId="profile-roles">
+          <ul className="flex flex-col gap-2 text-sm">
+            {roles.map((r) => (
+              <li key={r.role}>
+                <div className="flex justify-between">
+                  <span>{POSITION_LABEL[r.role] ?? 'Sin rol'}</span>
+                  <span className="num text-dim">
+                    {r.games} · {pct(r.share)}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+                  <div className="h-full bg-accent" style={{ width: pct(r.share) }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <p className="text-xs text-dim">
+          Los datos salen de tu cliente de LoL (no hace falta key de Riot). El puntaje 0–10 es una
+          guía simple: KDA, farmeo contra la referencia del rol, pocas muertes y victoria.
+        </p>
+      </div>
+    </div>
+  );
+}

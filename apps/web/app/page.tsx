@@ -4,6 +4,7 @@ import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
+import { ProfileScreen } from '@/components/profile/ProfileScreen';
 import { SidePanel } from '@/components/hud/SidePanel';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
 import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
@@ -75,9 +76,7 @@ export default function HomePage() {
                 : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
             </Message>
           ) : view === 'lobby' ? (
-            <Message title="Estás en el lobby">
-              Cuando arranque la selección de campeones te muestro runas y hechizos.
-            </Message>
+            <ProfileScreen maps={maps} />
           ) : view === 'champ_select' ? (
             <ChampSelectPanel
               state={state.champSelect}

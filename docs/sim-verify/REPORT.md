@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T07:52:07.846Z
+Corrida: 2026-12-02T08:01:05.146Z
 
-**46/46 comprobaciones OK**
+**59/59 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -46,9 +46,22 @@ Corrida: 2026-12-02T07:52:07.846Z
 | ✅ | 8 · 1920×1080 Champ select: sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
+| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53% de victorias 🔥 En racha · Mejor rango: Platin |
+| ✅ | 9 · Lobby: gráfico de LP |  |
+| ✅ | 9 · Lobby: resumen de las últimas 20 |  |
+| ✅ | 9 · Lobby: radar de desempeño |  |
+| ✅ | 9 · Lobby: tabla de campeones con Samira primera |  |
+| ✅ | 9 · Lobby: 10 partidas en la primera página | 10 |
+| ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9.4 |
+| ✅ | 9 · Lobby: detalle expandible |  |
+| ✅ | 9 · Lobby: paginado (página 2 de 2, 10 filas) | Página 2 de 2 |
+| ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
+| ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
 | ✅ | 8 · 1920×1080: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |
 | ✅ | 8 · 390×844 Champ select: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 Champ select: sin texto cortado |  |
+| ✅ | 9 · 390×844 Lobby (perfil): sin scroll horizontal | 390/390 |
+| ✅ | 9 · 390×844 Lobby (perfil): sin texto cortado |  |
 | ✅ | 8 · 390×844: sin errores de consola |  |
