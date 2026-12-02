@@ -34,6 +34,8 @@ const fields = {
   metaProfile: SrProfile,
   skillReminder: z.boolean(),
   personalBuild: z.boolean(),
+  lanAccess: z.boolean(),
+  lanIp: z.string().nullable(),
 };
 
 /** Settings persistentes del usuario (se guardan en `data/settings.json`). */
@@ -52,6 +54,10 @@ export const Settings = z.object({
   skillReminder: fields.skillReminder.default(true),
   /** Build personal: bajar mis partidas ranked al terminar cada partida y mostrar «Para vos». */
   personalBuild: fields.personalBuild.default(true),
+  /** Acceso desde la red local (el celular como segundo monitor). Apagado por defecto. */
+  lanAccess: fields.lanAccess.default(false),
+  /** IP de la red local a usar (si hay más de una); `null` = la mejor. */
+  lanIp: fields.lanIp.default(null),
 });
 export type Settings = z.infer<typeof Settings>;
 

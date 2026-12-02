@@ -74,11 +74,14 @@ export function InGamePanel({
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
-      <PowerCard window={power.window} />
-      <ObjectivesStrip snapshot={snapshot} />
-      <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
-      {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
-      <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
+      {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
+      <div className="order-2 flex flex-col gap-4 lg:order-none">
+        <PowerCard window={power.window} />
+        <ObjectivesStrip snapshot={snapshot} />
+        <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
+        {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
+      </div>
+      <div className="order-1 grid flex-1 grid-cols-1 gap-4 lg:order-none lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.
           <div
@@ -99,7 +102,9 @@ export function InGamePanel({
           {recommendation && <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} />}
         </div>
       </div>
-      <EnemyRow enemies={enemies} threat={threat} maps={maps} />
+      <div className="order-3 lg:order-none">
+        <EnemyRow enemies={enemies} threat={threat} maps={maps} />
+      </div>
     </div>
   );
 }

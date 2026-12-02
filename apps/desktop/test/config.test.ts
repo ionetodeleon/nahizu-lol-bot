@@ -37,7 +37,7 @@ describe('identidad del producto (tauri.conf.json)', () => {
 
   it('lleva el server como sidecar (Node) y como recurso (server.mjs); la web sale de la exportación estática', () => {
     expect(conf.bundle.externalBin).toEqual(['binaries/node']);
-    expect(conf.bundle.resources).toEqual(['resources/server.mjs']);
+    expect(conf.bundle.resources).toEqual(['resources/server.mjs', 'resources/web/**/*']); // la web también va como archivos: el celular la abre desde la PC
     expect(conf.build.frontendDist).toBe('../../web/out');
   });
 

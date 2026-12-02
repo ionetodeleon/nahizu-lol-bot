@@ -14,6 +14,8 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import { isLanRequest, type LanServer } from './lan/server';
+import type { LanToken } from './lan/token';
 import type { PatchService } from './patch/service';
 import type { ChampionExplorer } from './explorer/service';
 import type { PersonalService } from './personal/service';
@@ -39,6 +41,8 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Acceso desde la red local (el celular como segundo monitor). */
+  lan?: { server: LanServer; token: LanToken };
   /** Resumen del parche personalizado. */
   patchSummary?: PatchService;
   /** Explorador de campeones (tier list y detalle, sin internet). */
@@ -100,6 +104,8 @@ export async function buildApp(
   const allowed = new Set(allowedOrigins(config.webOrigin));
   app.addHook('onRequest', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    // Desde la red local el listener ya validó el token (cookie `SameSite=Strict`): es la propia web del celular.
+    if (isLanRequest(req.raw)) return;
     const origin = req.headers.origin;
     if (origin && !allowed.has(origin))
       return reply.code(403).send({ error: 'origen no permitido' });
@@ -226,6 +232,25 @@ export async function buildApp(
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
+
+  // Red local (celular como segundo monitor): estado, IPs candidatas, URL con el token para el QR y rotación del token.
+  // Solo desde esta misma PC (el listener de la red local bloquea `/api/lan*`).
+  if (deps.lan) {
+    const lan = deps.lan;
+    const info = () => {
+      const st = lan.server.status();
+      return {
+        ...st,
+        addresses: lan.server.addresses(),
+        url: st.running && st.ip ? `http://${st.ip}:${st.port}/?t=${lan.token.current}` : null,
+      };
+    };
+    app.get('/api/lan', async () => info());
+    app.post('/api/lan/rotate', async () => {
+      lan.token.rotate();
+      return info();
+    });
+  }
 
   // Imágenes de Data Dragon para la tarjeta de fin de partida (el canvas necesita CORS): solo ese host, nada más.
   app.get<{ Querystring: { u?: string } }>('/api/img', async (req, reply) => {

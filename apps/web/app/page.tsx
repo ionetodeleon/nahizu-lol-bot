@@ -3,6 +3,7 @@
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { PatchScreen } from '@/components/PatchScreen';
+import { useWakeLock } from '@/lib/useWakeLock';
 import { usePatchSummary } from '@/lib/usePatch';
 import { ChampionExplorer } from '@/components/ChampionExplorer';
 import { DraftCard } from '@/components/DraftCard';
@@ -54,6 +55,8 @@ export default function HomePage() {
     ? 'Conectando con el server local…'
     : contextTitle({ view, snapshot: state.snapshot, champSelect: state.champSelect, maps });
   const showSide = state.serverUp && view === 'in_game';
+  // Con la partida en curso la pantalla (sobre todo la del celular) no se apaga.
+  useWakeLock(state.serverUp && (view === 'in_game' || view === 'loading'));
   // Explorador de campeones: disponible en el lobby y en el champ select (ahí ofrece «Importar runas»).
   const [explore, setExplore] = useState(false);
   const [patchTab, setPatchTab] = useState(false);

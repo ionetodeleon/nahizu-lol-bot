@@ -51,6 +51,17 @@ Después de guardar, tocá **Reiniciar ahora** para aplicarlas.
 - La app usa el puerto **4000** de tu PC: si otro programa lo ocupa, cerralo.
 - "Abrí el cliente de League of Legends" aunque esté abierto: el cliente tiene que haber arrancado **antes o después** de la app, no importa; si persiste, cerrá y abrí el cliente.
 
+## El celular como segundo monitor
+
+Si no tenés segundo monitor, podés abrir la app en el celular (mismo Wi-Fi que la PC): **Configuración → «Celular como segundo monitor»**. Está **apagado por defecto**. Al activarlo aparece un código QR: escanealo con la cámara del celular y listo. Cosas a saber:
+
+- **Windows Firewall te va a pedir permiso la primera vez** que lo actives (para que el celular llegue a la app). Elegí **«Redes privadas»**, nada más.
+- Solo entra quien escanee el QR (lleva un código secreto de un solo uso por celular, que queda guardado en una cookie). «Generar un código nuevo» deja afuera a los celulares que ya habían entrado.
+- Tus keys (Riot, IA) **nunca salen de la PC**: desde el celular no se pueden ver ni cambiar, ni reiniciar la app.
+- Si tenés más de una red (VPN, WSL, Hyper-V…) la app elige la de tu Wi-Fi o cable y podés cambiarla en el mismo menú.
+- El celular mantiene la pantalla encendida durante la partida y se reconecta solo si se bloquea y vuelve.
+- Por la red local la conexión es HTTP (no HTTPS): el celular lo abre como una página normal o como acceso directo en la pantalla de inicio; la instalación como app completa (PWA con modo sin conexión) solo funciona con HTTPS.
+
 ## Aviso legal
 
 Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie que esté oficialmente involucrado en la producción o la administración de League of Legends.

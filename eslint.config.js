@@ -10,6 +10,7 @@ export default tseslint.config(
       '**/.next/**',
       '**/dist/**',
       'apps/web/out/**',
+      'apps/web/public/sw.js',
       'apps/desktop/src-tauri/target/**',
       'apps/desktop/src-tauri/resources/**',
       'apps/desktop/src-tauri/gen/**',

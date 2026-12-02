@@ -7,6 +7,7 @@ import type { AccessStatus } from '@/lib/useAccess';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useToast } from '@/components/ui/Toast';
 import { Dialog } from './Dialog';
+import { LanSection } from './LanSection';
 
 type Status = Record<
   'riotApiKey' | 'llmApiKey' | 'llmBaseUrl' | 'llmModel',
@@ -211,6 +212,8 @@ export function SettingsDialog({
             ))}
           </select>
         </label>
+
+        <LanSection enabled={settings?.lanAccess ?? false} ip={settings?.lanIp ?? null} />
 
         <label className="flex items-start gap-3 text-sm">
           <input

@@ -92,6 +92,13 @@ jobs:
       - name: Exportar la web (estática)
         run: pnpm --filter @lolcoach/web build:export
 
+      # La web también va como archivos junto al server: así el celular (misma red Wi-Fi) puede abrirla desde la PC.
+      - name: Copiar la web a los recursos del instalador
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force apps/desktop/src-tauri/resources/web | Out-Null
+          Copy-Item -Recurse -Force apps/web/out/* apps/desktop/src-tauri/resources/web/
+
       # El auto-update necesita la clave privada (secret) Y la pública ya commiteada en tauri.updater.conf.json.
       - name: ¿Hay auto-update?
         id: updater

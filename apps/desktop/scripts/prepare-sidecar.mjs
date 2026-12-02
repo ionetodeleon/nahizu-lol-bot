@@ -1,7 +1,7 @@
 // Prepara lo que el instalador lleva como "sidecar": el server empaquetado (`resources/server.mjs`) y el Node que lo ejecuta
 // (`binaries/node-<triple>[.exe]`, el nombre que exige Tauri para los binarios externos). Se corre antes de `tauri build`/`tauri dev`.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, existsSync, chmodSync } from 'node:fs';
+import { copyFileSync, mkdirSync, existsSync, chmodSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
 
@@ -25,6 +25,12 @@ execFileSync('pnpm', ['--filter', '@lolcoach/server', 'bundle'], {
 });
 mkdirSync(`${tauriDir}resources`, { recursive: true });
 copyFileSync(`${root}apps/server/dist/server.mjs`, `${tauriDir}resources/server.mjs`);
+// La carpeta de la web (se llena al exportar la web) tiene que existir para que Tauri encuentre `resources/web/**/*`.
+mkdirSync(`${tauriDir}resources/web`, { recursive: true });
+writeFileSync(
+  `${tauriDir}resources/web/placeholder.txt`,
+  'La web exportada se copia acá al armar el instalador.\n',
+);
 
 // 3) El Node actual, con el nombre de la plataforma destino.
 const triple =

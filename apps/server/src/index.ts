@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { buildApp } from './app';
-import { loadConfig } from './config';
+import { findRepoRoot, loadConfig } from './config';
 import { DdragonClient } from './ddragon/client';
 import { offlineFetch } from './ddragon/offline';
 import { DdragonService } from './ddragon/service';
@@ -32,6 +32,8 @@ import { DraftService } from './draft/service';
 import { ChampionExplorer } from './explorer/service';
 import { DdragonStore } from './ddragon/store';
 import { PatchService } from './patch/service';
+import { LanServer } from './lan/server';
+import { LanToken } from './lan/token';
 import { PersonalService } from './personal/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
@@ -312,6 +314,9 @@ const matchup = new MatchupService({
 if (fakeLcu && profile.lpHistory('sim').length === 0)
   for (const p of fakeLpPoints()) profile.recordLp('sim', p, p.at);
 
+// El server de la red local necesita `app` y la API necesita al server: se enlazan por esta referencia.
+const lanToken = new LanToken(config.dataDir);
+const lanRef: { server?: LanServer } = {};
 const { app } = await buildApp({
   config,
   log,
@@ -326,6 +331,12 @@ const { app } = await buildApp({
   personal,
   collectMine,
   explorer: new ChampionExplorer(metaStore, currentPatch),
+  lan: {
+    token: lanToken,
+    get server() {
+      return lanRef.server!;
+    },
+  },
   patchSummary: new PatchService({
     store: new DdragonStore(config.dataDir),
     meta: metaStore,
@@ -459,6 +470,23 @@ try {
   process.exit(1);
 }
 
+// Red local (celular como segundo monitor): se abre solo si el usuario lo activó (apagado por defecto) y sigue al setting.
+const lanServer = (lanRef.server = new LanServer({
+  app,
+  token: lanToken,
+  webDir: process.env.NAHIZU_WEB_DIR
+    ? process.env.NAHIZU_WEB_DIR
+    : path.join(findRepoRoot(), 'apps/web/out'),
+  port: config.port,
+  log,
+}));
+const applyLan = () => {
+  const s = settings.get();
+  void lanServer.sync(s.lanAccess, s.lanIp);
+};
+applyLan();
+settings.onChange(applyLan);
+
 lcu?.start();
 mock?.start();
 sim?.start();
@@ -473,6 +501,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
         mock?.stop(),
         sim?.stop(),
         riot?.client.stop(),
+        lanServer.stop(),
         app.close(),
       ]).then(() => {
         advisor?.stop();

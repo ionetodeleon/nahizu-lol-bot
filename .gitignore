@@ -38,3 +38,4 @@ data*/
 # Grabaciones de `pnpm record` (con --keep-names traen nombres y puuids reales). Las fixtures sintéticas del repo no se llaman así.
 fixtures/**/recorded-*.json
 fixtures/recordings/
+apps/desktop/src-tauri/resources/web/

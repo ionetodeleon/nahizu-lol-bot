@@ -63,6 +63,12 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
         .map_err(|e| format!("no encuentro server.mjs: {e}"))?;
     // En Windows `resolve` puede devolver rutas con el prefijo `\\?\`, que Node no siempre acepta.
     let script = dunce::simplified(&script).to_path_buf();
+    // La web exportada, para servirla en la red local (el celular como segundo monitor). Si no está, el server sigue igual sin ese modo.
+    let web_dir = app
+        .path()
+        .resolve("resources/web", BaseDirectory::Resource)
+        .ok()
+        .map(|p| dunce::simplified(&p).to_string_lossy().to_string());
 
     // Carpeta de datos del usuario: `%APPDATA%\Nahizu Sensei` (keys, ajustes, base de la meta). Fuera del instalador: sobrevive a las actualizaciones.
     let data_dir = app
@@ -89,6 +95,7 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
         .env("HOST", "127.0.0.1")
         .env("PORT", SERVER_PORT.to_string())
         .env("DATA_DIR", dunce::simplified(&data_dir).to_string_lossy().to_string())
+        .env("NAHIZU_WEB_DIR", web_dir.unwrap_or_default())
         .spawn()
         .map_err(|e| format!("no pude arrancar el server: {e}"))?;
     *sup.child.lock().unwrap() = Some(child);
