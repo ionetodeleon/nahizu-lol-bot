@@ -5,7 +5,9 @@ import type {
   DiffEvent,
   GameflowPhase,
   HistoryEntry,
+  ImportResult,
   ItemRecommendation,
+  PreGameRecommendation,
   ThreatProfile,
   LiveSnapshot,
   Settings,
@@ -36,6 +38,10 @@ export class StateStore {
   threat: ThreatProfile | null = null;
 
   settings: Settings | null = null;
+  pregame: PreGameRecommendation | null = null;
+  importResult: ImportResult | null = null;
+  /** Se llama en cada cambio del champ select (ya enriquecido). */
+  champSelectListener: ((s: ChampSelectState | null) => void) | undefined;
 
   constructor(config: Config) {
     this.connections = initialConnections(config);
@@ -77,6 +83,18 @@ export class StateStore {
     const state = raw && this.champSelectEnricher ? this.champSelectEnricher(raw) : raw;
     this.champSelect = state;
     this.hub.broadcast({ type: 'champ_select', state }, true);
+    this.champSelectListener?.(state);
+  }
+
+  setPreGame(recommendation: PreGameRecommendation | null): void {
+    this.pregame = recommendation;
+    this.hub.broadcast({ type: 'pregame_recommendation', recommendation }, true);
+  }
+
+  /** Aviso de una importación (manual o automática). No es sticky: es un aviso puntual. */
+  setImportResult(result: ImportResult): void {
+    this.importResult = result;
+    this.hub.broadcast({ type: 'import_result', result });
   }
 
   setSnapshot(snapshot: LiveSnapshot | null): void {

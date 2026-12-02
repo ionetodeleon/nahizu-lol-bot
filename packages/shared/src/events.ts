@@ -4,6 +4,7 @@ import { ChampSelectState, SummonerInfo } from './lcu';
 import { Settings } from './settings';
 import {
   HistoryEntry,
+  ImportResult,
   ItemRecommendation,
   PreGameRecommendation,
   ThreatProfile,
@@ -43,14 +44,24 @@ export const ServerEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('history'), entries: z.array(HistoryEntry) }),
   z.object({ type: z.literal('threat_profile'), profile: ThreatProfile.nullable() }),
-  z.object({ type: z.literal('pregame_recommendation'), recommendation: PreGameRecommendation }),
+  z.object({
+    type: z.literal('pregame_recommendation'),
+    recommendation: PreGameRecommendation.nullable(),
+  }),
+  z.object({ type: z.literal('import_result'), result: ImportResult }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;
 
 /** Mensajes web → servidor. */
 export const ClientCommand = z.discriminatedUnion('type', [
   z.object({ type: z.literal('recalculate') }),
-  z.object({ type: z.literal('import_runes') }),
-  z.object({ type: z.literal('set_auto_import'), enabled: z.boolean() }),
+  /** Importa al cliente de LoL: runas, hechizos, item set o todo junto. */
+  z.object({ type: z.literal('import'), what: z.enum(['runes', 'spells', 'itemset', 'all']) }),
+  /** Activar la importación automática exige `confirmed: true` (la UI lo pide con un diálogo). */
+  z.object({
+    type: z.literal('set_auto_import'),
+    enabled: z.boolean(),
+    confirmed: z.boolean().default(false),
+  }),
 ]);
 export type ClientCommand = z.infer<typeof ClientCommand>;

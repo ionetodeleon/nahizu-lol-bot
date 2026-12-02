@@ -50,6 +50,19 @@ export class LcuHttp {
     return this.request('GET', path);
   }
 
+  post(path: string, body: unknown): Promise<unknown> {
+    return this.request('POST', path, body);
+  }
+  put(path: string, body: unknown): Promise<unknown> {
+    return this.request('PUT', path, body);
+  }
+  patch(path: string, body: unknown): Promise<unknown> {
+    return this.request('PATCH', path, body);
+  }
+  delete(path: string): Promise<unknown> {
+    return this.request('DELETE', path);
+  }
+
   async close(): Promise<void> {
     await this.agent.close();
   }

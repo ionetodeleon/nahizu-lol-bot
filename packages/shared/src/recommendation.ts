@@ -156,12 +156,57 @@ export type RunePage = z.infer<typeof RunePage>;
 
 export const PreGameRecommendation = z.object({
   championId: z.number().int(),
+  championName: z.string(),
   opponentChampionId: z.number().int().nullable(),
+  /** Rol para el que se calculó (asignado o el más jugado del campeón). */
+  position: z.string(),
   runes: RunePage,
+  /** De dónde salió la página: partidas de la meta que la respaldan, si se reparó (era inválida o no había datos) y el motivo. */
+  runeSource: z.object({
+    kind: z.enum(['meta', 'default']),
+    games: z.number().int(),
+    winrate: z.number().nullable(),
+    repaired: z.boolean(),
+    problems: z.array(z.string()),
+    /** Cuántas páginas completas compitieron (el LLM elige entre ellas). */
+    candidates: z.number().int(),
+  }),
+  /** Par recomendado tal cual (ids de hechizo) y ya acomodado en las teclas D/F según el setting `flashKey`. */
   summonerSpellIds: z.tuple([z.number().int(), z.number().int()]),
+  spells: z.object({ spell1Id: z.number().int(), spell2Id: z.number().int() }),
+  flashKey: z.enum(['D', 'F']),
   startingItemIds: z.array(z.number().int()),
   skillOrder: z.array(z.enum(['Q', 'W', 'E', 'R'])),
+  /** Build completa para verla en la tienda: bloques en orden. */
+  itemSet: z.object({
+    title: z.string(),
+    blocks: z.array(z.object({ name: z.string(), itemIds: z.array(z.number().int()) })),
+  }),
   reason: z.string(),
   source: RecommendationSource,
+  /** Procedencia de los datos de la meta (parche, partidas, aviso de parche anterior). */
+  meta: MetaInfo.nullable(),
+  notes: z.array(z.string()).default([]),
 });
 export type PreGameRecommendation = z.infer<typeof PreGameRecommendation>;
+
+/** Resultado de una importación al cliente (manual o automática). */
+export const ImportResult = z.object({
+  what: z.enum(['runes', 'spells', 'itemset', 'all']),
+  ok: z.boolean(),
+  /** Aviso visible: "Importé runas, hechizos e item set de Yone" o el motivo del fallo. */
+  message: z.string(),
+  auto: z.boolean(),
+  /** Detalle por parte (para "Importar todo": qué salió bien y qué no). */
+  parts: z
+    .array(
+      z.object({
+        what: z.enum(['runes', 'spells', 'itemset']),
+        ok: z.boolean(),
+        message: z.string(),
+      }),
+    )
+    .default([]),
+  at: z.number(),
+});
+export type ImportResult = z.infer<typeof ImportResult>;

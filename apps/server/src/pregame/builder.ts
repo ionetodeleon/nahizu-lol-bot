@@ -1,0 +1,262 @@
+import {
+  ARCHETYPES,
+  appName,
+  arrangeSpells,
+  archetypeOf,
+  parseRunePageKey,
+  repairRunePage,
+  simulateBuild,
+  toRunePage,
+  validateRunePage,
+  type ChampSelectState,
+  type Champion,
+  type ItemIndex,
+  type LivePlayer,
+  type LiveSnapshot,
+  type MetaInfo,
+  type PreGameRecommendation,
+  type RunePage,
+  type RuneTree,
+} from '@lolcoach/shared';
+import type { MetaService } from '../meta/provider';
+import type { MetaStore } from '../meta/store';
+
+export interface PreGameData {
+  champions: readonly Champion[];
+  items: ItemIndex;
+  runes: readonly RuneTree[];
+}
+
+export interface RuneCandidate {
+  key: string;
+  page: RunePage;
+  games: number;
+  winrate: number;
+}
+
+export interface PreGameDeps {
+  store: MetaStore;
+  meta: MetaService;
+  patch: () => string;
+}
+
+const FLASH = 4;
+const SMITE = 11;
+const IGNITE = 14;
+
+const LETTERS = new Set(['Q', 'W', 'E', 'R']);
+
+export interface PreGameInput {
+  cs: ChampSelectState;
+  flashKey: 'D' | 'F';
+  data: PreGameData;
+  deps: PreGameDeps;
+  /** Índice (dentro de `candidates`) elegido por el LLM; por defecto la mejor por Wilson. */
+  runeIndex?: number | undefined;
+  /** Motivo escrito por el LLM (si eligió él). */
+  llmReason?: string | undefined;
+}
+
+/** Páginas de runas completas de la meta (válidas contra Data Dragon), mejores primero. */
+export function runeCandidates(
+  deps: PreGameDeps,
+  g: { patch: string; championId: number; role: string },
+  champion: Champion | undefined,
+  data: PreGameData,
+): { candidates: RuneCandidate[]; lowSample: boolean; invalid: string[] } {
+  let stats = deps.store.topRunePages(g, 5);
+  let lowSample = false;
+  if (stats.length === 0) {
+    // Las páginas completas se repiten poco: sin ninguna con la muestra mínima, se usan las más jugadas con una muestra baja (y se avisa).
+    const total = deps.store.total(g).games;
+    stats = deps.store
+      .stats(g, 'rune_page', { limit: 5 })
+      .filter((s) => s.games >= Math.max(3, Math.ceil(0.1 * total)))
+      .sort((a, b) => b.games - a.games || b.wilson - a.wilson);
+    lowSample = stats.length > 0;
+  }
+  const invalid: string[] = [];
+  const candidates: RuneCandidate[] = [];
+  for (const s of stats) {
+    const parsed = parseRunePageKey(s.key);
+    const page = parsed && toRunePage(parsed, appName(champion?.name ?? ''));
+    if (!page) {
+      invalid.push(`página ilegible (${s.key})`);
+      continue;
+    }
+    const problems = validateRunePage(page, data.runes);
+    if (problems.length > 0) {
+      invalid.push(...problems);
+      continue;
+    }
+    candidates.push({ key: s.key, page, games: s.games, winrate: s.winrate });
+  }
+  return { candidates, lowSample, invalid };
+}
+
+/** Recomendación de champ select: runas, hechizos, iniciales, orden de habilidades y la build completa como item set. */
+export function buildPreGame(
+  input: PreGameInput,
+): { rec: PreGameRecommendation; candidates: RuneCandidate[] } | null {
+  const { cs, data, deps } = input;
+  const championId = cs.myChampionId;
+  if (!championId) return null;
+  const champion = data.champions.find((c) => c.key === championId);
+  if (!champion) return null;
+  const patchNow = deps.patch();
+  const position = cs.myPosition || '';
+  const role = position
+    ? position.toUpperCase()
+    : (deps.store.mostPlayedRole(championId, patchNow) ?? '');
+  const resolved = role ? deps.store.resolvePatch(championId, role, patchNow) : null;
+  const notes: string[] = [];
+  const g = resolved ? { patch: resolved.patch, championId, role } : null;
+  const metaInfo: MetaInfo | null = resolved
+    ? {
+        patch: resolved.patch,
+        games: resolved.games,
+        fallback: resolved.fallback,
+        currentPatch: resolved.currentPatch,
+        currentGames: resolved.currentGames,
+      }
+    : null;
+  if (resolved?.fallback)
+    notes.push(
+      `Todavía hay pocos datos del parche ${resolved.currentPatch}: uso el ${resolved.patch} (${resolved.games} partidas).`,
+    );
+
+  // ── Runas
+  const name = appName(champion.name);
+  const found = g ? runeCandidates(deps, g, champion, data) : null;
+  const candidates = (found?.candidates ?? []).map((c) => ({
+    ...c,
+    page: { ...c.page, name },
+  }));
+  const idx =
+    input.runeIndex !== undefined && input.runeIndex >= 0 && input.runeIndex < candidates.length
+      ? input.runeIndex
+      : 0;
+  const chosen = candidates[idx];
+  const repaired = repairRunePage(chosen?.page ?? null, champion, data.runes, name);
+  if (!repaired) return null; // sin datos de runas de Data Dragon no hay página posible
+  if (found?.lowSample)
+    notes.push(
+      'Muestra baja para las runas: es la página más jugada, no una con muestra confiable.',
+    );
+  if (found && found.invalid.length > 0 && !chosen)
+    notes.push(
+      `Las páginas de la meta no eran válidas (${found.invalid[0]}): uso la página por defecto.`,
+    );
+  const runeSource: PreGameRecommendation['runeSource'] = {
+    kind: chosen ? 'meta' : 'default',
+    games: chosen?.games ?? 0,
+    winrate: chosen ? Math.round(chosen.winrate * 1000) / 1000 : null,
+    repaired: repaired.repaired,
+    problems: repaired.problems,
+    candidates: candidates.length,
+  };
+
+  // ── Hechizos
+  const spellStat = g
+    ? deps.store.stats(g, 'spells', { limit: 1, onlyReliable: true })[0]
+    : undefined;
+  const parsedPair = spellStat?.key.split(',').map(Number);
+  const pair: [number, number] =
+    parsedPair?.length === 2 && parsedPair.every((n) => Number.isInteger(n) && n > 0)
+      ? [parsedPair[0]!, parsedPair[1]!]
+      : [FLASH, role === 'JUNGLE' ? SMITE : IGNITE];
+  const spells = arrangeSpells(pair, input.flashKey);
+
+  // ── Iniciales y habilidades
+  const archetype = archetypeOf(champion);
+  const tpl = ARCHETYPES.archetypes[archetype];
+  const startMode = g ? deps.store.startMode(g) : undefined;
+  const startingItemIds = startMode?.reliable ? startMode.ids : (tpl?.iniciales ?? []);
+  const skillStat = g
+    ? deps.store.stats(g, 'skill_order', { limit: 1, onlyReliable: true })[0]
+    : undefined;
+  const skillOrder = (skillStat?.key.split('>') ?? []).filter((x): x is 'Q' | 'W' | 'E' | 'R' =>
+    LETTERS.has(x),
+  );
+
+  // ── Build completa (item set): misma estructura que en partida, contra los enemigos que ya se ven
+  const enemies = cs.theirTeam.filter((p) => p.championId > 0);
+  const toPlayer = (
+    champId: number,
+    team: 'ORDER' | 'CHAOS',
+    active: boolean,
+    pos: string,
+  ): LivePlayer => {
+    const c = data.champions.find((x) => x.key === champId);
+    return {
+      name: `${active ? 'me' : 'e'}${champId}`,
+      championId: champId,
+      championName: c?.id ?? String(champId),
+      team,
+      level: 1,
+      position: pos,
+      kills: 0,
+      deaths: 0,
+      assists: 0,
+      creepScore: 0,
+      isDead: false,
+      items: [],
+      spells: ['', ''],
+      isBot: false,
+      isActive: active,
+    };
+  };
+  const snapshot: LiveSnapshot = {
+    gameTime: 0,
+    gameMode: 'CLASSIC',
+    mapNumber: 11,
+    activePlayer: { name: `me${championId}`, level: 1, currentGold: 500, runeIds: [], stats: {} },
+    players: [
+      toPlayer(championId, 'ORDER', true, position),
+      ...enemies.map((e) => toPlayer(e.championId, 'CHAOS', false, '')),
+    ],
+    events: [],
+  };
+  const championsMap = new Map(data.champions.map((c) => [c.key, c]));
+  const metaProvider = deps.meta.forChampion(championId, position)?.provider;
+  const { steps } = simulateBuild(
+    { snapshot, items: data.items, champions: championsMap, meta: metaProvider },
+    { steps: 9 },
+  );
+  const idsOf = (stage: string) =>
+    steps.filter((s) => s.stage === stage).flatMap((s) => s.items.map((i) => i.id));
+  const blocks = [
+    { name: 'Iniciales', itemIds: startingItemIds },
+    { name: 'Core', itemIds: idsOf('core') },
+    { name: 'Botas', itemIds: idsOf('boots') },
+    { name: 'Situacionales', itemIds: idsOf('situational') },
+  ].filter((b) => b.itemIds.length > 0);
+
+  const opponent = cs.laneOpponents?.[0]?.championId ?? cs.laneOpponentChampionId ?? null;
+  const reason = chosen
+    ? (input.llmReason ??
+      `Página más ganadora del parche ${resolved?.patch}: ${Math.round(chosen.winrate * 100)}% de victorias en ${chosen.games} partidas.`)
+    : metaInfo
+      ? 'No hay una página de la meta válida: uso una por defecto para tu clase.'
+      : 'Todavía no hay datos de la meta para este campeón: página por defecto para tu clase.';
+
+  const rec: PreGameRecommendation = {
+    championId,
+    championName: champion.name,
+    opponentChampionId: opponent,
+    position: position || role.toLowerCase(),
+    runes: repaired.page,
+    runeSource,
+    summonerSpellIds: pair,
+    spells,
+    flashKey: input.flashKey,
+    startingItemIds,
+    skillOrder,
+    itemSet: { title: name, blocks },
+    reason,
+    source: input.llmReason ? 'llm' : 'heuristic',
+    meta: metaInfo,
+    notes,
+  };
+  return { rec, candidates };
+}

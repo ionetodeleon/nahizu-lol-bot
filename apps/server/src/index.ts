@@ -2,6 +2,7 @@ import path from 'node:path';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
+import { createItemIndex } from '@lolcoach/shared';
 import { withInferredRoles } from './lcu/champ-select';
 import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
@@ -15,6 +16,8 @@ import { MetaStore } from './meta/store';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
 import { GamePipeline } from './pipeline';
+import { PreGameService } from './pregame/service';
+import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
 import { setupRiot } from './riot/setup';
 import { SettingsStore } from './settings/store';
@@ -55,14 +58,17 @@ state.champSelectEnricher = (s) => {
 // Capa LLM (opcional): elige entre las candidatas del motor. Sin key, o si falla, la app sigue con la heurística.
 // (El asesor necesita avisarle al pipeline cuando llega una respuesta, y el pipeline necesita al asesor: se enlazan por esta referencia.)
 const ref: { pipeline?: GamePipeline } = {};
-const advisor = config.llmApiKey
+const llmClient = config.llmApiKey
+  ? new LlmClient({
+      apiKey: config.llmApiKey,
+      baseUrl: config.llmBaseUrl,
+      model: config.llmModel,
+      log,
+    })
+  : undefined;
+const advisor = llmClient
   ? new LlmItemAdvisor({
-      client: new LlmClient({
-        apiKey: config.llmApiKey,
-        baseUrl: config.llmBaseUrl,
-        model: config.llmModel,
-        log,
-      }),
+      client: llmClient,
       log,
       onStatus: (s) => state.setConnection('llm', s),
       onResult: () => ref.pipeline?.refresh(),
@@ -79,6 +85,30 @@ const pipeline = new GamePipeline(
   new RecommendationLog(db),
 );
 ref.pipeline = pipeline;
+let lcu: LcuService | undefined;
+
+// Champ select → runas, hechizos e item set recomendados, e importación al cliente (manual o automática al bloquear, si se confirmó).
+let itemIndexMemo: { src: unknown; index: ReturnType<typeof createItemIndex> } | undefined;
+const pregame = new PreGameService({
+  state,
+  deps: { store: metaStore, meta, patch: currentPatch },
+  data: () => {
+    const d = ddragon.get(config.ddragonLocale);
+    if (!d) return undefined;
+    if (itemIndexMemo?.src !== d.items)
+      itemIndexMemo = { src: d.items, index: createItemIndex(d.items) };
+    return { champions: d.champions, items: itemIndexMemo.index, runes: d.runes };
+  },
+  settings,
+  client: () => lcu?.api ?? null,
+  runeAdvisor: llmClient
+    ? new RuneAdvisor(llmClient, { onResult: () => pregame.refresh(), log })
+    : undefined,
+  log,
+});
+state.champSelectListener = (s) => pregame.onChampSelect(s);
+settings.onChange(() => pregame.onSettings());
+
 const { app } = await buildApp({
   config,
   log,
@@ -87,6 +117,7 @@ const { app } = await buildApp({
   settings,
   onCommand: (cmd) => {
     if (cmd.type === 'recalculate') pipeline.recalculate();
+    else pregame.command(cmd);
   },
 });
 
@@ -99,7 +130,6 @@ const riot = await setupRiot({
   log,
 });
 
-let lcu: LcuService | undefined;
 let liveClient: LiveClientService | undefined;
 let mock: MockService | undefined;
 

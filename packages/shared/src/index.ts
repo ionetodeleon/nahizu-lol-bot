@@ -10,3 +10,4 @@ export * from './gamemode';
 export * from './engine';
 export * from './settings';
 export * from './roles';
+export * from './pregame';

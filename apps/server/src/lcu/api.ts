@@ -7,7 +7,7 @@ const RawSummoner = SummonerInfo.partial({ gameName: true, tagLine: true }).exte
   displayName: SummonerInfo.shape.gameName.optional(),
 });
 
-/** Endpoints de lectura de la LCU que usa la app (las escrituras de runas llegan en la fase 6). */
+/** Endpoints de la LCU que usa la app: lectura de estado y escritura de lo que el usuario pide importar (runas, hechizos, item set). */
 export class LcuApi {
   constructor(readonly http: LcuHttp) {}
 
@@ -48,6 +48,24 @@ export class LcuApi {
   }
   itemSets(summonerId: number): Promise<unknown> {
     return this.http.get(`/lol-item-sets/v1/item-sets/${summonerId}/sets`);
+  }
+
+  // ── Escrituras (solo importan lo que la app recomienda; no automatizan nada del juego) ──
+  deletePerkPage(id: number): Promise<unknown> {
+    return this.http.delete(`/lol-perks/v1/pages/${id}`);
+  }
+  createPerkPage(page: Record<string, unknown>): Promise<unknown> {
+    return this.http.post('/lol-perks/v1/pages', page);
+  }
+  setCurrentPerkPage(id: number): Promise<unknown> {
+    return this.http.put('/lol-perks/v1/currentpage', id);
+  }
+  /** Hechizos: `spell1Id` = tecla D, `spell2Id` = tecla F. */
+  setMySelection(sel: { spell1Id: number; spell2Id: number }): Promise<unknown> {
+    return this.http.patch('/lol-champ-select/v1/session/my-selection', sel);
+  }
+  putItemSets(summonerId: number, body: unknown): Promise<unknown> {
+    return this.http.put(`/lol-item-sets/v1/item-sets/${summonerId}/sets`, body);
   }
 }
 
