@@ -96,6 +96,21 @@ process.on('SIGINT', () => {
   ctl.abort();
 });
 
+// `--minutes N` (o META_RUN_MINUTES): corre N minutos y cierra solo (para correrlo programado, p. ej. en GitHub Actions).
+const argv = process.argv.slice(2);
+const minutesArg = argv.includes('--minutes')
+  ? argv[argv.indexOf('--minutes') + 1]
+  : process.env.META_RUN_MINUTES;
+const runMinutes = Number(minutesArg);
+let timer: NodeJS.Timeout | undefined;
+if (Number.isFinite(runMinutes) && runMinutes > 0) {
+  out(`  Tiempo máximo  : ${runMinutes} min (después guarda y cierra)`);
+  timer = setTimeout(() => {
+    out(`\nPasaron ${runMinutes} min: cierro y guardo los agregados…`);
+    ctl.abort();
+  }, runMinutes * 60_000);
+}
+
 const progress = setInterval(() => {
   const s = collector.stats;
   out(
@@ -112,6 +127,7 @@ try {
   exitCode = 1;
 } finally {
   clearInterval(progress);
+  if (timer) clearTimeout(timer);
   rt.store.aggregateAll();
   if (champions)
     out(`Avance de la meta (parche ${rt.patch}): ${formatProgress(collector.progress())}`);
