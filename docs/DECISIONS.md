@@ -136,3 +136,21 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 54. **Settings persistentes** (`flashKey`, `autoImport`, `region`): se construyen al inicio de la fase 5 porque la región alimenta al `RiotClient`; la UI para
     editarlos llega con la fase 7/9.
 55. **Backlog v2 y criterios de rediseño de la fase 9** quedaron en `docs/PLAN.md` (el mockup del usuario es referencia de jerarquía/layout, no de valores).
+
+## Backlog v2 completo, fase 10 y correcciones del motor con datos reales
+
+56. **Los documentos maestros quedan en el repo**: `docs/PROMPT-lol-coach.md` (brief actualizado) y `docs/BACKLOG-v2-prompts.md` (un prompt por feature, orden sugerido
+    3 → 5 → 1 → 2 → 4 → 6 → 7 → 9 → 8 → 10). `PLAN.md` los resume y apunta a ellos.
+57. **Feature 10 (timers de hechizos enemigos por voz) y las reglas de Riot**: el brief original prohíbe cooldowns _automáticos_ de hechizos enemigos. El diseño actual
+    es **100 % manual** (voz/hotkeys del propio jugador, solo su micrófono, solo lo que ve). Es una interpretación del autor: **antes de distribuirla a terceros conviene
+    releer la política vigente de Riot** (cuenta como riesgo si el seguimiento se vuelve automático o usa datos no visibles). Queda al final del backlog.
+58. **Fase 10 = Tauri 2 + sidecar Node + web estática + Actions + releases en repo público + updater.** Secrets en el repo privado: `RELEASES_TOKEN` (existe) y
+    `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`), cuya pública va en `tauri.conf.json`. Las keys de los usuarios se guardan localmente, nunca dentro del `.exe`.
+59. **Pregunta abierta de la fase 10**: cómo reciben la meta los amigos sin key de Riot propia. Propuesta anotada en `PLAN.md` (publicar el agregado como asset de releases).
+60. **Hotkeys** se suman a los settings persistentes (las usa la feature 10; globales reales solo con Tauri).
+61. **Pasivas en conflicto solo entre ítems COMPLETOS** (datos reales del 16.23.1): Tiamat ("Hender"), Llamado del Verdugo ("Heridas Graves"), Brillo ("Espada Encantada") o
+    la Lágrima ("Flujo de Maná") son componentes que comparten pasiva con lo que se arma con ellos; antes habrían excluido al ítem que justamente estás construyendo.
+62. **Mejoras "de evento" no son candidatas**: un ítem con un único componente que cuesta lo mismo o menos (botas con pasivas "Noxiana": `3168`–`3175`) se obtiene gratis
+    por un evento del mapa, no se compra (`isFreeUpgrade`). Hidras (`Hender`: 3074, 3748, 6698, 6631) y los grupos de `Salvavidas`, `Inmolar`, `Anulación`, `Asombro`
+    y `Espada Encantada` se detectan bien por pasiva compartida en el item.json real.
+63. **`pnpm engine:demo [escenario] [--min N]`** corre el motor sobre Data Dragon real (caché) y un fixture para revisar candidatos, puntajes y motivos a ojo.

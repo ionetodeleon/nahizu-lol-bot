@@ -47,6 +47,7 @@ export const ITEMS: Item[] = [
   mk(1038, 'Espadón', 'component', 1300, ['Damage']),
   mk(1052, 'Libro Amplificador', 'component', 400, ['SpellDamage']),
   mk(1057, 'Capa de Negatrones', 'component', 850, ['SpellBlock'], [1033]),
+  mk(3077, 'Tiamat', 'component', 1200, ['Damage', 'OnHit'], [1036], { passives: ['Hender'] }),
   mk(1058, 'Vara Innecesariamente Grande', 'component', 1200, ['SpellDamage']),
   // Legendarios AD
   mk(
@@ -143,8 +144,8 @@ export const ITEMS: Item[] = [
     'legendary',
     3300,
     ['Damage', 'LifeSteal', 'CooldownReduction', 'OnHit', 'AbilityHaste'],
-    [1036],
-    { passives: ['Hendidura'] },
+    [3077],
+    { passives: ['Hender'] },
   ),
   mk(
     3748,
@@ -152,8 +153,8 @@ export const ITEMS: Item[] = [
     'legendary',
     3300,
     ['Health', 'HealthRegen', 'Damage', 'OnHit'],
-    [1036, 1028],
-    { passives: ['Hendidura'] },
+    [3077, 1028],
+    { passives: ['Hender'] },
   ),
   mk(
     6609,
@@ -251,6 +252,10 @@ export const ITEMS: Item[] = [
   mk(3111, 'Botas de Mercurio', 'boots', 1250, ['Boots', 'SpellBlock', 'Tenacity'], [1001]),
   mk(3020, 'Botas del Hechicero', 'boots', 1100, ['Boots', 'MagicPenetration'], [1001]),
   mk(3006, 'Grebas del Berserker', 'boots', 1100, ['AttackSpeed', 'Boots'], [1001]),
+  // Mejora gratuita de evento: cuesta lo mismo que sus botas base (no se compra)
+  mk(3174, 'Blindadas de Avance', 'boots', 1200, ['Armor', 'Boots'], [3047], {
+    passives: ['Resistencia Noxiana'],
+  }),
   mk(3158, 'Botas Jonias de la Lucidez', 'boots', 900, ['Boots', 'CooldownReduction'], [1001]),
   // Consumible y trinket
   mk(2003, 'Poción de Vida', 'consumable', 50, ['Consumable']),

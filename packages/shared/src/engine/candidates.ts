@@ -190,17 +190,33 @@ export interface CandidateFilter {
   index: ItemIndex;
 }
 
-/** Legendarios válidos: comprables, del campeón, no repetidos, sin pasivas en conflicto y que encajen con el rol. */
+/**
+ * Mejoras "de evento": cuestan lo mismo (o menos) que el único componente que las arma. Se obtienen gratis por un evento del mapa
+ * (p. ej. las botas con pasivas "Noxiana"), no se compran: no son recomendables.
+ */
+export function isFreeUpgrade(item: Item, index: ItemIndex): boolean {
+  if (item.from.length !== 1) return false;
+  const parent = index.get(item.from[0] ?? -1);
+  return !!parent && item.goldTotal <= parent.goldTotal;
+}
+
+/**
+ * Legendarios válidos: comprables, del campeón, no repetidos, que encajen con el rol y sin pasivas en conflicto con mis
+ * ítems COMPLETOS. (Los componentes no cuentan: Tiamat comparte "Hender" con las hidras y es justo con lo que se arman.)
+ */
 export function legendaryCandidates(f: CandidateFilter): Item[] {
   const ownedPassives = new Set<string>();
-  for (const id of f.ownedIds)
-    for (const p of f.index.get(id)?.passives ?? []) ownedPassives.add(p);
+  for (const id of f.ownedIds) {
+    const owned = f.index.get(id);
+    if (owned?.kind === 'legendary') for (const p of owned.passives) ownedPassives.add(p);
+  }
   return f.index.all.filter(
     (i) =>
       i.kind === 'legendary' &&
       !EXCLUDED_CANDIDATES.has(i.id) &&
       !f.ownedIds.has(i.id) &&
       (!i.requiredChampion || i.requiredChampion === f.championId) &&
+      !isFreeUpgrade(i, f.index) &&
       !i.passives.some((p) => ownedPassives.has(p)) &&
       eligibleFor(f.role, itemFlags(i)),
   );
@@ -213,6 +229,7 @@ export function bootsCandidates(f: CandidateFilter): Item[] {
       i.kind === 'boots' &&
       i.goldTotal >= 900 &&
       !f.ownedIds.has(i.id) &&
+      !isFreeUpgrade(i, f.index) &&
       eligibleFor(f.role, itemFlags(i)),
   );
 }

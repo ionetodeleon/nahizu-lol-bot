@@ -48,7 +48,7 @@ resto muestran el modo y un aviso. Subidas de nivel seguidas se agrupan en un ev
 ### Fase 5 — Meta data (NUEVA)
 
 **0. Settings persistentes** (infraestructura previa; ver fase 7): archivo/SQLite en `data/` con `region` (plataforma, por defecto `la2`),
-`flashKey` y `autoImport`. API `GET/PUT /api/settings` + evento WS. La región alimenta al `RiotClient`.
+`flashKey`, `autoImport` y `hotkeys` (para el backlog). API `GET/PUT /api/settings` + evento WS. La región alimenta al `RiotClient`.
 
 **Cliente Riot compartido** (lo reutiliza el scouting): `RiotClient` con `bottleneck` (20 req/1 s y 100 req/2 min por host de región),
 cola con prioridades, `Retry-After` en 429, reintentos con backoff, caché SQLite con TTL. _Hoy no existe: se construye acá._
@@ -96,7 +96,7 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
   se lee, se agrega/actualiza el set `LoL Coach – <Campeón>` y se vuelve a escribir sin tocar los sets del usuario), para verla en la tienda del juego.
 - **Un solo botón "Importar todo"** (runas + hechizos + item set) y un **switch de auto-importar al bloquear campeón**; al activarlo pide
   confirmación y cada importación automática deja un aviso visible ("Importé runas, hechizos e item set de Yone").
-- **Settings persistentes** (store de la fase 5): `flashKey`, `autoImport`, `region`.
+- **Settings persistentes** (store de la fase 5): `flashKey`, `autoImport`, `region`, `hotkeys`.
 
 ### Fase 8 — Scouting
 
@@ -120,27 +120,62 @@ Criterio de diseño (acordado con el usuario; la captura de referencia es un _mo
 9. Pensada para 1920×1080 en el monitor secundario, tema oscuro, alto contraste, sin scroll en partida; animación sutil al cambiar la recomendación;
    sonido opcional (apagado por defecto); panel lateral plegable de scouting.
 
-- README en español, script de inicio para Windows, empaquetado (Electron/Tauri queda como fase futura opcional).
+- README en español y script de inicio para Windows (mientras no exista el instalador de la fase 10).
+
+### Fase 10 — Empaquetado con Tauri y releases (todo gratis)
+
+- **Tauri 2**. El server de Node va como **sidecar compilado** (pkg o Node SEA) y la web exportada **estática** dentro del webview: arranque con un click, sin terminal.
+- **Pantalla de configuración** para las keys (Riot, LLM): guardadas localmente (carpeta de datos de la app / credenciales del SO), nunca en el repo ni dentro del `.exe`.
+- **Instalador `.exe`** construido con **GitHub Actions** en el repo privado (no hace falta Rust en la PC del autor: todo se compila en Actions).
+- **Releases en un repo público separado**: `ionetodeleon/nahizu-lol-bot-releases`. Se publican desde Actions con un token fine-grained con permiso de escritura de
+  contenido **solo** sobre ese repo. Secret en el repo privado: **`RELEASES_TOKEN`** (ya creado; el repo público ya existe).
+- **Auto-update** con el updater de Tauri apuntando a ese repo público (`latest.json` + firmas). Se genera el par de claves del updater
+  (`tauri signer generate`): la **pública** va en `tauri.conf.json` (se versiona) y la **privada** como secret **`TAURI_SIGNING_PRIVATE_KEY`**
+  (+ `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si lleva contraseña) en el repo privado. La privada no se commitea nunca.
+- **`.exe` sin firma de Windows**: el README explica cómo pasar el aviso de SmartScreen ("Más información" → "Ejecutar de todas formas").
+- **README para amigos**: descarga, primer arranque, cómo sacar la key gratis de Groq, dónde pegar las keys, y el LoL en modo sin bordes.
+- **Hotkeys globales** (las necesita el backlog 10): llegan con Tauri (plugin de global shortcut); hasta entonces, teclas con la ventana enfocada.
+- **Pregunta abierta (a confirmar con el autor)**: los amigos no tienen (ni deberían recibir) la key personal de Riot. Propuesta: el recolector del autor
+  publica el **agregado de la meta** (JSON del parche, sin datos de personas) como asset en el repo de releases y las instalaciones lo descargan; así
+  no necesitan key de Riot para runas/builds. El scouting (fase 8) sí requiere una key de Riot propia y queda opcional.
 
 ## Backlog v2 (sin implementar)
 
-Ideas acordadas para después de la fase 9. Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo recomendar).
+Se arranca **después de la fase 10 (o de la 9)**. Cada feature tiene un prompt detallado en [`docs/BACKLOG-v2-prompts.md`](BACKLOG-v2-prompts.md)
+(el documento maestro está en [`docs/PROMPT-lol-coach.md`](PROMPT-lol-coach.md)). Orden sugerido: **3 → 5 → 1 → 2 → 4 → 6 → 7 → 9 → 8 → 10**.
+Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo recomendar; nada de inputs al juego).
 
-- **Build personal con mis partidas**: aprender de mi historial (`match-v5` con mi PUUID) qué ítems/runas me funcionan a mí con cada campeón y
-  mezclarlo con la meta (con muestra mínima y aviso cuando es poca).
-- **Ventanas de poder contra el rival de línea**: cuándo mi campeón es más fuerte que el rival según nivel y cantidad de ítems completos
-  (p. ej. "tu pico: 3er ítem ≈ min 22 · jugá seguro"). Sale de los datos de la meta, no de información oculta.
-- **Optimizador de compra al volver a base**: con el oro disponible, proponer el mejor gasto (componente/ítem completo, pociones, centinela de control),
-  incluyendo qué "sobra" y cuándo conviene esperar a otra vuelta.
-- **Ficha del matchup en champ select**: winrate histórico del cruce, ítems/runas que mejor funcionan en ese enfrentamiento y consejos clave.
-- **Acceso desde el celular por red local con QR**: servidor opt-in en la LAN (nunca expuesto por defecto), con token y código QR en la UI.
-- **Avisos por voz opcionales (Web Speech API)**: leer en voz alta "comprá X ahora" o "volvió a base"; apagado por defecto, con volumen y cooldown.
-- **Análisis post-partida en 3 puntos**: resumen corto al terminar (qué salió bien, qué corregir, qué probar la próxima).
-- **Anti-tilt**: detectar rachas negativas y sugerir una pausa o cambiar de cola; sin juzgar, con umbrales configurables.
-- **Modo dúo**: recomendaciones coordinadas con el compañero de línea/jungla (sinergias, ítems de utilidad, timings), si ambos usan la app.
+1. **Build personal con mis partidas**: mi winrate por runa e ítem con cada campeón (`match-v5` con mi PUUID), combinado con la meta (con muestra mínima; el personal
+   desempata, no pisa a la meta con muestras chicas). Badge "Para vos".
+2. **Ventanas de poder contra el rival de línea**: modelo de poder explicable (nivel, ítems completos, picos por campeón en una tabla editable) +
+   curva de winrate de la meta → "Tradeá / Parejo / Jugá seguro", con histéresis y próximo pico propio y del rival.
+3. **Optimizador de compra al volver a base**: qué comprar exactamente con el oro (búsqueda acotada/DP sobre componentes, 6 slots + trinket, desempate por el `ThreatProfile`,
+   pociones/centinela si sobra) y cuánto sobra; reglas de la tienda; se integra en la tarjeta de "Próximo ítem".
+4. **Ficha del matchup en champ select**: 3–4 líneas (máx. 120 caracteres cada una) con datos duros (winrate del matchup, habilidades y cooldowns de Data Dragon, picos del
+   rival); el LLM solo redacta; caché por campeón + rival + parche; sin LLM, solo los datos.
+5. **Celular como segundo monitor**: acceso opt-in desde la red local con QR y token (cookie), IP de la interfaz activa, UI mobile-first en partida, wake lock y WS resistente al bloqueo.
+6. **Avisos por voz opcionales (Web Speech API)**: cola con prioridad y anti-spam (sin repetir en 60 s, máx. 1 aviso cada 8 s), voz es-419/es-MX/es-US, apagado por defecto.
+7. **Análisis post-partida en 3 puntos**: métricas (CS/min, diferencia de oro a los 15, desvíos de build, muertes tempranas) contra benchmarks de la meta; el LLM redacta
+   exactamente 3 puntos validados; historial "Mis partidas" en SQLite.
+8. **Anti-tilt**: reglas configurables (3 derrotas seguidas, 4 de las últimas 5, >3 h seguidas); aviso solo en lobby/champ select, nunca en partida; "Ignorar por hoy".
+9. **Modo dúo**: ver lo que la app de un amigo le recomienda (WebRTC data channel con código de 6 caracteres, sin server propio); solo un resumen, nunca keys ni datos crudos.
+10. **Timers de hechizos enemigos por voz** (el último):
+    - **Tracking 100 % manual**, por mi voz o por hotkeys: nada de trackear cooldowns automáticamente, nada de leer pantalla ni memoria del juego, nunca inputs al juego,
+      y solo información visible.
+    - Push-to-talk (hotkey global configurable; en navegador, tecla con la ventana enfocada hasta Tauri, con la interfaz lista) → speech-to-text: Whisper en Groq
+      (`whisper-large-v3-turbo`, misma `LLM_BASE_URL`/`LLM_API_KEY`, `language: es`) con fallback a Web Speech API es-419. **Solo mi micrófono** (nada del sistema ni de Discord).
+    - Parser (reglas + fuzzy matching primero; LLM solo si no alcanzan): campeón (los 5 enemigos de la partida en es_MX y en_US + apodos por rol: jungla, sup, mid, top, adc) y
+      hechizo (flash/f, tp, ignite/encender, heal/curar, barrera, extenuación, limpiar, castigo, fantasma).
+    - Afirmación ("jhin gastó flash") → registra directo. Pregunta ("¿jhin gastó flash?") → **pendiente** con el timestamp de la pregunta; hotkey de confirmar (usa el timestamp
+      original) o descartar; se descarta sola a los 15 s.
+    - Timer = minuto de la Live API al hablar + cooldown base de Data Dragon, ajustado por haste **visible** (Botas jonias de la lucidez en los ítems del enemigo). Se documenta lo que
+      no se puede ver (p. ej. ciertas runas).
+    - UI: lista compacta por enemigo con cuenta regresiva, pendientes en gris, corregir/borrar con click, texto copiable para el chat ("jhin no f 14:32"); aviso visual y, opcional, por voz
+      (reusa la cola de la feature 6). Opcional con Tauri: overlay chico (ventana transparente siempre encima, sin inyección).
 
 ## Reglas de Riot (transversales)
 
 No mostrar información oculta (CD de hechizos/ultis enemigas, des-anonimizar champ select), no automatizar inputs, solo recomendar.
-Importar runas, hechizos y item sets al cliente está permitido. Solo API oficial (nada de scraping). La key de Riot es personal (no vence)
+Importar runas, hechizos y item sets al cliente está permitido. Los cooldowns de hechizos enemigos **no se calculan solos** en ningún caso: la feature 10 del backlog es
+seguimiento manual por voz/hotkeys. Solo API oficial (nada de scraping). La key de Riot es personal (no vence)
 y está sujeta a los límites 20 req/1 s y 100 req/2 min.

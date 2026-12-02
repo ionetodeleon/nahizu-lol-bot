@@ -74,6 +74,25 @@ describe('rol del campeón e ítems elegibles', () => {
     expect(v.candidates.map((c) => c.item.id)).toContain(9001); // el de Viktor sí, para Viktor
   });
 
+  it('un componente con la misma pasiva NO excluye al ítem que se arma con él (Tiamat → hidras)', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3077]), adTankTeam()), topN: 40 });
+    const ids = a.candidates.map((c) => c.item.id);
+    expect(ids).toContain(3074);
+    expect(ids).toContain(3748);
+    expect(
+      a.candidates.find((c) => c.item.id === 3074)?.reasons.some((r) => r.code === 'progress'),
+    ).toBe(true);
+  });
+
+  it('mejoras gratuitas de evento (cuestan lo mismo que su base) no son candidatas', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([3031]), adTankTeam(), { time: 900 }),
+    });
+    expect(a.boots.map((b) => b.item.id)).not.toContain(3174);
+    expect(a.boots.map((b) => b.item.id)).toContain(3047);
+  });
+
   it('pasivas en conflicto: con Hidra Voraz no se recomienda Hidra Titánica', () => {
     const a = buildAdvice({ ...base, snapshot: snapshot(yone([3074]), adTankTeam()), topN: 40 });
     expect(a.candidates.map((c) => c.item.id)).not.toContain(3748);

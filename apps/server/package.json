@@ -12,7 +12,8 @@
     "ddragon:audit": "tsx --env-file-if-exists=../../.env src/ddragon/audit-cli.ts",
     "lcu:check": "tsx --env-file-if-exists=../../.env src/lcu/check-cli.ts",
     "fixtures:build": "tsx src/mock/make-fixtures.ts",
-    "record": "tsx --env-file-if-exists=../../.env src/record/record-cli.ts"
+    "record": "tsx --env-file-if-exists=../../.env src/record/record-cli.ts",
+    "engine:demo": "tsx --env-file-if-exists=../../.env src/engine-demo-cli.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
