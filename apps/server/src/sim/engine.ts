@@ -262,7 +262,14 @@ export function toSnapshot(sc: SimScenario, s: GState, find: ChampionLookup): Li
     gameTime: s.t,
     gameMode: sc.game?.mode ?? 'CLASSIC',
     mapNumber: 11,
-    activePlayer: { name: me.name, level: s.me.level, currentGold: s.gold, runeIds: [], stats: {} },
+    activePlayer: {
+      name: me.name,
+      level: s.me.level,
+      currentGold: s.gold,
+      runeIds: [],
+      stats: {},
+      abilityRanks: simRanks(s.me.level),
+    },
     players,
     events: [],
   };
@@ -325,4 +332,27 @@ export function toChampSelect(
     bans: (step.bans ?? []).map((b) => id(b)).filter((x) => x > 0),
     queueId: null,
   };
+}
+
+/** Rangos de habilidad del simulador: sigue Q > E > W y deja SIEMPRE un punto sin gastar (para ver el aviso de "subí la X"). */
+export function simRanks(level: number): Record<string, number> {
+  const r: Record<string, number> = { Q: 0, W: 0, E: 0, R: 0 };
+  let spend = Math.max(0, level - 1);
+  for (const k of ['R', 'Q', 'E', 'W', 'Q', 'E', 'W'] as const) {
+    const cap =
+      k === 'R'
+        ? level >= 16
+          ? 3
+          : level >= 11
+            ? 2
+            : level >= 6
+              ? 1
+              : 0
+        : Math.min(5, Math.ceil(level / 2));
+    while (spend > 0 && r[k]! < cap) {
+      r[k]!++;
+      spend--;
+    }
+  }
+  return r;
 }

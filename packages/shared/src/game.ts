@@ -55,6 +55,8 @@ export const ActivePlayer = z.object({
   /** Runas activas (ids). */
   runeIds: z.array(z.number().int()),
   stats: z.record(z.string(), z.number()),
+  /** Rango de cada habilidad (`abilities.Q.abilityLevel` de la Live API). Vacío si no vino. */
+  abilityRanks: z.record(z.string(), z.number().int()).default({}),
 });
 export type ActivePlayer = z.infer<typeof ActivePlayer>;
 

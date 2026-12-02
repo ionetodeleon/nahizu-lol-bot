@@ -181,6 +181,7 @@ export function enemyTags(
       currentGold: 0,
       runeIds: [],
       stats: {},
+      abilityRanks: {},
     },
     players: match.info.participants.map(toPlayer),
     events: [],

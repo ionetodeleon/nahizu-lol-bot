@@ -212,6 +212,22 @@ export function SettingsDialog({
           </select>
         </label>
 
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            defaultChecked={settings?.skillReminder ?? true}
+            onChange={(e) => void putSetting({ skillReminder: e.target.checked })}
+            className="mt-0.5"
+            data-testid="skill-reminder"
+          />
+          <span>
+            <span className="font-semibold">Recordarme qué habilidad subir</span>
+            <span className="block text-xs text-dim">
+              Cuando tenés un punto sin gastar, la tarjeta principal dice cuál según la meta.
+            </span>
+          </span>
+        </label>
+
         <div
           className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised p-3 text-sm"
           data-testid="meta-sync"

@@ -296,6 +296,30 @@ export function NextItemHero({
         </div>
       )}
 
+      {rec.skill && (
+        <p
+          className="swap-in flex items-center gap-3 rounded-xl border border-accent/60 bg-accent/10 px-4 py-2 text-lg font-semibold"
+          data-testid="skill-hint"
+          role="status"
+        >
+          <span
+            className="grid size-10 place-items-center rounded-lg bg-accent text-2xl font-black text-bg"
+            aria-hidden="true"
+          >
+            {rec.skill.skill}
+          </span>
+          <span>
+            Subí la {rec.skill.skill}
+            {rec.skill.unspent > 1 && (
+              <span className="ml-2 text-base font-normal text-dim">
+                ({rec.skill.unspent} puntos sin gastar)
+              </span>
+            )}
+            <span className="block text-sm font-normal text-dim">{rec.skill.reason}</span>
+          </span>
+        </p>
+      )}
+
       {rec.boots && (
         <p className="text-base text-dim" data-testid="boots-hint">
           <span className="font-semibold text-accent">Te faltan botas:</span>{' '}

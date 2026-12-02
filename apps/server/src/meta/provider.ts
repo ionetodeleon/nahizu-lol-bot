@@ -338,6 +338,11 @@ export class MetaService {
       const m = this.store.startMode(g);
       return m?.reliable ? m.ids : undefined;
     };
+    provider.skillPlan = () => {
+      const order = this.store.stats(g, 'skill_order', { limit: 1, onlyReliable: true })[0];
+      const start = this.store.stats(g, 'skill_start', { limit: 1, onlyReliable: true })[0];
+      return order ? { order: order.key, start: start?.key ?? '', games: order.games } : undefined;
+    };
     const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
     return {
       provider,

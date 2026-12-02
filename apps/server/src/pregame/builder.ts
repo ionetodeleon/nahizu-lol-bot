@@ -4,6 +4,7 @@ import {
   arrangeSpells,
   archetypeOf,
   parseRunePageKey,
+  parseSkillLetters,
   patchLabel,
   repairRunePage,
   simulateBuild,
@@ -237,7 +238,14 @@ export function buildPreGame(
     gameTime: 0,
     gameMode,
     mapNumber: modeProfile === 'aram' || modeProfile === 'mayhem' ? 12 : 11,
-    activePlayer: { name: `me${championId}`, level: 1, currentGold: 500, runeIds: [], stats: {} },
+    activePlayer: {
+      name: `me${championId}`,
+      level: 1,
+      currentGold: 500,
+      runeIds: [],
+      stats: {},
+      abilityRanks: {},
+    },
     players: [
       toPlayer(championId, 'ORDER', true, position),
       ...enemies.map((e) => toPlayer(e.championId, 'CHAOS', false, '')),
@@ -279,6 +287,9 @@ export function buildPreGame(
     flashKey: input.flashKey,
     startingItemIds,
     skillOrder,
+    skillStart: parseSkillLetters(
+      (g ? deps.store.stats(g, 'skill_start', { limit: 1, onlyReliable: true })[0]?.key : '') ?? '',
+    ),
     itemSet: {
       title:
         modeProfile && picked?.profile === modeProfile

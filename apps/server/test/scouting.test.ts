@@ -37,7 +37,14 @@ const snap = (players: LivePlayer[]): LiveSnapshot => ({
   gameTime: 120,
   gameMode: 'CLASSIC',
   mapNumber: 11,
-  activePlayer: { name: 'yo#LAS', level: 5, currentGold: 500, runeIds: [], stats: {} },
+  activePlayer: {
+    name: 'yo#LAS',
+    level: 5,
+    currentGold: 500,
+    runeIds: [],
+    stats: {},
+    abilityRanks: {},
+  },
   players,
   events: [],
 });

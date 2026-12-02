@@ -15,6 +15,10 @@ import {
   type LiveSnapshot,
   type MetaInfo,
   type MetaProvider,
+  type SkillHint,
+  type SkillKey,
+  parseSkillLetters,
+  skillAdvice,
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
@@ -246,16 +250,43 @@ export class GamePipeline {
 
     this.trackHistory(advice, events, snapshot, prevNext, items);
     this.state.setThreat(advice?.supported ? advice.threat : null);
+    const base = advice
+      ? toItemRecommendation(advice, snapshot.gameTime, {
+          meta: withMeta?.info ?? null,
+          metaProgress: metaProgress ?? null,
+          note: this.note?.text ?? null,
+          ai,
+        })
+      : null;
     this.state.setRecommendation(
-      advice
-        ? toItemRecommendation(advice, snapshot.gameTime, {
-            meta: withMeta?.info ?? null,
-            metaProgress: metaProgress ?? null,
-            note: this.note?.text ?? null,
-            ai,
-          })
+      base
+        ? { ...base, skill: this.skillHint(snapshot, me?.championName, withMeta?.provider) }
         : null,
     );
+  }
+
+  /** Qué habilidad subir (si hay puntos sin gastar y la meta tiene un orden fiable). Apagable en Configuración. */
+  private skillHint(
+    snapshot: LiveSnapshot,
+    championName: string | undefined,
+    provider: MetaProvider | undefined,
+  ): SkillHint | null {
+    if (this.state.settings?.skillReminder === false) return null;
+    const plan = provider?.skillPlan?.();
+    if (!plan) return null;
+    const ranks: Partial<Record<SkillKey, number>> = {};
+    for (const k of ['Q', 'W', 'E', 'R'] as const) {
+      const v = snapshot.activePlayer.abilityRanks[k];
+      if (typeof v === 'number') ranks[k] = v;
+    }
+    return skillAdvice({
+      level: snapshot.activePlayer.level,
+      ranks,
+      order: parseSkillLetters(plan.order),
+      start: parseSkillLetters(plan.start),
+      games: plan.games,
+      ...(championName ? { championName } : {}),
+    });
   }
 
   /** Historial ("min 14: cambió a X porque …") y registro por partida (SQLite) de cada recomendación relevante. */

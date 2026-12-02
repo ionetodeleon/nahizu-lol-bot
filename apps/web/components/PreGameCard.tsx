@@ -249,6 +249,7 @@ export function PreGameCard({
           {rec.skillOrder.length > 0 && (
             <p className="mt-3 text-sm text-dim" data-testid="skill-order">
               Habilidades: {rec.skillOrder.join(' > ')}
+              {rec.skillStart.length > 0 && ` · primeros niveles: ${rec.skillStart.join(' ')}`}
             </p>
           )}
         </div>

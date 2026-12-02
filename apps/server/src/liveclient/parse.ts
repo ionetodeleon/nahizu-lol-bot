@@ -48,6 +48,9 @@ const RawActive = z.object({
   riotId: z.string().default(''),
   summonerName: z.string().default(''),
   championStats: z.record(z.string(), z.unknown()).default({}),
+  abilities: z
+    .record(z.string(), z.object({ abilityLevel: z.number().int().optional() }).passthrough())
+    .default({}),
   fullRunes: z
     .object({
       keystone: RawRune.optional(),
@@ -143,6 +146,11 @@ export function parseAllGameData(
       currentGold: active.currentGold,
       runeIds,
       stats,
+      abilityRanks: Object.fromEntries(
+        ['Q', 'W', 'E', 'R']
+          .filter((k) => typeof active.abilities[k]?.abilityLevel === 'number')
+          .map((k) => [k, active.abilities[k]!.abilityLevel as number]),
+      ),
     },
     players,
     events: d.events.Events.map((e) => {

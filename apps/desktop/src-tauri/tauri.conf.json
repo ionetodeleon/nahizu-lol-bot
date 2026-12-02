@@ -25,9 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis"
-    ],
+    "targets": ["nsis"],
     "publisher": "Nahizu",
     "shortDescription": "Asistente de runas, hechizos e ítems en tiempo real",
     "copyright": "© Nahizu Sensei",
@@ -38,18 +36,12 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": [
-      "binaries/node"
-    ],
-    "resources": [
-      "resources/server.mjs"
-    ],
+    "externalBin": ["binaries/node"],
+    "resources": ["resources/server.mjs"],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": [
-          "Spanish"
-        ],
+        "languages": ["Spanish"],
         "displayLanguageSelector": false,
         "installerHooks": "windows/hooks.nsh"
       }

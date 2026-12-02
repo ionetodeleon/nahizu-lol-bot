@@ -349,6 +349,7 @@ export const snapshot = (
     currentGold: o.gold ?? 1000,
     runeIds: [],
     stats: {},
+    abilityRanks: {},
   },
   players: [
     { ...me, isActive: true, team: 'ORDER' },

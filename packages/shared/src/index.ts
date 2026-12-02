@@ -7,6 +7,7 @@ export * from './lcu';
 export * from './view';
 export * from './diff';
 export * from './gamemode';
+export * from './skills';
 export * from './engine';
 export * from './settings';
 export * from './roles';

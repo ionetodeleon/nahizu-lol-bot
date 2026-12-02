@@ -32,6 +32,7 @@ const fields = {
   autoImport: z.boolean(),
   hotkeys: z.record(z.string(), z.string()),
   metaProfile: SrProfile,
+  skillReminder: z.boolean(),
 };
 
 /** Settings persistentes del usuario (se guardan en `data/settings.json`). */
@@ -46,6 +47,8 @@ export const Settings = z.object({
   hotkeys: fields.hotkeys.default({}),
   /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "Alto elo". */
   metaProfile: fields.metaProfile.default('standard'),
+  /** Aviso de qué habilidad subir al tener puntos sin gastar. */
+  skillReminder: fields.skillReminder.default(true),
 });
 export type Settings = z.infer<typeof Settings>;
 

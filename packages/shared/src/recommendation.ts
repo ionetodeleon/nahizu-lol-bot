@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MetaProfile } from './meta-profile';
+import { SkillHint } from './skills';
 
 /** Perfil de amenaza del equipo enemigo (lo calcula el motor determinístico, fase 4). */
 export const ThreatTag = z.enum([
@@ -169,6 +170,8 @@ export const ItemRecommendation = z.object({
   meta: MetaInfo.nullable().optional(),
   /** Avance de la meta (partidas / muestra mínima), también cuando todavía no alcanza. */
   metaProgress: MetaProgress.nullable().optional(),
+  /** Qué habilidad subir (punto sin gastar). */
+  skill: SkillHint.nullable().optional(),
   /** Aviso aparte "te faltan botas" (no frena la build). `null` si ya tenés botas o todavía es temprano. */
   boots: z
     .object({ itemId: z.number().int(), goldMissing: z.number().min(0), affordable: z.boolean() })
@@ -271,6 +274,8 @@ export const PreGameRecommendation = z.object({
   flashKey: z.enum(['D', 'F']),
   startingItemIds: z.array(z.number().int()),
   skillOrder: z.array(z.enum(['Q', 'W', 'E', 'R'])),
+  /** Habilidades de los 3 primeros niveles de la meta. */
+  skillStart: z.array(z.enum(['Q', 'W', 'E', 'R'])).default([]),
   /** Build completa para verla en la tienda: bloques en orden. */
   itemSet: z.object({
     title: z.string(),

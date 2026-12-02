@@ -124,7 +124,14 @@ if (args.includes('--builds')) {
       gameTime: 0,
       gameMode: 'CLASSIC',
       mapNumber: 11,
-      activePlayer: { name: `yo-${mine.id}`, level: 1, currentGold: 500, runeIds: [], stats: {} },
+      activePlayer: {
+        name: `yo-${mine.id}`,
+        level: 1,
+        currentGold: 500,
+        runeIds: [],
+        stats: {},
+        abilityRanks: {},
+      },
       players: [pl(mine, 'ORDER', true), ...foes],
       events: [],
     };

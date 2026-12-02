@@ -79,6 +79,8 @@ export interface MetaProvider {
   situationalPool?(query: MetaQuery): MetaPoolItem[] | undefined;
   /** Opciones de la ranura `slot` (4, 5 o 6) según la meta, con su `n` y winrate. `undefined` si no hay datos por ranura (se usa el pool de ítems finales). */
   slotOptions?(slot: number, query: MetaQuery): MetaSlotOption[] | undefined;
+  /** Orden de maxeo y inicio de habilidades de la meta (con muestra suficiente). */
+  skillPlan?(): { order: string; start: string; games: number } | undefined;
   /** Muestra mínima de la meta: por debajo, un dato es "preliminar". */
   minSample?: number;
 }
