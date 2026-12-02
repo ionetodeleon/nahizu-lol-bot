@@ -211,6 +211,7 @@ export default function HomePage() {
                 matchup={state.matchup}
                 history={state.history}
                 sttAvailable={sttAvailable}
+                powerWindows={state.settings?.powerWindows === true}
                 soundOn={soundOn}
                 onRecalculate={
                   c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'

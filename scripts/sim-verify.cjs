@@ -486,6 +486,13 @@ async function layout(page, label, { vertical }) {
       '',
     );
     await pa.screenshot({ path: path.join(OUT, '15-aumentos-sin-muestra.png') });
+    await goto(pa, 'samira-ranuras-meta', 600);
+    await settle(pa, 800);
+    ok(
+      '11 · Ventanas y picos de poder apagados por defecto (política de Riot)',
+      (await pa.locator('[data-testid="power-card"]').count()) === 0,
+      '',
+    );
     ok(
       '10 · Aumentos: sin errores de consola',
       a.errors.length === 0,

@@ -27,7 +27,11 @@ export interface PowerState {
  * Ventana de poder contra el rival de línea (con histéresis) y picos de todos los jugadores. Todo sale de lo visible en la partida:
  * niveles, ítems completos y marcador.
  */
-export function usePower(snapshot: LiveSnapshot | null, maps: DdragonMaps): PowerState {
+export function usePower(
+  snapshot: LiveSnapshot | null,
+  maps: DdragonMaps,
+  enabled = true,
+): PowerState {
   const [state, setState] = useState<PowerState>({
     window: null,
     events: [],
@@ -40,7 +44,7 @@ export function usePower(snapshot: LiveSnapshot | null, maps: DdragonMaps): Powe
   const t = snapshot?.gameTime ?? null;
 
   useEffect(() => {
-    if (!snapshot) {
+    if (!snapshot || !enabled) {
       prev.current = null;
       win.current = null;
       events.current = [];
@@ -80,6 +84,6 @@ export function usePower(snapshot: LiveSnapshot | null, maps: DdragonMaps): Powe
     prev.current = { views, t: snapshot.gameTime };
     setState({ window: w, events: events.current, teamPeak: teamInPeak(views), fresh });
     // Se recalcula con cada cambio del tiempo de partida.
-  }, [t, maps.items.size]);
+  }, [t, maps.items.size, enabled]);
   return state;
 }

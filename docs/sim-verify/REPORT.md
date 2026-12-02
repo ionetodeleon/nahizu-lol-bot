@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T22:17:59.645Z
+Corrida: 2026-12-02T22:26:19.972Z
 
-**77/77 comprobaciones OK**
+**78/78 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -77,6 +77,7 @@ Corrida: 2026-12-02T22:17:59.645Z
 | ✅ | 10 · Caos: UNA opción recomendada (o ninguna), nunca más |  |
 | ✅ | 10 · Caos: muestra los aumentos que ya elegiste |  |
 | ✅ | 10 · Sin muestra del campeón: tier list general con aviso |  |
+| ✅ | 11 · Ventanas y picos de poder apagados por defecto (política de Riot) |  |
 | ✅ | 10 · Aumentos: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

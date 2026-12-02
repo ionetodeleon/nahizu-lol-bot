@@ -40,6 +40,7 @@ export function InGamePanel({
   matchup,
   history,
   sttAvailable,
+  powerWindows = false,
   soundOn,
   onRecalculate,
 }: {
@@ -53,11 +54,13 @@ export function InGamePanel({
   history?: readonly HistoryEntry[];
   /** Hay IA para pasar la voz a texto (Whisper). */
   sttAvailable?: boolean;
+  /** Ventanas y picos de poder (experimental, apagado por defecto: ver Configuración). */
+  powerWindows?: boolean;
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
 }) {
   const chime = useChime();
-  const power = usePower(snapshot, maps);
+  const power = usePower(snapshot, maps, powerWindows);
   const duo = useDuo();
   const winState = power.window?.state ?? null;
   const setWin = duo.setWindow;
@@ -101,9 +104,11 @@ export function InGamePanel({
       {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
       <div className="order-2 flex flex-col gap-4 lg:order-none">
         <DuoCard />
-        <PowerCard window={power.window} />
+        {powerWindows && <PowerCard window={power.window} />}
         <ObjectivesStrip snapshot={snapshot} />
-        <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
+        {powerWindows && (
+          <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
+        )}
         <AugmentsCard
           gameMode={snapshot.gameMode}
           championId={me?.championId ?? null}

@@ -233,6 +233,24 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <label className="flex items-start gap-3 rounded-lg border border-line bg-raised p-3 text-sm">
+          <input
+            type="checkbox"
+            defaultChecked={settings?.powerWindows ?? false}
+            onChange={(e) => void putSetting({ powerWindows: e.target.checked })}
+            className="mt-0.5"
+            data-testid="power-windows"
+          />
+          <span>
+            <span className="font-semibold">Ventanas y picos de poder (experimental)</span>
+            <span className="block text-xs text-dim">
+              «Tradeá / Jugá seguro» contra tu rival de línea y los picos de poder de cada jugador.
+              Apagado por defecto: las políticas de Riot para herramientas de terceros no permiten
+              avisos de «power spike», así que activalo bajo tu propia responsabilidad.
+            </span>
+          </span>
+        </label>
+
         <fieldset
           className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-sm"
           data-testid="tilt-settings"
