@@ -14,6 +14,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { ChampionExplorer } from './explorer/service';
 import type { PersonalService } from './personal/service';
 import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
@@ -37,6 +38,8 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Explorador de campeones (tier list y detalle, sin internet). */
+  explorer?: ChampionExplorer;
   /** Build personal («Mis estadísticas»). */
   personal?: PersonalService;
   /** Baja mis partidas nuevas ahora (botón «Actualizar mis partidas»). */
@@ -220,6 +223,27 @@ export async function buildApp(
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
+
+  // Explorador de campeones: perfiles con datos, tier list por rol y detalle de un campeón (todo de la meta guardada).
+  const PROFILES = ['standard', 'high_elo', 'aram', 'mayhem', 'urf'] as const;
+  const profileOf = (q: string | undefined) =>
+    (PROFILES as readonly string[]).includes(q ?? '')
+      ? (q as (typeof PROFILES)[number])
+      : 'standard';
+  app.get('/api/champions/profiles', async () => ({ profiles: deps.explorer?.profiles() ?? [] }));
+  app.get<{ Querystring: { profile?: string; role?: string } }>('/api/champions', async (req) => {
+    const role = req.query.role ? req.query.role.toUpperCase() : null;
+    return deps.explorer?.tierList(profileOf(req.query.profile), role) ?? { patch: '', rows: [] };
+  });
+  app.get<{ Params: { id: string; role: string }; Querystring: { profile?: string } }>(
+    '/api/champions/:id/:role',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      if (!deps.explorer || !Number.isInteger(id) || id <= 0)
+        return reply.code(404).send({ error: 'No tengo datos de ese campeón.' });
+      return deps.explorer.detail(id, req.params.role.toUpperCase(), profileOf(req.query.profile));
+    },
+  );
 
   // Build personal: mis campeones con partidas, la tabla de un campeón/rol y «actualizar mis partidas».
   app.get('/api/personal', async () => ({

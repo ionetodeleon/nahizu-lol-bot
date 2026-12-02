@@ -2,6 +2,7 @@
 
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
+import { ChampionExplorer } from '@/components/ChampionExplorer';
 import { DraftCard } from '@/components/DraftCard';
 import { MatchupCard } from '@/components/MatchupCard';
 import { InGamePanel } from '@/components/InGamePanel';
@@ -51,6 +52,9 @@ export default function HomePage() {
     ? 'Conectando con el server local…'
     : contextTitle({ view, snapshot: state.snapshot, champSelect: state.champSelect, maps });
   const showSide = state.serverUp && view === 'in_game';
+  // Explorador de campeones: disponible en el lobby y en el champ select (ahí ofrece «Importar runas»).
+  const [explore, setExplore] = useState(false);
+  const canExplore = state.serverUp && (view === 'lobby' || view === 'champ_select');
 
   // Versión por debajo de la mínima del proxy: pantalla bloqueante con un solo botón.
   if (state.serverUp && access?.mode === 'proxy' && access.blocked)
@@ -88,6 +92,37 @@ export default function HomePage() {
           aria-live="polite"
           data-view={view}
         >
+          {canExplore && (
+            <nav
+              className="flex gap-2 px-3 pt-3 sm:px-6"
+              role="tablist"
+              aria-label="Secciones"
+              data-testid="view-tabs"
+            >
+              {(
+                [
+                  [false, view === 'lobby' ? 'Perfil' : 'Champ select'],
+                  [true, 'Campeones'],
+                ] as const
+              ).map(([isExplore, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={explore === isExplore}
+                  onClick={() => setExplore(isExplore)}
+                  className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
+                    explore === isExplore
+                      ? 'border-accent/60 bg-accent/10 text-accent'
+                      : 'border-line text-dim hover:text-ink'
+                  }`}
+                  data-testid={isExplore ? 'tab-champions' : 'tab-main'}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+          )}
           {!state.serverUp ? (
             <Message title="Conectando con el server local…">
               Si esto no avanza, revisá que el server esté corriendo (<code>pnpm dev</code>).
@@ -98,6 +133,14 @@ export default function HomePage() {
                 ? 'Cliente detectado, conectando…'
                 : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
             </Message>
+          ) : canExplore && explore ? (
+            <ChampionExplorer
+              maps={maps}
+              champSelectChampion={
+                view === 'champ_select' ? (state.champSelect?.myChampionId ?? null) : null
+              }
+              send={state.send}
+            />
           ) : view === 'lobby' ? (
             <ProfileScreen maps={maps} />
           ) : view === 'champ_select' ? (

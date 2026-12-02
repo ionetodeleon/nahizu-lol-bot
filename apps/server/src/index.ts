@@ -29,6 +29,7 @@ import OpenAI from 'openai';
 import { ChampionSpells } from './matchup/spells';
 import { MatchupService } from './matchup/service';
 import { DraftService } from './draft/service';
+import { ChampionExplorer } from './explorer/service';
 import { PersonalService } from './personal/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
@@ -322,6 +323,7 @@ const { app } = await buildApp({
   postgame,
   personal,
   collectMine,
+  explorer: new ChampionExplorer(metaStore, currentPatch),
   get sim() {
     return sim;
   },

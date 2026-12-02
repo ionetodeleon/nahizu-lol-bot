@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { openMemoryDb } from '../src/db';
+import type { ParticipantRow } from '../src/meta/extract';
+import { MetaStore } from '../src/meta/store';
+import { ChampionExplorer } from '../src/explorer/service';
+
+const row = (
+  championId: number,
+  role: string,
+  win: boolean,
+  o: Partial<ParticipantRow> = {},
+): ParticipantRow => ({
+  championId,
+  role,
+  win,
+  runePage: '8000:8010,9111,9104,8299|8200:8226,8210|5005,5008,5011',
+  keystone: 8010,
+  shards: '5005,5008,5011',
+  spells: '4,14',
+  boots: 3006,
+  itemsFinal: [3031],
+  enemyTags: [],
+  startItems: '1055,2003',
+  first3: '3031>3036>3033>6694>3026',
+  skillOrder: 'Q>E>W',
+  skillStart: 'QEW',
+  opponent: 134,
+  ...o,
+});
+
+function seed() {
+  const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+  let n = 0;
+  const add = (
+    champ: number,
+    role: string,
+    games: number,
+    wins: number,
+    o: Partial<ParticipantRow> = {},
+  ) => {
+    for (let i = 0; i < games; i++)
+      store.insertMatch(
+        {
+          matchId: `m${n++}`,
+          platform: 'la2',
+          patch: '16.23',
+          queue: 420,
+          duration: 1800,
+          hasTimeline: true,
+        },
+        [row(champ, role, i < wins, o)],
+      );
+  };
+  add(777, 'MIDDLE', 40, 24); // Yone 60 %
+  add(134, 'MIDDLE', 40, 18); // Syndra 45 %
+  add(222, 'BOTTOM', 40, 22); // Jinx
+  add(5, 'TOP', 4, 4); // muy pocas partidas: no entra a la tier list
+  store.aggregateAll();
+  return store;
+}
+
+describe('ChampionExplorer', () => {
+  it('tier list: solo con muestra mínima, ordenada por winrate y con el uso en el rol; filtra por rol', () => {
+    const ex = new ChampionExplorer(seed(), () => '16.23');
+    const all = ex.tierList('standard', null);
+    expect(all.patch).toBe('16.23');
+    expect(all.rows.map((r) => r.championId)).toEqual([777, 222, 134]);
+    expect(all.rows[0]).toMatchObject({ role: 'MIDDLE', games: 40, winrate: 0.6 });
+    expect(all.rows[0]!.share).toBeCloseTo(0.5, 5); // 40 de las 80 partidas de mid
+    expect(ex.tierList('standard', 'BOTTOM').rows.map((r) => r.championId)).toEqual([222]);
+    expect(ex.tierList('high_elo', null).rows).toEqual([]);
+  });
+
+  it('perfiles con datos y parche: si el vigente no tiene, usa el más nuevo que sí', () => {
+    const ex = new ChampionExplorer(seed(), () => '16.24');
+    expect(ex.profiles()).toEqual([{ profile: 'standard', patch: '16.23', games: 124 }]);
+    expect(ex.tierList('standard', null).patch).toBe('16.23');
+  });
+
+  it('detalle: runas, hechizos, core, botas, ranuras, habilidades y emparejamientos con su muestra', () => {
+    const ex = new ChampionExplorer(seed(), () => '16.23');
+    const d = ex.detail(777, 'MIDDLE', 'standard');
+    expect(d).toMatchObject({ games: 40, winrate: 0.6, patch: '16.23' });
+    expect(d.runePages[0]).toMatchObject({ games: 40 });
+    expect(d.spells[0]!.key).toBe('4,14');
+    expect(d.startItems[0]!.key).toBe('1055,2003');
+    expect(d.core.map((c) => [c.step, c.key])).toEqual([
+      [1, '3031'],
+      [2, '3036'],
+      [3, '3033'],
+    ]);
+    expect(d.boots[0]!.key).toBe('3006');
+    expect(d.slots.map((s) => [s.slot, s.options[0]?.key])).toEqual([
+      [4, '6694'],
+      [5, '3026'],
+      [6, undefined],
+    ]);
+    expect(d.skillOrder[0]!.key).toBe('Q>E>W');
+    expect(d.bestMatchups[0]).toMatchObject({ key: '134', games: 40 });
+    // Un campeón sin datos devuelve ceros, no rompe.
+    expect(ex.detail(999, 'TOP', 'standard').games).toBe(0);
+  });
+});

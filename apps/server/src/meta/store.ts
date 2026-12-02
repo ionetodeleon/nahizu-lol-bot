@@ -696,6 +696,23 @@ export class MetaStore {
     return r ?? { games: 0, wins: 0 };
   }
 
+  /** Todas las combinaciones campeón + rol de un parche y perfil, con partidas y victorias (tier list). */
+  roleTotals(
+    patch: string,
+    profile: MetaProfile = DEFAULT_PROFILE,
+  ): Array<{ championId: number; role: string; games: number; wins: number }> {
+    return this.db
+      .prepare(
+        "SELECT champion_id AS championId, role, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND category = 'total'",
+      )
+      .all(patch, profile) as unknown as Array<{
+      championId: number;
+      role: string;
+      games: number;
+      wins: number;
+    }>;
+  }
+
   /** Todos los campeones de un rol con su winrate base (para el coach de draft). */
   roleTable(
     patch: string,

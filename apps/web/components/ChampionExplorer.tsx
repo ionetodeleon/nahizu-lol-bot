@@ -1,0 +1,456 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  PROFILE_NAME,
+  parseRunePageKey,
+  type ClientCommand,
+  type MetaProfile,
+} from '@lolcoach/shared';
+import { POSITION_LABEL, num } from '@/lib/format';
+import type { DdragonMaps } from '@/lib/useDdragon';
+import { useChampionDetail, useTierList, type ExplorerRow, type TierRow } from '@/lib/useExplorer';
+import { usePersonal, type PersonalTable } from '@/lib/usePersonal';
+import { useEffect } from 'react';
+
+const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
+const roleLabel = (r: string) =>
+  r === '' ? 'Todos los roles' : (POSITION_LABEL[r.toLowerCase()] ?? r);
+const pct = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString('es-MX')} %`;
+
+type SortKey = 'winrate' | 'share' | 'games';
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5">
+      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-dim">{title}</h4>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ r, children }: { r: ExplorerRow; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-2 text-sm" data-testid="exp-row">
+      <span className="min-w-0 flex-1">{children}</span>
+      <span
+        className="num shrink-0 text-dim"
+        data-tip={r.reliable ? undefined : 'Muestra chica: dato preliminar'}
+      >
+        {pct(r.winrate)} · n={num(r.games)}
+        {r.reliable ? '' : '*'}
+      </span>
+    </li>
+  );
+}
+
+function Icons({ ids, maps }: { ids: number[]; maps: DdragonMaps }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {ids.map((id, i) => {
+        const it = maps.items.get(id);
+        return it ? (
+          <img
+            key={`${id}-${i}`}
+            src={it.icon}
+            alt={it.name}
+            title={it.name}
+            className="size-7 rounded border border-line"
+          />
+        ) : (
+          <span key={`${id}-${i}`} className="size-7 rounded border border-dashed border-line" />
+        );
+      })}
+    </span>
+  );
+}
+
+function Detail({
+  sel,
+  profile,
+  maps,
+  inChampSelect,
+  send,
+  onBack,
+}: {
+  sel: { championId: number; role: string };
+  profile: string;
+  maps: DdragonMaps;
+  inChampSelect: number | null;
+  send: (c: ClientCommand) => void;
+  onBack: () => void;
+}) {
+  const d = useChampionDetail(sel, profile);
+  const champ = maps.champions.get(sel.championId);
+  const { table } = usePersonal(false);
+  const [mine, setMine] = useState<PersonalTable | null>(null);
+  useEffect(() => {
+    let live = true;
+    void table({ championId: sel.championId, role: sel.role, games: 0, wins: 0 }).then(
+      (t) => live && setMine(t),
+    );
+    return () => {
+      live = false;
+    };
+  }, [sel.championId, sel.role, table]);
+  const rune = (id: number) => maps.runes.get(id);
+  const itemName = (id: number) => maps.items.get(id)?.name ?? `ítem ${id}`;
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="exp-detail">
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-lg border border-line px-3 py-1 text-sm hover:border-accent"
+        >
+          ← Volver
+        </button>
+        {champ && <img src={champ.icon} alt="" className="size-14 rounded-xl border border-line" />}
+        <div>
+          <h2 className="text-2xl font-bold">
+            {champ?.name ?? `#${sel.championId}`}{' '}
+            <span className="text-lg font-normal text-dim">· {roleLabel(sel.role)}</span>
+          </h2>
+          {d && (
+            <p className="num text-sm text-dim">
+              {pct(d.winrate)} de victorias · n={num(d.games)} · parche {d.patch} ·{' '}
+              {PROFILE_NAME[d.profile as MetaProfile] ?? d.profile}
+            </p>
+          )}
+        </div>
+        {inChampSelect === sel.championId && (
+          <button
+            type="button"
+            onClick={() => send({ type: 'import', what: 'runes' })}
+            className="ml-auto rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg hover:opacity-90"
+            data-testid="exp-import"
+          >
+            Importar runas
+          </button>
+        )}
+      </div>
+      {d === undefined ? (
+        <div className="grid gap-3 lg:grid-cols-2" aria-busy="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-32" />
+          ))}
+        </div>
+      ) : d === null || d.games === 0 ? (
+        <p className="text-base text-dim" data-testid="exp-nodata">
+          No tengo datos de este campeón en este rol y perfil todavía. Probá con otro perfil o
+          esperá a que se descargue más meta.
+        </p>
+      ) : (
+        <>
+          {mine && mine.games > 0 && (
+            <Block title="Tu build personal">
+              <p className="num text-sm" data-testid="exp-mine">
+                Jugaste {mine.games} partidas con este campeón.
+                {mine.keystone[0] &&
+                  ` Tu runa clave más usada: ${rune(Number(mine.keystone[0].key))?.name ?? mine.keystone[0].key} (${Math.round((mine.keystone[0].winrate ?? 0) * 100)} % en ${mine.keystone[0].games}${mine.keystone[0].diff !== null ? `, ${mine.keystone[0].diff > 0 ? '+' : ''}${Math.round(mine.keystone[0].diff * 100)} contra la meta` : ''}).`}
+              </p>
+            </Block>
+          )}
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Block title="Runas">
+              <ul className="flex flex-col gap-2">
+                {d.runePages.map((p) => {
+                  const parsed = parseRunePageKey(p.key);
+                  const ids = parsed ? [...parsed.primaryPerkIds, ...parsed.subPerkIds] : [];
+                  return (
+                    <Stat key={p.key} r={p}>
+                      <span className="flex flex-wrap gap-1">
+                        {ids.map((id) => {
+                          const r = rune(id);
+                          return r ? (
+                            <img
+                              key={id}
+                              src={r.icon}
+                              alt={r.name}
+                              title={r.name}
+                              className="size-7 rounded-full"
+                            />
+                          ) : null;
+                        })}
+                      </span>
+                    </Stat>
+                  );
+                })}
+                {d.runePages.length === 0 && (
+                  <li className="text-sm text-dim">Sin una página con muestra suficiente.</li>
+                )}
+              </ul>
+            </Block>
+            <Block title="Hechizos e iniciales">
+              <ul className="flex flex-col gap-2">
+                {d.spells.map((s) => (
+                  <Stat key={s.key} r={s}>
+                    {s.key
+                      .split(',')
+                      .map((n) => maps.spells.get(Number(n))?.name ?? n)
+                      .join(' + ')}
+                  </Stat>
+                ))}
+                {d.startItems.map((s) => (
+                  <Stat key={s.key} r={s}>
+                    <Icons ids={s.key.split(',').map(Number)} maps={maps} />
+                  </Stat>
+                ))}
+              </ul>
+            </Block>
+            <Block title="Core y botas">
+              <ul className="flex flex-col gap-2">
+                {d.core.map((c) => (
+                  <Stat key={`${c.step}-${c.key}`} r={c}>
+                    <span className="flex items-center gap-2">
+                      <span className="num text-dim">{c.step}.</span>
+                      <Icons ids={[Number(c.key)]} maps={maps} /> {itemName(Number(c.key))}
+                    </span>
+                  </Stat>
+                ))}
+                {d.boots.map((b) => (
+                  <Stat key={`b${b.key}`} r={b}>
+                    <span className="flex items-center gap-2">
+                      <Icons ids={[Number(b.key)]} maps={maps} /> {itemName(Number(b.key))}
+                    </span>
+                  </Stat>
+                ))}
+              </ul>
+            </Block>
+            <Block title="Situacionales por ranura">
+              <div className="flex flex-col gap-2">
+                {d.slots.map((s) => (
+                  <div key={s.slot}>
+                    <div className="text-xs text-dim">Ranura {s.slot}</div>
+                    <ul className="flex flex-col gap-1">
+                      {s.options.slice(0, 3).map((o) => (
+                        <Stat key={o.key} r={o}>
+                          <span className="flex items-center gap-2">
+                            <Icons ids={[Number(o.key)]} maps={maps} /> {itemName(Number(o.key))}
+                          </span>
+                        </Stat>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </Block>
+            <Block title="Orden de habilidades">
+              <ul className="flex flex-col gap-2">
+                {d.skillOrder.map((s) => (
+                  <Stat key={s.key} r={s}>
+                    <span className="num font-semibold">{s.key.split('>').join(' › ')}</span>
+                  </Stat>
+                ))}
+              </ul>
+            </Block>
+            <Block title="Emparejamientos">
+              {d.bestMatchups.length + d.worstMatchups.length === 0 ? (
+                <p className="text-sm text-dim">
+                  Todavía no hay emparejamientos con muestra (se juntan con las partidas nuevas).
+                </p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ['Mejores', d.bestMatchups],
+                      ['Peores', d.worstMatchups],
+                    ] as const
+                  ).map(([t, rows]) => (
+                    <div key={t}>
+                      <div className="mb-1 text-xs text-dim">{t}</div>
+                      <ul className="flex flex-col gap-1">
+                        {rows.map((m) => (
+                          <Stat key={m.key} r={m}>
+                            {maps.champions.get(Number(m.key))?.name ?? `#${m.key}`}
+                          </Stat>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Block>
+          </div>
+          <p className="text-xs text-dim">
+            «*» = muestra chica (dato preliminar). Todo sale de la meta guardada en este equipo.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Explorador de campeones: tier list por rol y perfil/modo, y el detalle de cada campeón con su meta completa. Funciona sin internet. */
+export function ChampionExplorer({
+  maps,
+  champSelectChampion,
+  send,
+}: {
+  maps: DdragonMaps;
+  /** Campeón elegido en el champ select (para ofrecer «Importar runas»). */
+  champSelectChampion: number | null;
+  send: (c: ClientCommand) => void;
+}) {
+  const [profile, setProfile] = useState('standard');
+  const [role, setRole] = useState('');
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'winrate', dir: -1 });
+  const [sel, setSel] = useState<{ championId: number; role: string } | null>(null);
+  const { profiles, tier } = useTierList(profile, role);
+  const modeProfile = profile === 'aram' || profile === 'mayhem' || profile === 'urf';
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = (tier?.rows ?? []).filter(
+      (r) =>
+        !needle || (maps.champions.get(r.championId)?.name ?? '').toLowerCase().includes(needle),
+    );
+    return [...list].sort((a, b) => (a[sort.key] - b[sort.key]) * sort.dir);
+  }, [tier, q, sort, maps.champions]);
+
+  if (sel)
+    return (
+      <div className="p-3 sm:p-6">
+        <Detail
+          sel={sel}
+          profile={profile}
+          maps={maps}
+          inChampSelect={champSelectChampion}
+          send={send}
+          onBack={() => setSel(null)}
+        />
+      </div>
+    );
+
+  const th = (key: SortKey, label: string) => (
+    <th scope="col" className="px-2 py-2 text-right font-normal">
+      <button
+        type="button"
+        onClick={() => setSort((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : -1 }))}
+        className="rounded px-1 text-dim hover:text-ink"
+        aria-label={`Ordenar por ${label}`}
+      >
+        {label}
+        {sort.key === key ? (sort.dir === -1 ? ' ▼' : ' ▲') : ''}
+      </button>
+    </th>
+  );
+
+  return (
+    <div className="flex flex-col gap-4 p-3 sm:p-6" data-testid="explorer">
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Buscar campeón…"
+          aria-label="Buscar campeón"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 sm:max-w-xs"
+          data-testid="exp-search"
+        />
+        <select
+          value={profile}
+          onChange={(e) => {
+            setProfile(e.target.value);
+            if (['aram', 'mayhem', 'urf'].includes(e.target.value)) setRole('');
+          }}
+          aria-label="Perfil o modo"
+          className="rounded-lg border border-line bg-bg px-2 py-2"
+          data-testid="exp-profile"
+        >
+          {(profiles ?? [{ profile: 'standard', patch: '', games: 0 }]).map((p) => (
+            <option key={p.profile} value={p.profile}>
+              {PROFILE_NAME[p.profile as MetaProfile] ?? p.profile}
+              {p.patch ? ` · ${p.patch}` : ''}
+            </option>
+          ))}
+        </select>
+        {!modeProfile && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por rol">
+            {ROLES.map((r) => (
+              <button
+                key={r || 'todos'}
+                type="button"
+                aria-pressed={role === r}
+                onClick={() => setRole(r)}
+                className={`rounded-full border px-3 py-1 text-sm ${role === r ? 'border-accent/60 bg-accent/10 text-accent' : 'border-line text-dim hover:text-ink'}`}
+              >
+                {roleLabel(r)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {tier === null ? (
+        <div className="flex flex-col gap-2" aria-busy="true">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="skeleton h-10" />
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="text-base text-dim" data-testid="exp-empty">
+          {tier.rows.length === 0
+            ? 'Todavía no hay meta descargada para este perfil. Abrí Configuración → «Buscar ahora» para bajarla.'
+            : 'Ningún campeón coincide con la búsqueda.'}
+        </p>
+      ) : (
+        <table className="num w-full text-left text-sm" data-testid="exp-table">
+          <thead className="border-b border-line text-xs">
+            <tr>
+              <th scope="col" className="px-2 py-2 font-normal text-dim">
+                Campeón
+              </th>
+              {!modeProfile && (
+                <th scope="col" className="px-2 py-2 font-normal text-dim">
+                  Rol
+                </th>
+              )}
+              {th('winrate', 'Victorias')}
+              {th('share', 'Uso en el rol')}
+              {th('games', 'Partidas')}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r: TierRow) => {
+              const c = maps.champions.get(r.championId);
+              return (
+                <tr
+                  key={`${r.championId}-${r.role}`}
+                  className="border-b border-line/60 hover:bg-raised/50"
+                >
+                  <td className="px-2 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSel({ championId: r.championId, role: r.role })}
+                      className="flex items-center gap-2 rounded-md text-left hover:text-accent"
+                      data-testid="exp-champ"
+                    >
+                      {c && (
+                        <img src={c.icon} alt="" className="size-8 rounded-md border border-line" />
+                      )}
+                      <span className="font-semibold">{c?.name ?? `#${r.championId}`}</span>
+                    </button>
+                  </td>
+                  {!modeProfile && <td className="px-2 py-1.5 text-dim">{roleLabel(r.role)}</td>}
+                  <td
+                    className={`px-2 py-1.5 text-right font-semibold ${r.winrate >= 0.52 ? 'text-ok' : r.winrate <= 0.48 ? 'text-bad' : ''}`}
+                  >
+                    {pct(r.winrate)}
+                  </td>
+                  <td className="px-2 py-1.5 text-right text-dim">{pct(r.share)}</td>
+                  <td className="px-2 py-1.5 text-right text-dim">{num(r.games)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="text-xs text-dim">
+        Datos de la meta guardada en este equipo (parche {tier?.patch || '—'}). El porcentaje de
+        bans no está disponible: la API de Riot no lo informa por partida.
+      </p>
+    </div>
+  );
+}

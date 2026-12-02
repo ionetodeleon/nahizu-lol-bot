@@ -1,0 +1,92 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { SERVER_URL } from './config';
+
+export interface ExplorerProfile {
+  profile: string;
+  patch: string;
+  games: number;
+}
+export interface TierRow {
+  championId: number;
+  role: string;
+  games: number;
+  winrate: number;
+  share: number;
+}
+export interface ExplorerRow {
+  key: string;
+  games: number;
+  wins: number;
+  winrate: number;
+  share: number;
+  reliable: boolean;
+}
+export interface ChampionDetail {
+  patch: string;
+  profile: string;
+  role: string;
+  games: number;
+  winrate: number;
+  runePages: ExplorerRow[];
+  keystone: ExplorerRow[];
+  spells: ExplorerRow[];
+  startItems: ExplorerRow[];
+  core: Array<ExplorerRow & { step: number }>;
+  boots: ExplorerRow[];
+  slots: Array<{ slot: number; options: ExplorerRow[] }>;
+  skillOrder: ExplorerRow[];
+  bestMatchups: ExplorerRow[];
+  worstMatchups: ExplorerRow[];
+}
+
+const get = async <T>(path: string): Promise<T | null> => {
+  try {
+    const r = await fetch(`${SERVER_URL}${path}`);
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Perfiles con datos y tier list del perfil/rol elegido (de la meta guardada: anda sin internet). */
+export function useTierList(profile: string, role: string) {
+  const [profiles, setProfiles] = useState<ExplorerProfile[] | null>(null);
+  const [tier, setTier] = useState<{ patch: string; rows: TierRow[] } | null>(null);
+  useEffect(() => {
+    void get<{ profiles: ExplorerProfile[] }>('/api/champions/profiles').then((j) =>
+      setProfiles(j?.profiles ?? []),
+    );
+  }, []);
+  useEffect(() => {
+    let live = true;
+    setTier(null);
+    void get<{ patch: string; rows: TierRow[] }>(
+      `/api/champions?profile=${profile}${role ? `&role=${role}` : ''}`,
+    ).then((j) => live && setTier(j ?? { patch: '', rows: [] }));
+    return () => {
+      live = false;
+    };
+  }, [profile, role]);
+  return { profiles, tier };
+}
+
+export function useChampionDetail(
+  sel: { championId: number; role: string } | null,
+  profile: string,
+) {
+  const [detail, setDetail] = useState<ChampionDetail | null | undefined>(undefined);
+  useEffect(() => {
+    if (!sel) return setDetail(undefined);
+    let live = true;
+    setDetail(undefined);
+    void get<ChampionDetail>(
+      `/api/champions/${sel.championId}/${sel.role}?profile=${profile}`,
+    ).then((j) => live && setDetail(j));
+    return () => {
+      live = false;
+    };
+  }, [sel?.championId, sel?.role, profile]);
+  return detail;
+}
