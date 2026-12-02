@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChampSelectState, RuneTree, Settings } from '@lolcoach/shared';
-import { DEFAULT_SETTINGS } from '@lolcoach/shared';
+import { ClientCommand, DEFAULT_SETTINGS, ServerEvent } from '@lolcoach/shared';
 import { loadConfig } from '../src/config';
 import { openMemoryDb } from '../src/db';
 import type { ParticipantRow } from '../src/meta/extract';
@@ -169,6 +169,26 @@ describe('recomendación de champ select', () => {
     expect(d.rec).toMatchObject({ source: 'llm', reason: 'Contra su línea conviene esta.' });
     const bad = buildPreGame({ cs: cs(), flashKey: 'D', data, deps: deps(store), runeIndex: 9 })!;
     expect(bad.rec.runes.selectedPerkIds[0]).toBe(8001); // índice fuera de lista: se ignora
+  });
+
+  it('lo que viaja por el WebSocket cumple los schemas (la web valida con zod)', () => {
+    const rec = recFor();
+    expect(
+      ServerEvent.safeParse({ type: 'pregame_recommendation', recommendation: rec }).success,
+    ).toBe(true);
+    expect(
+      ServerEvent.safeParse({ type: 'pregame_recommendation', recommendation: null }).success,
+    ).toBe(true);
+    expect(
+      ServerEvent.safeParse({
+        type: 'import_result',
+        result: { what: 'all', ok: true, message: 'x', auto: false, parts: [], at: 1 },
+      }).success,
+    ).toBe(true);
+    expect(ClientCommand.safeParse({ type: 'import', what: 'all' }).success).toBe(true);
+    expect(ClientCommand.parse({ type: 'set_auto_import', enabled: true })).toMatchObject({
+      confirmed: false,
+    });
   });
 
   it('sin campeón no hay recomendación', () => {

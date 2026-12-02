@@ -89,7 +89,7 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
 - **Registro por partida en SQLite** (alimenta el análisis post-partida del backlog): por cada recomendación, el minuto, el oro, el próximo ítem, los motivos del motor
   (`reasons` con sus códigos y valores), el `ThreatProfile` resumido, la fuente (heurística/LLM) y la procedencia de la meta (parche, n). Sin nombres de jugadores.
 
-### Fase 7 — Champ select e importación al cliente
+### Fase 7 — Champ select e importación al cliente (implementada; falta probarla contra el cliente real)
 
 - Runas desde la meta (top N páginas completas → LLM elige), validador estricto + reparación a página por defecto, hechizos,
   ítems iniciales, orden de habilidades. Aviso en la UI si los datos son del parche anterior.

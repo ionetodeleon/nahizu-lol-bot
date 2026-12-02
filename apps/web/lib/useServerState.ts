@@ -4,6 +4,9 @@ import {
   ServerEvent,
   appendEvents,
   type HistoryEntry,
+  type ImportResult,
+  type PreGameRecommendation,
+  type Settings,
   type ItemRecommendation,
   type ThreatProfile,
   type ChampSelectState,
@@ -33,6 +36,11 @@ export interface ServerState {
   snapshot: LiveSnapshot | null;
   recommendation: ItemRecommendation | null;
   threat: ThreatProfile | null;
+  settings: Settings | null;
+  /** Runas, hechizos e item set recomendados durante el champ select. */
+  pregame: PreGameRecommendation | null;
+  /** Último aviso de importación al cliente (manual o automática). */
+  importResult: ImportResult | null;
   /** Cambios de recomendación ("min 14: cambió a X porque …"), el más reciente primero. */
   history: HistoryEntry[];
   /** Más reciente primero. Se borra al terminar la partida. */
@@ -50,6 +58,9 @@ const INITIAL: ServerState = {
   snapshot: null,
   recommendation: null,
   threat: null,
+  settings: null,
+  pregame: null,
+  importResult: null,
   history: [],
   events: [],
 };
@@ -107,6 +118,15 @@ export function useServerState(): ServerState & { send: (cmd: ClientCommand) => 
             break;
           case 'history':
             setState((s) => ({ ...s, history: ev.entries }));
+            break;
+          case 'settings':
+            setState((s) => ({ ...s, settings: ev.settings }));
+            break;
+          case 'pregame_recommendation':
+            setState((s) => ({ ...s, pregame: ev.recommendation }));
+            break;
+          case 'import_result':
+            setState((s) => ({ ...s, importResult: ev.result }));
             break;
           case 'threat_profile':
             setState((s) => ({ ...s, threat: ev.profile }));

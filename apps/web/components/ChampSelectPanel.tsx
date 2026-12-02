@@ -92,9 +92,12 @@ function TeamRow({
 export function ChampSelectPanel({
   state,
   champions,
+  pregame,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
+  /** Runas, hechizos e importación (se arma en `page.tsx` con el estado del server). */
+  pregame?: React.ReactNode;
 }) {
   if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
@@ -169,9 +172,7 @@ export function ChampSelectPanel({
           inferred={state.enemyRoles ?? []}
         />
       </div>
-      <p className="text-sm text-dim">
-        Las runas, hechizos e ítems recomendados llegan en la fase 6 (champ select).
-      </p>
+      {pregame}
     </div>
   );
 }

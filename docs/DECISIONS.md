@@ -287,3 +287,17 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
      para eso está la comparación del punto siguiente.
 116. **Meta vs plantilla**: `compareCore` (shared) compara por puesto el core real con el pool del arquetipo. El **pipeline lo loguea una vez por campeón/rol/parche** ("Core de la meta = plantilla" o "DISTINTO de la plantilla: revisar archetypes.json", con ambos listados) y `engine:demo --builds`
      lo imprime (✓ / "otro puesto" / ✗). Con esos logs se ajustan las plantillas con datos.
+
+## Fase 7 — Champ select e importación al cliente (implementada; sin probar contra el cliente real)
+
+117. **Recomendación de champ select** (`PreGameService` + `buildPreGame`): se recalcula solo si cambia el campeón, el rol, los enemigos visibles o la tecla de Destello, y se publica por WS (`pregame_recommendation`, sticky; `null` al salir). Rol = el asignado o el más jugado del campeón.
+     Runas, hechizos, iniciales y orden de habilidades salen de la meta (parche actual o el anterior con aviso); la build completa (item set) sale de `simulateBuild`, la misma estructura de la partida, contra los enemigos ya visibles.
+118. **Runas**: candidatas = páginas COMPLETAS de la meta (`topRunePages`, hasta 5) que pasen el **validador estricto** (`validateRunePage`: árbol principal con clave + una por fila, secundario distinto con 2 menores de filas distintas, 3 fragmentos válidos por fila). Si ninguna sirve (o no hay meta),
+     **`defaultRunePage`** arma una por clase desde Data Dragon (primera runa de cada fila) y la UI avisa. El LLM (`RuneAdvisor`) solo devuelve el **índice** de una página completa (enum), en segundo plano y cacheado: mientras responde vale la mejor por Wilson. Las páginas completas se repiten poco
+     (como `first3`): si ninguna alcanza la muestra mínima se usan las más jugadas (≥3 partidas y ≥10 %) y se avisa "muestra baja".
+119. **Hechizos**: `arrangeSpells` (función pura, con tests) pone Destello en la tecla elegida (`flashKey`, editable desde la tarjeta) y el otro en la restante; `my-selection` recibe `spell1Id` = D y `spell2Id` = F. Sin meta: Destello + Prender (Destello + Castigo en jungla).
+120. **Importación** (`ClientImporter`, contra un `ClientApi` que la `LcuApi` real cumple): **runas** → borra la página `Nahizu Sensei – <Campeón>` propia, si no hay lugar libera la editable más vieja (nunca una no editable), crea la página con las 6 runas + 3 fragmentos y la deja actual;
+     **hechizos** → `PATCH my-selection`; **item set** → lee los sets, quita solo el propio (mismo `uid`/título) y reescribe el objeto completo (`mergeItemSets`), sin tocar los del usuario. "Importar todo" hace las tres partes de forma independiente y el aviso dice cuáles salieron bien ("Importé runas e item set de Yone, pero no pude importar los hechizos…").
+121. **Auto-importar al bloquear**: setting `autoImport` (ya existía); activarlo exige `confirmed: true` en el comando (la UI muestra un diálogo y explica qué se reemplaza). Importa **una sola vez por campeón bloqueado**, nunca en el hover, y deja el aviso visible ("(automático) Importé runas, hechizos e item set de Yone").
+122. **Supuestos sin verificar contra el cliente real** (no hay cliente acá): ids de fragmentos por fila (`SHARD_ROWS`), que `POST /lol-perks/v1/pages` acepte `current: true` + `selectedPerkIds` de 9 elementos, y la forma del objeto de `item-sets`. Si algo falla, el aviso de la UI trae el error de la LCU y los tests de `ClientImporter`
+     son el lugar para ajustar. Es lo primero a probar en una partida real.

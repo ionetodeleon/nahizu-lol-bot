@@ -3,6 +3,7 @@
 import { VIEW_LABEL, deriveViewState, type ViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { ConnectionBadge } from '@/components/ConnectionBadge';
+import { PreGameCard } from '@/components/PreGameCard';
 import { InGamePanel } from '@/components/InGamePanel';
 import { useDdragon } from '@/lib/useDdragon';
 import { useServerState } from '@/lib/useServerState';
@@ -76,7 +77,19 @@ export default function HomePage() {
             Cuando arranque la selección de campeones te muestro runas y hechizos.
           </Message>
         ) : view === 'champ_select' ? (
-          <ChampSelectPanel state={state.champSelect} champions={maps.champions} />
+          <ChampSelectPanel
+            state={state.champSelect}
+            champions={maps.champions}
+            pregame={
+              <PreGameCard
+                rec={state.pregame}
+                maps={maps}
+                settings={state.settings}
+                importResult={state.importResult}
+                send={state.send}
+              />
+            }
+          />
         ) : view === 'loading' ? (
           <Message title="Cargando la partida…" />
         ) : view === 'in_game' ? (
