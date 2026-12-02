@@ -5,6 +5,8 @@
 //! **supervisa** (lo vuelve a levantar si se cae o si la pantalla de configuración pide reiniciarlo para aplicar keys nuevas)
 //! y lo cierra al salir. Las keys y los datos viven en la carpeta de datos de la app, nunca dentro del instalador.
 
+mod procwait;
+
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -119,6 +121,48 @@ async fn tokio_sleep(d: Duration) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(d)).await;
 }
 
+/// Antes de instalar una actualización: mata el server (y sus hijos) y espera a que suelte `node.exe`.
+/// Sin esto, en Windows el instalador falla con "Error abriendo archivo para escritura: …\Nahizu Sensei\node.exe": al aplicar la actualización la app se
+/// cierra de golpe (sin pasar por `RunEvent::Exit`) y el sidecar queda vivo con el archivo abierto.
+fn stop_server_and_wait(sup: &Supervisor) -> Result<(), String> {
+    sup.quitting.store(true, Ordering::SeqCst); // que el supervisor no lo vuelva a levantar
+    let child = sup.child.lock().unwrap().take();
+    if let Some(child) = child {
+        let pid = child.pid();
+        let _ = child.kill();
+        procwait::kill_tree(pid);
+    }
+    let sidecar = std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .with_file_name(if cfg!(windows) { "node.exe" } else { "node" });
+    if procwait::wait_until_writable(&sidecar, Duration::from_secs(20)) {
+        Ok(())
+    } else {
+        Err(format!("el server no soltó {}", sidecar.display()))
+    }
+}
+
+/// La web lo llama justo antes de instalar una actualización (ya descargada).
+#[tauri::command]
+async fn prepare_update(sup: tauri::State<'_, Arc<Supervisor>>) -> Result<(), String> {
+    let sup = sup.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || stop_server_and_wait(&sup))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Si la instalación se cancela o falla, la app sigue funcionando: se vuelve a levantar el server.
+#[tauri::command]
+fn resume_server(app: AppHandle, sup: tauri::State<'_, Arc<Supervisor>>) -> Result<(), String> {
+    let sup = sup.inner().clone();
+    if sup.child.lock().unwrap().is_some() {
+        return Ok(());
+    }
+    sup.quitting.store(false, Ordering::SeqCst);
+    sup.starts.lock().unwrap().clear();
+    spawn_server(&app, sup)
+}
+
 fn stop_server(sup: &Supervisor) {
     sup.quitting.store(true, Ordering::SeqCst);
     if let Some(child) = sup.child.lock().unwrap().take() {
@@ -132,6 +176,8 @@ pub fn run() {
     let sup_exit = supervisor.clone();
 
     let app = tauri::Builder::default()
+        .manage(supervisor.clone())
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server])
         // Una sola instancia: dos servers pelearían por el puerto 4000. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

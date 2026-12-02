@@ -21,3 +21,4 @@ apps/desktop/src-tauri/resources/server.mjs
 .nahizu-data/
 data-sim/
 assets/logo/png/ico-*.png
+apps/desktop/src-tauri/windows/hooks-test.exe

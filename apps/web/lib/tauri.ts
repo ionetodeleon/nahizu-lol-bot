@@ -21,13 +21,23 @@ export async function checkForUpdate(): Promise<AvailableUpdate | null> {
       install: async (onProgress) => {
         let total = 0;
         let done = 0;
-        await update.downloadAndInstall((e) => {
+        // 1) Se descarga (la app sigue andando). 2) Se frena el server local y se espera a que suelte `node.exe` (si no, el instalador de
+        // Windows falla al sobrescribirlo). 3) Se instala. Si algo falla, se vuelve a levantar el server para no dejar la app rota.
+        await update.download((e) => {
           if (e.event === 'Started') total = e.data.contentLength ?? 0;
           else if (e.event === 'Progress') {
             done += e.data.chunkLength;
             onProgress?.(total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null);
           }
         });
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('prepare_update');
+        try {
+          await update.install();
+        } catch (err) {
+          await invoke('resume_server').catch(() => {});
+          throw err;
+        }
         const { relaunch } = await import('@tauri-apps/plugin-process');
         await relaunch();
       },
