@@ -233,6 +233,7 @@ export class MetaSync {
         if (file.patch !== entry.patch || file.profile !== entry.profile)
           throw new Error('el archivo es de otro parche');
         importMetaFile(this.o.store.database(), file);
+        if (file.label) this.o.store.kvSet(`meta_label:${file.profile}`, file.label);
         this.o.store.kvSet(
           `meta_import:${entry.profile}:${entry.patch}`,
           JSON.stringify({ sha256: entry.sha256, generatedAt: file.generatedAt }),

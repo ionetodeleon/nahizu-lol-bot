@@ -4,7 +4,7 @@
  * Variables (.env): RIOT_API_KEY (obligatoria), META_PLATFORMS (la2,kr,na1…), META_TIERS, META_CHAMPIONS (Yone,Ahri…), META_MIN_SAMPLE,
  * META_MATCHES_PER_PLAYER, META_MAX_AGE_DAYS.
  */
-import { PROFILE_NAME, TIER_NAME_ES } from '@lolcoach/shared';
+import { PROFILE_NAME, TIER_NAME_ES, profileLabel } from '@lolcoach/shared';
 import { loadConfig } from '../config';
 import { createLogger } from '../logger';
 import { SqliteCache } from '../riot/cache';
@@ -59,6 +59,13 @@ const collector = new MetaCollector({
   matchesPerPlayer: config.meta.matchesPerPlayer,
   maxAgeDays: config.meta.maxAgeDays,
 });
+
+// Cómo se llama cada perfil para el usuario (la UI lo muestra; también lo lleva el archivo publicado).
+rt.store.kvSet('meta_label:standard', profileLabel('standard', config.meta.standardMinTier));
+rt.store.kvSet(
+  'meta_label:high_elo',
+  profileLabel('high_elo', 'MASTER', config.meta.highEloPlatforms),
+);
 
 out(`Nahizu Sensei — recolector de la meta`);
 out(`  Parche vigente : ${rt.patch} (Data Dragon ${rt.ddragonVersion})`);

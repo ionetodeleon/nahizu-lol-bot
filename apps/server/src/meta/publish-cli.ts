@@ -40,7 +40,13 @@ const pubs: Publication[] = [];
 for (const profile of META_PROFILES) {
   const file = buildMetaFile(rt.store, patch, profile, {
     minSample: config.meta.minSample,
-    label: profileLabel(profile, config.meta.standardMinTier),
+    label:
+      rt.store.kvGet(`meta_label:${profile}`) ??
+      profileLabel(
+        profile,
+        profile === 'standard' ? config.meta.standardMinTier : 'MASTER',
+        profile === 'high_elo' ? config.meta.highEloPlatforms : undefined,
+      ),
   });
   if (file.groups.length === 0) {
     out(
