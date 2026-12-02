@@ -7,7 +7,7 @@ Texto listo para pegar en el formulario de **Register Product** de https://devel
 | ✔   | Qué                                                                                                                                                                            | Estado                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
 | ☐   | Sitio publicado con **Términos y Privacidad** (Riot lo exige para verificar el sitio): `apps/site` en Vercel (ver `apps/site/README.md`)                                       | Hecho en código, falta URL |
-| ☐   | Poner la URL real en `NEXT_PUBLIC_SITE_URL` (sitio) y en `apps/web/lib/links.ts` si no es `nahizu-sensei.vercel.app`                                                           | Pendiente                  |
+| ☐   | Poner la URL real en `NEXT_PUBLIC_SITE_URL` (sitio) y en `apps/web/lib/links.ts` si no es `nahizu-lol-bot-landing.vercel.app`                                                           | Pendiente                  |
 | ☐   | Aviso legal de Riot **a la vista**: en el pie del sitio y en «Acerca de» de la app                                                                                             | Hecho                      |
 | ☐   | **Un producto por key**: registrá Nahizu Sensei como _un solo_ producto (app + proxy + cron de meta son el mismo producto, del mismo dueño). No uses la key para otro proyecto | Decisión tuya              |
 | ☐   | Producto a nombre de un **grupo** del portal si algún día sumás gente                                                                                                          | Opcional                   |
@@ -39,9 +39,9 @@ Riot mira dos cosas: _¿el caso de uso es bueno y aprobado?_ y _¿el desarrollad
 
 **Product name:** Nahizu Sensei
 
-**Product website:** `https://nahizu-sensei.vercel.app` (reemplazar por la URL final)
+**Product website:** `https://nahizu-lol-bot-landing.vercel.app` (reemplazar por la URL final)
 
-**Privacy Policy:** `https://nahizu-sensei.vercel.app/privacidad` · **Terms of Service:** `https://nahizu-sensei.vercel.app/terminos`
+**Privacy Policy:** `https://nahizu-lol-bot-landing.vercel.app/privacidad` · **Terms of Service:** `https://nahizu-lol-bot-landing.vercel.app/terminos`
 
 **Contact:** ionetodeleon@gmail.com · Discord: Nahizu
 
