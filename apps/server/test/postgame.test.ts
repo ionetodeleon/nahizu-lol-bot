@@ -86,6 +86,7 @@ describe('PostGameService', () => {
         win: true,
         durationSec: 900,
         multikill: 0,
+        controlWard: false,
         samples: [],
         purchases: [],
         deaths: [],

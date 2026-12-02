@@ -24,6 +24,7 @@ import {
 } from '@lolcoach/shared';
 import { POSITION_LABEL, itemName, num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
@@ -651,6 +652,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           )}
         </Card>
 
+        <GoalsCard />
         <FocusCard matches={matches} reference={data.reference} post={postFocus} />
 
         <Card title="Historial de partidas" testId="profile-history">

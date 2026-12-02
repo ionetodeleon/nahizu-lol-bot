@@ -29,6 +29,7 @@ const game = (over: Partial<GameRecord> = {}): GameRecord => ({
   win: false,
   durationSec: 1800,
   multikill: 0,
+  controlWard: false,
   samples: [
     sample(0, 0, 500),
     sample(300, 30, 600),

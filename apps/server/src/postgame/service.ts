@@ -4,6 +4,7 @@ import {
   focusFrom,
   progressLines,
   type BenchRow,
+  type GoalGame,
   type ProgressLine,
 } from '@lolcoach/shared';
 import type { Db } from '../db';
@@ -46,6 +47,28 @@ export class PostGameService {
         id: number;
       }
     ).id;
+  }
+
+  /** Partidas analizadas desde un instante (más nuevas primero), con lo que mide cada objetivo semanal. */
+  gamesSince(ts: number, limit = 200): GoalGame[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT ended_at, analysis_json FROM post_games WHERE ended_at >= ? ORDER BY ended_at DESC LIMIT ?',
+        )
+        .all(ts, limit) as Array<{ ended_at: number; analysis_json: string }>
+    ).map((r) => {
+      const a = PostGameAnalysis.parse(JSON.parse(r.analysis_json));
+      return {
+        endedAt: r.ended_at,
+        csPerMin: a.metrics.csPerMin,
+        deaths: a.kda.deaths,
+        deathsBefore15: a.metrics.deathsBefore15,
+        deathsWithGold: a.metrics.deathsWithGold,
+        adherence: a.metrics.adherence,
+        controlWard: a.controlWard,
+      };
+    });
   }
 
   list(limit = 30): PostGameRow[] {

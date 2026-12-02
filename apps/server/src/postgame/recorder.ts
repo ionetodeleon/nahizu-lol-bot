@@ -27,6 +27,7 @@ export class GameRecorder {
       win: null,
       durationSec: 0,
       multikill: 0,
+      controlWard: false,
       samples: [],
       purchases: [],
       deaths: [],
@@ -48,6 +49,7 @@ export class GameRecorder {
       const streak = Number(e.data.KillStreak);
       if (killer === mine && Number.isFinite(streak)) r.multikill = Math.max(r.multikill, streak);
     }
+    if (me.items.some((i) => i.id === 2055)) r.controlWard = true;
     const result = snapshot.events.find((e) => e.name === 'GameEnd')?.data.Result;
     if (result === 'Win') r.win = true;
     else if (result === 'Lose') r.win = false;

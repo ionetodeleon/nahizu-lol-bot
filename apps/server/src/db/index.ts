@@ -332,6 +332,24 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       );
     `,
   },
+  {
+    id: 11,
+    sql: `
+      -- Objetivos semanales: los elige, edita o descarta el usuario. El progreso se calcula con las partidas analizadas de la semana (post_games).
+      CREATE TABLE weekly_goals (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        week_start  INTEGER NOT NULL,
+        type        TEXT NOT NULL,
+        target      REAL NOT NULL,
+        status      TEXT NOT NULL DEFAULT 'active',
+        why         TEXT NOT NULL DEFAULT '',
+        created_at  INTEGER NOT NULL
+      );
+      CREATE INDEX idx_weekly_goals_week ON weekly_goals (week_start);
+      -- Marca de que ya se propusieron objetivos esta semana (para no volver a proponer los que el usuario descartó).
+      CREATE TABLE weekly_goal_weeks (week_start INTEGER PRIMARY KEY, proposed_at INTEGER NOT NULL);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

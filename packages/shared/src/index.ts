@@ -19,6 +19,7 @@ export * from './patch-diff';
 export * from './share-card';
 export * from './voice';
 export * from './vision';
+export * from './goals';
 export * from './engine';
 export * from './settings';
 export * from './roles';

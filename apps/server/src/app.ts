@@ -1,7 +1,8 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import { ClientCommand, toItemLite } from '@lolcoach/shared';
+import { ClientCommand, GoalTypeSchema, toItemLite } from '@lolcoach/shared';
+import { z } from 'zod';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { Config } from './config';
@@ -14,6 +15,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { GoalsService } from './goals/service';
 import { isLanRequest, type LanServer } from './lan/server';
 import type { LanToken } from './lan/token';
 import type { PatchService } from './patch/service';
@@ -41,6 +43,8 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Objetivos semanales. */
+  goals?: GoalsService;
   /** Acceso desde la red local (el celular como segundo monitor). */
   lan?: { server: LanServer; token: LanToken };
   /** Resumen del parche personalizado. */
@@ -232,6 +236,33 @@ export async function buildApp(
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
+
+  // Objetivos semanales: ver, agregar, editar y descartar.
+  if (deps.goals) {
+    const goals = deps.goals;
+    const GoalBody = z.object({ type: GoalTypeSchema, target: z.number().min(0).max(1000) });
+    app.get('/api/goals', async () => goals.summary());
+    app.post('/api/goals', async (req, reply) => {
+      const b = GoalBody.safeParse(req.body);
+      if (!b.success) return reply.code(400).send({ error: 'Objetivo inválido.' });
+      if (!goals.add(b.data.type, b.data.target))
+        return reply
+          .code(409)
+          .send({ error: 'Ya tenés 3 objetivos o ese objetivo ya está en tu lista.' });
+      return goals.summary();
+    });
+    app.patch<{ Params: { id: string } }>('/api/goals/:id', async (req, reply) => {
+      const b = z.object({ target: z.number().min(0).max(1000) }).safeParse(req.body);
+      if (!b.success || !goals.edit(Number(req.params.id), b.data.target))
+        return reply.code(400).send({ error: 'No pude cambiar ese objetivo.' });
+      return goals.summary();
+    });
+    app.delete<{ Params: { id: string } }>('/api/goals/:id', async (req, reply) =>
+      goals.dismiss(Number(req.params.id))
+        ? goals.summary()
+        : reply.code(404).send({ error: 'No encuentro ese objetivo.' }),
+    );
+  }
 
   // Red local (celular como segundo monitor): estado, IPs candidatas, URL con el token para el QR y rotación del token.
   // Solo desde esta misma PC (el listener de la red local bloquea `/api/lan*`).

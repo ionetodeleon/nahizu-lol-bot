@@ -32,6 +32,7 @@ import { DraftService } from './draft/service';
 import { ChampionExplorer } from './explorer/service';
 import { DdragonStore } from './ddragon/store';
 import { PatchService } from './patch/service';
+import { GoalsService } from './goals/service';
 import { LanServer } from './lan/server';
 import { LanToken } from './lan/token';
 import { PersonalService } from './personal/service';
@@ -331,6 +332,7 @@ const { app } = await buildApp({
   personal,
   collectMine,
   explorer: new ChampionExplorer(metaStore, currentPatch),
+  goals: new GoalsService(db, postgame),
   lan: {
     token: lanToken,
     get server() {
