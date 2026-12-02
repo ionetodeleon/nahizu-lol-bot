@@ -20,6 +20,7 @@ export * from './share-card';
 export * from './voice';
 export * from './vision';
 export * from './goals';
+export * from './tilt';
 export * from './engine';
 export * from './settings';
 export * from './roles';

@@ -2,6 +2,7 @@
 
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
+import { TiltBanner } from '@/components/TiltBanner';
 import { VoiceUnlock } from '@/components/ui/VoiceUnlock';
 import { PatchScreen } from '@/components/PatchScreen';
 import { useWakeLock } from '@/lib/useWakeLock';
@@ -101,6 +102,9 @@ export default function HomePage() {
           aria-live="polite"
           data-view={view}
         >
+          {(view === 'lobby' || view === 'champ_select') && state.serverUp && (
+            <TiltBanner settings={state.settings} />
+          )}
           {canExplore && (
             <nav
               className="flex gap-2 px-3 pt-3 sm:px-6"

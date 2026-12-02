@@ -231,6 +231,58 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <fieldset
+          className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-sm"
+          data-testid="tilt-settings"
+        >
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              defaultChecked={settings?.antiTilt ?? true}
+              onChange={(e) => void putSetting({ antiTilt: e.target.checked })}
+              className="mt-0.5"
+              data-testid="anti-tilt"
+            />
+            <span>
+              <span className="font-semibold">Avisarme cuándo conviene cortar</span>
+              <span className="block text-xs text-dim">
+                En el lobby y el champ select (nunca en partida): una tarjeta tranquila con el
+                resumen del día cuando perdés varias seguidas o jugás muchas horas.
+              </span>
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-4 pl-7 text-xs text-dim">
+            <label className="flex items-center gap-2">
+              Derrotas seguidas
+              <select
+                defaultValue={settings?.tiltLosses ?? 3}
+                onChange={(e) => void putSetting({ tiltLosses: Number(e.target.value) })}
+                className="rounded-lg border border-line bg-bg px-2 py-1 text-ink"
+              >
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              Horas seguidas
+              <select
+                defaultValue={settings?.tiltHours ?? 3}
+                onChange={(e) => void putSetting({ tiltHours: Number(e.target.value) })}
+                className="rounded-lg border border-line bg-bg px-2 py-1 text-ink"
+              >
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
         <VoiceSection />
 
         <LanSection enabled={settings?.lanAccess ?? false} ip={settings?.lanIp ?? null} />

@@ -36,6 +36,10 @@ const fields = {
   personalBuild: z.boolean(),
   lanAccess: z.boolean(),
   visionReminders: z.boolean(),
+  antiTilt: z.boolean(),
+  tiltLosses: z.number().int().min(2).max(10),
+  tiltHours: z.number().min(1).max(12),
+  tiltIgnoredDay: z.string().nullable(),
   lanIp: z.string().nullable(),
 };
 
@@ -59,6 +63,14 @@ export const Settings = z.object({
   lanAccess: fields.lanAccess.default(false),
   /** Recordatorios de visión: Guardián de control y amuleto nuevo. */
   visionReminders: fields.visionReminders.default(true),
+  /** Anti-tilt: sugerir una pausa tras varias derrotas o mucho tiempo jugando (nunca en partida). */
+  antiTilt: fields.antiTilt.default(true),
+  /** Derrotas seguidas que disparan el aviso. */
+  tiltLosses: fields.tiltLosses.default(3),
+  /** Horas jugando seguido que disparan el aviso. */
+  tiltHours: fields.tiltHours.default(3),
+  /** Día (`YYYY-MM-DD`) en que el usuario eligió «Ignorar por hoy». */
+  tiltIgnoredDay: fields.tiltIgnoredDay.default(null),
   /** IP de la red local a usar (si hay más de una); `null` = la mejor. */
   lanIp: fields.lanIp.default(null),
 });
