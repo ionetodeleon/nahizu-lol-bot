@@ -14,3 +14,4 @@ export * from './pregame';
 export * from './scouting';
 export * from './patch';
 export * from './meta-profile';
+export * from './profile';

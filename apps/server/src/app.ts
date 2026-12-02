@@ -14,6 +14,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { ProfileService } from './profile/service';
 
 export interface AppDeps {
   config: Config;
@@ -27,6 +28,8 @@ export interface AppDeps {
   metaSync?: MetaSync;
   /** Reinicio supervisado (la app de escritorio vuelve a levantar el server). Por defecto: `process.exit(0)` solo si `NAHIZU_SUPERVISED=1`. */
   onRestart?: () => void;
+  /** Perfil del jugador (pantalla de lobby). */
+  profile?: ProfileService;
   /** Simulador (`SIM=1`): habilita `/api/dev/*`. */
   sim?: SimService;
   /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
@@ -122,6 +125,23 @@ export async function buildApp(
   });
 
   if (config.sim) registerSimRoutes(app, () => deps.sim);
+
+  // Perfil: rango, últimas 20 partidas e historial de LP (de la LCU: sin key de Riot). `?force=1` ignora lo guardado.
+  app.get<{ Querystring: { force?: string } }>('/api/profile', async (req) => {
+    const svc = deps.profile;
+    if (!svc)
+      return {
+        available: false,
+        reason: 'El perfil no está disponible.',
+        summoner: null,
+        ranked: [],
+        highest: null,
+        matches: [],
+        lpHistory: [],
+        updatedAt: Date.now(),
+      };
+    return svc.get(req.query.force === '1');
+  });
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 

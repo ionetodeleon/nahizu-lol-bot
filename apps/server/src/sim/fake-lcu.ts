@@ -1,4 +1,6 @@
 import type { ClientApi } from '../pregame/importer';
+import type { ProfileSource } from '../profile/service';
+import { fakeMatchHistory, fakeRankedStats } from './fake-profile';
 
 export interface FakePerkPage {
   id: number;
@@ -23,7 +25,7 @@ export interface FakeLcuState {
  * Cliente de LoL FALSO para el simulador: guarda lo que "Importar todo" le manda (páginas de runas, hechizos D/F, item set)
  * y lo muestra en `/dev`. Así se prueba la importación sin abrir el juego. Hechizos iniciales: Curación en D y Destello en F (a propósito, para que se vea el cambio).
  */
-export class FakeLcu implements ClientApi {
+export class FakeLcu implements ClientApi, ProfileSource {
   readonly state: FakeLcuState;
   private nextId = 1000;
 
@@ -55,6 +57,13 @@ export class FakeLcu implements ClientApi {
   private log(method: string, summary: string): void {
     this.state.calls.push({ at: this.now(), method, summary });
     if (this.state.calls.length > 60) this.state.calls.shift();
+  }
+
+  async rankedStats(): Promise<unknown> {
+    return fakeRankedStats();
+  }
+  async matchHistory(): Promise<unknown> {
+    return fakeMatchHistory(this.now());
   }
 
   async perkPages(): Promise<unknown> {

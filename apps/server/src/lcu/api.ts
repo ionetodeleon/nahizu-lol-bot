@@ -37,6 +37,17 @@ export class LcuApi {
     }
   }
 
+  /** Rango del jugador (liga, división, LP, victorias y derrotas por cola). */
+  rankedStats(): Promise<unknown> {
+    return this.http.get('/lol-ranked/v1/current-ranked-stats');
+  }
+  /** Partidas recientes del propio jugador (la LCU las trae del cliente: no hace falta key de Riot). */
+  matchHistory(begIndex: number, endIndex: number): Promise<unknown> {
+    return this.http.get(
+      `/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=${begIndex}&endIndex=${endIndex}`,
+    );
+  }
+
   perkPages(): Promise<unknown> {
     return this.http.get('/lol-perks/v1/pages');
   }

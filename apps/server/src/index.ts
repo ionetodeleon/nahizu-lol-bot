@@ -18,7 +18,9 @@ import { MetaStore } from './meta/store';
 import { MetaSync } from './meta/sync';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
+import { ProfileService } from './profile/service';
 import { FakeLcu } from './sim/fake-lcu';
+import { fakeLpPoints } from './sim/fake-profile';
 import { seedSimMeta } from './sim/seed-meta';
 import { SimService } from './sim/service';
 import { GamePipeline } from './pipeline';
@@ -166,6 +168,16 @@ settings.onChange(() => {
   safe('Settings', () => ref.pipeline?.refresh()); // p. ej. cambió el perfil de la meta: se recalcula la build ya
 });
 
+// Perfil del jugador: rango y partidas recientes salen de la LCU (o del cliente falso del simulador), sin key de Riot.
+const profile = new ProfileService({
+  db,
+  source: () => fakeLcu ?? lcu?.api ?? null,
+  summoner: () => state.summoner,
+  log,
+});
+if (fakeLcu && profile.lpHistory('sim').length === 0)
+  for (const p of fakeLpPoints()) profile.recordLp('sim', p, p.at);
+
 const { app } = await buildApp({
   config,
   log,
@@ -174,6 +186,7 @@ const { app } = await buildApp({
   settings,
   secrets,
   metaSync,
+  profile,
   get sim() {
     return sim;
   },

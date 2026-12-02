@@ -256,6 +256,22 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       );
     `,
   },
+  {
+    id: 6,
+    sql: `
+      -- Historial de LP del jugador (pantalla de perfil): un punto cada vez que cambia el rango. Solo derivados (liga, división, LP): nada de partidas.
+      CREATE TABLE lp_snapshots (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        puuid    TEXT NOT NULL,
+        queue    TEXT NOT NULL,
+        at       INTEGER NOT NULL,
+        tier     TEXT NOT NULL,
+        division TEXT NOT NULL,
+        lp       INTEGER NOT NULL
+      );
+      CREATE INDEX idx_lp_snapshots ON lp_snapshots (puuid, queue, at);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {
