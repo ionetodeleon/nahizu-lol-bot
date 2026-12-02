@@ -158,6 +158,8 @@ export type RecommendationSource = z.infer<typeof RecommendationSource>;
 export const ItemRecommendation = z.object({
   nextItemId: z.number().int(),
   buyNowIds: z.array(z.number().int()),
+  /** Visión: cambiar el amuleto (gratis) desde este nivel. El Guardián de control va en `buyExtraIds`. */
+  vision: z.object({ trinketId: z.number().int(), level: z.number().int() }).nullable().optional(),
   /** Consumibles que entran con el oro que sobra (Guardián de control, Poción de vida). */
   buyExtraIds: z.array(z.number().int()).default([]),
   /** Oro que sobra después de todo lo de "Comprá ahora" (cuenta las recetas: no es la suma de precios). */

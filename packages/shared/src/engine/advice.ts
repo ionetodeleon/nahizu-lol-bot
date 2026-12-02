@@ -29,10 +29,10 @@ import {
   type BuildConfig,
   type BuildPlan,
 } from './build-plan';
+import { visionPlan, type VisionPlan } from '../vision';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
 import {
-  CONTROL_WARD_ID,
   HEALTH_POTION_ID,
   INVENTORY_SLOTS,
   planPurchase,
@@ -50,6 +50,8 @@ export interface EngineInput extends EngineContext {
   buildConfig?: BuildConfig;
   /** Lo que se recomendaba en el snapshot anterior: da histéresis (no cambia de objetivo por una diferencia chica). */
   previous?: PreviousTarget | undefined;
+  /** Recordatorios de visión (Guardián de control, amuleto): `false` los apaga. Por defecto activos. */
+  vision?: boolean | undefined;
   /** Elección del LLM (ya validada contra las candidatas). Si no es válida para el estado actual, se ignora y queda la heurística. */
   choice?: ItemChoice | undefined;
 }
@@ -60,6 +62,8 @@ export interface BuildAdvice {
   unsupportedReason?: string;
   threat: ThreatProfile;
   role: ChampionRole;
+  /** Visión: amuleto a cambiar (el Guardián de control va dentro de `plan.extras`). */
+  vision: VisionPlan | null;
   /** Mejores legendarios, ordenados. */
   candidates: ScoredItem[];
   /** Mejores botas (vacío si ya tenés). */
@@ -86,6 +90,7 @@ const unsupported = (reason: string): BuildAdvice => ({
   unsupportedReason: reason,
   threat: emptyThreatProfile(),
   role: 'hybrid',
+  vision: null,
   candidates: [],
   boots: [],
   next: null,
@@ -224,6 +229,14 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
   for (const it of build.rest) addToPath(it);
   for (const c of candidates) addToPath(c.item);
 
+  // Visión: Guardián de control y amuleto por posición (umbrales editables; se apaga con `input.vision = false`).
+  const vision = visionPlan({
+    position: me.position,
+    gameTime: snapshot.gameTime,
+    level: snapshot.activePlayer.level,
+    ownedIds,
+    enabled: input.vision !== false,
+  });
   // Qué comprar ahora (búsqueda exacta, ver `planPurchase`): el resto de la build define qué NO vender y con qué seguir si sobra oro.
   const plan = next
     ? build.stage === 'starting'
@@ -232,8 +245,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
           threat,
           keepIds: path.map((p) => p.id),
           next: path.filter((p) => p.id !== next.item.id).slice(0, 2),
-          wantWard:
-            snapshot.gameTime >= 240 && !ownedIds.has(CONTROL_WARD_ID) && role !== 'support',
+          wantWard: vision.wantWard,
           wantPotion: snapshot.gameTime < 900 && !ownedIds.has(HEALTH_POTION_ID),
         })
     : null;
@@ -258,6 +270,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     supported: true,
     threat,
     role,
+    vision,
     candidates,
     boots,
     next,
@@ -368,6 +381,9 @@ export function toItemRecommendation(
     nextItemId: advice.next.item.id,
     buyNowIds: advice.plan.buyNow.map((i) => i.id),
     buyExtraIds: advice.plan.extras.map((i) => i.id),
+    vision: advice.vision?.trinket
+      ? { trinketId: advice.vision.trinket.id, level: advice.vision.trinket.level }
+      : null,
     leftover: Math.round(advice.plan.leftover),
     sellId: advice.plan.sell?.id ?? null,
     pathIds: advice.path.map((i) => i.id),

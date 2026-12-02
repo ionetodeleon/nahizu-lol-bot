@@ -223,6 +223,7 @@ export class GamePipeline {
         champions,
         meta: withMeta?.provider,
         previous: this.lastTarget,
+        vision: this.state.settings?.visionReminders !== false,
       };
       advice = buildAdvice(input);
       if (!this.llm)

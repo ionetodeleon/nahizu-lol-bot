@@ -1,0 +1,11 @@
+{
+  "_nota": "Umbrales de los recordatorios de visión por posición (editable). wardFromMin: desde qué minuto se sugiere un Guardián de control si no tenés uno (cuando volvés a base y te alcanza el oro). trinketLevel: nivel desde el que se sugiere cambiar el amuleto (gratis). trinket: id del amuleto a sugerir (3363 Alteración de visión, 3364 Lente oráculo).",
+  "default": { "wardFromMin": 8, "trinketLevel": 9, "trinket": 3363 },
+  "positions": {
+    "top": { "wardFromMin": 8, "trinketLevel": 9, "trinket": 3363 },
+    "middle": { "wardFromMin": 8, "trinketLevel": 9, "trinket": 3363 },
+    "bottom": { "wardFromMin": 8, "trinketLevel": 9, "trinket": 3363 },
+    "jungle": { "wardFromMin": 6, "trinketLevel": 9, "trinket": 3364 },
+    "utility": { "wardFromMin": 3, "trinketLevel": 9, "trinket": 3364 }
+  }
+}

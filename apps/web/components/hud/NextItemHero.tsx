@@ -293,6 +293,15 @@ export function NextItemHero({
           <span className="num ml-auto text-base text-dim" data-testid="leftover">
             te sobran {num(leftover)}
           </span>
+          {rec.vision && (
+            <p className="w-full text-base text-ok" data-testid="vision-trinket">
+              <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
+                Visión
+              </span>
+              Nivel {rec.vision.level}: cambiá el amuleto por {itemName(maps, rec.vision.trinketId)}{' '}
+              (gratis).
+            </p>
+          )}
           {rec.sellId != null && (
             <p className="w-full text-base text-accent" data-testid="sell-hint">
               Inventario lleno: vendé {itemName(maps, rec.sellId)} para hacer lugar.
@@ -302,6 +311,15 @@ export function NextItemHero({
       ) : (
         <div className="rounded-xl bg-raised px-5 py-3.5 text-lg text-dim">
           Todavía no te alcanza para nada de esta build.
+          {rec.vision && (
+            <p className="mt-1 text-base text-ok" data-testid="vision-trinket">
+              <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
+                Visión
+              </span>
+              Nivel {rec.vision.level}: cambiá el amuleto por {itemName(maps, rec.vision.trinketId)}{' '}
+              (gratis).
+            </p>
+          )}
         </div>
       )}
 

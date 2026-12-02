@@ -35,6 +35,7 @@ const fields = {
   skillReminder: z.boolean(),
   personalBuild: z.boolean(),
   lanAccess: z.boolean(),
+  visionReminders: z.boolean(),
   lanIp: z.string().nullable(),
 };
 
@@ -56,6 +57,8 @@ export const Settings = z.object({
   personalBuild: fields.personalBuild.default(true),
   /** Acceso desde la red local (el celular como segundo monitor). Apagado por defecto. */
   lanAccess: fields.lanAccess.default(false),
+  /** Recordatorios de visión: Guardián de control y amuleto nuevo. */
+  visionReminders: fields.visionReminders.default(true),
   /** IP de la red local a usar (si hay más de una); `null` = la mejor. */
   lanIp: fields.lanIp.default(null),
 });

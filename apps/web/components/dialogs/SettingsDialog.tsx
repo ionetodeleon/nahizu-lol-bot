@@ -214,6 +214,23 @@ export function SettingsDialog({
           </select>
         </label>
 
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            defaultChecked={settings?.visionReminders ?? true}
+            onChange={(e) => void putSetting({ visionReminders: e.target.checked })}
+            className="mt-0.5"
+            data-testid="vision-reminders"
+          />
+          <span>
+            <span className="font-semibold">Recordatorios de visión</span>
+            <span className="block text-xs text-dim">
+              Te sugiere un Guardián de control al volver a base (si te alcanza el oro) y cambiar el
+              amuleto al nivel 9, según tu posición.
+            </span>
+          </span>
+        </label>
+
         <VoiceSection />
 
         <LanSection enabled={settings?.lanAccess ?? false} ip={settings?.lanIp ?? null} />
