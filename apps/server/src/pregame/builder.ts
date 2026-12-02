@@ -18,6 +18,8 @@ import {
   type PreGameRecommendation,
   type RunePage,
   type RuneTree,
+  PROFILE_NAME,
+  type MetaProfile,
 } from '@lolcoach/shared';
 import type { MetaService } from '../meta/provider';
 import type { MetaStore } from '../meta/store';
@@ -61,7 +63,7 @@ export interface PreGameInput {
 /** Páginas de runas completas de la meta (válidas contra Data Dragon), mejores primero. */
 export function runeCandidates(
   deps: PreGameDeps,
-  g: { patch: string; championId: number; role: string },
+  g: { patch: string; championId: number; role: string; profile?: MetaProfile },
   champion: Champion | undefined,
   data: PreGameData,
 ): { candidates: RuneCandidate[]; lowSample: boolean; invalid: string[] } {
@@ -106,21 +108,38 @@ export function buildPreGame(
   if (!champion) return null;
   const patchNow = deps.patch();
   const position = cs.myPosition || '';
+  const wanted = deps.meta.requested();
   const role = position
     ? position.toUpperCase()
-    : (deps.store.mostPlayedRole(championId, patchNow) ?? '');
-  const resolved = role ? deps.store.resolvePatch(championId, role, patchNow) : null;
+    : (deps.store.mostPlayedRole(championId, patchNow, wanted) ??
+      deps.store.mostPlayedRole(
+        championId,
+        patchNow,
+        wanted === 'standard' ? 'high_elo' : 'standard',
+      ) ??
+      '');
+  const picked = role ? deps.meta.pick(championId, role) : null;
+  const resolved = picked?.resolved ?? null;
   const notes: string[] = [];
-  const g = resolved ? { patch: resolved.patch, championId, role } : null;
-  const metaInfo: MetaInfo | null = resolved
-    ? {
-        patch: resolved.patch,
-        games: resolved.games,
-        fallback: resolved.fallback,
-        currentPatch: resolved.currentPatch,
-        currentGames: resolved.currentGames,
-      }
-    : null;
+  const g =
+    resolved && picked
+      ? { patch: resolved.patch, championId, role, profile: picked.profile }
+      : null;
+  const metaInfo: MetaInfo | null =
+    resolved && picked
+      ? {
+          patch: resolved.patch,
+          games: resolved.games,
+          fallback: resolved.fallback,
+          currentPatch: resolved.currentPatch,
+          currentGames: resolved.currentGames,
+          ...deps.meta.profileInfo(championId, role, picked.profile, picked.fallback),
+        }
+      : null;
+  if (picked?.fallback)
+    notes.push(
+      `No hay datos de ${PROFILE_NAME[wanted]} para este campeón: uso ${PROFILE_NAME[picked.profile]}.`,
+    );
   if (resolved?.fallback)
     notes.push(
       `Todavía hay pocos datos del parche ${patchLabel(resolved.currentPatch)}: uso el ${patchLabel(resolved.patch)} (${resolved.games} partidas).`,

@@ -47,12 +47,14 @@ describe('MetaService', () => {
     add(20, 8, { itemsFinal: [3031], enemyTags: ['ap_heavy'] }); // 40 %
     store.aggregateAll();
     const m = svc().forChampion(777, 'middle')!;
-    expect(m.info).toEqual({
+    expect(m.info).toMatchObject({
       patch: '16.23',
       games: 50,
       fallback: false,
       currentPatch: '16.23',
       currentGames: 50,
+      profile: 'standard',
+      profileFallback: false,
     });
     const s = m.provider.itemStat(3156, {
       championKey: 777,
@@ -103,12 +105,14 @@ describe('MetaService', () => {
     add(40, 20, { itemsFinal: [3031] }, '16.22');
     add(2, 1, { itemsFinal: [3031] }, '16.23');
     store.aggregateAll();
-    expect(svc('16.23').forChampion(777, 'middle')!.info).toEqual({
+    expect(svc('16.23').forChampion(777, 'middle')!.info).toMatchObject({
       patch: '16.22',
       games: 40,
       fallback: true,
       currentPatch: '16.23',
       currentGames: 2,
+      profile: 'standard',
+      profileFallback: false,
     });
   });
 
@@ -167,5 +171,62 @@ describe('resolveChampions', () => {
     const { keys, unknown } = resolveChampions(['Yone', 'Yonee', 'Zzz'], champs);
     expect([...keys]).toEqual([777]);
     expect(unknown).toEqual(['Yonee', 'Zzz']);
+  });
+});
+
+describe('MetaService: perfiles', () => {
+  const Q = { championKey: 777, tags: [] as never[] } as never;
+  const addTo = (profile: 'standard' | 'high_elo', count: number, first3: string) => {
+    for (let i = 0; i < count; i++)
+      store.insertMatch({ ...base, matchId: `M${n++}` }, [row({ first3, win: i % 2 === 0 })], {
+        profiles: [profile],
+      });
+  };
+  const kr = (profile: 'standard' | 'high_elo') =>
+    new MetaService(
+      store,
+      () => '16.23',
+      Date.now,
+      () => profile,
+    );
+
+  it('usa el perfil elegido y avisa cuando cae al otro por falta de datos', () => {
+    addTo('standard', 30, '3071>3047>3053');
+    store.aggregateAll();
+    expect(kr('standard').forChampion(777, 'middle')!.info).toMatchObject({
+      profile: 'standard',
+      profileName: 'Builds (estándar)',
+      profileFallback: false,
+      others: [],
+    });
+    // Pidió Meta Korea pero no hay datos de Corea para este campeón: usa el estándar y lo marca.
+    expect(kr('high_elo').forChampion(777, 'middle')!.info).toMatchObject({
+      profile: 'standard',
+      profileFallback: true,
+    });
+  });
+
+  it('con los dos perfiles: cada uno usa lo suyo y avisa si el core del otro es distinto', () => {
+    addTo('standard', 30, '3071>3047>3053');
+    addTo('high_elo', 30, '3031>3036>3033');
+    store.aggregateAll();
+    const std = kr('standard').forChampion(777, 'middle')!;
+    const high = kr('high_elo').forChampion(777, 'middle')!;
+    expect(std.info.profile).toBe('standard');
+    expect(high.info).toMatchObject({ profile: 'high_elo', profileName: 'Meta Korea' });
+    expect(std.info.others[0]).toMatchObject({ profile: 'high_elo', games: 30 });
+    expect(std.info.others[0]!.coreDiffers).toBe(true);
+    expect(std.provider.coreBuild!(Q)!.ids[0]).toBe(3071);
+    expect(high.provider.coreBuild!(Q)!.ids[0]).toBe(3031);
+  });
+
+  it('la etiqueta con la liga viene de lo que guardó quien recolectó o descargó', () => {
+    addTo('standard', 30, '3071>3047>3053');
+    store.aggregateAll();
+    expect(kr('standard').labelOf('standard')).toBe('Builds (estándar)');
+    store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
+    expect(kr('standard').forChampion(777, 'middle')!.info.profileLabel).toBe(
+      'Builds (estándar) · Esmeralda+',
+    );
   });
 });

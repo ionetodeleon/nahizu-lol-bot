@@ -65,7 +65,7 @@ const currentPatch = () => {
   return v ? patchOf(v) : '';
 };
 const metaStore = new MetaStore(db, { minSample: config.meta.minSample });
-const meta = new MetaService(metaStore, currentPatch);
+const meta = new MetaService(metaStore, currentPatch, Date.now, () => settings.get().metaProfile);
 // Champ select: roles estimados de los enemigos y rival de línea (usa la meta si conoce al campeón; si no, sus clases de Data Dragon).
 state.champSelectEnricher = (s) => {
   const champions = ddragon.get(config.ddragonLocale)?.champions ?? [];

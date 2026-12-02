@@ -484,3 +484,65 @@ describe('MetaCollector — eficiencia (filtro por maestría, parche, paralelism
     expect(formatProgress(rows)).toMatch(/^Yone 2\/1 \(MIDDLE\) · /);
   });
 });
+
+describe('MetaCollector: perfiles (estándar y Meta Korea)', () => {
+  const PROFILES = {
+    standardMinTier: 'EMERALD' as const,
+    standardPlatforms: ['la2' as const],
+    highEloPlatforms: ['la2' as const],
+    highEloShare: 0.5,
+  };
+  const PAGE = (tier: string, d: string) => `/lol/league/v4/entries/RANKED_SOLO_5x5/${tier}/${d}`;
+  const APEX = (t: string) => `/lol/league/v4/${t}leagues/by-queue/RANKED_SOLO_5x5`;
+
+  it('a qué perfiles sirve cada jugador según su liga y plataforma', async () => {
+    const { collector } = await setup({
+      platforms: ['la2', 'kr'],
+      profiles: { ...PROFILES, standardPlatforms: ['la2', 'kr'], highEloPlatforms: ['kr'] },
+    });
+    expect(collector.profilesFor('la2', 'EMERALD')).toEqual(['standard']);
+    expect(collector.profilesFor('la2', 'GOLD')).toEqual([]);
+    expect(collector.profilesFor('la2', 'MASTER')).toEqual(['standard']);
+    expect(collector.profilesFor('kr', 'MASTER')).toEqual(['standard', 'high_elo']);
+    expect(collector.profilesFor('kr', 'DIAMOND')).toEqual(['standard']);
+  });
+
+  it('pide las ligas con divisiones por páginas (Esmeralda+), no las de abajo, y vuelve a pedir otra página al agotarse los jugadores', async () => {
+    const { fake, store, collector, hits } = await setup({
+      profiles: PROFILES,
+      cellRefillBelow: 1,
+    });
+    for (const t of ['challenger', 'grandmaster', 'master'])
+      fake.routes.set(APEX(t), { tier: t.toUpperCase(), queue: 'RANKED_SOLO_5x5', entries: [] });
+    fake.routes.set(PAGE('EMERALD', 'IV'), [{ puuid: 'e1' }, { puuid: 'e2' }]);
+    await collector.refreshLadder('la2');
+    expect(hits(PAGE('EMERALD', 'IV'))).toBe(1);
+    expect(hits(PAGE('DIAMOND', 'I'))).toBe(1);
+    expect(hits(PAGE('GOLD', 'I'))).toBe(0); // por debajo del mínimo: no se pide
+    expect(store.duePlayers('la2', -1, 10).map((p) => p.puuid)).toEqual(['e1', 'e2']);
+    expect(store.cell('la2', 'EMERALD', 'IV').nextPage).toBe(2);
+  });
+
+  it('una partida de un jugador de Esmeralda cuenta solo para el estándar; la de un Master, también para Meta Korea', async () => {
+    const { fake, store, collector } = await setup({ profiles: PROFILES });
+    fake.routes.set(APEX('master'), {
+      tier: 'MASTER',
+      queue: 'RANKED_SOLO_5x5',
+      entries: [{ puuid: 'm1' }],
+    });
+    for (const t of ['challenger', 'grandmaster'])
+      fake.routes.set(APEX(t), { tier: t.toUpperCase(), queue: 'RANKED_SOLO_5x5', entries: [] });
+    fake.routes.set(PAGE('EMERALD', 'IV'), [{ puuid: 'e1' }]);
+    fake.routes.set(IDS('e1'), ['ME']);
+    fake.routes.set(IDS('m1'), ['ME', 'MM']);
+    fake.routes.set(M('ME'), apMatch('ME'));
+    fake.routes.set(M('MM'), apMatch('MM'));
+    for (const id of ['ME', 'MM']) fake.routes.set(TL(id), tl());
+    await collector.refreshLadder('la2');
+    await collector.runOncePlatform('la2');
+    // ME la bajó Esmeralda (estándar) y Master la volvió a ver (se copia a Meta Korea sin pedirla de nuevo); MM es de Master (los dos).
+    expect(store.total({ ...G, profile: 'standard' }).games).toBe(2);
+    expect(store.total({ ...G, profile: 'high_elo' }).games).toBe(2);
+    expect(collector.stats.byProfile.standard).toBeGreaterThan(0);
+  });
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MetaProfile } from './meta-profile';
 
 /** Plataformas de Riot y su región de routing (para match-v5 / account-v1). */
 export const PLATFORM_ROUTING = {
@@ -30,6 +31,7 @@ const fields = {
   flashKey: z.enum(['D', 'F']),
   autoImport: z.boolean(),
   hotkeys: z.record(z.string(), z.string()),
+  metaProfile: MetaProfile,
 };
 
 /** Settings persistentes del usuario (se guardan en `data/settings.json`). */
@@ -42,6 +44,8 @@ export const Settings = z.object({
   autoImport: fields.autoImport.default(false),
   /** Hotkeys (acción → tecla), para el backlog. */
   hotkeys: fields.hotkeys.default({}),
+  /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "Meta Korea". */
+  metaProfile: fields.metaProfile.default('standard'),
 });
 export type Settings = z.infer<typeof Settings>;
 

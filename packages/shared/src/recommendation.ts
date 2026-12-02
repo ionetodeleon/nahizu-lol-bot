@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MetaProfile } from './meta-profile';
 
 /** Perfil de amenaza del equipo enemigo (lo calcula el motor determinístico, fase 4). */
 export const ThreatTag = z.enum([
@@ -91,6 +92,24 @@ export const MetaInfo = z.object({
   currentPatch: z.string(),
   /** Partidas que hay del parche actual (para el aviso de fallback). */
   currentGames: z.number().int(),
+  /** Perfil de la meta usado ("Builds (estándar)" o "Meta Korea") y cómo se llama ("Builds (estándar) · Esmeralda+"). */
+  profile: MetaProfile.default('standard'),
+  profileName: z.string().default(''),
+  profileLabel: z.string().default(''),
+  /** `true` si el perfil pedido no tenía datos de este campeón y se usó el otro. */
+  profileFallback: z.boolean().default(false),
+  /** El otro perfil: cuántas partidas tiene y si su core es distinto (para el cartel "estándar vs Corea"). */
+  others: z
+    .array(
+      z.object({
+        profile: MetaProfile,
+        name: z.string(),
+        games: z.number().int(),
+        coreDiffers: z.boolean(),
+        coreIds: z.array(z.number().int()).default([]),
+      }),
+    )
+    .default([]),
 });
 export type MetaInfo = z.infer<typeof MetaInfo>;
 

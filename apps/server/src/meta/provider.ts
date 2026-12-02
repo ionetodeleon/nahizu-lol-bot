@@ -1,9 +1,12 @@
-import type {
-  MetaInfo,
-  MetaItemStat,
-  MetaProgress,
-  MetaProvider,
-  MetaQuery,
+import {
+  META_PROFILES,
+  PROFILE_NAME,
+  type MetaInfo,
+  type MetaProfile,
+  type MetaItemStat,
+  type MetaProgress,
+  type MetaProvider,
+  type MetaQuery,
 } from '@lolcoach/shared';
 import type { MetaStore, ResolvedPatch } from './store';
 import type { MetaStat } from './stats';
@@ -15,6 +18,7 @@ export const roleOf = (position: string): string => position.toUpperCase();
 
 interface GroupData {
   resolved: ResolvedPatch;
+  profile: MetaProfile;
   championId: number;
   role: string;
   /** Winrate general del campeón/rol (referencia cuando solo hay datos sin condicionar). */
@@ -35,24 +39,89 @@ export class MetaService {
     private readonly store: MetaStore,
     private readonly currentPatch: () => string,
     private readonly now: () => number = Date.now,
+    /** Perfil que eligió el usuario (settings). Se lee en cada consulta: cambiarlo no pide reiniciar. */
+    private readonly requestedProfile: () => MetaProfile = () => 'standard',
   ) {}
 
-  private load(championId: number, role: string): GroupData | null {
+  /** Perfil elegido por el usuario. */
+  requested(): MetaProfile {
+    return this.requestedProfile();
+  }
+
+  /**
+   * Qué perfil usar para este campeón/rol: el elegido; si ese no tiene datos suficientes de este campeón, el otro (y se avisa con `fallback`).
+   * Devuelve también el parche resuelto (el actual, o el anterior si todavía hay pocas partidas).
+   */
+  pick(
+    championId: number,
+    role: string,
+  ): { profile: MetaProfile; resolved: ResolvedPatch; fallback: boolean } | null {
+    const want = this.requestedProfile();
+    const patch = this.currentPatch();
+    const order = [want, ...META_PROFILES.filter((p) => p !== want)];
+    for (const [i, profile] of order.entries()) {
+      const resolved = this.store.resolvePatch(championId, role, patch, profile);
+      if (resolved) return { profile, resolved, fallback: i > 0 };
+    }
+    return null;
+  }
+
+  /** Cómo se llama el perfil para el usuario ("Builds (estándar) · Esmeralda+"): lo guarda quien recolecta o lo trae el archivo descargado. */
+  labelOf(profile: MetaProfile): string {
+    return this.store.kvGet(`meta_label:${profile}`) || PROFILE_NAME[profile];
+  }
+
+  /** Datos de perfil para `MetaInfo`: cuál se usó, si fue por falta de datos, y cómo está el otro (para el cartel "estándar vs Corea"). */
+  profileInfo(
+    championId: number,
+    role: string,
+    profile: MetaProfile,
+    fallback: boolean,
+  ): Pick<MetaInfo, 'profile' | 'profileName' | 'profileLabel' | 'profileFallback' | 'others'> {
+    const patch = this.currentPatch();
+    const mine = this.store.coreSlots({ patch, championId, role, profile });
+    const others: MetaInfo['others'] = [];
+    for (const other of META_PROFILES) {
+      if (other === profile) continue;
+      const r = this.store.resolvePatch(championId, role, patch, other);
+      if (!r) continue;
+      const theirs = this.store.coreSlots({ patch: r.patch, championId, role, profile: other });
+      const a = (mine?.ids ?? []).join(',');
+      const b = (theirs?.ids ?? []).join(',');
+      others.push({
+        profile: other,
+        name: PROFILE_NAME[other],
+        games: r.games,
+        coreDiffers: !!theirs && !!mine && a !== b,
+        coreIds: theirs?.ids ?? [],
+      });
+    }
+    return {
+      profile,
+      profileName: PROFILE_NAME[profile],
+      profileLabel: this.labelOf(profile),
+      profileFallback: fallback,
+      others,
+    };
+  }
+
+  private load(championId: number, role: string, profile: MetaProfile): GroupData | null {
     const currentPatch = this.currentPatch();
-    const key = `${currentPatch}|${championId}|${role}`;
+    const key = `${currentPatch}|${profile}|${championId}|${role}`;
     const hit = this.cache.get(key);
     if (hit && hit.expires > this.now()) return hit;
-    const resolved = this.store.resolvePatch(championId, role, currentPatch);
+    const resolved = this.store.resolvePatch(championId, role, currentPatch, profile);
     if (!resolved) {
       this.cache.delete(key);
       return null;
     }
-    const g = { patch: resolved.patch, championId, role };
+    const g = { patch: resolved.patch, championId, role, profile };
     const total = this.store.total(g);
     const index = (ctx: string) =>
       new Map(this.store.stats(g, 'item', { ctx }).map((s) => [s.key, s]));
     const data: GroupData = {
       resolved,
+      profile,
       championId,
       role,
       overall: total.games > 0 ? total.wins / total.games : 0.5,
@@ -69,9 +138,13 @@ export class MetaService {
     if (!m) {
       m = new Map(
         this.store
-          .stats({ patch: d.resolved.patch, championId: d.championId, role: d.role }, 'item', {
-            ctx: tag,
-          })
+          .stats(
+            { patch: d.resolved.patch, championId: d.championId, role: d.role, profile: d.profile },
+            'item',
+            {
+              ctx: tag,
+            },
+          )
           .map((s) => [s.key, s]),
       );
       d.byTag.set(tag, m);
@@ -82,7 +155,12 @@ export class MetaService {
   /** Rol a usar: el de la posición si se conoce; si no (custom, bots), el rol más jugado del campeón en el parche actual. */
   private roleFor(championId: number, position: string): string | null {
     if (position) return roleOf(position);
-    return this.store.mostPlayedRole(championId, this.currentPatch());
+    const patch = this.currentPatch();
+    return (
+      this.store.mostPlayedRole(championId, patch, this.requestedProfile()) ??
+      META_PROFILES.map((p) => this.store.mostPlayedRole(championId, patch, p)).find(Boolean) ??
+      null
+    );
   }
 
   /** Cuántas partidas hay del parche ACTUAL para este campeón/rol contra la muestra mínima (también cuando todavía no alcanza). */
@@ -91,9 +169,10 @@ export class MetaService {
     const role = this.roleFor(championId, position);
     const patch = this.currentPatch();
     if (!role) return { patch, games: 0, minSample: this.store.opts.minSample };
+    const profile = this.requestedProfile();
     return {
       patch,
-      games: this.store.total({ patch, championId, role }).games,
+      games: this.store.total({ patch, championId, role, profile }).games,
       minSample: this.store.opts.minSample,
     };
   }
@@ -106,7 +185,9 @@ export class MetaService {
     if (championId === null) return null;
     const role = this.roleFor(championId, position);
     if (!role) return null;
-    const data = this.load(championId, role);
+    const picked = this.pick(championId, role);
+    if (!picked) return null;
+    const data = this.load(championId, role, picked.profile);
     if (!data) return null;
     const minSample = this.store.opts.minSample;
     const provider: MetaProvider = {
@@ -136,7 +217,12 @@ export class MetaService {
         return { winrate: base.winrate, games: base.games, reliable: false };
       },
     };
-    const g = { patch: data.resolved.patch, championId: data.championId, role: data.role };
+    const g = {
+      patch: data.resolved.patch,
+      championId: data.championId,
+      role: data.role,
+      profile: data.profile,
+    };
     // Core y iniciales de la meta, ítem por ítem (ver `coreSlots`); si no alcanza la muestra, la plantilla del arquetipo.
     provider.minSample = minSample;
     provider.coreBuild = () => {
@@ -200,6 +286,16 @@ export class MetaService {
       return m?.reliable ? m.ids : undefined;
     };
     const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
-    return { provider, info: { patch, games, fallback, currentPatch, currentGames } };
+    return {
+      provider,
+      info: {
+        patch,
+        games,
+        fallback,
+        currentPatch,
+        currentGames,
+        ...this.profileInfo(championId, role, picked.profile, picked.fallback),
+      },
+    };
   }
 }

@@ -156,12 +156,14 @@ describe('meta conectada al pipeline', () => {
     const plain = await play(sc);
     const withMeta = await play(sc, new MetaService(seed('16.23', 40), () => '16.23'));
     const last = withMeta.recs.at(-1)!;
-    expect(last.meta).toEqual({
+    expect(last.meta).toMatchObject({
       patch: '16.23',
       games: 40,
       fallback: false,
       currentPatch: '16.23',
       currentGames: 40,
+      profile: 'standard',
+      profileFallback: false,
     });
     // En el core manda la estructura (la meta solo reordena con `coreBuild`); la recomendación sigue siendo válida.
     expect(last.nextItemId).toBe(plain.recs.at(-1)!.nextItemId);
