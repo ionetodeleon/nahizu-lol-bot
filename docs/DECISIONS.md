@@ -154,3 +154,6 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     por un evento del mapa, no se compra (`isFreeUpgrade`). Hidras (`Hender`: 3074, 3748, 6698, 6631) y los grupos de `Salvavidas`, `Inmolar`, `Anulación`, `Asombro`
     y `Espada Encantada` se detectan bien por pasiva compartida en el item.json real.
 63. **`pnpm engine:demo [escenario] [--min N]`** corre el motor sobre Data Dragon real (caché) y un fixture para revisar candidatos, puntajes y motivos a ojo.
+64. **Backlog 7 ampliado** (nueva versión de `BACKLOG-v2-prompts.md`): modo aprendizaje "Por qué", "qué hiciste bien/mal" y progreso entre partidas. Consecuencia para el diseño actual:
+    la fase 6 debe **persistir por partida** cada recomendación con sus motivos (`ScoreReason`), el `ThreatProfile` resumido y la procedencia de la meta; si no se guardan en vivo,
+    el "por qué" no se puede reconstruir después. Se anotó en `PLAN.md` (fase 6).

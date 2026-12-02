@@ -83,6 +83,8 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
   fuera de la lista. Salida estructurada `response_format: json_schema` (o JSON mode + zod, 1 reintento), 429 con `Retry-After`,
   caída a la heurística/meta pura si falla o no hay key. Debounce 3 s, caché por hash, ~1 llamada / 20 s, log de tokens.
 - Historial de cambios de recomendación ("min 14: cambió a … porque compraron …") y procedencia del dato (parche, n, fallback).
+- **Registro por partida en SQLite** (alimenta el análisis post-partida del backlog): por cada recomendación, el minuto, el oro, el próximo ítem, los motivos del motor
+  (`reasons` con sus códigos y valores), el `ThreatProfile` resumido, la fuente (heurística/LLM) y la procedencia de la meta (parche, n). Sin nombres de jugadores.
 
 ### Fase 7 — Champ select e importación al cliente
 
@@ -156,7 +158,11 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
 5. **Celular como segundo monitor**: acceso opt-in desde la red local con QR y token (cookie), IP de la interfaz activa, UI mobile-first en partida, wake lock y WS resistente al bloqueo.
 6. **Avisos por voz opcionales (Web Speech API)**: cola con prioridad y anti-spam (sin repetir en 60 s, máx. 1 aviso cada 8 s), voz es-419/es-MX/es-US, apagado por defecto.
 7. **Análisis post-partida en 3 puntos**: métricas (CS/min, diferencia de oro a los 15, desvíos de build, muertes tempranas) contra benchmarks de la meta; el LLM redacta
-   exactamente 3 puntos validados; historial "Mis partidas" en SQLite.
+   exactamente 3 puntos validados; historial "Mis partidas" en SQLite. Incluye:
+   - **Modo aprendizaje ("Por qué")**: para cada ítem comprado (y cada recomendado que no se compró), una explicación corta y didáctica armada con los **motivos registrados del motor en
+     ese minuto** (ThreatProfile, scoring, meta). Requiere que la fase 6 **guarde por partida** el historial de recomendaciones con sus motivos (ver fase 6).
+   - **Qué hiciste bien / qué hiciste mal**: dos listas cortas (2–3 cada una) con hechos medibles y el minuto de cada punto.
+   - **Progreso entre partidas**: errores por tipo y su tendencia ("muertes con +1500 de oro sin gastar: 3 → 1"); en el lobby, el error más repetido como foco de la próxima partida.
 8. **Anti-tilt**: reglas configurables (3 derrotas seguidas, 4 de las últimas 5, >3 h seguidas); aviso solo en lobby/champ select, nunca en partida; "Ignorar por hoy".
 9. **Modo dúo**: ver lo que la app de un amigo le recomienda (WebRTC data channel con código de 6 caracteres, sin server propio); solo un resumen, nunca keys ni datos crudos.
 10. **Timers de hechizos enemigos por voz** (el último):
