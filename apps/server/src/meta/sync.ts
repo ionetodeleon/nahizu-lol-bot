@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { META_PROFILES } from '@lolcoach/shared';
 import {
   META_SCHEMA,
   MetaManifest,
@@ -198,7 +199,10 @@ export class MetaSync {
 
     // El parche vigente y el anterior (los dos más nuevos que no superen el vigente).
     // Se baja cada perfil (estándar y alto elo) por separado.
-    const wanted = [...new Set(m.manifest.patches.map((p) => p.profile))].flatMap((profile) =>
+    // Solo los perfiles públicos: `personal` (tus partidas) nunca se descarga ni se publica.
+    const wanted = [
+      ...new Set(m.manifest.patches.map((p) => p.profile).filter((p) => META_PROFILES.includes(p))),
+    ].flatMap((profile) =>
       m.manifest.patches
         .filter((p) => p.profile === profile && cmp(p.patch, current) <= 0)
         .sort((a, b) => cmp(b.patch, a.patch))

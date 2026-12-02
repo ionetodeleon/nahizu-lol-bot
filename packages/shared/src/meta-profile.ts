@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Perfiles de la meta. Las builds por defecto son un **estándar** como el de u.gg / op.gg / MetaSRC (Esmeralda+ o lo configurado, varias regiones, máxima muestra);
  * el perfil de **alto elo** es una vista aparte: Master+ de las regiones configuradas (por defecto la2, na1 y kr). Se guardan, se publican y se muestran por separado.
  */
-export const MetaProfile = z.enum(['standard', 'high_elo', 'aram', 'mayhem', 'urf']);
+export const MetaProfile = z.enum(['standard', 'high_elo', 'aram', 'mayhem', 'urf', 'personal']);
 export type MetaProfile = z.infer<typeof MetaProfile>;
 
 /** Los dos perfiles de la Grieta (los que el usuario puede alternar). */
@@ -20,6 +20,11 @@ export const MODE_PROFILES = ['aram', 'mayhem', 'urf'] as const;
 export type ModeProfile = (typeof MODE_PROFILES)[number];
 export const isModeProfile = (p: string): p is ModeProfile =>
   (MODE_PROFILES as readonly string[]).includes(p);
+
+/**
+ * `personal` = TUS partidas (build personal): vive en la misma base pero NUNCA se recolecta de otros, se publica ni se descarga: no está en `META_PROFILES`.
+ */
+export const PERSONAL_PROFILE = 'personal' as const;
 
 /** Todos los perfiles que se recolectan, publican y descargan. */
 export const META_PROFILES: readonly MetaProfile[] = ['standard', 'high_elo', ...MODE_PROFILES];
@@ -61,6 +66,7 @@ export const PROFILE_NAME: Record<MetaProfile, string> = {
   aram: 'ARAM',
   mayhem: 'ARAM Caos',
   urf: 'URF',
+  personal: 'Tus partidas',
 };
 
 /** Ligas de la escalera, de menor a mayor. */

@@ -15,6 +15,8 @@ import {
   type LiveSnapshot,
   type MetaInfo,
   type MetaProvider,
+  type LivePlayer,
+  type PersonalBadge,
   type SkillHint,
   type SkillKey,
   analyzeGame,
@@ -57,6 +59,17 @@ export class GamePipeline {
     private readonly recLog?: RecommendationLog,
     /** Análisis de fin de partida (opcional): se arma con lo que se fue anotando y se guarda en SQLite. */
     private readonly postgame?: PostGameService,
+    /** «Para vos»: ítem del próximo paso y fin de partida (para bajar mis partidas). */
+    private readonly personal?: {
+      itemBadge(
+        championId: number,
+        role: string,
+        championName: string,
+        itemId: number,
+        itemName: string,
+      ): PersonalBadge | null;
+      onGameEnd(): void;
+    },
   ) {}
 
   private readonly recorder = new GameRecorder();
@@ -267,9 +280,33 @@ export class GamePipeline {
       : null;
     this.state.setRecommendation(
       base
-        ? { ...base, skill: this.skillHint(snapshot, me?.championName, withMeta?.provider) }
+        ? {
+            ...base,
+            skill: this.skillHint(snapshot, me?.championName, withMeta?.provider),
+            personal: this.personalItem(me, base.nextItemId, items),
+          }
         : null,
     );
+  }
+
+  /** «Para vos» del próximo ítem: solo con partidas propias suficientes y claramente mejor que el promedio (ver `personalBadge`). */
+  private personalItem(
+    me: LivePlayer | undefined,
+    itemId: number,
+    items: ItemIndex | undefined,
+  ): PersonalBadge | null {
+    if (!this.personal || !me || me.championId === null || !me.position) return null;
+    if (this.state.settings?.personalBuild === false) return null;
+    const name = items?.get(itemId)?.name;
+    return name
+      ? this.personal.itemBadge(
+          me.championId,
+          me.position.toUpperCase(),
+          me.championName,
+          itemId,
+          name,
+        )
+      : null;
   }
 
   /** Qué habilidad subir (si hay puntos sin gastar y la meta tiene un orden fiable). Apagable en Configuración. */
@@ -398,7 +435,9 @@ export class GamePipeline {
   }
 
   reset(): void {
+    const hadGame = this.lastSnapshot !== null;
     this.finalizeGame();
+    if (hadGame) this.personal?.onGameEnd();
     this.prev = null;
     this.lastSnapshot = null;
     this.advice = null;

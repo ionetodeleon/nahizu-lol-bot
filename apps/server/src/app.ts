@@ -14,6 +14,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { PersonalService } from './personal/service';
 import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
 import type { AccessStore } from './access/store';
@@ -36,6 +37,12 @@ export interface AppDeps {
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
+  /** Build personal («Mis estadísticas»). */
+  personal?: PersonalService;
+  /** Baja mis partidas nuevas ahora (botón «Actualizar mis partidas»). */
+  collectMine?: (
+    limit?: number,
+  ) => Promise<{ added: number; already: number; skipped: number } | null>;
   /** Simulador (`SIM=1`): habilita `/api/dev/*`. */
   sim?: SimService;
   /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
@@ -212,6 +219,27 @@ export async function buildApp(
     const id = Number(req.params.id);
     const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
+  });
+
+  // Build personal: mis campeones con partidas, la tabla de un campeón/rol y «actualizar mis partidas».
+  app.get('/api/personal', async () => ({
+    total: deps.personal?.total() ?? 0,
+    running: deps.personal?.running ?? false,
+    champions: deps.personal?.champions() ?? [],
+  }));
+  app.get<{ Params: { id: string; role: string } }>(
+    '/api/personal/:id/:role',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      if (!deps.personal || !Number.isInteger(id) || id <= 0)
+        return reply.code(404).send({ error: 'Sin datos de ese campeón.' });
+      return deps.personal.table(id, req.params.role.toUpperCase());
+    },
+  );
+  app.post('/api/personal/collect', async (_req, reply) => {
+    if (!deps.collectMine) return reply.code(404).send({ error: 'No disponible.' });
+    const r = await deps.collectMine().catch(() => null);
+    return r ?? { added: 0, already: 0, skipped: 0, unavailable: true };
   });
 
   app.get('/api/ddragon/status', async () => ddragon.status());

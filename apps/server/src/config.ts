@@ -76,6 +76,8 @@ const EnvSchema = z.object({
     .string()
     .default('aram=0.2,mayhem=0.05,urf=0.05')
     .transform((v) => parseModeShares(v)),
+  /** Cuántas de TUS partidas ranked se bajan para la build personal. */
+  ME_MATCHES: z.coerce.number().int().min(10).max(500).default(200),
   META_CHAMPIONS: csv,
   META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
   META_MATCHES_PER_PLAYER: z.coerce.number().int().min(1).max(100).default(20),
@@ -119,6 +121,8 @@ export interface Config {
   /** Plataforma inicial (los settings guardados la pisan). */
   riotPlatform: Platform;
   riotRegion: string;
+  /** Partidas propias a bajar (build personal). */
+  personalMatches: number;
   meta: {
     platforms: Platform[];
     tiers: Array<'challenger' | 'grandmaster' | 'master'>;
@@ -183,6 +187,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     riotApiKey: e.RIOT_API_KEY,
     riotPlatform: e.RIOT_PLATFORM,
     riotRegion: e.RIOT_REGION,
+    personalMatches: e.ME_MATCHES,
     meta: {
       platforms: e.META_PLATFORMS.length > 0 ? e.META_PLATFORMS : ['la2'],
       tiers: e.META_TIERS.length > 0 ? e.META_TIERS : ['challenger', 'grandmaster', 'master'],

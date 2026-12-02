@@ -116,6 +116,26 @@ export class MetaStore {
 
   // ───────── escritura ─────────
 
+  /** Cuántas partidas de un perfil hay guardadas (para el perfil `personal`: mis partidas). */
+  countMatches(profile: MetaProfile): number {
+    return (
+      this.db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM meta_matches WHERE skipped IS NULL AND (',' || profiles || ',') LIKE ?",
+        )
+        .get(`%,${profile},%`) as { n: number }
+    ).n;
+  }
+
+  /** Mis campeones y roles con partidas guardadas, los más jugados primero (pantalla «Mis estadísticas»). */
+  personalChampions(): Array<{ championId: number; role: string; games: number; wins: number }> {
+    return this.db
+      .prepare(
+        "SELECT champion_id AS championId, role, COUNT(*) AS games, SUM(win) AS wins FROM meta_participants WHERE profile = 'personal' GROUP BY champion_id, role ORDER BY games DESC LIMIT 40",
+      )
+      .all() as unknown as Array<{ championId: number; role: string; games: number; wins: number }>;
+  }
+
   hasMatch(matchId: string): boolean {
     return (
       this.db.prepare('SELECT 1 FROM meta_matches WHERE match_id = ?').get(matchId) !== undefined
@@ -586,7 +606,9 @@ export class MetaStore {
     o: { vacuum?: boolean } = {},
   ): { deleted: number; prunedPatches: string[]; keptPatches: string[] } {
     const patches = (
-      this.db.prepare('SELECT DISTINCT patch FROM meta_participants').all() as Array<{
+      this.db
+        .prepare("SELECT DISTINCT patch FROM meta_participants WHERE profile != 'personal'")
+        .all() as Array<{
         patch: string;
       }>
     )
@@ -600,12 +622,12 @@ export class MetaStore {
     for (const patch of prune) {
       const groups = this.db
         .prepare(
-          'SELECT DISTINCT patch, profile, champion_id AS championId, role FROM meta_participants WHERE patch = ?',
+          "SELECT DISTINCT patch, profile, champion_id AS championId, role FROM meta_participants WHERE patch = ? AND profile != 'personal'",
         )
         .all(patch) as unknown as Group[];
       this.aggregateGroups(groups); // los agregados quedan al día antes de perder las filas
       deleted += this.db
-        .prepare('DELETE FROM meta_participants WHERE patch = ?')
+        .prepare("DELETE FROM meta_participants WHERE patch = ? AND profile != 'personal'")
         .run(patch).changes;
     }
     this.purgeCache();

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MetaProfile } from './meta-profile';
+import { PersonalBadge } from './personal';
 import { SkillHint } from './skills';
 
 /** Perfil de amenaza del equipo enemigo (lo calcula el motor determinístico, fase 4). */
@@ -176,6 +177,8 @@ export const ItemRecommendation = z.object({
   meta: MetaInfo.nullable().optional(),
   /** Avance de la meta (partidas / muestra mínima), también cuando todavía no alcanza. */
   metaProgress: MetaProgress.nullable().optional(),
+  /** «Para vos»: este ítem te va mejor a vos que al promedio. */
+  personal: PersonalBadge.nullable().optional(),
   /** Qué habilidad subir (punto sin gastar). */
   skill: SkillHint.nullable().optional(),
   /** Aviso aparte "te faltan botas" (no frena la build). `null` si ya tenés botas o todavía es temprano. */
@@ -282,6 +285,8 @@ export const PreGameRecommendation = z.object({
   skillOrder: z.array(z.enum(['Q', 'W', 'E', 'R'])),
   /** Habilidades de los 3 primeros niveles de la meta. */
   skillStart: z.array(z.enum(['Q', 'W', 'E', 'R'])).default([]),
+  /** «Para vos»: opciones (runa clave, hechizos, primer ítem, botas) con las que te va claramente mejor que al promedio. */
+  personal: z.array(PersonalBadge).default([]),
   /** Build completa para verla en la tienda: bloques en orden. */
   itemSet: z.object({
     title: z.string(),

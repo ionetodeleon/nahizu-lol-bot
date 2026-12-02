@@ -153,6 +153,14 @@ export function PreGameCard({
           {rec.runeSource.problems[0] ? ` (${rec.runeSource.problems[0]})` : ''}.
         </p>
       )}
+      {rec.personal.map((b) => (
+        <p key={`${b.kind}-${b.key}`} className="mt-1 text-sm text-ok" data-testid="personal-badge">
+          <span className="mr-1.5 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
+            Para vos
+          </span>
+          {b.text}
+        </p>
+      ))}
       {rec.notes.map((n) => (
         <p key={n} className="mt-1 text-sm text-accent" data-testid="pregame-note">
           ⚠ {n}

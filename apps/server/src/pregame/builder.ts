@@ -21,6 +21,7 @@ import {
   type RuneTree,
   PROFILE_NAME,
   type MetaProfile,
+  type PersonalBadge,
   MODE_ROLE,
   gameModeForQueue,
   profileForLiveMode,
@@ -45,6 +46,8 @@ export interface PreGameDeps {
   store: MetaStore;
   meta: MetaService;
   patch: () => string;
+  /** «Para vos» (build personal): insignias del campeón y rol; sin esto no se muestra nada. */
+  personalBadges?: (championId: number, role: string, championName: string) => PersonalBadge[];
 }
 
 const FLASH = 4;
@@ -301,6 +304,8 @@ export function buildPreGame(
     source: input.llmReason ? 'llm' : 'heuristic',
     meta: metaInfo,
     notes,
+    personal:
+      role && deps.personalBadges ? deps.personalBadges(championId, role, champion.name) : [],
   };
   return { rec, candidates };
 }

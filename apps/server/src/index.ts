@@ -29,6 +29,7 @@ import OpenAI from 'openai';
 import { ChampionSpells } from './matchup/spells';
 import { MatchupService } from './matchup/service';
 import { DraftService } from './draft/service';
+import { PersonalService } from './personal/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
 import { FakeLcu } from './sim/fake-lcu';
@@ -151,6 +152,49 @@ const advisor = llmClient
     })
   : undefined;
 const postgame = new PostGameService(db, () => metaStore.benchRows());
+// Build personal: mis partidas ranked (match-v5) como un perfil aparte que nunca se publica; «Para vos» compara con el promedio de la meta.
+let personalIndexMemo: { src: unknown; index: ReturnType<typeof createItemIndex> } | undefined;
+const personal = new PersonalService({
+  store: metaStore,
+  api: () => riot?.api,
+  items: () => {
+    const d = ddragon.get(config.ddragonLocale);
+    if (!d) return undefined;
+    if (personalIndexMemo?.src !== d.items)
+      personalIndexMemo = { src: d.items, index: createItemIndex(d.items) };
+    return personalIndexMemo.index;
+  },
+  champions: () => {
+    const list = ddragon.get(config.ddragonLocale)?.champions;
+    return list ? new Map(list.map((c) => [c.key, c])) : undefined;
+  },
+  profile: () => settings.get().metaProfile,
+  currentPatch,
+  log,
+});
+const personalNames = {
+  keystone: (id: number) =>
+    ddragon
+      .get(config.ddragonLocale)
+      ?.runes.flatMap((t) => t.slots.flat())
+      .find((r) => r.id === id)?.name ?? `runa ${id}`,
+  spells: (pair: string) =>
+    pair
+      .split(',')
+      .map(
+        (n) =>
+          ddragon.get(config.ddragonLocale)?.spells.find((s) => s.key === Number(n))?.name ?? n,
+      )
+      .join(' + '),
+  item: (id: number) =>
+    ddragon.get(config.ddragonLocale)?.items.find((i) => i.id === id)?.name ?? `ítem ${id}`,
+};
+/** Baja mis partidas nuevas (en segundo plano, sin molestar); sin sesión, sin key o con la opción apagada no hace nada. */
+const collectMine = async (limit?: number) => {
+  const puuid = state.summoner?.puuid;
+  if (!puuid || settings.get().personalBuild === false) return null;
+  return personal.collect(settings.get().region, puuid, limit ?? config.personalMatches);
+};
 const pipeline = new GamePipeline(
   state,
   ddragon,
@@ -160,6 +204,10 @@ const pipeline = new GamePipeline(
   advisor,
   new RecommendationLog(db),
   postgame,
+  {
+    itemBadge: (c, r, n, id, name) => personal.itemBadge(c, r, n, id, name),
+    onGameEnd: () => void collectMine().catch(() => {}),
+  },
 );
 ref.pipeline = pipeline;
 let lcu: LcuService | undefined;
@@ -179,7 +227,13 @@ const metaSync = new MetaSync({
 });
 const pregame = new PreGameService({
   state,
-  deps: { store: metaStore, meta, patch: currentPatch },
+  deps: {
+    store: metaStore,
+    meta,
+    patch: currentPatch,
+    personalBadges: (c, r, n) =>
+      settings.get().personalBuild === false ? [] : personal.badges(c, r, n, personalNames),
+  },
   data: () => {
     const d = ddragon.get(config.ddragonLocale);
     if (!d) return undefined;
@@ -266,6 +320,8 @@ const { app } = await buildApp({
   access,
   profile,
   postgame,
+  personal,
+  collectMine,
   get sim() {
     return sim;
   },

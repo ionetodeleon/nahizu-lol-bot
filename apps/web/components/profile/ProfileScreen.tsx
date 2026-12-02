@@ -24,6 +24,7 @@ import {
 } from '@lolcoach/shared';
 import { POSITION_LABEL, itemName, num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 
@@ -729,6 +730,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           </table>
         </Card>
         <MasteryCard masteries={data.masteries} maps={maps} />
+        <MyStatsCard maps={maps} />
         <DuosCard />
         <Card title="Roles" testId="profile-roles">
           <ul className="flex flex-col gap-2 text-sm">

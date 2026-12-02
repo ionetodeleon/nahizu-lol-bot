@@ -215,6 +215,24 @@ export function SettingsDialog({
         <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
+            defaultChecked={settings?.personalBuild ?? true}
+            onChange={(e) => void putSetting({ personalBuild: e.target.checked })}
+            className="mt-0.5"
+            data-testid="personal-build"
+          />
+          <span>
+            <span className="font-semibold">Build personal («Para vos»)</span>
+            <span className="block text-xs text-dim">
+              Al terminar cada partida ranked bajo tus partidas (con la key de Riot o el acceso
+              compartido) y te marco qué runas e ítems te funcionan mejor que al promedio. Solo se
+              guardan en este equipo.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
             defaultChecked={settings?.skillReminder ?? true}
             onChange={(e) => void putSetting({ skillReminder: e.target.checked })}
             className="mt-0.5"

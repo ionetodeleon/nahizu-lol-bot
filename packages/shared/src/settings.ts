@@ -33,6 +33,7 @@ const fields = {
   hotkeys: z.record(z.string(), z.string()),
   metaProfile: SrProfile,
   skillReminder: z.boolean(),
+  personalBuild: z.boolean(),
 };
 
 /** Settings persistentes del usuario (se guardan en `data/settings.json`). */
@@ -49,6 +50,8 @@ export const Settings = z.object({
   metaProfile: fields.metaProfile.default('standard'),
   /** Aviso de qué habilidad subir al tener puntos sin gastar. */
   skillReminder: fields.skillReminder.default(true),
+  /** Build personal: bajar mis partidas ranked al terminar cada partida y mostrar «Para vos». */
+  personalBuild: fields.personalBuild.default(true),
 });
 export type Settings = z.infer<typeof Settings>;
 

@@ -14,6 +14,7 @@ export * from './draft';
 export * from './matchup';
 export * from './insights';
 export * from './power';
+export * from './personal';
 export * from './engine';
 export * from './settings';
 export * from './roles';
