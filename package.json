@@ -40,7 +40,8 @@
     "release:version": "node scripts/set-version.mjs",
     "release:check": "node scripts/check-version.mjs",
     "meta:prune": "pnpm --filter @lolcoach/server meta:prune",
-    "meta:publish": "pnpm --filter @lolcoach/server meta:publish"
+    "meta:publish": "pnpm --filter @lolcoach/server meta:publish",
+    "meta:seed-ci": "pnpm --filter @lolcoach/server meta:seed-ci"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

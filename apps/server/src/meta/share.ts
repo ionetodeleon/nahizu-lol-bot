@@ -244,6 +244,18 @@ export function mergeManifest(
   return { schema: META_SCHEMA, updatedAt: now.toISOString(), patches };
 }
 
+/**
+ * ¿Se puede publicar `candidate` en lugar de lo ya publicado para el mismo parche y perfil? Nunca se reemplaza una meta con MÁS partidas por una con menos
+ * (una base nueva, una caché vacía u otra máquina); solo se permite con `force`.
+ */
+export function canReplacePublished(
+  published: Pick<ManifestEntry, 'games'> | undefined,
+  candidate: Pick<ManifestEntry, 'games'>,
+  force = false,
+): boolean {
+  return force || !published || candidate.games >= published.games;
+}
+
 export const cmp = (a: string, b: string): number => {
   const pa = a.split('.').map(Number);
   const pb = b.split('.').map(Number);

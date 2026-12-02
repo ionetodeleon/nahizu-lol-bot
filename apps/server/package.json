@@ -21,7 +21,8 @@
     "meta:aggregate": "tsx --env-file-if-exists=../../.env src/meta/aggregate-cli.ts",
     "bundle": "node scripts/bundle.mjs",
     "meta:prune": "tsx --env-file-if-exists=../../.env src/meta/prune-cli.ts",
-    "meta:publish": "tsx --env-file-if-exists=../../.env src/meta/publish-cli.ts"
+    "meta:publish": "tsx --env-file-if-exists=../../.env src/meta/publish-cli.ts",
+    "meta:seed-ci": "tsx --env-file-if-exists=../../.env src/meta/seed-cli.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

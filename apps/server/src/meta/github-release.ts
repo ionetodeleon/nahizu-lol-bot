@@ -18,6 +18,9 @@ export interface GithubReleaseOptions {
   apiBase?: string;
   uploadBase?: string;
   log?: (msg: string) => void;
+  /** Título y texto del release si hay que crearlo. */
+  title?: string;
+  body?: string;
 }
 
 interface Release {
@@ -81,8 +84,10 @@ export async function publishAssets(
       `${api}/repos/${o.owner}/${o.repo}/releases`,
       JSON.stringify({
         tag_name: o.tag,
-        name: 'Meta (estadísticas del parche)',
-        body: 'Estadísticas agregadas de partidas de alto elo que descarga la app de escritorio. Sin datos personales. No es una versión de la app.',
+        name: o.title ?? 'Meta (estadísticas del parche)',
+        body:
+          o.body ??
+          'Estadísticas agregadas de partidas de alto elo que descarga la app de escritorio. Sin datos personales. No es una versión de la app.',
         prerelease: true,
         make_latest: 'false',
       }),

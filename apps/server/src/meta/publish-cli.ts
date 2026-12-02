@@ -1,5 +1,5 @@
 /**
- * `pnpm meta:publish [--patch 16.23] [--dry-run]` — exporta los agregados del parche (JSON comprimido, sin datos personales) y los sube como asset
+ * `pnpm meta:publish [--patch 16.23] [--dry-run] [--force]` — exporta los agregados del parche (JSON comprimido, sin datos personales) y los sube como asset
  * al release `meta` del repo público de releases. Las demás instalaciones lo descargan al iniciar: no necesitan key de Riot para la meta.
  * Se corre en la PC del autor (la que recolecta). Token: `RELEASES_TOKEN` (fine-grained, escritura de contenido SOLO sobre ese repo).
  */
@@ -11,6 +11,7 @@ import { META_PROFILES, PROFILE_NAME, profileLabel } from '@lolcoach/shared';
 import {
   MetaManifest,
   buildMetaFile,
+  canReplacePublished,
   mergeManifest,
   packMetaFile,
   type Publication,
@@ -20,6 +21,8 @@ import { openMetaRuntime } from './runtime';
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
+/** `--force` (o PUBLISH_FORCE=1): publica aunque haya una meta con más partidas ya publicada. */
+const force = flag('--force') || process.env.PUBLISH_FORCE === '1';
 const opt = (name: string) => args[args.indexOf(name) + 1];
 const config = loadConfig();
 const rt = await openMetaRuntime(config);
@@ -30,11 +33,19 @@ const baseUrl = config.metaSync.baseUrl;
 
 let manifest: MetaManifest | null = null;
 // Manifiesto: se parte del que ya está publicado (público, sin token) para conservar los otros parches.
+// Un 404 es la primera publicación; cualquier otro fallo (sin red, 5xx, manifiesto roto) NO permite publicar a ciegas: se podría pisar una meta mejor.
 try {
-  const res = await fetch(`${baseUrl}/meta-manifest.json`, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`${baseUrl}/meta-manifest.json`, { signal: AbortSignal.timeout(15_000) });
   if (res.ok) manifest = MetaManifest.parse(await res.json());
-} catch {
-  /* primera publicación o sin red: se arma uno nuevo */
+  else if (res.status !== 404) throw new Error(`HTTP ${res.status}`);
+} catch (err) {
+  if (!force) {
+    out(
+      `No pude leer lo ya publicado (${err instanceof Error ? err.message : String(err)}), así que no publico para no pisar una meta con más partidas. Reintentá o usá --force.`,
+    );
+    rt.db.close();
+    process.exit(1);
+  }
 }
 const pubs: Publication[] = [];
 for (const profile of META_PROFILES) {
@@ -58,9 +69,9 @@ for (const profile of META_PROFILES) {
   );
   // Una base nueva (cache vacío, otra máquina) tiene menos partidas que la ya publicada: no se pisa una meta mejor con una peor.
   const published = manifest?.patches.find((e) => e.patch === patch && e.profile === profile);
-  if (published && published.games > pub.entry.games && process.env.PUBLISH_FORCE !== '1') {
+  if (!canReplacePublished(published, pub.entry, force)) {
     out(
-      `${PROFILE_NAME[profile]}: ya hay una publicada con más partidas (${published.games} > ${pub.entry.games}); no se reemplaza (PUBLISH_FORCE=1 para forzar).`,
+      `${PROFILE_NAME[profile]}: ya hay una publicada con más partidas (${published?.games ?? 0} > ${pub.entry.games}); no se reemplaza (--force para forzar).`,
     );
     continue;
   }
