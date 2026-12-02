@@ -214,10 +214,8 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
 
   const ownedSet = new Set(ownedList);
   const completed = [...ownedSet].filter((id) => isLegendary(index, id)).length;
-  const hasBoots = ownedList.some((id) => {
-    const i = index.get(id);
-    return i?.kind === 'boots' && i.id !== 1001;
-  });
+  // Cualquier botas de nivel 2 o 3 (compradas o mejoradas por la misión de rol) cuentan como "botas hechas".
+  const hasBoots = ownedList.some((id) => index.isUpgradedBoots(id));
   const ownedFirstItems = ownedList.filter((id) => {
     const k = index.get(id)?.kind;
     return k !== 'trinket';

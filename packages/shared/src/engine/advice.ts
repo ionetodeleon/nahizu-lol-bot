@@ -92,10 +92,9 @@ export const BOOTS_TIME_SEC = 600;
 
 /** Botas de nivel 2 en adelante, o mejoradas por una misión de rol (cualquier ítem de tipo botas que no sea la básica). */
 export function isUpgradedBoots(index: ItemIndex, id: number): boolean {
-  const i = index.get(id);
-  return i?.kind === 'boots' && i.id !== BASIC_BOOTS_ID;
+  return index.isUpgradedBoots(id);
 }
-export const BASIC_BOOTS_ID = 1001;
+export { BASIC_BOOTS_ID } from '../items';
 
 /**
  * Motor determinístico: del snapshot de la partida a un próximo ítem, qué comprar ya con el oro y el resto de la build.

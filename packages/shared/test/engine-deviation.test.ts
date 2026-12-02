@@ -25,16 +25,19 @@ describe('describeDeviation', () => {
     expect(describeDeviation(undefined, { next: it$(3156) }, it$(3156), INDEX)).toBeNull();
   });
 
-  it('comprar botas cuando se sugerían botas no es un desvío, aunque sean otras', () => {
+  it('otras botas en lugar de las recomendadas: aviso suave, sin "siguiente" (las botas no cambian la build)', () => {
     expect(
       describeDeviation(it$(3006), { next: it$(3156), boots: it$(3111) }, it$(3156), INDEX),
-    ).toBeNull();
+    ).toBe('Compraste Grebas del Berserker en lugar de Botas de Mercurio.');
   });
 
-  it('comprar botas cuando NO se sugerían sí se avisa; sin nada recomendado no hay desvío', () => {
-    expect(describeDeviation(it$(3006), { next: it$(3156) }, it$(3156), INDEX)).toMatch(
-      /Compraste Grebas del Berserker en lugar de Fauces/,
-    );
+  it('comprar justo las botas recomendadas (o las básicas, su componente) no avisa', () => {
+    expect(describeDeviation(it$(3111), { boots: it$(3111) }, it$(3156), INDEX)).toBeNull();
+    expect(describeDeviation(it$(1001), { boots: it$(3006) }, it$(3156), INDEX)).toBeNull();
+  });
+
+  it('botas cuando no se pedía ninguna, o sin nada recomendado: no hay aviso', () => {
+    expect(describeDeviation(it$(3006), { next: it$(3156) }, it$(3156), INDEX)).toBeNull();
     expect(describeDeviation(it$(3031), {}, it$(3156), INDEX)).toBeNull();
   });
 

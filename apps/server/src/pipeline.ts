@@ -190,7 +190,10 @@ export class GamePipeline {
     }
     this.advice = advice;
     this.lastNextId = advice?.next?.item.id ?? null;
-    this.lastBootsId = advice?.bootsHint?.item.item.id ?? null;
+    // Las botas recomendadas: el aviso aparte, o el paso actual si la build está justo en la etapa de botas.
+    this.lastBootsId =
+      advice?.bootsHint?.item.item.id ??
+      (advice?.build?.stage === 'boots' ? (advice.next?.item.id ?? null) : null);
 
     // Desvío: compró un ítem completo distinto del recomendado → "Compraste X en lugar de Y; siguiente: Z".
     if (items && advice) {

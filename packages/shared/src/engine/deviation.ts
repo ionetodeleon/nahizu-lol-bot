@@ -12,15 +12,20 @@ export function describeDeviation(
   nextNow: Item | undefined,
   index: ItemIndex,
 ): string | null {
-  if (!bought || (bought.kind !== 'legendary' && bought.kind !== 'boots')) return null;
+  const boughtBoots = !!bought && index.isBoots(bought.id);
+  if (!bought || (bought.kind !== 'legendary' && !boughtBoots)) return null;
   const targets = [expected.next, expected.boots].filter((x): x is Item => !!x);
   if (targets.length === 0) return null;
   for (const t of targets) {
     if (t.id === bought.id) return null;
     if (index.allComponents(t.id).some((c) => c.id === bought.id)) return null;
   }
-  // Botas compradas cuando se sugerían otras botas (o estaban pendientes): no es un desvío de la build.
-  if (bought.kind === 'boots' && expected.boots) return null;
+  // Otras botas en lugar de las recomendadas: aviso suave, una sola vez, sin "siguiente" (las botas no cambian la build) y sin volver a pedir botas.
+  if (boughtBoots) {
+    if (!expected.boots) return null; // no se estaba pidiendo ningún par: nada que comparar
+    if (index.isBoots(expected.boots.id) && expected.boots.id === bought.id) return null;
+    return `Compraste ${bought.name} en lugar de ${expected.boots.name}.`;
+  }
   const wanted = expected.next ?? expected.boots;
   if (!wanted) return null;
   const tail = nextNow && nextNow.id !== bought.id ? `; siguiente: ${nextNow.name}` : '';
