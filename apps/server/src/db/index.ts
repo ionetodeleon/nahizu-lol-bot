@@ -1,8 +1,111 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 
-export type Db = Database.Database;
+type SqliteModule = { DatabaseSync: typeof DatabaseSync };
+
+/**
+ * SQLite viene dentro de Node (`node:sqlite`, Node ≥ 22.13): no hay módulo nativo que compilar, así que `pnpm install` funciona igual en Windows
+ * sin Visual Studio ni Python (y el instalador de la fase 10 no depende de binarios por versión de Node).
+ */
+export type SqlValue = string | number | bigint | null | Uint8Array;
+export type Row = Record<string, unknown>;
+
+export interface Statement {
+  /** Parámetros posicionales (`?`) o un único objeto con nombres (`@nombre`). */
+  run(...params: SqlValue[] | [Record<string, SqlValue>]): { changes: number };
+  get(...params: SqlValue[] | [Record<string, SqlValue>]): Row | undefined;
+  all(...params: SqlValue[] | [Record<string, SqlValue>]): Row[];
+}
+
+export interface Db {
+  exec(sql: string): void;
+  prepare(sql: string): Statement;
+  /** Envuelve `fn` en una transacción (anidable con savepoints): si lanza, se deshace todo. */
+  transaction<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R;
+  /** `PRAGMA …`; con `simple` devuelve solo el valor. */
+  pragma(sql: string, opts?: { simple?: boolean }): unknown;
+  close(): void;
+}
+
+const MIN_NODE = 'Node 22.13 o más nuevo';
+
+/** Carga `node:sqlite` silenciando su aviso de "experimental" (ruido en la consola del usuario). */
+function loadSqlite(): SqliteModule {
+  const original = process.emitWarning;
+  process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+    if (String(typeof warning === 'string' ? warning : warning.message).includes('SQLite')) return;
+    return (original as (...a: unknown[]) => void).call(process, warning, ...rest);
+  }) as typeof process.emitWarning;
+  try {
+    return createRequire(import.meta.url)('node:sqlite') as SqliteModule;
+  } catch (err) {
+    throw new Error(
+      `Esta versión de Node (${process.version}) no trae SQLite integrado. Instalá ${MIN_NODE} (https://nodejs.org).`,
+      { cause: err },
+    );
+  } finally {
+    process.emitWarning = original;
+  }
+}
+
+class SqliteDb implements Db {
+  private depth = 0;
+  constructor(private readonly raw: DatabaseSync) {}
+
+  exec(sql: string): void {
+    this.raw.exec(sql);
+  }
+
+  prepare(sql: string): Statement {
+    const st = this.raw.prepare(sql);
+    // node:sqlite devuelve objetos sin prototipo: se copian a objetos normales.
+    const plain = (r: unknown) => (r ? { ...(r as Row) } : undefined);
+    return {
+      run: (...p) => {
+        const r = st.run(...(p as never[]));
+        return { changes: Number(r.changes) };
+      },
+      get: (...p) => plain(st.get(...(p as never[]))),
+      all: (...p) => st.all(...(p as never[])).map((r) => ({ ...(r as Row) })),
+    };
+  }
+
+  transaction<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+    return (...args: A) => {
+      const outer = this.depth === 0;
+      const sp = `sp_${this.depth}`;
+      this.raw.exec(outer ? 'BEGIN' : `SAVEPOINT ${sp}`);
+      this.depth++;
+      try {
+        const result = fn(...args);
+        this.depth--;
+        this.raw.exec(outer ? 'COMMIT' : `RELEASE ${sp}`);
+        return result;
+      } catch (err) {
+        this.depth--;
+        this.raw.exec(outer ? 'ROLLBACK' : `ROLLBACK TO ${sp}; RELEASE ${sp}`);
+        throw err;
+      }
+    };
+  }
+
+  pragma(sql: string, opts?: { simple?: boolean }): unknown {
+    const row = this.raw.prepare(`PRAGMA ${sql}`).get() as Row | undefined;
+    if (!row) return undefined;
+    return opts?.simple ? Object.values(row)[0] : { ...row };
+  }
+
+  close(): void {
+    this.raw.close();
+  }
+}
+
+function open(file: string): Db {
+  const { DatabaseSync: Database } = loadSqlite();
+  return new SqliteDb(new Database(file));
+}
 
 /** Migraciones en orden. Nunca se edita una ya publicada: se agrega otra al final. */
 export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
@@ -111,16 +214,15 @@ export function migrate(db: Db, migrations = MIGRATIONS): number[] {
  */
 export function openDb(dataDir: string, file = 'nahizu-sensei.sqlite'): Db {
   fs.mkdirSync(dataDir, { recursive: true });
-  const db = new Database(path.join(dataDir, file));
-  db.pragma('journal_mode = WAL');
-  db.pragma('busy_timeout = 5000');
-  db.pragma('foreign_keys = ON');
+  const db = open(path.join(dataDir, file));
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
   migrate(db);
   return db;
 }
 
 export function openMemoryDb(): Db {
-  const db = new Database(':memory:');
+  const db = open(':memory:');
+  db.exec('PRAGMA foreign_keys = ON;');
   migrate(db);
   return db;
 }

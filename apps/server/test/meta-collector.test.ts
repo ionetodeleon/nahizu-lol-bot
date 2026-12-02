@@ -45,7 +45,7 @@ async function setup(over: Partial<CollectorOptions> = {}) {
     currentPatch: () => '16.23',
     items: INDEX,
     championsMap: CHAMPION_MAP,
-    recheckMs: 0,
+    recheckMs: -1, // negativo: un jugador revisado ya cuenta como pendiente en el mismo milisegundo (sin depender del reloj)
     ...over,
   });
   const hits = (path: string) => fake!.log.filter((l) => l.url.split('?')[0] === path).length;

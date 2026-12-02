@@ -179,7 +179,7 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     la meta guarda lo que necesita y no duplica el cuerpo. La key se verifica al arrancar con `/lol/status/v4/platform-data`.
 71. **Settings** en `data/settings.json` (JSON legible, escritura atómica, un archivo roto vuelve a los defaults y avisa): `region`, `flashKey`, `autoImport`, `hotkeys`. `GET/PUT /api/settings` valida con zod (claves
     desconocidas rechazadas; el parche **no** rellena lo ausente: bug detectado por los tests), difunde por WS y CORS permite `PUT` solo desde el origen de la web.
-72. **SQLite** (`better-sqlite3`, WAL, `busy_timeout`) compartida entre el server y `meta:collect` (procesos distintos), con migraciones numeradas que nunca se editan. Tablas: `riot_cache`, `meta_players`,
+72. **SQLite** (`node:sqlite`, ver 80; WAL, `busy_timeout`) compartida entre el server y `meta:collect` (procesos distintos), con migraciones numeradas que nunca se editan. Tablas: `riot_cache`, `meta_players`,
     `meta_matches` (toda partida consultada queda registrada, incluso las descartadas, con el motivo: así no se vuelve a pedir), `meta_participants` (sin nombres ni puuids) y `meta_agg`.
 73. **Qué se recolecta y cómo**: `league-v4` Challenger/GM/Master (las ligas actuales devuelven `puuid`; las entradas sin él se saltean y se cuentan) → `match-v5` por jugador, `queue=420`, últimos `META_MAX_AGE_DAYS`.
     Se descartan: otra cola, remakes (<5 min) y partidas de un parche **anterior** al vigente. **Se aceptan parches posteriores** (Data Dragon puede ir atrasado unas horas) y quedan guardadas bajo su propio parche.
@@ -198,3 +198,9 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     visibles, ids de Data Dragon o numéricos, sin importar tildes ni signos.
 79. **Pendiente de verificar con datos reales** (no tengo acceso a la API de Riot desde este entorno): que las entradas de `league-v4` traigan `puuid` en `la2`, el formato exacto de `perks` y `timeline`, y el
     rendimiento real de pedidos/hora. Las pruebas usan un servidor Riot falso con la forma documentada de las respuestas.
+80. **SQLite integrado de Node (`node:sqlite`) en vez de `better-sqlite3`** (desvío del brief, detectado en la primera instalación en Windows): `better-sqlite3` es un módulo nativo; sin binario precompilado
+    para la versión de Node del usuario cae a `node-gyp` y exige Visual Studio Build Tools + Python. Con `node:sqlite` no hay nada que compilar: `pnpm install` anda igual en cualquier PC y el instalador de la
+    fase 10 no depende de binarios por versión de Node. Requiere **Node ≥ 22.13** (antes de esa versión estaba detrás de un flag). Un wrapper fino (`Db`: `exec`, `prepare().run/get/all`, `transaction` anidable con
+    savepoints, `pragma`) mantiene el resto del código igual, copia las filas a objetos normales y silencia el aviso "experimental". Los tests y el server compilado corren sobre él.
+81. **Tests con tiempo real**: los del limitador miden en una ventana algo menor que la real (tolera el jitter del event loop y aun así detecta una ráfaga doble), y el de reanudación usa `recheckMs` negativo
+    para no depender de que pase un milisegundo. Se verificaron 12 corridas seguidas sin fallos.

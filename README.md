@@ -5,6 +5,11 @@ Asistente de runas e ítems en tiempo real para League of Legends (LAS), pensado
 > En construcción por fases — ver [`docs/PLAN.md`](docs/PLAN.md) y [`docs/DECISIONS.md`](docs/DECISIONS.md).
 > El README completo (requisitos, key de Riot, segundo monitor, limitaciones y reglas de Riot) llega en la fase 8.
 
+## Requisitos
+
+- **Node 22.13 o más nuevo** (`node --version`). Usa el SQLite que ya trae Node: no hace falta instalar Visual Studio, Python ni compilar nada.
+- **pnpm** (`npm i -g pnpm`).
+
 ## Desarrollo rápido
 
 ```bash

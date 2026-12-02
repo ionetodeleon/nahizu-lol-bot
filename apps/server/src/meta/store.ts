@@ -208,7 +208,7 @@ export class MetaStore {
   aggregateAll(): number {
     const groups = this.db
       .prepare('SELECT DISTINCT patch, champion_id AS championId, role FROM meta_participants')
-      .all() as Group[];
+      .all() as unknown as Group[];
     this.aggregateGroups(groups);
     return groups.length;
   }
