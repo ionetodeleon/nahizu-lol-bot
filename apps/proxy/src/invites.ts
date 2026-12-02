@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { KV } from './kv';
+import type { KV } from './kv.js';
 
 /** Sin caracteres confusos: ni 0/O ni 1/I (ni L). */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

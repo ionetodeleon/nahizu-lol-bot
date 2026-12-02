@@ -1,6 +1,6 @@
-import { loadConfig } from './config';
-import * as h from './handlers';
-import { upstash } from './kv';
+import { loadConfig } from './config.js';
+import * as h from './handlers.js';
+import { upstash } from './kv.js';
 
 /** Dependencias reales (Upstash y variables de entorno de Vercel). Se arman una vez por instancia. */
 let cached: h.Deps | undefined;

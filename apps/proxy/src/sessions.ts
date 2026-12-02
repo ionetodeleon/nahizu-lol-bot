@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { getInvite, isActive, keys, normalizeCode, type Invite } from './invites';
-import type { KV } from './kv';
+import { getInvite, isActive, keys, normalizeCode, type Invite } from './invites.js';
+import type { KV } from './kv.js';
 
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const SESSION_TTL = 400 * 24 * 3600; // un año largo: la sesión no se vuelve a pedir

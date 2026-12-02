@@ -1,7 +1,7 @@
-import type { ProxyConfig } from './config';
-import { allInvites, isActive, type Invite } from './invites';
-import type { KV } from './kv';
-import { usageOf } from './quota';
+import type { ProxyConfig } from './config.js';
+import { allInvites, isActive, type Invite } from './invites.js';
+import type { KV } from './kv.js';
+import { usageOf } from './quota.js';
 
 export interface InviteRow {
   name: string;

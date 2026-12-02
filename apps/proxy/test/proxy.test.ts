@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config';
+import { loadConfig } from '../src/config.js';
 import {
   handleChat,
   handleMe,
@@ -7,7 +7,7 @@ import {
   handleRiot,
   handleTranscribe,
   type Deps,
-} from '../src/handlers';
+} from '../src/handlers.js';
 import {
   CODE_ALPHABET,
   createInvite,
@@ -15,12 +15,12 @@ import {
   generateCode,
   normalizeCode,
   revokeInvite,
-} from '../src/invites';
-import { memoryKV } from '../src/kv';
-import { usageOf } from '../src/quota';
-import { riotWindowOk } from '../src/riot-limit';
-import { resolveRiot } from '../src/riot-routes';
-import { redeem, verifyToken } from '../src/sessions';
+} from '../src/invites.js';
+import { memoryKV } from '../src/kv.js';
+import { usageOf } from '../src/quota.js';
+import { riotWindowOk } from '../src/riot-limit.js';
+import { resolveRiot } from '../src/riot-routes.js';
+import { redeem, verifyToken } from '../src/sessions.js';
 
 const PUUID = 'p'.repeat(78);
 const MATCH = 'LA2_1234567890';
@@ -347,7 +347,7 @@ describe('IA', () => {
 
 describe('administración (proxy:invite)', () => {
   it('listar muestra nombre, estado, fecha de uso y consumo del día y total', async () => {
-    const { listRows, formatRows, parseExpiry } = await import('../src/admin');
+    const { listRows, formatRows, parseExpiry } = await import('../src/admin.js');
     const s = setup({}, () => new Response(json([]), { status: 200 }));
     expect(formatRows([])).toContain('No hay códigos');
     const nuevo = await createInvite(s.deps.kv, { name: 'Sin usar' });
@@ -375,5 +375,56 @@ describe('administración (proxy:invite)', () => {
     expect(parseExpiry('30d', 0)).toBe(30 * 86_400_000);
     expect(parseExpiry('2026-12-31')).toBe(Date.UTC(2026, 11, 31, 23, 59, 59));
     expect(parseExpiry('mañana')).toBeNull();
+  });
+});
+
+describe('GET /api/health', () => {
+  it('sin variables: dice qué falta (sin mostrar valores) y no lanza', async () => {
+    const { healthCheck } = await import('../src/health.js');
+    const h = await healthCheck({});
+    expect(h).toMatchObject({
+      ok: false,
+      redis: 'missing',
+      configured: { riotKey: false, llmKey: false, upstash: false },
+    });
+    expect(h.problems.join(' ')).toContain('RIOT_API_KEY');
+    expect(h.problems.join(' ')).toContain('UPSTASH_REDIS_REST_URL');
+  });
+  it('con todo cargado y Redis andando: ok, y las keys nunca aparecen en la respuesta', async () => {
+    const { healthCheck } = await import('../src/health.js');
+    const kv = memoryKV();
+    const h = await healthCheck(
+      {
+        RIOT_API_KEY: 'RGAPI-secreta',
+        LLM_API_KEY: 'gsk-secreta',
+        UPSTASH_REDIS_REST_URL: 'https://x',
+        UPSTASH_REDIS_REST_TOKEN: 't',
+      },
+      () => kv,
+    );
+    expect(h).toMatchObject({ ok: true, redis: 'ok', problems: [] });
+    expect(JSON.stringify(h)).not.toMatch(/secreta/);
+  });
+  it('Redis caído: error, no se cae', async () => {
+    const { healthCheck } = await import('../src/health.js');
+    const broken = { ...memoryKV(), set: async () => Promise.reject(new Error('boom')) };
+    const h = await healthCheck(
+      {
+        RIOT_API_KEY: 'a',
+        LLM_API_KEY: 'b',
+        UPSTASH_REDIS_REST_URL: 'https://x',
+        UPSTASH_REDIS_REST_TOKEN: 't',
+      },
+      () => broken,
+    );
+    expect(h).toMatchObject({ ok: false, redis: 'error' });
+  });
+  it('el kill switch se ve en el health', async () => {
+    const { healthCheck } = await import('../src/health.js');
+    const h = await healthCheck(
+      { PROXY_DISABLED: '1', UPSTASH_REDIS_REST_URL: 'https://x', UPSTASH_REDIS_REST_TOKEN: 't' },
+      () => memoryKV(),
+    );
+    expect(h).toMatchObject({ ok: false, disabled: true });
   });
 });

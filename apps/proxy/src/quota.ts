@@ -1,6 +1,6 @@
-import type { ProxyConfig } from './config';
-import type { Invite } from './invites';
-import type { KV } from './kv';
+import type { ProxyConfig } from './config.js';
+import type { Invite } from './invites.js';
+import type { KV } from './kv.js';
 
 export type Kind = 'riot' | 'llm';
 

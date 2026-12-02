@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import type { ProxyConfig } from './config';
-import { isActive } from './invites';
-import type { KV } from './kv';
-import { chargeQuota, dayIndex, type QuotaResult } from './quota';
-import { riotWindowOk } from './riot-limit';
-import { resolveRiot, routingOf } from './riot-routes';
-import { bearer, redeem, verifyToken, type Verified } from './sessions';
+import type { ProxyConfig } from './config.js';
+import { isActive } from './invites.js';
+import type { KV } from './kv.js';
+import { chargeQuota, dayIndex, type QuotaResult } from './quota.js';
+import { riotWindowOk } from './riot-limit.js';
+import { resolveRiot, routingOf } from './riot-routes.js';
+import { bearer, redeem, verifyToken, type Verified } from './sessions.js';
 
 export interface Deps {
   kv: KV;

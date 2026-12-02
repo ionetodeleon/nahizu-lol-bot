@@ -18,7 +18,7 @@ Sirve para **compartir la app con un grupo chico de amigos sin darles tus keys**
 
 1. **Upstash**: creá una base Redis gratis (https://console.upstash.com) y copiá `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` (pestaña REST API).
 2. **Vercel**: importá el repo, _Root Directory_ = `apps/proxy`, framework "Other". Cargá las variables de entorno de abajo y desplegá. La URL queda como `https://<tu-proyecto>.vercel.app`.
-3. **La app**: editá `DEFAULT_PROXY_URL` en `apps/server/src/access/store.ts` con esa URL (o definí `PROXY_URL` en el entorno) y sacá un release. En el instalador el modo `proxy` es el de fábrica; en desarrollo se usa `local` (con tus keys). `ACCESS_MODE=proxy|local` fuerza uno u otro.
+4. **La app**: editá `DEFAULT_PROXY_URL` en `apps/server/src/access/store.ts` con esa URL (o definí `PROXY_URL` en el entorno) y sacá un release. En el instalador el modo `proxy` es el de fábrica; en desarrollo se usa `local` (con tus keys). `ACCESS_MODE=proxy|local` fuerza uno u otro.
 
 ## Variables de entorno (Vercel)
 

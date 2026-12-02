@@ -1,4 +1,4 @@
-import type { KV } from './kv';
+import type { KV } from './kv.js';
 
 /**
  * Límite de Riot compartido por TODOS los usuarios, por región de routing (las keys de Riot limitan por región):

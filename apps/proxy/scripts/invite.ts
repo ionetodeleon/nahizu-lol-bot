@@ -5,10 +5,10 @@
  * Necesita UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN (en el `.env` de la raíz o en el entorno).
  */
 import process from 'node:process';
-import { formatRows, listRows, parseExpiry } from '../src/admin';
-import { loadConfig } from '../src/config';
-import { createInvite, findInvite, revokeInvite } from '../src/invites';
-import { upstash } from '../src/kv';
+import { formatRows, listRows, parseExpiry } from '../src/admin.js';
+import { loadConfig } from '../src/config.js';
+import { createInvite, findInvite, revokeInvite } from '../src/invites.js';
+import { upstash } from '../src/kv.js';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const [cmd, ...rest] = process.argv.slice(2);
