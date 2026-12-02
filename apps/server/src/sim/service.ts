@@ -13,7 +13,7 @@ import {
   type GState,
   type SimAction,
 } from './engine';
-import { FakeLcu } from './fake-lcu';
+import type { FakeLcu } from './fake-lcu';
 import {
   listScenarios,
   loadSimScenario,
@@ -149,7 +149,9 @@ export class SimService {
     try {
       raw = JSON.parse(text);
     } catch (err) {
-      throw new Error(`JSON inválido: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`JSON inválido: ${err instanceof Error ? err.message : String(err)}`, {
+        cause: err,
+      });
     }
     const sc = parseScenario(raw);
     this.install(sc, text);

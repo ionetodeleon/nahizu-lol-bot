@@ -114,7 +114,7 @@ export function parseScenario(json: unknown): SimScenario {
 }
 
 export function listScenarios(dir: string): ScenarioInfo[] {
-  let files: string[] = [];
+  let files: string[];
   try {
     files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
   } catch {
