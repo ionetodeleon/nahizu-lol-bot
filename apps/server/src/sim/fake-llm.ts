@@ -23,7 +23,9 @@ export function valueFor(name: string, s: Schema, state: { taken: Set<unknown> }
     case 'boolean':
       return true;
     case 'string':
-      return `[Simulado] Respuesta de la IA falsa del simulador para "${name}".`;
+      return name === 'reason'
+        ? '[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.'
+        : `[IA simulada] ${name}`;
     case 'array': {
       const out: unknown[] = [];
       const item = s.items;

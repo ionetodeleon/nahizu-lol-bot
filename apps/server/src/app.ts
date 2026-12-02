@@ -121,7 +121,7 @@ export async function buildApp(
     }
   });
 
-  if (deps.sim) registerSimRoutes(app, deps.sim);
+  if (config.sim) registerSimRoutes(app, () => deps.sim);
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 

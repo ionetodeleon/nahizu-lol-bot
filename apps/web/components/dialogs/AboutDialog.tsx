@@ -24,6 +24,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Acerca de Nahizu Sensei" onClose={onClose} testId="about-dialog">
       <div className="flex flex-col gap-4 text-sm leading-relaxed">
+        <img src="/logo-horizontal.svg" alt="Nahizu Sensei" className="h-14 w-auto self-start" />
         <p>
           Asistente local de runas, hechizos e ítems en tiempo real. Recomienda según los datos del
           parche y la composición de la partida; <strong>no automatiza nada del juego</strong>: solo

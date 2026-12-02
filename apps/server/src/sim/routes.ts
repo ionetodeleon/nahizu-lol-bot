@@ -34,7 +34,16 @@ const Control = z.discriminatedUnion('action', [
 ]);
 
 /** `/api/dev/*`: solo existen con `SIM=1`. */
-export function registerSimRoutes(app: FastifyInstance, sim: SimService): void {
+export function registerSimRoutes(
+  app: FastifyInstance,
+  getSim: () => SimService | undefined,
+): void {
+  // El simulador se crea después del server (necesita el pipeline): las rutas lo buscan en cada pedido.
+  const need = (reply: FastifyReply): SimService | null => {
+    const sim = getSim();
+    if (!sim) void reply.code(503).send({ error: 'El simulador todavía está arrancando.' });
+    return sim ?? null;
+  };
   const fail = (reply: FastifyReply, err: unknown) =>
     reply.code(400).send({
       error:
@@ -43,12 +52,17 @@ export function registerSimRoutes(app: FastifyInstance, sim: SimService): void {
           : String(err instanceof Error ? err.message : err),
     });
 
-  app.get('/api/dev/state', async () => sim.status());
+  app.get('/api/dev/state', async (_req, reply) => {
+    const sim = need(reply);
+    return sim ? sim.status() : reply;
+  });
 
   // IA falsa (OpenAI-compatible): la app la usa como `LLM_BASE_URL` cuando corre en modo simulador.
   app.post('/api/dev/llm/v1/chat/completions', async (req) => fakeCompletion(req.body));
 
   app.post('/api/dev/control', async (req, reply) => {
+    const sim = need(reply);
+    if (!sim) return reply;
     const parsed = Control.safeParse(req.body);
     if (!parsed.success) return fail(reply, parsed.error);
     const c = parsed.data;

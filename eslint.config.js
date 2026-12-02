@@ -15,6 +15,7 @@ export default tseslint.config(
       'apps/desktop/src-tauri/gen/**',
       'data/**',
       'fixtures/**',
+      'assets/**',
       '**/next-env.d.ts',
     ],
   },

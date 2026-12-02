@@ -56,13 +56,15 @@ export function TopBar({
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-6 border-b border-line/70 px-6">
       <div className="flex min-w-0 items-center gap-4">
-        <span
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-sm font-black text-bg"
-          aria-label="Nahizu Sensei"
+        {/* Logo (variante B: se lee bien a 32 px) */}
+        <img
+          src="/icon-b.svg"
+          alt="Nahizu Sensei"
           title="Nahizu Sensei"
-        >
-          NS
-        </span>
+          width={32}
+          height={32}
+          className="size-8 shrink-0"
+        />
         <h1
           className="num truncate text-xl font-semibold tracking-tight"
           data-testid="context-title"
