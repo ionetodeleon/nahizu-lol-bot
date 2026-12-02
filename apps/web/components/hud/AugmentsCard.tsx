@@ -198,7 +198,8 @@ export function AugmentsCard({
               <li key={i.id} className="rounded-lg border border-line px-2 py-1 text-sm">
                 {itemName(maps, i.id)}{' '}
                 <span className="tabular-nums text-dim">
-                  {SHOW_AUGMENT_WINRATES ? `${pct(i.winrate)} · ` : ''}n={i.games}
+                  {SHOW_AUGMENT_WINRATES ? `${pct(i.winrate)} · ` : ''}uso{' '}
+                  {pct(i.games / Math.max(1, data.games))} · n={i.games}
                 </span>
               </li>
             ))}
@@ -213,7 +214,8 @@ export function AugmentsCard({
               <li key={p.championId} className="rounded-lg border border-line px-2 py-1 text-sm">
                 {maps.champions.get(p.championId)?.name ?? `Campeón ${p.championId}`}{' '}
                 <span className="tabular-nums text-dim">
-                  {SHOW_AUGMENT_WINRATES ? `${pct(p.winrate)} · ` : ''}n={p.games}
+                  {SHOW_AUGMENT_WINRATES ? `${pct(p.winrate)} · ` : ''}uso{' '}
+                  {pct(p.games / Math.max(1, data.games))} · n={p.games}
                 </span>
               </li>
             ))}
