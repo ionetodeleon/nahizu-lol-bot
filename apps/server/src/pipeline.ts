@@ -8,11 +8,14 @@ import {
   type BuildAdvice,
   type Champion,
   type DiffEvent,
+  type HistoryEntry,
   type ItemIndex,
   type LiveSnapshot,
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
+import { LlmItemAdvisor } from './llm/advisor';
+import type { RecommendationLog } from './llm/rec-log';
 import type { MetaService } from './meta/provider';
 import type { StateStore } from './state';
 
@@ -34,7 +37,18 @@ export class GamePipeline {
     private readonly locale: string,
     private readonly meta?: MetaService,
     private readonly log?: { warn(o: object, m?: string): void },
+    /** Capa LLM (opcional): elige entre las candidatas del motor. Sin ella (o si falla) se usa la heurística. */
+    private readonly llm?: LlmItemAdvisor,
+    /** Registro por partida de las recomendaciones y sus motivos (opcional). */
+    private readonly recLog?: RecommendationLog,
   ) {}
+
+  private lastSnapshot: LiveSnapshot | null = null;
+  private history: HistoryEntry[] = [];
+  /** Novedades recientes (para decir "porque Syndra compró Zhonya" cuando cambia la recomendación). */
+  private recentNews: Array<{ at: number; text: string }> = [];
+  private gameKey: string | null = null;
+  private lastLogged: { next: number | null; source: string } = { next: null, source: '' };
 
   /** Ítems que el catálogo no conoce (ya avisados): se registran una sola vez por id. */
   private readonly unknownItems = new Set<number>();
@@ -87,25 +101,52 @@ export class GamePipeline {
       }
   }
 
-  /** Motor determinístico sobre el snapshot (si Data Dragon todavía no cargó, no hay consejo). */
+  /** Texto de las novedades del tick (lo que explica un cambio de recomendación). */
+  private collectNews(events: DiffEvent[], items: ItemIndex | undefined, at: number): void {
+    const name = (id: number) => items?.get(normalizeItemId(id))?.name ?? 'un ítem';
+    for (const e of events) {
+      if (e.type === 'enemy_item_bought')
+        this.recentNews.push({ at, text: `${e.championName} compró ${name(e.itemId)}` });
+      else if (e.type === 'enemy_item_upgraded')
+        this.recentNews.push({ at, text: `${e.championName} mejoró ${name(e.fromId)}` });
+      else if (e.type === 'own_item_bought')
+        this.recentNews.push({ at, text: `compraste ${name(e.itemId)}` });
+    }
+    this.recentNews = this.recentNews.filter((n) => at - n.at <= 120).slice(-12);
+  }
+
+  /**
+   * Motor determinístico sobre el snapshot (si Data Dragon todavía no cargó, no hay consejo). Si hay LLM, este decide entre las candidatas del motor
+   * (cuando ya respondió para este estado); mientras tanto, o si falla, vale la heurística.
+   */
   private advise(snapshot: LiveSnapshot, events: DiffEvent[]): void {
     const items = this.itemIndex();
     const champions = this.championsByKey();
     this.reportUnknownItems(snapshot, items);
+    this.collectNews(events, items, snapshot.gameTime);
     const me = snapshot.players.find((p) => p.isActive);
     const withMeta = me ? this.meta?.forChampion(me.championId, me.position) : undefined;
     const metaProgress = me ? this.meta?.progressFor(me.championId, me.position) : undefined;
     const prevNext = this.lastNextId;
     const prevBoots = this.lastBootsId;
-    this.advice =
-      items && champions
-        ? buildAdvice({ snapshot, items, champions, meta: withMeta?.provider })
-        : null;
-    this.lastNextId = this.advice?.next?.item.id ?? null;
-    this.lastBootsId = this.advice?.bootsHint?.item.item.id ?? null;
+
+    let advice: BuildAdvice | null = null;
+    if (items && champions) {
+      const input = { snapshot, items, champions, meta: withMeta?.provider };
+      advice = buildAdvice(input);
+      if (this.llm?.enabled && advice.supported && advice.next) {
+        const hash = LlmItemAdvisor.hash(advice, snapshot, items);
+        this.llm.observe({ hash, advice, snapshot, items, champions });
+        const choice = this.llm.choiceFor(hash);
+        if (choice) advice = buildAdvice({ ...input, choice });
+      }
+    }
+    this.advice = advice;
+    this.lastNextId = advice?.next?.item.id ?? null;
+    this.lastBootsId = advice?.bootsHint?.item.item.id ?? null;
 
     // Desvío: compró un ítem completo distinto del recomendado → "Compraste X en lugar de Y; siguiente: Z".
-    if (items && this.advice) {
+    if (items && advice) {
       for (const e of events) {
         if (e.type !== 'own_item_bought') continue;
         const text = describeDeviation(
@@ -114,7 +155,7 @@ export class GamePipeline {
             next: prevNext !== null ? items.get(prevNext) : undefined,
             boots: prevBoots !== null ? items.get(prevBoots) : undefined,
           },
-          this.advice.next?.item,
+          advice.next?.item,
           items,
         );
         this.note = text ? { text, until: snapshot.gameTime + 90 } : null;
@@ -122,10 +163,11 @@ export class GamePipeline {
     }
     if (this.note && snapshot.gameTime > this.note.until) this.note = null;
 
-    this.state.setThreat(this.advice?.supported ? this.advice.threat : null);
+    this.trackHistory(advice, events, snapshot, prevNext, items);
+    this.state.setThreat(advice?.supported ? advice.threat : null);
     this.state.setRecommendation(
-      this.advice
-        ? toItemRecommendation(this.advice, snapshot.gameTime, {
+      advice
+        ? toItemRecommendation(advice, snapshot.gameTime, {
             meta: withMeta?.info ?? null,
             metaProgress: metaProgress ?? null,
             note: this.note?.text ?? null,
@@ -134,22 +176,100 @@ export class GamePipeline {
     );
   }
 
+  /** Historial ("min 14: cambió a X porque …") y registro por partida (SQLite) de cada recomendación relevante. */
+  private trackHistory(
+    advice: BuildAdvice | null,
+    events: DiffEvent[],
+    snapshot: LiveSnapshot,
+    prevNext: number | null,
+    items: ItemIndex | undefined,
+  ): void {
+    const nextId = advice?.next?.item.id ?? null;
+    if (!advice || !advice.supported || nextId === null) return;
+    const boughtPrev = events.some(
+      (e) => e.type === 'own_item_bought' && normalizeItemId(e.itemId) === prevNext,
+    );
+    let trigger = '';
+    if (prevNext !== null && nextId !== prevNext && !boughtPrev) {
+      const because = this.recentNews.at(-1)?.text ?? advice.reason;
+      const entry: HistoryEntry = {
+        at: snapshot.gameTime,
+        fromId: prevNext,
+        toId: nextId,
+        because,
+        source: advice.source,
+      };
+      this.history = [entry, ...this.history].slice(0, 20);
+      this.state.setHistory(this.history);
+      trigger = 'cambio';
+    } else if (events.some((e) => e.type === 'own_item_bought')) trigger = 'compra';
+    else if (this.lastLogged.next === null) trigger = 'inicio';
+    else if (this.lastLogged.source !== advice.source) trigger = 'fuente';
+    if (!trigger || !this.recLog) {
+      this.lastLogged = { next: nextId, source: advice.source };
+      return;
+    }
+    this.gameKey ??= this.recLog.newGameKey();
+    try {
+      this.recLog.add({
+        gameKey: this.gameKey,
+        at: snapshot.gameTime,
+        gold: snapshot.activePlayer.currentGold,
+        trigger,
+        nextItem: nextId,
+        path: advice.path.map((i) => i.id),
+        source: advice.source,
+        reason: advice.reason,
+        reasons: advice.next?.reasons ?? [],
+        threat: {
+          damage: advice.threat.damage,
+          tags: advice.threat.tags,
+          mainThreat: advice.threat.mainThreat,
+          laneOpponent: advice.threat.laneOpponent,
+        },
+        meta: null,
+      });
+    } catch (err) {
+      this.log?.warn({ err: String(err) }, 'No pude guardar el registro de la recomendación');
+    }
+    void items;
+    this.lastLogged = { next: nextId, source: advice.source };
+  }
+
   push(snapshot: LiveSnapshot): void {
     const events = diffSnapshots(this.prev, snapshot, { items: this.itemIndex() });
     this.prev = snapshot;
+    this.lastSnapshot = snapshot;
     this.state.setSnapshot(snapshot);
     if (events.length > 0) this.state.emitDiff(events);
     this.advise(snapshot, events);
   }
 
+  /** Recalcula con el último snapshot (p. ej. cuando llegó una respuesta del LLM), sin esperar al próximo. */
+  refresh(): void {
+    if (this.lastSnapshot) this.advise(this.lastSnapshot, []);
+  }
+
+  /** Botón "Recalcular": vuelve a consultar al LLM YA con el estado actual (sin debounce ni límite de 20 s). Sin LLM no hace nada. */
+  recalculate(): void {
+    this.llm?.recalculate();
+  }
+
   reset(): void {
     this.prev = null;
+    this.lastSnapshot = null;
     this.advice = null;
     this.lastNextId = null;
     this.lastBootsId = null;
     this.note = null;
+    this.history = [];
+    this.recentNews = [];
+    this.gameKey = null;
+    this.lastLogged = { next: null, source: '' };
+    this.llm?.reset();
     this.state.setSnapshot(null);
     this.state.setRecommendation(null);
     this.state.setThreat(null);
+    this.state.setHistory([]);
   }
 }

@@ -48,6 +48,9 @@ const EnvSchema = z.object({
   LLM_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
   LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
+  /** Opcionales: USD por millón de tokens, para loguear el costo estimado por partida. */
+  LLM_PRICE_INPUT_PER_M: z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional()),
+  LLM_PRICE_OUTPUT_PER_M: z.preprocess(emptyToUndefined, z.coerce.number().min(0).optional()),
 });
 
 export interface Config {
@@ -83,6 +86,7 @@ export interface Config {
   /** Sin key la app funciona solo con la heurística. */
   llmApiKey: string | undefined;
   llmModel: string;
+  llmPrice: { input: number; output: number } | undefined;
 }
 
 /** Sube desde `start` hasta encontrar `pnpm-workspace.yaml` (raíz del monorepo). Si no hay, devuelve `start`. */
@@ -132,5 +136,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     llmBaseUrl: e.LLM_BASE_URL,
     llmApiKey: e.LLM_API_KEY,
     llmModel: e.LLM_MODEL,
+    llmPrice:
+      e.LLM_PRICE_INPUT_PER_M !== undefined && e.LLM_PRICE_OUTPUT_PER_M !== undefined
+        ? { input: e.LLM_PRICE_INPUT_PER_M, output: e.LLM_PRICE_OUTPUT_PER_M }
+        : undefined,
   };
 }

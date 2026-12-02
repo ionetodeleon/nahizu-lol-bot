@@ -4,6 +4,7 @@ import type {
   ConnectionStatus,
   DiffEvent,
   GameflowPhase,
+  HistoryEntry,
   ItemRecommendation,
   ThreatProfile,
   LiveSnapshot,
@@ -31,6 +32,7 @@ export class StateStore {
   champSelect: ChampSelectState | null = null;
   snapshot: LiveSnapshot | null = null;
   recommendation: ItemRecommendation | null = null;
+  history: HistoryEntry[] = [];
   threat: ThreatProfile | null = null;
 
   settings: Settings | null = null;
@@ -44,6 +46,7 @@ export class StateStore {
     this.hub.broadcast({ type: 'snapshot', snapshot: null }, true);
     this.hub.broadcast({ type: 'item_recommendation', recommendation: null }, true);
     this.hub.broadcast({ type: 'threat_profile', profile: null }, true);
+    this.hub.broadcast({ type: 'history', entries: [] }, true);
   }
 
   setSettings(settings: Settings): void {
@@ -80,6 +83,11 @@ export class StateStore {
   setRecommendation(recommendation: ItemRecommendation | null): void {
     this.recommendation = recommendation;
     this.hub.broadcast({ type: 'item_recommendation', recommendation }, true);
+  }
+
+  setHistory(entries: HistoryEntry[]): void {
+    this.history = entries;
+    this.hub.broadcast({ type: 'history', entries }, true);
   }
 
   setThreat(profile: ThreatProfile | null): void {

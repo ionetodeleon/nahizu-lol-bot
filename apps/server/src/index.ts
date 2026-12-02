@@ -6,6 +6,9 @@ import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
 import { createLogger } from './logger';
 import { openDb } from './db';
+import { LlmItemAdvisor } from './llm/advisor';
+import { LlmClient } from './llm/client';
+import { RecommendationLog } from './llm/rec-log';
 import { MetaService } from './meta/provider';
 import { MetaStore } from './meta/store';
 import { loadScenario } from './mock/fixture';
@@ -39,8 +42,43 @@ const currentPatch = () => {
   return v ? patchOf(v) : '';
 };
 const meta = new MetaService(new MetaStore(db, { minSample: config.meta.minSample }), currentPatch);
-const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale, meta, log);
-const { app } = await buildApp({ config, log, ddragon, state, settings });
+// Capa LLM (opcional): elige entre las candidatas del motor. Sin key, o si falla, la app sigue con la heurística.
+// (El asesor necesita avisarle al pipeline cuando llega una respuesta, y el pipeline necesita al asesor: se enlazan por esta referencia.)
+const ref: { pipeline?: GamePipeline } = {};
+const advisor = config.llmApiKey
+  ? new LlmItemAdvisor({
+      client: new LlmClient({
+        apiKey: config.llmApiKey,
+        baseUrl: config.llmBaseUrl,
+        model: config.llmModel,
+        log,
+      }),
+      log,
+      onStatus: (s) => state.setConnection('llm', s),
+      onResult: () => ref.pipeline?.refresh(),
+      ...(config.llmPrice ? { pricePerMillion: config.llmPrice } : {}),
+    })
+  : undefined;
+const pipeline = new GamePipeline(
+  state,
+  ddragon,
+  config.ddragonLocale,
+  meta,
+  log,
+  advisor,
+  new RecommendationLog(db),
+);
+ref.pipeline = pipeline;
+const { app } = await buildApp({
+  config,
+  log,
+  ddragon,
+  state,
+  settings,
+  onCommand: (cmd) => {
+    if (cmd.type === 'recalculate') pipeline.recalculate();
+  },
+});
 
 // Cliente de Riot (meta y scouting): solo si hay key; se verifica en segundo plano.
 const riot = await setupRiot({
@@ -116,6 +154,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
         riot?.client.stop(),
         app.close(),
       ]).then(() => {
+        advisor?.stop();
         db.close();
         process.exit(0);
       }),

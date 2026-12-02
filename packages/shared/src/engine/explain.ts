@@ -3,7 +3,8 @@ import type { ScoredItem, ScoreReason } from './candidates';
 
 const pct = (x: number | undefined) => `${Math.round((x ?? 0) * 100)}%`;
 
-function reasonText(r: ScoreReason, threat: ThreatProfile): string | undefined {
+/** Texto corto en es_MX de un aporte del puntaje (también se le pasa al LLM como "motivo"). */
+export function reasonText(r: ScoreReason, threat: ThreatProfile): string | undefined {
   switch (r.code) {
     case 'vs_magic':
       return `el ${pct(r.detail)} del daño rival es mágico`;

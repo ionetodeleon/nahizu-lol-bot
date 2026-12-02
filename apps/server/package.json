@@ -23,6 +23,7 @@
     "@fastify/websocket": "^11.3.8",
     "@lolcoach/shared": "workspace:*",
     "fastify": "^5.12.8",
+    "openai": "^7.67.0",
     "pino": "^10.4.0",
     "undici": "^8.14.0",
     "ws": "^8.23.1",

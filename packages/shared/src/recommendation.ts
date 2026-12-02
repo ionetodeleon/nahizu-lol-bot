@@ -71,6 +71,28 @@ export const MetaInfo = z.object({
 });
 export type MetaInfo = z.infer<typeof MetaInfo>;
 
+/** Lo que elige el LLM: SOLO ids de la lista de candidatas con estadísticas (el server rechaza cualquier otro). */
+export const ItemChoice = z.object({
+  nextItemId: z.number().int(),
+  /** Resto de la build en orden. */
+  pathIds: z.array(z.number().int()).max(6),
+  /** Máximo dos frases en es_MX, directo, sin relleno. */
+  reason: z.string().min(5).max(320),
+  confidence: z.number().min(0).max(1),
+});
+export type ItemChoice = z.infer<typeof ItemChoice>;
+
+/** Cambio de recomendación para el historial ("min 14: cambió a Fuerza de la Naturaleza porque compraron …"). */
+export const HistoryEntry = z.object({
+  at: z.number(),
+  fromId: z.number().int(),
+  toId: z.number().int(),
+  /** Motivo en es_MX ("Syndra compró Zhonya"). */
+  because: z.string(),
+  source: z.enum(['heuristic', 'llm']),
+});
+export type HistoryEntry = z.infer<typeof HistoryEntry>;
+
 /** Cuántas partidas hay del parche actual para este campeón/rol contra la muestra mínima (para mostrar "Meta: 12/30"). */
 export const MetaProgress = z.object({
   patch: z.string(),

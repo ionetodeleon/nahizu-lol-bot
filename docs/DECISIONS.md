@@ -243,3 +243,14 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     parche anterior (`gameCreation` → `kv oldpatch_end:<plataforma>`), que pasa a ser el `startTime` (siempre el más nuevo entre ese valor y el límite por antigüedad).
 95. **Progreso por campeón** en el log cada 30 s y al terminar: `Yone 12/30 (MIDDLE) · Samira 7/30 (BOTTOM)`, más jugadores que sirven/evaluados, % de partidas útiles y partidas ahorradas. Rol = el más jugado del campeón en el parche.
 96. **Pendiente de medir con datos reales**: cuánto sube el ritmo y el % de partidas útiles con estos cambios (hay que correr `pnpm meta:collect` otra vez). El costo extra es 1 pedido de maestría por jugador cada 7 días.
+
+## Fase 6 — Capa LLM (implementada)
+
+97. **Cliente OpenAI-compatible** (`openai` npm, `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL`; Groq + `openai/gpt-oss-120b` por defecto): salida estructurada con `response_format: json_schema` estricto cuyo `enum` de ids es la lista permitida; si el proveedor
+    lo rechaza (400/422 mencionando el schema) baja a JSON mode —con la forma en el prompt— y lo recuerda; valida SIEMPRE con zod; una respuesta inválida (JSON roto, ids fuera de lista) se **reintenta una vez** diciéndole al modelo qué falló;
+    429 respeta `Retry-After` (si es mayor a 20 s no cuelga: cae a la heurística); 401/403 desactiva la IA hasta reiniciar; 5xx/red con backoff. Bug detectado por los tests: al bajar a JSON mode en plena llamada el prompt no llevaba la forma de la respuesta.
+98. **`buyNowIds` lo calcula el motor, no el LLM** (desvío del brief): qué conviene comprar con el oro depende del árbol de componentes y de los espacios; un modelo no aporta ahí y podría inventarlo. El LLM solo devuelve `nextItemId`, `pathIds`, `reason` y `confidence`.
+99. **Cuándo llama** (`LlmItemAdvisor`): debounce de 3 s sobre el **hash del estado relevante** (mis ítems, los de cada enemigo sin consumibles, las candidatas; NO oro/nivel/tiempo), caché por hash (mismo estado = sin llamada), máximo 1 llamada cada 20 s, y "Recalcular"
+    llama YA ignorando debounce, intervalo y caché. Cualquier falla deja la heurística (nunca lanza hacia el pipeline). Mientras responde vale la heurística; al llegar, el pipeline recalcula sin esperar al próximo snapshot. Se loguean llamadas, tokens y (si `LLM_PRICE_*_PER_M`) costo por partida.
+100.  **Historial de cambios** ("min 14: cambió a X porque Syndra compró …") en memoria y por WS; comprar justo lo recomendado no cuenta como cambio. **Registro por partida en SQLite** (`rec_log`, migración 4): cada inicio/cambio/compra con motivos, `ThreatProfile` resumido y fuente, sin nombres de jugadores.
+101.  **Pendiente**: la elección del LLM hoy es sobre TODAS las candidatas; el feedback de la partida real obliga a que elija **dentro de la estructura de build** (ver DECISIONS siguientes).

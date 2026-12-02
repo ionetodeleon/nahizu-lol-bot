@@ -79,7 +79,7 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
 - Ranking con límite inferior de Wilson (evita que una muestra chica con 100 % gane a una grande con 56 %).
 - Se enchufa al motor como `MetaProvider` (los datos reales pesan sobre la heurística).
 
-### Fase 6 — Capa LLM (OpenAI-compatible)
+### Fase 6 — Capa LLM (OpenAI-compatible) _(implementada; se reajusta a la estructura de builds, ver DECISIONS 97+)_
 
 - Cliente `openai` (npm) con `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` (Groq + `openai/gpt-oss-120b` por defecto).
 - **El LLM elige entre las top N candidatas de la meta** (con winrate, pickrate y muestra) y las justifica; la validación rechaza cualquier id

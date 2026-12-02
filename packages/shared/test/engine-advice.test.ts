@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { MetaProvider } from '../src';
+import type { ItemChoice, MetaProvider } from '../src';
 import {
+  allowedChoiceIds,
   buildAdvice,
   championRole,
+  choiceErrors,
   eligibleFor,
   explain,
   itemFlags,
@@ -382,5 +384,90 @@ describe('toItemRecommendation', () => {
     expect(r.completionCost - 1300).toBeCloseTo(r.goldMissing, 5);
     expect(r.confidence).toBeGreaterThan(0);
     expect(r.confidence).toBeLessThanOrEqual(0.7);
+  });
+});
+
+describe('elección del LLM (solo entre las candidatas con estadísticas)', () => {
+  const snap = () => snapshot(yone([3006]), apTeam(), { gold: 1500, time: 900 });
+  const choiceOf = (nextItemId: number, over: Partial<ItemChoice> = {}): ItemChoice => ({
+    nextItemId,
+    pathIds: [],
+    reason: 'Porque sí, y hay mucho daño mágico.',
+    confidence: 0.8,
+    ...over,
+  });
+
+  it('los ids permitidos son exactamente las candidatas (legendarios y botas) del motor', () => {
+    const a = buildAdvice({ ...base, snapshot: snap(), topN: 5 });
+    const allowed = allowedChoiceIds(a);
+    expect(allowed).toEqual([...new Set([...a.candidates, ...a.boots].map((c) => c.item.id))]);
+    expect(allowed.length).toBeGreaterThanOrEqual(5);
+    expect(allowed).not.toContain(9001); // ítem de otro campeón
+    expect(allowed).not.toContain(3006); // ya lo tiene
+  });
+
+  it('una elección válida cambia el próximo ítem, trae su motivo y fuente "llm", y el plan de compra se recalcula para ese ítem', () => {
+    const heuristic = buildAdvice({ ...base, snapshot: snap(), topN: 8 });
+    const other = heuristic.candidates.find((c) => c !== heuristic.next)!.item;
+    const a = buildAdvice({
+      ...base,
+      snapshot: snap(),
+      topN: 8,
+      choice: choiceOf(other.id, { reason: 'Elijo este por el daño mágico.', confidence: 0.9 }),
+    });
+    expect(a.next?.item.id).toBe(other.id);
+    expect(a.source).toBe('llm');
+    expect(a.reason).toBe('Elijo este por el daño mágico.');
+    expect(a.confidence).toBe(0.9);
+    expect(a.plan?.targetId).toBe(other.id);
+    const r = toItemRecommendation(a, 900)!;
+    expect(r).toMatchObject({ source: 'llm', nextItemId: other.id });
+    expect(r.pathIds[0]).toBe(other.id);
+  });
+
+  it('una elección fuera de la lista se IGNORA: queda la heurística, nunca un id inventado', () => {
+    const a = buildAdvice({ ...base, snapshot: snap(), topN: 8, choice: choiceOf(999_999) });
+    const plain = buildAdvice({ ...base, snapshot: snap(), topN: 8 });
+    expect(a.source).toBe('heuristic');
+    expect(a.next?.item.id).toBe(plain.next?.item.id);
+    expect(a.reason).toBe(plain.reason);
+  });
+
+  it('un ítem ya comprado o de otro campeón tampoco es elegible aunque el LLM lo nombre', () => {
+    const a = buildAdvice({ ...base, snapshot: snap(), choice: choiceOf(3006) }); // botas que ya tiene
+    expect(a.source).toBe('heuristic');
+    expect(buildAdvice({ ...base, snapshot: snap(), choice: choiceOf(9001) }).source).toBe(
+      'heuristic',
+    );
+  });
+
+  it('la ruta respeta el orden del LLM, sin repetidos ni ítems con pasiva en conflicto, y se completa con el motor', () => {
+    const h = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), adTankTeam(), { time: 900 }),
+      topN: 40,
+    });
+    const ids = (n: number) => h.candidates.slice(0, n).map((c) => c.item.id);
+    const [a1, a2, a3] = [ids(6)[4]!, ids(6)[0]!, ids(6)[2]!];
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), adTankTeam(), { time: 900 }),
+      topN: 40,
+      choice: choiceOf(a1, { pathIds: [a2, a3, a2] }),
+    });
+    expect(a.path.slice(0, 3).map((i) => i.id)).toEqual([a1, a2, a3]);
+    expect(new Set(a.path.map((i) => i.id)).size).toBe(a.path.length);
+    expect(a.path.length).toBeGreaterThan(3);
+  });
+
+  it('choiceErrors describe cada problema (id fuera de lista, ruta con ids fuera de lista o repetidos)', () => {
+    expect(choiceErrors(choiceOf(1, { pathIds: [2] }), [1, 2, 3])).toEqual([]);
+    expect(choiceErrors(choiceOf(9), [1, 2, 3])[0]).toMatch(/nextItemId 9 no está/);
+    expect(choiceErrors(choiceOf(1, { pathIds: [2, 7] }), [1, 2, 3])).toEqual([
+      expect.stringMatching(/pathIds contiene 7/),
+    ]);
+    expect(choiceErrors(choiceOf(1, { pathIds: [2, 2] }), [1, 2, 3])).toEqual([
+      expect.stringMatching(/repetidos/),
+    ]);
   });
 });

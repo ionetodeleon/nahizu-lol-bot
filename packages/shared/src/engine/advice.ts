@@ -2,7 +2,14 @@ import type { Champion, Item } from '../ddragon';
 import type { LiveSnapshot } from '../game';
 import { supportsRecommendations, unsupportedReason } from '../gamemode';
 import { normalizeItemId, type ItemIndex } from '../items';
-import type { ItemRecommendation, MetaInfo, MetaProgress, ThreatProfile } from '../recommendation';
+import type {
+  ItemChoice,
+  ItemRecommendation,
+  MetaInfo,
+  MetaProgress,
+  RecommendationSource,
+  ThreatProfile,
+} from '../recommendation';
 import {
   bootsCandidates,
   byScore,
@@ -22,6 +29,8 @@ export interface EngineInput extends EngineContext {
   meta?: MetaProvider | undefined;
   /** Cuántas candidatas devolver (las que luego podrá elegir el LLM). */
   topN?: number;
+  /** Elección del LLM (ya validada contra las candidatas). Si no es válida para el estado actual, se ignora y queda la heurística. */
+  choice?: ItemChoice | undefined;
 }
 
 export interface BuildAdvice {
@@ -45,6 +54,8 @@ export interface BuildAdvice {
   path: Item[];
   reason: string;
   confidence: number;
+  /** Quién decidió el próximo ítem: la heurística o el LLM (eligiendo entre las candidatas). */
+  source: RecommendationSource;
 }
 
 const unsupported = (reason: string): BuildAdvice => ({
@@ -60,6 +71,7 @@ const unsupported = (reason: string): BuildAdvice => ({
   path: [],
   reason,
   confidence: 0,
+  source: 'heuristic',
 });
 
 export const BOOTS_TIME_SEC = 600;
@@ -121,7 +133,16 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
 
   // Las botas son un aviso aparte: nunca frenan la build. El próximo ítem es siempre el mejor legendario
   // (solo si no queda ninguno válido, y faltan botas, se sugieren las botas).
-  const next = candidates[0] ?? boots[0] ?? null;
+  // El LLM solo puede elegir entre las candidatas (legendarios y botas) que el motor ya filtró y puntuó.
+  const pool = [...candidates, ...boots];
+  const llmPick = input.choice
+    ? pool.find((c) => c.item.id === input.choice?.nextItemId)
+    : undefined;
+  const choice = llmPick ? input.choice : undefined;
+
+  // Las botas son un aviso aparte: nunca frenan la build. El próximo ítem es el mejor legendario
+  // (solo si no queda ninguno válido, y faltan botas, se sugieren las botas).
+  const next = llmPick ?? candidates[0] ?? boots[0] ?? null;
   const gold = snapshot.activePlayer.currentGold;
   const plan = next ? planPurchase(next.item, ownedList, gold, index, usedSlots, capacity) : null;
   const bootsDue =
@@ -135,23 +156,28 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
         }
       : null;
 
+  // Ruta: próximo ítem, luego (si el LLM la ordenó) su orden válido, y se completa con el orden del motor.
   const path: Item[] = [];
-  if (next) path.push(next.item);
-  if (boots[0] && next !== boots[0]) path.push(boots[0].item);
-  for (const c of candidates) {
-    if (path.length >= 6) break;
-    if (
-      !path.some((p) => p.id === c.item.id) &&
-      !path.some((p) => p.passives.some((x) => c.item.passives.includes(x)))
-    )
-      path.push(c.item);
-  }
+  const addToPath = (item: Item | undefined) => {
+    if (!item || path.length >= 6) return;
+    if (path.some((p) => p.id === item.id)) return;
+    if (path.some((p) => p.passives.some((x) => item.passives.includes(x)))) return;
+    path.push(item);
+  };
+  addToPath(next?.item);
+  if (choice) for (const id of choice.pathIds) addToPath(pool.find((c) => c.item.id === id)?.item);
+  else if (boots[0] && next !== boots[0]) addToPath(boots[0].item);
+  for (const c of candidates) addToPath(c.item);
 
   const second = (next && candidates.find((c) => c !== next))?.score ?? 0;
-  const confidence = next
+  const heuristicConfidence = next
     ? Math.round(Math.min(0.7, Math.max(0.25, 0.35 + (next.score - second) / 100)) * 100) / 100
     : 0;
-  const reason = next ? explain(next, threat) : 'No encuentro ítems válidos para tu campeón.';
+  const reason = choice
+    ? choice.reason
+    : next
+      ? explain(next, threat)
+      : 'No encuentro ítems válidos para tu campeón.';
   return {
     supported: true,
     threat,
@@ -163,8 +189,29 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     bootsHint,
     path,
     reason,
-    confidence,
+    confidence: choice
+      ? Math.round(Math.min(0.95, Math.max(0, choice.confidence)) * 100) / 100
+      : heuristicConfidence,
+    source: choice ? 'llm' : 'heuristic',
   };
+}
+
+/** Ids que el LLM puede elegir: las candidatas (legendarios) y las botas que el motor ya filtró y puntuó. Nada fuera de esta lista. */
+export function allowedChoiceIds(advice: BuildAdvice): number[] {
+  return [...new Set([...advice.candidates, ...advice.boots].map((c) => c.item.id))];
+}
+
+/** Errores de una elección del LLM contra la lista permitida (vacío = válida). */
+export function choiceErrors(choice: ItemChoice, allowed: readonly number[]): string[] {
+  const ok = new Set(allowed);
+  const errors: string[] = [];
+  if (!ok.has(choice.nextItemId))
+    errors.push(`nextItemId ${choice.nextItemId} no está en la lista de candidatas`);
+  for (const id of choice.pathIds)
+    if (!ok.has(id)) errors.push(`pathIds contiene ${id}, que no está en la lista de candidatas`);
+  if (new Set(choice.pathIds).size !== choice.pathIds.length)
+    errors.push('pathIds tiene ids repetidos');
+  return errors;
 }
 
 export interface RecommendationExtras {
@@ -198,7 +245,7 @@ export function toItemRecommendation(
     pathIds: advice.path.map((i) => i.id),
     reason: advice.reason.slice(0, 400),
     confidence: advice.confidence,
-    source: 'heuristic',
+    source: advice.source,
     goldMissing: advice.plan.goldMissing,
     completionCost: advice.plan.completionCost,
     gameTime,

@@ -4,6 +4,7 @@ import {
   supportsRecommendations,
   unsupportedReason,
   type DiffEvent,
+  type HistoryEntry,
   type ItemRecommendation,
   type LiveSnapshot,
   type ThreatProfile,
@@ -83,10 +84,13 @@ function NextItemCard({
   rec,
   snapshot,
   maps,
+  onRecalculate,
 }: {
   rec: ItemRecommendation;
   snapshot: LiveSnapshot;
   maps: DdragonMaps;
+  /** Solo si hay IA configurada. */
+  onRecalculate?: (() => void) | undefined;
 }) {
   const item = maps.items.get(rec.nextItemId);
   const gold = snapshot.activePlayer.currentGold;
@@ -98,7 +102,25 @@ function NextItemCard({
       className="rounded-2xl border-2 border-accent/60 bg-panel p-6"
       aria-label="Próximo ítem"
     >
-      <div className="text-sm font-semibold uppercase tracking-wide text-accent">Próximo ítem</div>
+      <div className="flex items-center justify-between">
+        <div className="text-sm font-semibold uppercase tracking-wide text-accent">
+          Próximo ítem
+        </div>
+        <div className="flex items-center gap-3 text-sm text-dim">
+          <span data-testid="source-badge">
+            {rec.source === 'llm' ? 'Elegido por la IA' : 'Según el motor'}
+          </span>
+          {onRecalculate && (
+            <button
+              type="button"
+              onClick={onRecalculate}
+              className="rounded-lg border border-line px-3 py-1 text-ink hover:border-accent"
+            >
+              Recalcular
+            </button>
+          )}
+        </div>
+      </div>
       {rec.note && (
         <p className="mt-2 rounded-lg bg-line/60 px-3 py-2 text-base" data-testid="deviation-note">
           {rec.note}
@@ -167,12 +189,16 @@ export function InGamePanel({
   maps,
   recommendation,
   threat,
+  history,
+  onRecalculate,
 }: {
   snapshot: LiveSnapshot | null;
   events: LoggedEvent[];
   maps: DdragonMaps;
   recommendation: ItemRecommendation | null;
   threat: ThreatProfile | null;
+  history: HistoryEntry[];
+  onRecalculate?: (() => void) | undefined;
 }) {
   if (!snapshot) return <p className="text-lg text-dim">Cargando datos de la partida…</p>;
   const supported = supportsRecommendations(snapshot.gameMode, snapshot.mapNumber);
@@ -201,7 +227,12 @@ export function InGamePanel({
         ) : (
           <>
             {recommendation ? (
-              <NextItemCard rec={recommendation} snapshot={snapshot} maps={maps} />
+              <NextItemCard
+                rec={recommendation}
+                snapshot={snapshot}
+                maps={maps}
+                onRecalculate={onRecalculate}
+              />
             ) : (
               <p className="text-lg text-dim">Calculando la recomendación…</p>
             )}
@@ -258,18 +289,36 @@ export function InGamePanel({
           </>
         )}
       </div>
-      <aside aria-label="Eventos">
-        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">
-          Últimos eventos
-        </h3>
-        <ul className="flex flex-col gap-1 text-sm">
-          {events.slice(0, 14).map((e) => (
-            <li key={e.seq}>
-              <span className="text-dim tabular-nums">{mmss(e.at)}</span> {describe(e, maps)}
-            </li>
-          ))}
-          {events.length === 0 && <li className="text-dim">Sin cambios todavía.</li>}
-        </ul>
+      <aside aria-label="Eventos" className="flex flex-col gap-6">
+        {history.length > 0 && (
+          <section aria-label="Historial de recomendaciones" data-testid="history">
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">
+              Cambios de recomendación
+            </h3>
+            <ul className="flex flex-col gap-1 text-sm">
+              {history.slice(0, 6).map((h, i) => (
+                <li key={`${h.at}-${i}`}>
+                  <span className="text-dim tabular-nums">min {Math.floor(h.at / 60)}</span> cambió
+                  a <span className="font-semibold">{itemName(maps, h.toId)}</span> porque{' '}
+                  {h.because}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section>
+          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">
+            Últimos eventos
+          </h3>
+          <ul className="flex flex-col gap-1 text-sm">
+            {events.slice(0, 14).map((e) => (
+              <li key={e.seq}>
+                <span className="text-dim tabular-nums">{mmss(e.at)}</span> {describe(e, maps)}
+              </li>
+            ))}
+            {events.length === 0 && <li className="text-dim">Sin cambios todavía.</li>}
+          </ul>
+        </section>
       </aside>
     </div>
   );

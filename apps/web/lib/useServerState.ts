@@ -3,16 +3,18 @@
 import {
   ServerEvent,
   appendEvents,
+  type HistoryEntry,
   type ItemRecommendation,
   type ThreatProfile,
   type ChampSelectState,
+  type ClientCommand,
   type ConnectionStatus,
   type DiffEvent,
   type GameflowPhase,
   type LiveSnapshot,
   type SummonerInfo,
 } from '@lolcoach/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { WS_URL } from './config';
 
 /** Evento del diff con un número de orden (clave estable para la lista). */
@@ -31,6 +33,8 @@ export interface ServerState {
   snapshot: LiveSnapshot | null;
   recommendation: ItemRecommendation | null;
   threat: ThreatProfile | null;
+  /** Cambios de recomendación ("min 14: cambió a X porque …"), el más reciente primero. */
+  history: HistoryEntry[];
   /** Más reciente primero. Se borra al terminar la partida. */
   events: LoggedEvent[];
 }
@@ -46,12 +50,14 @@ const INITIAL: ServerState = {
   snapshot: null,
   recommendation: null,
   threat: null,
+  history: [],
   events: [],
 };
 
 /** Conecta al WS del server con reconexión automática (backoff hasta 10 s). */
-export function useServerState(): ServerState {
+export function useServerState(): ServerState & { send: (cmd: ClientCommand) => void } {
   const [state, setState] = useState<ServerState>(INITIAL);
+  const socketRef = useRef<WebSocket | undefined>(undefined);
 
   useEffect(() => {
     let socket: WebSocket | undefined;
@@ -62,6 +68,7 @@ export function useServerState(): ServerState {
 
     const connect = () => {
       socket = new WebSocket(WS_URL);
+      socketRef.current = socket;
       socket.onopen = () => {
         attempt = 0;
         setState((s) => ({ ...s, serverUp: true }));
@@ -98,6 +105,9 @@ export function useServerState(): ServerState {
           case 'item_recommendation':
             setState((s) => ({ ...s, recommendation: ev.recommendation }));
             break;
+          case 'history':
+            setState((s) => ({ ...s, history: ev.entries }));
+            break;
           case 'threat_profile':
             setState((s) => ({ ...s, threat: ev.profile }));
             break;
@@ -131,5 +141,10 @@ export function useServerState(): ServerState {
     };
   }, []);
 
-  return state;
+  const send = useCallback((cmd: ClientCommand) => {
+    const ws = socketRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(cmd));
+  }, []);
+
+  return { ...state, send };
 }

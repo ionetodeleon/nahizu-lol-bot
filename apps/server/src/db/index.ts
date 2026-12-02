@@ -192,6 +192,28 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE INDEX meta_players_useful ON meta_players (platform, useful, priority);
     `,
   },
+  {
+    // Registro por partida de cada recomendación y sus motivos (alimenta el "por qué" del análisis post-partida del backlog). Sin nombres de jugadores.
+    id: 4,
+    sql: `
+      CREATE TABLE rec_log (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_key     TEXT NOT NULL,
+        at           REAL NOT NULL,
+        gold         INTEGER NOT NULL,
+        trigger      TEXT NOT NULL,
+        next_item    INTEGER NOT NULL,
+        path         TEXT NOT NULL,
+        source       TEXT NOT NULL,
+        reason       TEXT NOT NULL,
+        reasons_json TEXT NOT NULL,
+        threat_json  TEXT NOT NULL,
+        meta_json    TEXT,
+        created_at   INTEGER NOT NULL
+      );
+      CREATE INDEX rec_log_game ON rec_log (game_key, at);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

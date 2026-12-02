@@ -16,6 +16,8 @@ export interface AppDeps {
   ddragon: DdragonService;
   state?: StateStore;
   settings?: SettingsStore;
+  /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
+  onCommand?: (cmd: ClientCommand) => void;
 }
 
 export async function buildApp(
@@ -105,7 +107,8 @@ export async function buildApp(
       }
       const cmd = ClientCommand.safeParse(json);
       if (!cmd.success) return log.warn({ issues: cmd.error.issues }, 'comando WS inválido');
-      log.debug({ cmd: cmd.data }, 'comando WS (manejado en fases posteriores)');
+      log.debug({ cmd: cmd.data }, 'comando WS');
+      deps.onCommand?.(cmd.data);
     });
   });
 

@@ -86,6 +86,12 @@ export default function HomePage() {
             maps={maps}
             recommendation={state.recommendation}
             threat={state.threat}
+            history={state.history}
+            onRecalculate={
+              c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'
+                ? () => state.send({ type: 'recalculate' })
+                : undefined
+            }
           />
         ) : (
           <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>

@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { GameflowPhase, LiveSnapshot, DiffEvent } from './game';
 import { ChampSelectState, SummonerInfo } from './lcu';
 import { Settings } from './settings';
-import { ItemRecommendation, PreGameRecommendation, ThreatProfile } from './recommendation';
+import {
+  HistoryEntry,
+  ItemRecommendation,
+  PreGameRecommendation,
+  ThreatProfile,
+} from './recommendation';
 
 export const ConnectionState = z.enum([
   'connected',
@@ -36,6 +41,7 @@ export const ServerEvent = z.discriminatedUnion('type', [
     type: z.literal('item_recommendation'),
     recommendation: ItemRecommendation.nullable(),
   }),
+  z.object({ type: z.literal('history'), entries: z.array(HistoryEntry) }),
   z.object({ type: z.literal('threat_profile'), profile: ThreatProfile.nullable() }),
   z.object({ type: z.literal('pregame_recommendation'), recommendation: PreGameRecommendation }),
 ]);
