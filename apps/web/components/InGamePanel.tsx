@@ -16,6 +16,8 @@ import { JungleRouteCard } from './JungleRouteCard';
 import { MatchupCard } from './MatchupCard';
 import { usePower } from '@/lib/usePower';
 import { useVoiceAnnouncements } from '@/lib/useVoiceAnnouncements';
+import { useDuo } from '@/lib/useDuo';
+import { DuoCard } from './hud/DuoCard';
 import { PeaksTimeline, PowerCard } from './hud/PowerCard';
 import { VoiceCommands } from './hud/VoiceCommands';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
@@ -54,6 +56,10 @@ export function InGamePanel({
 }) {
   const chime = useChime();
   const power = usePower(snapshot, maps);
+  const duo = useDuo();
+  const winState = power.window?.state ?? null;
+  const setWin = duo.setWindow;
+  useEffect(() => setWin(winState), [winState, setWin]);
   useVoiceAnnouncements({ recommendation, history: history ?? [], window: power.window, maps });
   // Aviso sonoro (si está activado) solo cuando CAMBIA el ítem recomendado, no con cada actualización.
   const lastKey = useRef<string | null>(null);
@@ -87,6 +93,7 @@ export function InGamePanel({
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
       {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
       <div className="order-2 flex flex-col gap-4 lg:order-none">
+        <DuoCard />
         <PowerCard window={power.window} />
         <ObjectivesStrip snapshot={snapshot} />
         <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />

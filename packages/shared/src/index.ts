@@ -24,6 +24,7 @@ export * from './tilt';
 export * from './callouts';
 export * from './assistant';
 export * from './jungle';
+export * from './duo';
 export * from './engine';
 export * from './settings';
 export * from './roles';

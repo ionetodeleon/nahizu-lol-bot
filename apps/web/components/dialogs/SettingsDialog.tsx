@@ -8,6 +8,7 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useToast } from '@/components/ui/Toast';
 import { Dialog } from './Dialog';
 import { LanSection } from './LanSection';
+import { DuoSection } from './DuoSection';
 import { HotkeysSection } from './HotkeysSection';
 import { VoiceSection } from './VoiceSection';
 
@@ -287,6 +288,8 @@ export function SettingsDialog({
         <VoiceSection />
 
         <HotkeysSection />
+
+        <DuoSection />
 
         <LanSection enabled={settings?.lanAccess ?? false} ip={settings?.lanIp ?? null} />
 
