@@ -2,7 +2,9 @@ import type {
   ChampSelectState,
   ConnectionState,
   ConnectionStatus,
+  DiffEvent,
   GameflowPhase,
+  LiveSnapshot,
   SummonerInfo,
 } from '@lolcoach/shared';
 import type { Config } from './config';
@@ -11,9 +13,9 @@ import { Hub } from './hub';
 export function initialConnections(config: Config): ConnectionStatus {
   return {
     lcu: config.mock ? 'disabled' : 'disconnected',
-    liveApi: config.mock ? 'disabled' : 'disconnected',
-    riotApi: config.riotApiKey ? 'connecting' : 'disabled',
-    llm: config.llmApiKey ? 'connecting' : 'disabled',
+    liveApi: config.mock ? 'disabled' : 'idle',
+    riotApi: config.riotApiKey ? 'configured' : 'disabled',
+    llm: config.llmApiKey ? 'configured' : 'disabled',
   };
 }
 
@@ -24,6 +26,7 @@ export class StateStore {
   phase: GameflowPhase = 'None';
   summoner: SummonerInfo | null = null;
   champSelect: ChampSelectState | null = null;
+  snapshot: LiveSnapshot | null = null;
 
   constructor(config: Config) {
     this.connections = initialConnections(config);
@@ -31,6 +34,7 @@ export class StateStore {
     this.hub.broadcast({ type: 'phase', phase: this.phase }, true);
     this.hub.broadcast({ type: 'summoner', summoner: null }, true);
     this.hub.broadcast({ type: 'champ_select', state: null }, true);
+    this.hub.broadcast({ type: 'snapshot', snapshot: null }, true);
   }
 
   setConnection(key: keyof ConnectionStatus, state: ConnectionState): void {
@@ -54,12 +58,23 @@ export class StateStore {
     this.hub.broadcast({ type: 'champ_select', state }, true);
   }
 
-  snapshot() {
+  setSnapshot(snapshot: LiveSnapshot | null): void {
+    this.snapshot = snapshot;
+    this.hub.broadcast({ type: 'snapshot', snapshot }, true);
+  }
+
+  /** Eventos del diff: no son sticky (un cliente nuevo no necesita el pasado). */
+  emitDiff(events: DiffEvent[]): void {
+    this.hub.broadcast({ type: 'diff', events });
+  }
+
+  toJSON() {
     return {
       connections: this.connections,
       phase: this.phase,
       summoner: this.summoner,
       champSelect: this.champSelect,
+      snapshot: this.snapshot,
     };
   }
 }

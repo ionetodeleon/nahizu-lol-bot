@@ -33,7 +33,7 @@ export async function buildApp(
     ddragon: ddragon.status(),
   }));
 
-  app.get('/api/state', async () => state.snapshot());
+  app.get('/api/state', async () => state.toJSON());
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 

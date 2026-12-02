@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "ddragon:sync": "tsx --env-file-if-exists=../../.env src/ddragon/sync-cli.ts",
     "ddragon:audit": "tsx --env-file-if-exists=../../.env src/ddragon/audit-cli.ts",
-    "lcu:check": "tsx --env-file-if-exists=../../.env src/lcu/check-cli.ts"
+    "lcu:check": "tsx --env-file-if-exists=../../.env src/lcu/check-cli.ts",
+    "fixtures:build": "tsx src/mock/make-fixtures.ts",
+    "record": "tsx --env-file-if-exists=../../.env src/record/record-cli.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

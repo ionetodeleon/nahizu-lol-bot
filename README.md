@@ -19,6 +19,21 @@ pnpm lcu:check     # prueba la conexión con el cliente de LoL (abierto)
 
 Uso diario: `pnpm build && pnpm start`.
 
+## Probar sin el juego (modo mock)
+
+```bash
+# .env:  MOCK=1   (opcional: MOCK_SCENARIO=yone-mid-vs-ad-tank  MOCK_SPEED=4  MOCK_LOOP=1)
+pnpm dev
+```
+
+Reproduce lobby → champ select → cargando → partida → fin con fixtures de `fixtures/`, por el mismo camino que usa el cliente real.
+Incluye `yone-mid-vs-ap` y `yone-mid-vs-ad-tank` (sintéticos; `pnpm fixtures:build` los regenera).
+
+## Grabar tus propias partidas
+
+Con el cliente abierto, en otra terminal: `pnpm record` (opciones: `--name`, `--interval 5000`, `--keep-names`).
+Graba champ select y partida a `fixtures/` **anonimizados**; Ctrl+C guarda y sale. Después: `MOCK=1 MOCK_SCENARIO=<nombre>`.
+
 ## LLM (opcional)
 
 Cualquier endpoint OpenAI-compatible, configurable en `.env`: `LLM_BASE_URL` (por defecto Groq), `LLM_API_KEY`, `LLM_MODEL`

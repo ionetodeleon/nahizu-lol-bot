@@ -16,6 +16,11 @@ const EnvSchema = z.object({
   DATA_DIR: z.string().default('./data'),
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
   MOCK: boolish,
+  MOCK_SCENARIO: z.string().default('yone-mid-vs-ap'),
+  MOCK_SPEED: z.coerce.number().positive().default(1),
+  MOCK_LOOP: boolish,
+  FIXTURES_DIR: z.string().default('fixtures'),
+  LIVE_CLIENT_PORT: z.coerce.number().int().default(2999),
   LOL_LOCKFILE_PATH: z.string().default('C:\\Riot Games\\League of Legends\\lockfile'),
   DDRAGON_LOCALE: z.string().default('es_MX'),
   RIOT_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
@@ -33,6 +38,12 @@ export interface Config {
   dataDir: string;
   webOrigin: string;
   mock: boolean;
+  mockScenario: string;
+  /** Multiplicador de velocidad de la reproducción (2 = el doble de rápido). */
+  mockSpeed: number;
+  mockLoop: boolean;
+  fixturesDir: string;
+  liveClientPort: number;
   lockfilePath: string;
   ddragonLocale: string;
   riotApiKey: string | undefined;
@@ -71,6 +82,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: path.resolve(findRepoRoot(), e.DATA_DIR),
     webOrigin: e.WEB_ORIGIN,
     mock: e.MOCK,
+    mockScenario: e.MOCK_SCENARIO,
+    mockSpeed: e.MOCK_SPEED,
+    mockLoop: e.MOCK_LOOP,
+    fixturesDir: path.resolve(findRepoRoot(), e.FIXTURES_DIR),
+    liveClientPort: e.LIVE_CLIENT_PORT,
     lockfilePath: e.LOL_LOCKFILE_PATH,
     ddragonLocale: e.DDRAGON_LOCALE,
     riotApiKey: e.RIOT_API_KEY,

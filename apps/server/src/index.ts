@@ -2,7 +2,11 @@ import { buildApp } from './app';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
 import { LcuService } from './lcu/service';
+import { LiveClientService } from './liveclient/service';
 import { createLogger } from './logger';
+import { loadScenario } from './mock/fixture';
+import { MockService } from './mock/service';
+import { GamePipeline } from './pipeline';
 import { StateStore } from './state';
 
 const config = loadConfig();
@@ -16,21 +20,49 @@ const ddragon = new DdragonService({
 });
 
 const state = new StateStore(config);
+const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale);
 const { app } = await buildApp({ config, log, ddragon, state });
 
-// Modo mock (fase 3) reemplaza a la LCU; mientras tanto queda desactivada.
-const lcu = config.mock
-  ? undefined
-  : new LcuService({
-      lockfilePath: config.lockfilePath,
-      log,
-      handlers: {
-        onStatus: (s) => state.setConnection('lcu', s),
-        onPhase: (p) => state.setPhase(p),
-        onSummoner: (s) => state.setSummoner(s),
-        onChampSelect: (c) => state.setChampSelect(c),
+let lcu: LcuService | undefined;
+let liveClient: LiveClientService | undefined;
+let mock: MockService | undefined;
+
+if (config.mock) {
+  // MOCK=1: se reproducen fixtures por el mismo pipeline; no se toca el cliente real.
+  const scenario = await loadScenario(config.fixturesDir, config.mockScenario);
+  mock = new MockService({
+    state,
+    pipeline,
+    scenario,
+    speed: config.mockSpeed,
+    loop: config.mockLoop,
+    log,
+  });
+} else {
+  liveClient = new LiveClientService({
+    port: config.liveClientPort,
+    log,
+    resolveChampion: () => pipeline.championResolver(),
+    handlers: {
+      onStatus: (s) => state.setConnection('liveApi', s),
+      onSnapshot: (snap) => pipeline.push(snap),
+      onReset: () => pipeline.reset(),
+    },
+  });
+  lcu = new LcuService({
+    lockfilePath: config.lockfilePath,
+    log,
+    handlers: {
+      onStatus: (s) => state.setConnection('lcu', s),
+      onPhase: (p) => {
+        state.setPhase(p);
+        liveClient?.setActive(p === 'InProgress' || p === 'Reconnect');
       },
-    });
+      onSummoner: (s) => state.setSummoner(s),
+      onChampSelect: (c) => state.setChampSelect(c),
+    },
+  });
+}
 
 // Data Dragon se carga en segundo plano: el server responde desde el arranque.
 void ddragon.refresh().catch((err) => log.error({ err }, 'Data Dragon: fallo inesperado'));
@@ -43,7 +75,14 @@ try {
 }
 
 lcu?.start();
+mock?.start();
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => void Promise.all([lcu?.stop(), app.close()]).then(() => process.exit(0)));
+  process.on(
+    sig,
+    () =>
+      void Promise.all([lcu?.stop(), liveClient?.stop(), mock?.stop(), app.close()]).then(() =>
+        process.exit(0),
+      ),
+  );
 }

@@ -4,11 +4,17 @@ import {
   ServerEvent,
   type ChampSelectState,
   type ConnectionStatus,
+  type DiffEvent,
   type GameflowPhase,
+  type LiveSnapshot,
   type SummonerInfo,
 } from '@lolcoach/shared';
 import { useEffect, useState } from 'react';
 import { WS_URL } from './config';
+
+/** Evento del diff con un número de orden (clave estable para la lista). */
+export type LoggedEvent = DiffEvent & { seq: number };
+const MAX_EVENTS = 40;
 
 export interface ServerState {
   /** WebSocket hacia nuestro server (no es la LCU). */
@@ -19,6 +25,9 @@ export interface ServerState {
   phase: GameflowPhase;
   summoner: SummonerInfo | null;
   champSelect: ChampSelectState | null;
+  snapshot: LiveSnapshot | null;
+  /** Más reciente primero. Se borra al terminar la partida. */
+  events: LoggedEvent[];
 }
 
 const INITIAL: ServerState = {
@@ -29,6 +38,8 @@ const INITIAL: ServerState = {
   phase: 'None',
   summoner: null,
   champSelect: null,
+  snapshot: null,
+  events: [],
 };
 
 /** Conecta al WS del server con reconexión automática (backoff hasta 10 s). */
@@ -40,6 +51,7 @@ export function useServerState(): ServerState {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let closed = false;
+    let seq = 0;
 
     const connect = () => {
       socket = new WebSocket(WS_URL);
@@ -72,6 +84,18 @@ export function useServerState(): ServerState {
             break;
           case 'champ_select':
             setState((s) => ({ ...s, champSelect: ev.state }));
+            break;
+          case 'snapshot':
+            setState((s) => ({ ...s, snapshot: ev.snapshot, events: ev.snapshot ? s.events : [] }));
+            break;
+          case 'diff':
+            setState((s) => ({
+              ...s,
+              events: [
+                ...ev.events.map((e) => ({ ...e, seq: seq++ })).reverse(),
+                ...s.events,
+              ].slice(0, MAX_EVENTS),
+            }));
             break;
           default:
         }

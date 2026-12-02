@@ -43,6 +43,8 @@ export const LivePlayer = z.object({
   items: z.array(PlayerItem),
   spells: z.tuple([z.string(), z.string()]),
   isBot: z.boolean().default(false),
+  /** Es el jugador que usa la app. */
+  isActive: z.boolean().default(false),
 });
 export type LivePlayer = z.infer<typeof LivePlayer>;
 
@@ -75,7 +77,7 @@ export const LiveSnapshot = z.object({
 });
 export type LiveSnapshot = z.infer<typeof LiveSnapshot>;
 
-/** Eventos derivados del diff entre dos snapshots (se implementan en la fase 3). */
+/** Eventos derivados del diff entre dos snapshots consecutivos (`diffSnapshots`). `at` = tiempo de partida en segundos. */
 export const DiffEvent = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('enemy_item_bought'),
@@ -91,9 +93,20 @@ export const DiffEvent = z.discriminatedUnion('type', [
     itemId: z.number().int(),
     at: z.number(),
   }),
+  z.object({ type: z.literal('own_item_bought'), itemId: z.number().int(), at: z.number() }),
+  z.object({ type: z.literal('own_item_sold'), itemId: z.number().int(), at: z.number() }),
   z.object({ type: z.literal('level_up'), level: z.number().int(), at: z.number() }),
   z.object({ type: z.literal('player_died'), at: z.number() }),
   z.object({ type: z.literal('player_respawned'), at: z.number() }),
-  z.object({ type: z.literal('back_at_base'), gold: z.number(), at: z.number() }),
+  /**
+   * La Live API no da posición, así que "volviste a base" se infiere: reapareciste (siempre en la fuente)
+   * o compraste algo (solo se puede en la tienda).
+   */
+  z.object({
+    type: z.literal('back_at_base'),
+    reason: z.enum(['respawn', 'purchase']),
+    gold: z.number(),
+    at: z.number(),
+  }),
 ]);
 export type DiffEvent = z.infer<typeof DiffEvent>;

@@ -3,7 +3,8 @@
 import { VIEW_LABEL, deriveViewState, type ViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { ConnectionBadge } from '@/components/ConnectionBadge';
-import { useChampions } from '@/lib/useChampions';
+import { InGamePanel } from '@/components/InGamePanel';
+import { useDdragon } from '@/lib/useDdragon';
 import { useServerState } from '@/lib/useServerState';
 
 const STEPS: ViewState[] = ['lobby', 'champ_select', 'loading', 'in_game', 'post_game'];
@@ -19,7 +20,7 @@ function Message({ title, children }: { title: string; children?: React.ReactNod
 
 export default function HomePage() {
   const state = useServerState();
-  const champions = useChampions(state.ddragonVersion);
+  const maps = useDdragon(state.ddragonVersion);
   const c = state.connections;
   const view = deriveViewState(c?.lcu, state.phase);
   const who = state.summoner ? `${state.summoner.gameName}#${state.summoner.tagLine}` : null;
@@ -75,13 +76,11 @@ export default function HomePage() {
             Cuando arranque la selección de campeones te muestro runas y hechizos.
           </Message>
         ) : view === 'champ_select' ? (
-          <ChampSelectPanel state={state.champSelect} champions={champions} />
+          <ChampSelectPanel state={state.champSelect} champions={maps.champions} />
         ) : view === 'loading' ? (
           <Message title="Cargando la partida…" />
         ) : view === 'in_game' ? (
-          <Message title="Partida en curso">
-            Las recomendaciones de ítems en vivo llegan con la Live Client API (fases 3 a 5).
-          </Message>
+          <InGamePanel snapshot={state.snapshot} events={state.events} maps={maps} />
         ) : (
           <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>
         )}

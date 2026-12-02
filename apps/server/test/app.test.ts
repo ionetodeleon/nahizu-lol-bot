@@ -63,7 +63,7 @@ describe('server', () => {
     expect(body.connections).toMatchObject({
       lcu: 'disabled',
       liveApi: 'disabled',
-      riotApi: 'connecting',
+      riotApi: 'configured',
     });
     await app.close();
   });

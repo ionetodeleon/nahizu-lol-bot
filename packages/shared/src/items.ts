@@ -24,3 +24,11 @@ export function createItemIndex(items: readonly Item[]): ItemIndex {
   };
   return { byId, get: (id) => byId.get(id), allComponents: (id) => allComponents(id) };
 }
+
+/**
+ * Las mejoras de Ornn (id `32xxxx`) son el mismo ítem con más stats: se normalizan al ítem base
+ * para que "Ornn mejoró X" no cuente como compra/venta. El resto de ids no cambia.
+ */
+export function normalizeItemId(id: number): number {
+  return id >= 320_000 && id < 330_000 ? id - 320_000 : id;
+}

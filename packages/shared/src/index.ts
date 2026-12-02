@@ -5,3 +5,4 @@ export * from './events';
 export * from './items';
 export * from './lcu';
 export * from './view';
+export * from './diff';

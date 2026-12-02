@@ -5,6 +5,8 @@ const STYLE: Record<ConnectionState | 'unknown', { dot: string; label: string }>
   connecting: { dot: 'bg-accent animate-pulse', label: 'Conectando…' },
   disconnected: { dot: 'bg-bad', label: 'Desconectado' },
   disabled: { dot: 'bg-dim/50', label: 'Desactivado' },
+  idle: { dot: 'bg-dim/50', label: 'En espera' },
+  configured: { dot: 'bg-ok/60', label: 'Key lista' },
   unknown: { dot: 'bg-dim/50', label: 'Sin datos' },
 };
 

@@ -19,7 +19,9 @@
     "test": "vitest run",
     "ddragon:sync": "pnpm --filter @lolcoach/server ddragon:sync",
     "ddragon:audit": "pnpm --filter @lolcoach/server ddragon:audit",
-    "lcu:check": "pnpm --filter @lolcoach/server lcu:check"
+    "lcu:check": "pnpm --filter @lolcoach/server lcu:check",
+    "fixtures:build": "pnpm --filter @lolcoach/server fixtures:build",
+    "record": "pnpm --filter @lolcoach/server record"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
