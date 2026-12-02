@@ -90,6 +90,60 @@ function harness(
   return { state, pipeline, events, db, calls, advisor, client };
 }
 
+describe('la tarjeta explica qué pasó con la IA (nunca un silencio)', () => {
+  it('sin IA configurada: dice que está apagada', () => {
+    const h = harness();
+    h.pipeline.push(at(900, jinx(), apHeavy()));
+    expect(h.state.recommendation!.ai).toMatchObject({ state: 'off' });
+    expect(h.state.recommendation!.ai!.message).toMatch(/Sin key de IA/);
+  });
+
+  it('mientras consulta: "esperando"; al responder: "used" con la latencia y los tokens, y la fuente pasa a "llm"', async () => {
+    const h = harness({
+      llm: (_n, { allowed }) => ({
+        nextItemId: allowed[0]!,
+        pathIds: [],
+        reason: 'Porque hay mucho daño mágico.',
+        confidence: 0.8,
+      }),
+    });
+    h.pipeline.push(at(900, jinx(), apHeavy()));
+    expect(h.state.recommendation!.ai).toMatchObject({ state: 'waiting' });
+    await sleep(120);
+    const rec = h.state.recommendation!;
+    expect(rec.source).toBe('llm');
+    expect(rec.ai).toMatchObject({
+      state: 'used',
+      message: 'Elegido por la IA',
+      tokens: { prompt: 800, completion: 30 },
+    });
+    expect(rec.ai!.latencyMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('si la IA falla: "failed" con el motivo, la fuente sigue siendo el motor y queda en el log con su contexto', async () => {
+    log.warn.mockClear();
+    const h = harness({ llm: () => new Error('429 rate limited') });
+    h.pipeline.push(at(900, jinx(), apHeavy()));
+    await sleep(120);
+    const rec = h.state.recommendation!;
+    expect(rec.source).toBe('heuristic');
+    expect(rec.ai).toMatchObject({ state: 'failed' });
+    expect(rec.ai!.message).toMatch(/429/);
+    const [ctx] = log.warn.mock.calls.at(-1) as [Record<string, unknown>];
+    expect(ctx).toMatchObject({ disparo: 'automático', etapa: 'situational' });
+    expect(String(ctx.error)).toMatch(/429/);
+    expect(typeof ctx.latenciaMs).toBe('number');
+  });
+
+  it('con una sola opción en el paso: "not_needed" y no se llama', async () => {
+    const h = harness({ llm: () => new Error('no debería llamarse') });
+    h.pipeline.push(at(900, jinx([3031]), apHeavy())); // paso de botas: una sola opción
+    await sleep(80);
+    expect(h.calls).toHaveLength(0);
+    expect(h.state.recommendation!.ai).toMatchObject({ state: 'not_needed' });
+  });
+});
+
 describe('LLM + motor en el pipeline', () => {
   it('sin LLM: la recomendación es heurística; con LLM, cuando responde pasa a fuente "llm" con su motivo, eligiendo SOLO entre las candidatas', async () => {
     const h = harness({

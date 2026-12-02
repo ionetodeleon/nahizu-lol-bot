@@ -1,7 +1,6 @@
 import {
   ItemChoice,
   allowedChoiceIds,
-  choiceErrors,
   type BuildAdvice,
   type Champion,
   type ItemIndex,
@@ -30,6 +29,14 @@ export interface AdvisorOptions {
   pricePerMillion?: { input: number; output: number };
 }
 
+/** Qué pasó con la IA para el estado actual (se muestra en la tarjeta: nunca queda un silencio sin explicación). */
+export interface AiStatus {
+  state: 'used' | 'waiting' | 'not_needed' | 'failed' | 'off';
+  message: string;
+  latencyMs?: number;
+  tokens?: { prompt: number; completion: number };
+}
+
 interface Pending {
   hash: string;
   advice: BuildAdvice;
@@ -46,6 +53,13 @@ interface Pending {
  */
 export class LlmItemAdvisor {
   private readonly cache = new Map<string, ItemChoice>();
+  /** Latencia y tokens de cada elección cacheada, y el último error por estado (para explicar en la UI por qué no apareció la IA). */
+  private readonly meta = new Map<
+    string,
+    { latencyMs: number; prompt: number; completion: number }
+  >();
+  private readonly failures = new Map<string, string>();
+  private lastError: string | null = null;
   private latest: Pending | undefined;
   private inFlight: string | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -86,6 +100,8 @@ export class LlmItemAdvisor {
     if (this.disabled || !this.latest) return;
     if (this.timer) clearTimeout(this.timer);
     this.cache.delete(this.latest.hash);
+    this.meta.delete(this.latest.hash);
+    this.failures.delete(this.latest.hash);
     void this.run(true).catch(() => {});
   }
 
@@ -102,6 +118,10 @@ export class LlmItemAdvisor {
     this.inFlight = p.hash;
     this.lastCallAt = this.now();
     this.o.onStatus?.('connecting');
+    const t0 = this.now();
+    const retriesBefore = this.o.client.usage.retries;
+    const names = new Map(p.advice.build?.options.map((o) => [o.item.id, o.item.name]) ?? []);
+    const stage = p.advice.build?.stage ?? '?';
     try {
       const { data, usage } = await this.o.client.chatJson({
         system: SYSTEM_PROMPT,
@@ -109,34 +129,106 @@ export class LlmItemAdvisor {
         name: 'eleccion_de_items',
         jsonSchema: responseJsonSchema(allowed),
         schema: ItemChoice,
-        validate: (c) => choiceErrors(c, allowed),
+        // Solo el ítem elegido DEBE estar en la lista; los ids de la ruta que sobren se descartan después (no se tira la respuesta por eso).
+        validate: (c) =>
+          allowed.includes(c.nextItemId)
+            ? []
+            : [`nextItemId ${c.nextItemId} no está entre las opciones permitidas`],
       });
-      this.cache.set(p.hash, data);
+      const latencyMs = this.now() - t0;
+      const clean: ItemChoice = {
+        ...data,
+        pathIds: [...new Set(data.pathIds)].filter(
+          (id) => allowed.includes(id) && id !== data.nextItemId,
+        ),
+      };
+      this.cache.set(p.hash, clean);
+      this.meta.set(p.hash, {
+        latencyMs,
+        prompt: usage.promptTokens,
+        completion: usage.completionTokens,
+      });
+      this.failures.delete(p.hash);
+      this.lastError = null;
       this.game.calls++;
       this.game.promptTokens += usage.promptTokens;
       this.game.completionTokens += usage.completionTokens;
-      this.o.log.debug({ nextItemId: data.nextItemId, tokens: usage }, 'LLM: elección recibida');
+      this.o.log.info(
+        {
+          disparo: manual ? 'manual' : 'automático',
+          etapa: stage,
+          opciones: allowed.length,
+          elegido: names.get(clean.nextItemId) ?? clean.nextItemId,
+          motivo: clean.reason,
+          confianza: clean.confidence,
+          latenciaMs: latencyMs,
+          tokens: { entrada: usage.promptTokens, salida: usage.completionTokens },
+          reintentos: this.o.client.usage.retries - retriesBefore,
+        },
+        'LLM: elección recibida',
+      );
       this.o.onStatus?.('connected');
       this.o.onResult?.();
     } catch (err) {
       this.game.fallbacks++;
+      const latencyMs = this.now() - t0;
+      const message = err instanceof Error ? err.message : String(err);
+      this.failures.set(p.hash, message);
+      this.lastError = message;
+      const ctx = {
+        disparo: manual ? 'manual' : 'automático',
+        etapa: stage,
+        opciones: allowed.length,
+        latenciaMs: latencyMs,
+        error: message,
+      };
       if (err instanceof LlmAuthError) {
         this.disabled = true; // la key no sirve: no se insiste (hasta reiniciar)
         this.o.onStatus?.('disconnected');
-        this.o.log.warn(
-          { err: err.message },
-          'LLM desactivado: la key fue rechazada. Sigo con la heurística.',
-        );
+        this.o.log.warn(ctx, 'LLM desactivado: la key fue rechazada. Sigo con la heurística.');
       } else {
         // Falla puntual (429, red, respuesta inválida): se sigue con la heurística y se reintenta recién pasado el intervalo.
         this.o.onStatus?.('connected');
-        this.o.log.warn({ err: String(err) }, 'LLM: sin respuesta válida; sigo con la heurística');
+        this.o.log.warn(ctx, 'LLM: sin respuesta válida; sigo con la heurística');
       }
+      this.o.onResult?.(); // la tarjeta muestra por qué no apareció la IA
     } finally {
       this.inFlight = undefined;
       const cur = this.latest;
       if (cur && cur.hash !== p.hash && !this.cache.has(cur.hash)) this.observe(cur); // el estado cambió mientras esperábamos
     }
+  }
+
+  /** Qué pasó con la IA para este estado: usada, esperando, innecesaria (una sola opción), fallida (con el motivo) o apagada. */
+  statusFor(p: { hash: string; advice: BuildAdvice }): AiStatus {
+    if (this.disabled)
+      return {
+        state: 'off',
+        message: this.lastError
+          ? `IA apagada: ${this.lastError}`
+          : 'IA apagada (la key fue rechazada o se cerró la app).',
+      };
+    const m = this.meta.get(p.hash);
+    if (this.cache.has(p.hash))
+      return {
+        state: 'used',
+        message: 'Elegido por la IA',
+        ...(m
+          ? { latencyMs: m.latencyMs, tokens: { prompt: m.prompt, completion: m.completion } }
+          : {}),
+      };
+    if (allowedChoiceIds(p.advice).length < 2)
+      return {
+        state: 'not_needed',
+        message: 'IA: una sola opción en este paso, no hace falta consultarla.',
+      };
+    const failed = this.failures.get(p.hash);
+    if (failed) return { state: 'failed', message: `IA sin respuesta (${failed}): uso el motor.` };
+    if (this.inFlight === p.hash) return { state: 'waiting', message: 'IA: consultando…' };
+    return {
+      state: 'waiting',
+      message: 'IA: esperando para consultar (agrupo los cambios y respeto el intervalo)…',
+    };
   }
 
   /** Fin de la partida: loguea tokens/costo y limpia. */
@@ -162,6 +254,8 @@ export class LlmItemAdvisor {
     }
     this.game = { calls: 0, promptTokens: 0, completionTokens: 0, fallbacks: 0 };
     this.cache.clear();
+    this.meta.clear();
+    this.failures.clear();
     this.latest = undefined;
     this.inFlight = undefined;
   }

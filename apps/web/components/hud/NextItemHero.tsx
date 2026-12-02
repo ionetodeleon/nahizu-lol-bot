@@ -192,6 +192,21 @@ export function NextItemHero({
               : itemName(maps, rec.nextItemId)}
           </div>
           <p className="mt-3 max-w-3xl text-xl leading-snug text-dim">{rec.reason}</p>
+          {rec.ai && (
+            <p
+              className={`mt-2 text-sm ${rec.ai.state === 'used' ? 'text-accent' : rec.ai.state === 'failed' ? 'text-bad' : 'text-dim'}`}
+              data-testid="ai-status"
+              title={
+                rec.ai.tokens
+                  ? `${rec.ai.tokens.prompt} tokens de entrada · ${rec.ai.tokens.completion} de salida`
+                  : undefined
+              }
+            >
+              {rec.ai.state === 'used'
+                ? `✦ Justificación de la IA${rec.ai.latencyMs !== undefined ? ` · ${(rec.ai.latencyMs / 1000).toFixed(1)} s` : ''}`
+                : rec.ai.message}
+            </p>
+          )}
         </div>
       </div>
 

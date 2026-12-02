@@ -184,6 +184,16 @@ export const ItemRecommendation = z.object({
     .nullable()
     .optional(),
   bootsSource: z.enum(['meta', 'plantilla']).nullable().optional(),
+  /** Qué pasó con la IA para este estado: usada, esperando, innecesaria (una sola opción), fallida (con el motivo) o apagada. */
+  ai: z
+    .object({
+      state: z.enum(['used', 'waiting', 'not_needed', 'failed', 'off']),
+      message: z.string(),
+      latencyMs: z.number().optional(),
+      tokens: z.object({ prompt: z.number(), completion: z.number() }).optional(),
+    })
+    .nullable()
+    .optional(),
   situationalSource: z.enum(['meta', 'plantilla']).nullable().optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;

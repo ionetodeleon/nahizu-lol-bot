@@ -80,6 +80,73 @@ const pick = (
 });
 
 describe('LlmItemAdvisor', () => {
+  it('cada llamada queda en el log (info) con disparo, etapa, elegido, motivo, latencia, tokens y reintentos', async () => {
+    log.info.mockClear();
+    const a = input(snapshot(jinx(), enemies(), { time: 900 }));
+    const { client } = stubClient(() => pick(a.advice, 0, { reason: 'Hay mucho daño mágico.' }));
+    const adv = new LlmItemAdvisor({ client, log, debounceMs: 5, minIntervalMs: 0 });
+    adv.observe(a);
+    await sleep(60);
+    const call = log.info.mock.calls.find((c) => c[1] === 'LLM: elección recibida')!;
+    expect(call[0]).toMatchObject({
+      disparo: 'automático',
+      etapa: 'situational',
+      motivo: 'Hay mucho daño mágico.',
+      tokens: { entrada: 1000, salida: 50 },
+      reintentos: 0,
+    });
+    expect(typeof (call[0] as { latenciaMs: number }).latenciaMs).toBe('number');
+    expect(adv.statusFor(a)).toMatchObject({
+      state: 'used',
+      tokens: { prompt: 1000, completion: 50 },
+    });
+  });
+
+  it('estados: esperando antes de llamar, no hace falta con una opción, fallida con el motivo, apagada si rechazan la key', async () => {
+    const a = input(snapshot(jinx(), enemies(), { time: 900 }));
+    const failing = stubClient(() => {
+      throw new LlmError('503 sin servicio');
+    });
+    const adv = new LlmItemAdvisor({
+      client: failing.client,
+      log,
+      debounceMs: 30,
+      minIntervalMs: 0,
+    });
+    adv.observe(a);
+    expect(adv.statusFor(a).state).toBe('waiting');
+    await sleep(80);
+    expect(adv.statusFor(a)).toMatchObject({ state: 'failed' });
+    expect(adv.statusFor(a).message).toMatch(/503/);
+    const single = input(snapshot(jinx([3031]), enemies(), { time: 900 }));
+    expect(adv.statusFor(single).state).toBe('not_needed');
+    const denied = stubClient(() => {
+      throw new LlmAuthError('401');
+    });
+    const adv2 = new LlmItemAdvisor({
+      client: denied.client,
+      log,
+      debounceMs: 5,
+      minIntervalMs: 0,
+    });
+    adv2.observe(a);
+    await sleep(60);
+    expect(adv2.statusFor(a)).toMatchObject({ state: 'off' });
+    expect(adv2.enabled).toBe(false);
+  });
+
+  it('ids de la ruta fuera de la lista se DESCARTAN: la respuesta no se tira por eso (solo el ítem elegido debe estar en la lista)', async () => {
+    const a = input(snapshot(jinx(), enemies(), { time: 900 }));
+    const ids = a.advice.build!.options.map((o) => o.item.id);
+    const { client } = stubClient(() =>
+      pick(a.advice, 0, { pathIds: [ids[1]!, 999_999, ids[1]!, ids[0]!] }),
+    );
+    const adv = new LlmItemAdvisor({ client, log, debounceMs: 5, minIntervalMs: 0 });
+    adv.observe(a);
+    await sleep(60);
+    expect(adv.choiceFor(a.hash)?.pathIds).toEqual([ids[1]]); // sin repetidos, sin el elegido y sin ids ajenos
+  });
+
   it('con una sola opción en la etapa (botas por defecto) no llama al LLM: el motor ya decidió', async () => {
     const early = input(snapshot(jinx([3031]), enemies(), { time: 900 })); // paso de botas: solo la de por defecto
     expect(early.advice.build?.stage).toBe('boots');

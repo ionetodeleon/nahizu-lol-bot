@@ -316,6 +316,8 @@ export function choiceErrors(choice: ItemChoice, allowed: readonly number[]): st
 }
 
 export interface RecommendationExtras {
+  /** Estado de la IA para este paso (la calcula el servidor; el motor no sabe de LLM). */
+  ai?: ItemRecommendation['ai'];
   /** Estadísticas reales usadas (o `null`). */
   meta?: MetaInfo | null;
   /** Cuántas partidas hay contra la muestra mínima (para mostrar "Meta: 12/30"). */
@@ -365,5 +367,6 @@ export function toItemRecommendation(
     coreSteps: advice.build?.coreSteps ?? null,
     bootsSource: advice.build?.bootsSource ?? null,
     situationalSource: advice.build?.situationalSource ?? null,
+    ai: ex.ai ?? null,
   };
 }

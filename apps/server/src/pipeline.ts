@@ -11,6 +11,7 @@ import {
   type DiffEvent,
   type HistoryEntry,
   type ItemIndex,
+  type ItemRecommendation,
   type LiveSnapshot,
   type MetaInfo,
   type MetaProvider,
@@ -178,13 +179,17 @@ export class GamePipeline {
     const prevBoots = this.lastBootsId;
 
     let advice: BuildAdvice | null = null;
+    let ai: ItemRecommendation['ai'] = null;
     if (items && champions) {
       const input = { snapshot, items, champions, meta: withMeta?.provider };
       advice = buildAdvice(input);
-      if (this.llm?.enabled && advice.supported && advice.next) {
+      if (!this.llm)
+        ai = { state: 'off', message: 'Sin key de IA (⚙ Configuración): uso el motor.' };
+      else if (advice.supported && advice.next) {
         const hash = LlmItemAdvisor.hash(advice, snapshot, items);
-        this.llm.observe({ hash, advice, snapshot, items, champions });
-        const choice = this.llm.choiceFor(hash);
+        if (this.llm.enabled) this.llm.observe({ hash, advice, snapshot, items, champions });
+        ai = this.llm.statusFor({ hash, advice });
+        const choice = this.llm.enabled ? this.llm.choiceFor(hash) : undefined;
         if (choice) advice = buildAdvice({ ...input, choice });
       }
     }
@@ -221,6 +226,7 @@ export class GamePipeline {
             meta: withMeta?.info ?? null,
             metaProgress: metaProgress ?? null,
             note: this.note?.text ?? null,
+            ai,
           })
         : null,
     );
