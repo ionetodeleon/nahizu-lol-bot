@@ -199,7 +199,7 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
 ### Pendientes (pedidos y no hechos todavía)
 
 - **Pantalla de perfil (lobby)**: hecha la primera versión (DECISIONS 166): rango, LP, últimas 20, radar, campeones, roles, historial paginado con puntaje e insignias. Faltan línea de tiempo y rival de línea por partida, dúos, maestrías, el foco (#7) y referencias por liga.
-- **`apps/proxy` (Vercel + Upstash)** con códigos de invitación `NAHIZU-XXXX-XXXX`, cuotas por código y tope global, límite de Riot centralizado y modo `proxy` por defecto en el `.exe`. Importante: Riot exige la Production Key aprobada para atender a otros jugadores.
+- **Proxy con códigos de invitación**: hecho el código (DECISIONS 169, `docs/PROXY.md`); falta desplegarlo (Upstash + Vercel), poner su URL en `DEFAULT_PROXY_URL` y probarlo con un amigo real.
 - Release `v0.2.0` con todo lo nuevo (el `v0.1.0` publicado es anterior a perfiles, simulador y logo).
 
 ### Pendientes acordados con el usuario

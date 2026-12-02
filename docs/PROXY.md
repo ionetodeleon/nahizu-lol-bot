@@ -1,0 +1,59 @@
+# Proxy de Nahizu Sensei (Vercel + Upstash)
+
+Sirve para **compartir la app con un grupo chico de amigos sin darles tus keys**: las keys de Riot y de la IA viven solo en Vercel, y la app instalada las usa a través del proxy con un **código de invitación** (`NAHIZU-XXXX-XXXX`). El recolector de la meta (`pnpm meta:collect`) sigue corriendo en tu PC con tu key.
+
+> La key personal de Riot es para productos "intended for just the developer or a small private community": alcanza para un grupo chico y cerrado. Si algún día se abre al público hace falta la Production Key. Tiene que ser una key personal **que no venza** (las de desarrollo vencen cada 24 h).
+
+## Qué hace
+
+- `POST /api/auth/redeem` canjea un código por un token de sesión (una sola vez por instalación; hasta 10 intentos fallidos por hora por IP). `GET /api/auth/me` devuelve nombre y consumo.
+- `GET /api/riot/<host>/<ruta de Riot>`: solo lo que usa la app (account, league, mastery, match, timeline, spectator, status). Valida los parámetros y la forma de la respuesta con zod. Cualquier otra ruta es 404.
+  - Límite de Riot compartido en Redis (ventana deslizante por región de routing, por defecto 18/1 s y 90/2 min: un poco debajo del real de 20/1 s y 100/2 min).
+  - Caché: partidas y timelines 30 días, rango 10 min, ligas 30 min, maestría 1 h, cuenta 24 h, partida en vivo 15 s. Los aciertos de caché no gastan cuota.
+- `POST /api/llm/v1/chat/completions` y `/api/llm/v1/audio/transcriptions`: compatibles con OpenAI. Modelos permitidos y tope de tokens fijados por vos; sin `stream`.
+- Cuotas por código (IA por día y Riot por minuto) más un tope global. Al llegar al tope diario de IA la app muestra "Llegaste al límite de IA de hoy, seguís con recomendaciones del motor" y sigue andando.
+- Kill switch: `PROXY_DISABLED=1` apaga todo (503) sin tocar Riot ni la IA.
+
+## Deploy
+
+1. **Upstash**: creá una base Redis gratis (https://console.upstash.com) y copiá `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` (pestaña REST API).
+2. **Vercel**: importá el repo, _Root Directory_ = `apps/proxy`, framework "Other". Cargá las variables de entorno de abajo y desplegá. La URL queda como `https://<tu-proyecto>.vercel.app`.
+3. **La app**: editá `DEFAULT_PROXY_URL` en `apps/server/src/access/store.ts` con esa URL (o definí `PROXY_URL` en el entorno) y sacá un release. En el instalador el modo `proxy` es el de fábrica; en desarrollo se usa `local` (con tus keys). `ACCESS_MODE=proxy|local` fuerza uno u otro.
+
+## Variables de entorno (Vercel)
+
+| Variable                                             | Para qué                                         | Por defecto                      |
+| ---------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| `RIOT_API_KEY`                                       | tu key personal de Riot                          | — (obligatoria)                  |
+| `LLM_API_KEY`                                        | key de la IA (Groq u otra compatible con OpenAI) | — (obligatoria para la IA)       |
+| `LLM_BASE_URL`                                       | URL del proveedor                                | `https://api.groq.com/openai/v1` |
+| `LLM_MODELS`                                         | modelos permitidos (coma)                        | `openai/gpt-oss-120b`            |
+| `LLM_MAX_TOKENS`                                     | tope de respuesta                                | `2000`                           |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Redis                                            | — (obligatorias)                 |
+| `RIOT_LIMITS`                                        | ventanas `pedidos/segundos`                      | `18/1,90/120`                    |
+| `DEFAULT_RIOT_PER_MIN`                               | pedidos a Riot por minuto por código             | `40`                             |
+| `DEFAULT_LLM_PER_DAY`                                | pedidos de IA por día por código                 | `400`                            |
+| `GLOBAL_RIOT_PER_MIN`                                | tope global de Riot por minuto                   | `90`                             |
+| `GLOBAL_LLM_PER_DAY`                                 | tope global de IA por día                        | `3000`                           |
+| `QUOTA_TZ_OFFSET_MIN`                                | cuándo empieza "el día" (LAS = −180)             | `-180`                           |
+| `PROXY_DISABLED`                                     | `1` = kill switch                                | apagado                          |
+
+## Códigos de invitación
+
+Desde tu PC, con `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` en el `.env` de la raíz:
+
+```bash
+pnpm proxy:invite crear "Juan"
+pnpm proxy:invite crear "Pareja" --usos 2 --vence 30d --ia-dia 200 --riot-min 30
+pnpm proxy:invite listar
+pnpm proxy:invite revocar Juan
+```
+
+- Cada código sirve para **1 instalación** por defecto (`--usos N` para más) y puede vencer (`--vence 30d`, `12h` o `2026-12-31`).
+- `listar` muestra nombre, estado (sin usar / activo / revocado / vencido), primer y último uso, instalaciones, y el consumo de hoy y total (Riot/IA).
+- **Revocar** invalida el código y todas sus sesiones: en el próximo pedido la app vuelve a la pantalla de bienvenida.
+- El amigo pega el código **una sola vez** al abrir la app; el token queda en `access.json` (carpeta de datos) y sobrevive a las actualizaciones. En Configuración ve "Acceso: <nombre> · activo" y "Cerrar sesión".
+
+## Desarrollo y pruebas
+
+- La lógica está en `apps/proxy/src` y no depende de Vercel: los tests (`pnpm test`) usan Redis en memoria y servidores falsos de Riot y de IA, y `apps/server/test/access-proxy.test.ts` prueba la app y el proxy juntos por HTTP.

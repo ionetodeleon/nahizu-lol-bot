@@ -294,26 +294,28 @@ export function SettingsDialog({
             {msg.text}
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {needsRestart && (
+        {!viaProxy && (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {needsRestart && (
+              <button
+                type="button"
+                onClick={() => void restart()}
+                className="rounded-lg border border-accent/60 px-4 py-2 font-semibold text-accent hover:bg-accent/10"
+                data-testid="restart"
+              >
+                {supervised ? 'Reiniciar ahora' : 'Aplicar (reiniciar)'}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => void restart()}
-              className="rounded-lg border border-accent/60 px-4 py-2 font-semibold text-accent hover:bg-accent/10"
-              data-testid="restart"
+              onClick={onSave}
+              className="rounded-lg bg-accent px-5 py-2 font-semibold text-bg hover:opacity-90"
+              data-testid="save-secrets"
             >
-              {supervised ? 'Reiniciar ahora' : 'Aplicar (reiniciar)'}
+              Guardar
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onSave}
-            className="rounded-lg bg-accent px-5 py-2 font-semibold text-bg hover:opacity-90"
-            data-testid="save-secrets"
-          >
-            Guardar
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </Dialog>
   );
