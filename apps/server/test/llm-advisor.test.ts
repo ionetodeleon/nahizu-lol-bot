@@ -80,6 +80,27 @@ const pick = (
 });
 
 describe('LlmItemAdvisor', () => {
+  it('con una sola opción en la etapa (core) no llama al LLM: el motor ya decidió', async () => {
+    const early = input(snapshot(jinx([3031, 3006]), enemies(), { time: 900 })); // segundo core: una única opción
+    expect(early.advice.build?.stage).toBe('core');
+    expect(early.advice.build?.options).toHaveLength(1);
+    const { client, calls } = stubClient(() => pick(early.advice, 0));
+    const adv = new LlmItemAdvisor({ client, log, debounceMs: 5, minIntervalMs: 0 });
+    adv.observe(early);
+    await sleep(40);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('el prompt lleva la etapa de la build y las candidatas son las opciones de esa etapa', () => {
+    const adv = input(snapshot(jinx(), enemies(), { time: 900 }));
+    const p = JSON.parse(buildUserPrompt(adv)) as {
+      etapa: { nombre: string; origenDelCore: string };
+      candidatas: Array<{ id: number }>;
+    };
+    expect(p.etapa.nombre).toBe('situational');
+    expect(p.candidatas.map((c) => c.id)).toEqual(adv.advice.build!.options.map((o) => o.item.id));
+  });
+
   it('debounce: varios cambios seguidos producen UNA sola llamada, con el último estado', async () => {
     const s1 = input(snapshot(jinx(), enemies(), { time: 900 }));
     const s2 = input(snapshot(jinx(), enemies([3157]), { time: 901 }));

@@ -1,5 +1,6 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
+import { MIN_ROLE_SHARE } from '@lolcoach/shared';
 import { comparePatches, makeStat, type MetaStat } from './stats';
 
 export type MetaCategory =
@@ -204,8 +205,30 @@ export class MetaStore {
 
   // ───────── agregación ─────────
 
+  /** Fracción de las partidas del campeón (en ese parche) que se jugaron en `role`, de las filas crudas de participantes. */
+  roleShare(championId: number, patch: string, role: string): number {
+    const rows = this.db
+      .prepare(
+        'SELECT role, COUNT(*) AS n FROM meta_participants WHERE patch = ? AND champion_id = ? GROUP BY role',
+      )
+      .all(patch, championId) as Array<{ role: string; n: number }>;
+    const total = rows.reduce((a, r) => a + r.n, 0);
+    return total > 0 ? (rows.find((r) => r.role === role)?.n ?? 0) / total : 0;
+  }
+
+  /** Un rol con menos del 5 % de las partidas del campeón es ruido (off-role, autofill): no se agrega ni se muestra. */
+  isMinorRole(championId: number, patch: string, role: string): boolean {
+    return this.roleShare(championId, patch, role) < MIN_ROLE_SHARE;
+  }
+
   /** Recalcula todos los agregados de un (parche, campeón, rol) desde las filas de participantes. */
   aggregateGroup(g: Group): void {
+    if (this.isMinorRole(g.championId, g.patch, g.role)) {
+      this.db
+        .prepare('DELETE FROM meta_agg WHERE patch = ? AND champion_id = ? AND role = ?')
+        .run(g.patch, g.championId, g.role);
+      return;
+    }
     const rows = this.db
       .prepare('SELECT * FROM meta_participants WHERE patch = ? AND champion_id = ? AND role = ?')
       .all(g.patch, g.championId, g.role) as Array<Record<string, unknown>>;
@@ -313,6 +336,23 @@ export class MetaStore {
       )
       .get(patch, championId) as { role: string } | undefined;
     return r?.role ?? null;
+  }
+
+  /** Partidas por rol de un campeón (último parche con datos); `undefined` si nunca se recolectó. */
+  roleCounts(championId: number): Record<string, number> | undefined {
+    const rows = this.db
+      .prepare(
+        "SELECT patch, role, games FROM meta_agg WHERE champion_id = ? AND category = 'total'",
+      )
+      .all(championId) as Array<{ patch: string; role: string; games: number }>;
+    if (rows.length === 0) return undefined;
+    const latest = rows
+      .map((r) => r.patch)
+      .sort(comparePatches)
+      .at(-1)!;
+    const out: Record<string, number> = {};
+    for (const r of rows) if (r.patch === latest) out[r.role] = (out[r.role] ?? 0) + r.games;
+    return out;
   }
 
   /** Estadísticas de una categoría, ordenadas por límite inferior de Wilson (mejor primero). `ctx` = rasgo enemigo ('' = sin condicionar). */

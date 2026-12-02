@@ -27,6 +27,27 @@ export const ChampSelectPlayer = z.object({
 });
 export type ChampSelectPlayer = z.infer<typeof ChampSelectPlayer>;
 
+/** Rol inferido de un enemigo (la LCU no lo da en normales/ranked hasta que empieza la partida). */
+export const InferredEnemyRole = z.object({
+  cellId: z.number().int(),
+  championId: z.number().int(),
+  role: z.string(),
+  /** 0–1: probabilidad de ese rol, considerando todas las asignaciones posibles. */
+  confidence: z.number(),
+  alternatives: z.array(z.object({ role: z.string(), confidence: z.number() })).default([]),
+  /** La posición vino de la LCU (no es una estimación). */
+  known: z.boolean().default(false),
+});
+export type InferredEnemyRole = z.infer<typeof InferredEnemyRole>;
+
+export const LaneOpponentView = z.object({
+  championId: z.number().int(),
+  role: z.string(),
+  confidence: z.number(),
+  known: z.boolean().default(false),
+});
+export type LaneOpponentView = z.infer<typeof LaneOpponentView>;
+
 export const ChampSelectState = z.object({
   /** BAN_PICK, FINALIZATION, etc. (timer.phase de la LCU). */
   phase: z.string(),
@@ -39,6 +60,10 @@ export const ChampSelectState = z.object({
   myPosition: z.string(),
   /** Rival de línea si ya es visible (misma posición y campeón elegido). */
   laneOpponentChampionId: z.number().int().nullable(),
+  /** Roles estimados de los enemigos ya visibles (asignación óptima + probabilidad). */
+  enemyRoles: z.array(InferredEnemyRole).default([]),
+  /** Rivales de línea (en la línea inferior: ADC y soporte enemigos), con la confianza de cada uno. */
+  laneOpponents: z.array(LaneOpponentView).default([]),
   bans: z.array(z.number().int()),
 });
 export type ChampSelectState = z.infer<typeof ChampSelectState>;

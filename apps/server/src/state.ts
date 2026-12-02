@@ -70,7 +70,11 @@ export class StateStore {
     this.hub.broadcast({ type: 'summoner', summoner }, true);
   }
 
-  setChampSelect(state: ChampSelectState | null): void {
+  /** Completa la sesión de champ select con los roles estimados (se enchufa desde `index.ts`; sin esto queda tal cual llegó). */
+  champSelectEnricher: ((s: ChampSelectState) => ChampSelectState) | undefined;
+
+  setChampSelect(raw: ChampSelectState | null): void {
+    const state = raw && this.champSelectEnricher ? this.champSelectEnricher(raw) : raw;
     this.champSelect = state;
     this.hub.broadcast({ type: 'champ_select', state }, true);
   }

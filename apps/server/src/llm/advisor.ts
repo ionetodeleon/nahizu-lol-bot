@@ -96,7 +96,8 @@ export class LlmItemAdvisor {
     if (!manual && this.cache.has(p.hash)) return;
     if (this.inFlight) return;
     const allowed = allowedChoiceIds(p.advice);
-    if (allowed.length === 0) return;
+    // Con una sola opción (o ninguna) no hay nada que elegir: el motor ya decidió y no se gasta una llamada.
+    if (allowed.length < 2) return;
 
     this.inFlight = p.hash;
     this.lastCallAt = this.now();

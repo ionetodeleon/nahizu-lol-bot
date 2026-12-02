@@ -2,6 +2,7 @@ import path from 'node:path';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
+import { withInferredRoles } from './lcu/champ-select';
 import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
 import { createLogger } from './logger';
@@ -41,7 +42,16 @@ const currentPatch = () => {
   const v = ddragon.status().version;
   return v ? patchOf(v) : '';
 };
-const meta = new MetaService(new MetaStore(db, { minSample: config.meta.minSample }), currentPatch);
+const metaStore = new MetaStore(db, { minSample: config.meta.minSample });
+const meta = new MetaService(metaStore, currentPatch);
+// Champ select: roles estimados de los enemigos y rival de línea (usa la meta si conoce al campeón; si no, sus clases de Data Dragon).
+state.champSelectEnricher = (s) => {
+  const champions = ddragon.get(config.ddragonLocale)?.champions ?? [];
+  return withInferredRoles(s, {
+    championOf: (id) => champions.find((c) => c.key === id),
+    roleCounts: (id) => metaStore.roleCounts(id),
+  });
+};
 // Capa LLM (opcional): elige entre las candidatas del motor. Sin key, o si falla, la app sigue con la heurística.
 // (El asesor necesita avisarle al pipeline cuando llega una respuesta, y el pipeline necesita al asesor: se enlazan por esta referencia.)
 const ref: { pipeline?: GamePipeline } = {};

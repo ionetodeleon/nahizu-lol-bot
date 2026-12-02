@@ -1,8 +1,20 @@
 /**
+ * `pnpm engine:demo --builds [--champ Samira] [--pos bottom]` — simula la build COMPLETA (iniciales → core → botas → situacionales)
+ * contra una composición de daño mágico, una física y una mixta, con los ítems reales del parche. Sirve para revisar a ojo que la
+ * estructura sea coherente con la clase del campeón y que solo los situacionales cambien con la composición.
+ *
  * `pnpm engine:demo [escenario] [--min N]` — corre el motor determinístico sobre los datos REALES de Data Dragon (caché)
  * y un fixture del modo mock, e imprime el resultado para revisarlo a ojo. No necesita el juego abierto.
  */
-import { buildAdvice, createItemIndex, type Champion } from '@lolcoach/shared';
+import {
+  archetypeOf,
+  buildAdvice,
+  createItemIndex,
+  simulateBuild,
+  type Champion,
+  type LivePlayer,
+  type LiveSnapshot,
+} from '@lolcoach/shared';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
 import { createLogger } from './logger';
@@ -26,6 +38,74 @@ if (!data) {
   out('No hay datos de Data Dragon. Corré primero: pnpm ddragon:sync');
   process.exit(1);
 }
+if (args.includes('--builds')) {
+  const opt = (flag: string, d: string) => args[args.indexOf(flag) + 1] ?? d;
+  const mineName = opt('--champ', 'Samira');
+  const position = args.includes('--pos') ? opt('--pos', 'bottom') : '';
+  const find = (n: string) =>
+    data.champions.find(
+      (c) => c.id.toLowerCase() === n.toLowerCase() || c.name.toLowerCase() === n.toLowerCase(),
+    );
+  const mine = find(mineName);
+  if (!mine) {
+    out(`No encuentro al campeón "${mineName}".`);
+    process.exit(1);
+  }
+  const champIndex = new Map<number, Champion>(data.champions.map((c) => [c.key, c]));
+  const itemsIdx = createItemIndex(data.items);
+  const comps: Record<string, string[]> = {
+    'AP pesada': ['Karma', 'Evelynn', 'Syndra', 'Veigar', 'Lux'],
+    'AD pesada': ['Darius', 'Zed', 'Caitlyn', 'Sejuani', 'Alistar'],
+    Mixta: ['Darius', 'Zed', 'Syndra', 'Lux', 'Alistar'],
+  };
+  const pl = (c: Champion, team: 'ORDER' | 'CHAOS', active = false): LivePlayer => ({
+    name: `${active ? 'yo' : 'e'}-${c.id}`,
+    championId: c.key,
+    championName: c.id,
+    team,
+    level: 9,
+    position: active ? position : '',
+    kills: 0,
+    deaths: 0,
+    assists: 0,
+    creepScore: 0,
+    isDead: false,
+    items: [],
+    spells: ['', ''],
+    isBot: false,
+    isActive: active,
+  });
+  out(
+    `Campeón: ${mine.name} · arquetipo ${archetypeOf(mine)} · parche ${service.status().version}`,
+  );
+  for (const [label, names] of Object.entries(comps)) {
+    const foes = names.flatMap((n) => {
+      const c = find(n);
+      return c ? [pl(c, 'CHAOS')] : [];
+    });
+    const base: LiveSnapshot = {
+      gameTime: 0,
+      gameMode: 'CLASSIC',
+      mapNumber: 11,
+      activePlayer: { name: `yo-${mine.id}`, level: 1, currentGold: 500, runeIds: [], stats: {} },
+      players: [pl(mine, 'ORDER', true), ...foes],
+      events: [],
+    };
+    const { steps } = simulateBuild(
+      { snapshot: base, items: itemsIdx, champions: champIndex },
+      { steps: 10 },
+    );
+    out();
+    out(`── vs ${label} (${names.join(', ')})`);
+    steps.forEach((st, i) =>
+      out(
+        `  ${String(i + 1).padStart(2)}. [${st.stage}${st.coreIndex ? ` ${st.coreIndex}` : ''}] ${st.items.map((it) => it.name).join(' + ')}`,
+      ),
+    );
+  }
+  process.exit(0);
+}
+
 const scenario = await loadScenario(config.fixturesDir, name);
 const frames = scenario.live?.frames ?? [];
 if (frames.length === 0) {

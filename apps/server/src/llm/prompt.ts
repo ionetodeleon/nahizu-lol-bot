@@ -13,10 +13,11 @@ import {
 
 export const SYSTEM_PROMPT = `Sos el asistente de ítems de Nahizu Sensei, una app para jugadores de League of Legends en LAS. Hablás en español latinoamericano.
 
-Tu trabajo: elegir el PRÓXIMO ÍTEM y ordenar el resto de la build, SOLO entre las candidatas que te paso.
+Tu trabajo: elegir el PRÓXIMO ÍTEM entre las "candidatas" que te paso, que son las opciones válidas de la ETAPA actual de la build. No decidís la estructura de la build (iniciales → ítems core → botas → situacionales): el motor ya la fijó y vos elegís DENTRO de la etapa ("etapa").
 Reglas no negociables:
-- Elegí únicamente ids que estén en "candidatas" o "botas". Nunca inventes ni propongas un ítem fuera de esas listas.
+- Elegí únicamente ids que estén en "candidatas". Nunca inventes ni propongas un ítem fuera de esa lista.
 - Las candidatas ya están filtradas y puntuadas por un motor determinístico con datos reales de la partida. "puntaje" es su valoración (0 a 100) y "motivos" explican por qué.
+- En las etapas de core el orden viene de la meta o de la plantilla del arquetipo: la composición enemiga NO cambia el core, solo los situacionales y las botas.
 - "meta" (si existe) son estadísticas REALES del parche actual (winrate y partidas de jugadores de alto elo). Si la muestra es grande, dale mucho peso; no las contradigas sin una razón fuerte de la composición enemiga.
 - No conocés el parche actual: no afirmes nada sobre ítems o campeones que no esté en los datos que te paso.
 - Priorizá lo que contrarresta la amenaza enemiga más importante (daño físico/mágico, curación, control, asesinos con burst) sin descuidar lo que el campeón necesita para hacer daño.
@@ -101,8 +102,17 @@ export function buildUserPrompt({ advice, snapshot, items, champions }: PromptIn
       rivalDeLinea: t.laneOpponent,
       rasgos: t.tags,
     },
-    candidatas: advice.candidates.map((c) => view(c, advice)),
-    botas: advice.boots.map((c) => view(c, advice)),
+    etapa: advice.build
+      ? {
+          nombre: advice.build.stage,
+          numeroDeCore: advice.build.coreIndex,
+          arquetipo: advice.build.archetype,
+          origenDelCore:
+            advice.build.coreSource === 'meta' ? 'meta del parche' : 'plantilla del arquetipo',
+          notas: advice.build.notes,
+        }
+      : null,
+    candidatas: (advice.build?.options ?? advice.candidates).map((c) => view(c, advice)),
     sugerenciaDelMotor: advice.next
       ? { id: advice.next.item.id, nombre: advice.next.item.name }
       : null,
@@ -153,8 +163,8 @@ export function relevantStateHash(
       .filter((p) => me && p.team !== me.team)
       .map((p) => [p.championId ?? p.championName, ids(p)])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-    candidates: advice.candidates.map((c) => c.item.id),
-    boots: advice.boots.map((c) => c.item.id),
+    stage: advice.build?.stage ?? null,
+    options: (advice.build?.options ?? advice.candidates).map((c) => c.item.id),
   };
   return createHash('sha1').update(JSON.stringify(state)).digest('hex').slice(0, 16);
 }

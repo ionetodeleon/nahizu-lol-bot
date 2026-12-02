@@ -1,4 +1,15 @@
-import type { ChampSelectPlayer, ChampSelectState } from '@lolcoach/shared';
+import {
+  distributionFromCounts,
+  fallbackRoleDistribution,
+  inferRoles,
+  laneOpponents,
+  ROLES,
+  type Champion,
+  type ChampSelectPlayer,
+  type ChampSelectState,
+  type Role,
+  type RoleSlot,
+} from '@lolcoach/shared';
 import { z } from 'zod';
 
 const RawPlayer = z.object({
@@ -73,6 +84,51 @@ export function parseChampSelectSession(raw: unknown): ChampSelectState | undefi
     myChampionLocked: me?.locked ?? false,
     myPosition,
     laneOpponentChampionId: opponent?.championId ?? null,
+    enemyRoles: [],
+    laneOpponents: [],
     bans: [...(s.bans.myTeamBans ?? []), ...(s.bans.theirTeamBans ?? [])].filter((id) => id > 0),
+  };
+}
+
+export interface RoleSources {
+  championOf(id: number): Champion | undefined;
+  /** Partidas por rol de la meta (en mayúsculas de Riot) si hay datos de ese campeón; `undefined` si no. */
+  roleCounts?(championId: number): Record<string, number> | undefined;
+}
+
+/**
+ * Agrega a la sesión los roles estimados de los enemigos y el rival de línea. Se recalcula en cada actualización
+ * (al bloquear un pick aparece un enemigo nuevo y las probabilidades se reparten de nuevo). Solo usa lo que la LCU ya muestra:
+ * no se des-anonimiza a nadie.
+ */
+export function withInferredRoles(state: ChampSelectState, src: RoleSources): ChampSelectState {
+  const slots: RoleSlot[] = state.theirTeam
+    .filter((p) => p.championId > 0)
+    .map((p) => ({
+      key: p.cellId,
+      championId: p.championId,
+      assigned: ROLES.includes(p.position as Role) ? (p.position as Role) : undefined,
+    }));
+  const distribution = (id: number) => {
+    const counts = src.roleCounts?.(id);
+    const fromMeta = counts ? distributionFromCounts(counts) : {};
+    return Object.keys(fromMeta).length > 0
+      ? fromMeta
+      : fallbackRoleDistribution(src.championOf(id));
+  };
+  const inferred = inferRoles(slots, distribution);
+  const lane = laneOpponents(state.myPosition, inferred);
+  return {
+    ...state,
+    enemyRoles: inferred.map((e) => ({
+      cellId: e.key,
+      championId: e.championId,
+      role: e.role,
+      confidence: e.confidence,
+      alternatives: e.alternatives,
+      known: e.known,
+    })),
+    laneOpponents: lane,
+    laneOpponentChampionId: lane[0]?.championId ?? state.laneOpponentChampionId,
   };
 }

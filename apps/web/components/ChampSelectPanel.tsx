@@ -1,4 +1,9 @@
-import type { Champion, ChampSelectPlayer, ChampSelectState } from '@lolcoach/shared';
+import type {
+  Champion,
+  ChampSelectPlayer,
+  ChampSelectState,
+  InferredEnemyRole,
+} from '@lolcoach/shared';
 
 const POSITION_LABEL: Record<string, string> = {
   top: 'Superior',
@@ -28,14 +33,35 @@ function Portrait({
   );
 }
 
+function roleText(
+  p: ChampSelectPlayer,
+  inferred: InferredEnemyRole | undefined,
+): { text: string; title?: string } {
+  if (POSITION_LABEL[p.position]) return { text: POSITION_LABEL[p.position]! };
+  if (inferred) {
+    const label = POSITION_LABEL[inferred.role] ?? inferred.role;
+    const pct = Math.round(inferred.confidence * 100);
+    const alt = inferred.alternatives
+      .map((a) => `${POSITION_LABEL[a.role] ?? a.role} ${Math.round(a.confidence * 100)}%`)
+      .join(' · ');
+    return {
+      text: inferred.known ? label : `≈ ${label} (${pct}%)`,
+      ...(alt ? { title: `También podría ser: ${alt}` } : {}),
+    };
+  }
+  return { text: p.championId || p.championPickIntent ? 'Rol sin definir' : 'Sin elegir' };
+}
+
 function TeamRow({
   title,
   players,
   champions,
+  inferred = [],
 }: {
   title: string;
   players: ChampSelectPlayer[];
   champions: Champions;
+  inferred?: InferredEnemyRole[];
 }) {
   return (
     <div>
@@ -44,11 +70,15 @@ function TeamRow({
         {players.map((p) => {
           const id = p.championId || p.championPickIntent;
           const champion = id ? champions.get(id) : undefined;
+          const r = roleText(
+            p,
+            inferred.find((e) => e.cellId === p.cellId),
+          );
           return (
             <li key={p.cellId} className="flex flex-col items-center gap-1">
               <Portrait champion={champion} size="size-14" />
-              <span className="text-xs text-dim">
-                {POSITION_LABEL[p.position] ?? '—'}
+              <span className="text-xs text-dim" title={r.title} data-testid="role-label">
+                {r.text}
                 {p.championId && p.locked ? ' ✓' : ''}
               </span>
             </li>
@@ -68,9 +98,7 @@ export function ChampSelectPanel({
 }) {
   if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
-  const opponent = state.laneOpponentChampionId
-    ? champions.get(state.laneOpponentChampionId)
-    : undefined;
+  const lane = state.laneOpponents ?? [];
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-center gap-10">
@@ -93,18 +121,53 @@ export function ChampSelectPanel({
         </div>
         <span className="text-2xl font-bold text-dim">vs</span>
         <div className="flex items-center gap-5">
-          <Portrait champion={opponent} size="size-28" />
-          <div>
-            <div className="text-sm font-semibold uppercase tracking-wide text-dim">
-              Rival de línea
-            </div>
-            <div className="text-3xl font-bold">{opponent?.name ?? 'Todavía no se ve'}</div>
-          </div>
+          {lane.length === 0 ? (
+            <>
+              <Portrait champion={undefined} size="size-28" />
+              <div>
+                <div className="text-sm font-semibold uppercase tracking-wide text-dim">
+                  Rival de línea
+                </div>
+                <div className="text-3xl font-bold">Todavía no se ve</div>
+              </div>
+            </>
+          ) : (
+            lane.map((o) => {
+              const c = champions.get(o.championId);
+              return (
+                <div
+                  key={o.championId}
+                  className="flex items-center gap-4"
+                  data-testid="lane-opponent"
+                >
+                  <Portrait champion={c} size={lane.length > 1 ? 'size-20' : 'size-28'} />
+                  <div>
+                    <div className="text-sm font-semibold uppercase tracking-wide text-dim">
+                      {lane.length > 1
+                        ? `Rival · ${POSITION_LABEL[o.role] ?? o.role}`
+                        : 'Rival de línea'}
+                    </div>
+                    <div className="text-2xl font-bold">{c?.name ?? `#${o.championId}`}</div>
+                    {!o.known && (
+                      <div className="text-sm text-dim">
+                        ≈ {Math.round(o.confidence * 100)}% seguro
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
       <div className="flex gap-16">
         <TeamRow title="Tu equipo" players={state.myTeam} champions={champions} />
-        <TeamRow title="Equipo rival" players={state.theirTeam} champions={champions} />
+        <TeamRow
+          title="Equipo rival"
+          players={state.theirTeam}
+          champions={champions}
+          inferred={state.enemyRoles ?? []}
+        />
       </div>
       <p className="text-sm text-dim">
         Las runas, hechizos e ítems recomendados llegan en la fase 6 (champ select).
