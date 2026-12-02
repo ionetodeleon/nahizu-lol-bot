@@ -271,7 +271,9 @@ export function toSnapshot(sc: SimScenario, s: GState, find: ChampionLookup): Li
       abilityRanks: simRanks(s.me.level),
     },
     players,
-    events: [],
+    events: (sc.game?.events ?? [])
+      .filter((e) => e.t <= s.t)
+      .map((e, i) => ({ id: i, name: e.name, time: e.t, data: e.data })),
   };
 }
 

@@ -93,7 +93,22 @@ export const SimScenario = z.object({
   allies: z.array(Unit).max(4).default([]),
   enemies: z.array(Unit).max(5).default([]),
   champSelect: z.object({ steps: z.array(ChampSelectStep).min(1) }).optional(),
-  game: z.object({ mode: z.string().default('CLASSIC'), frames: z.array(Frame).min(1) }).optional(),
+  game: z
+    .object({
+      mode: z.string().default('CLASSIC'),
+      frames: z.array(Frame).min(1),
+      /** Eventos de la Live API (`DragonKill`, `InhibKilled`…): aparecen cuando `t` ≤ al tiempo simulado. */
+      events: z
+        .array(
+          z.object({
+            t: z.number().min(0),
+            name: z.string(),
+            data: z.record(z.string(), z.unknown()).default({}),
+          }),
+        )
+        .default([]),
+    })
+    .optional(),
   expect: z.array(Expectation).default([]),
   /** Cuántas veces puede "volver atrás" el próximo ítem (A→B→A) durante la partida. Por defecto 0. */
   maxFlipFlops: z.number().int().min(0).default(0),

@@ -10,6 +10,7 @@ import {
 } from '@lolcoach/shared';
 import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
 import { EnemyRow } from './hud/EnemyRow';
@@ -65,6 +66,7 @@ export function InGamePanel({
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
+      <ObjectivesStrip snapshot={snapshot} />
       <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.

@@ -1,0 +1,18 @@
+{
+  "_nota": "Tiempos en SEGUNDOS de partida. Editable por parche: si Riot los cambia se corrigen acá (no están en la lógica). Verificar con la Live API de cada temporada (pnpm record).",
+  "patch": "16.x",
+  "dragon": { "first": 300, "respawn": 300, "soulAt": 4 },
+  "herald": { "first": 480, "respawn": 360, "despawn": 1185 },
+  "baron": { "first": 1200, "respawn": 360 },
+  "inhibitor": { "respawn": 300 },
+  "warnAt": [60, 30],
+  "jungleCamps": [
+    { "id": "blue", "label": "Azul", "respawn": 300 },
+    { "id": "red", "label": "Roja", "respawn": 300 },
+    { "id": "gromp", "label": "Gromp", "respawn": 135 },
+    { "id": "wolves", "label": "Lobos", "respawn": 135 },
+    { "id": "raptors", "label": "Raptors", "respawn": 135 },
+    { "id": "krugs", "label": "Krugs", "respawn": 135 },
+    { "id": "scuttle", "label": "Cangrejo", "respawn": 150 }
+  ]
+}

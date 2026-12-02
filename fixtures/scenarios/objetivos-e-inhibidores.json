@@ -1,0 +1,127 @@
+{
+  "name": "objetivos-e-inhibidores",
+  "title": "Objetivos e inhibidores",
+  "description": "Dragones de ambos equipos (alma casi lista), heraldo caído, barón por aparecer e inhibidores caídos con su cuenta regresiva.",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    },
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Warwick"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 60,
+        "gold": 500,
+        "me": {
+          "level": 1
+        }
+      },
+      {
+        "t": 300,
+        "gold": 900,
+        "me": {
+          "level": 6
+        }
+      },
+      {
+        "t": 900,
+        "gold": 1800,
+        "me": {
+          "level": 11
+        }
+      },
+      {
+        "t": 1260,
+        "gold": 2400,
+        "me": {
+          "level": 15
+        }
+      }
+    ],
+    "events": [
+      {
+        "t": 330,
+        "name": "DragonKill",
+        "data": {
+          "DragonType": "Fire",
+          "KillerName": "Leona#A0"
+        }
+      },
+      {
+        "t": 660,
+        "name": "DragonKill",
+        "data": {
+          "DragonType": "Water",
+          "KillerName": "Zed#E0"
+        }
+      },
+      {
+        "t": 960,
+        "name": "DragonKill",
+        "data": {
+          "DragonType": "Air",
+          "KillerName": "Ornn#A1"
+        }
+      },
+      {
+        "t": 1000,
+        "name": "HeraldKill",
+        "data": {
+          "KillerName": "Vi#A3"
+        }
+      },
+      {
+        "t": 1180,
+        "name": "InhibKilled",
+        "data": {
+          "InhibKilled": "Barracks_T2_C1",
+          "KillerName": "Ahri#A2"
+        }
+      },
+      {
+        "t": 1200,
+        "name": "InhibKilled",
+        "data": {
+          "InhibKilled": "Barracks_T1_L1",
+          "KillerName": "Zed#E0"
+        }
+      }
+    ]
+  },
+  "maxFlipFlops": 9,
+  "expect": []
+}
