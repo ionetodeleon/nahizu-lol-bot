@@ -320,3 +320,50 @@ describe('endpoints de scouting contra un Riot falso', () => {
     expect(await api.masteryOne('la2', 'nadie', 1)).toBeNull();
   });
 });
+
+describe('ScoutingService — aliados y posiciones', () => {
+  it('también consulta a los aliados con nombre visible (nunca a vos), los marca y guarda en qué posición jugaron', async () => {
+    const api = fakeApi({
+      scoutMatch: vi.fn(
+        async (_p, id) =>
+          ({
+            metadata: { matchId: id },
+            info: {
+              gameVersion: '16.23',
+              queueId: 420,
+              gameDuration: 1800,
+              participants: [
+                {
+                  participantId: 1,
+                  puuid: id.startsWith('m') ? 'puuid-Aliado Uno' : 'x',
+                  championId: 10,
+                  championName: 'X',
+                  teamId: 100,
+                  teamPosition: 'MIDDLE',
+                  win: true,
+                  summoner1Id: 4,
+                  summoner2Id: 14,
+                  perks: { statPerks: { defense: 1, flex: 1, offense: 1 }, styles: [] },
+                },
+              ],
+            },
+          }) as never,
+      ),
+    });
+    const h = harness(api);
+    h.svc.onSnapshot(
+      snap([
+        player('yo#LAS', 1, 'ORDER', { isActive: true }),
+        player('Aliado Uno#LAS', 10, 'ORDER', { position: 'top' }),
+        player('Rival Uno#LAS', 20, 'CHAOS', { position: 'middle' }),
+      ]),
+    );
+    await tick(80);
+    const names = h.state.scouting.map((p) => `${p.side}:${p.name}`);
+    expect(names).toEqual(['enemy:Rival Uno#LAS', 'ally:Aliado Uno#LAS']);
+    const ally = h.state.scouting.find((p) => p.side === 'ally')!;
+    expect(ally.position).toBe('top');
+    expect(ally.recent?.roles).toEqual({ MIDDLE: 4 }); // jugaba de mid y hoy está de top
+    expect(api.account).toHaveBeenCalledTimes(2); // yo no
+  });
+});

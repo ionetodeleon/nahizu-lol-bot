@@ -38,8 +38,6 @@ export interface ScoutingOptions {
   recentMatches?: number;
 }
 
-const ORDER = 100;
-
 /**
  * Scouting de los rivales con nombre visible: rango, maestría con el campeón actual y partidas recientes → etiquetas (OTP, Primera vez, En racha, Smurf probable…).
  * Solo consulta jugadores que la propia partida ya muestra con su Riot ID (nada de des-anonimizar el champ select) y solo datos públicos de la API.
@@ -52,7 +50,10 @@ export class ScoutingService {
   /** PUUID por Riot ID (nombre en minúsculas) para no repetir consultas durante la partida. */
   private readonly puuids = new Map<string, string>();
   /** Resumen (victoria, campeón) por partida y jugador, solo en MEMORIA: no se guarda ningún JSON de partidas. */
-  private readonly summaries = new Map<string, { win: boolean; championId: number } | null>();
+  private readonly summaries = new Map<
+    string,
+    { win: boolean; championId: number; role: string } | null
+  >();
 
   constructor(private readonly o: ScoutingOptions) {}
 
@@ -66,7 +67,11 @@ export class ScoutingService {
     if (!this.o.api) return;
     const me = snapshot.players.find((p) => p.isActive);
     if (!me) return;
-    const enemies = snapshot.players.filter((p) => p.team !== me.team && isScoutable(p));
+    // Rivales primero y después los aliados (el aviso del lobby habla de los dos equipos); la prioridad de los aliados es la misma cola de Riot.
+    const enemies = [
+      ...snapshot.players.filter((p) => p.team !== me.team && isScoutable(p)),
+      ...snapshot.players.filter((p) => p.team === me.team && !p.isActive && isScoutable(p)),
+    ];
     if (enemies.length === 0) return;
     const key = enemies
       .map((e) => `${e.name}:${e.championId}`)
@@ -78,6 +83,8 @@ export class ScoutingService {
     const champs = this.o.champions();
     this.players = enemies.map((e) => ({
       name: e.name,
+      side: e.team === me.team ? ('ally' as const) : ('enemy' as const),
+      position: e.position,
       championId: e.championId,
       championName:
         e.championId !== null
@@ -127,9 +134,8 @@ export class ScoutingService {
     if (myPuuid) {
       try {
         const game = await api.activeGame(platform, myPuuid);
-        const enemyTeam = me.team === 'ORDER' ? ORDER + 100 : ORDER;
         for (const p of game?.participants ?? [])
-          if (p.puuid && p.teamId === enemyTeam && !p.bot) byChampion.set(p.championId, p.puuid);
+          if (p.puuid && !p.bot) byChampion.set(p.championId, p.puuid);
       } catch (err) {
         if (err instanceof RiotAuthError) return this.failAll(gen, 'La key de Riot no es válida');
         // sin spectator seguimos con la consulta de cuenta
@@ -213,6 +219,7 @@ export class ScoutingService {
         try {
           const ids = await api.recentMatchIds(platform, puuid, count);
           const results: boolean[] = [];
+          const roles: Record<string, number> = {};
           let onChampion = 0;
           for (const id of ids) {
             const key = `${id}:${puuid}`;
@@ -220,13 +227,16 @@ export class ScoutingService {
             if (sum === undefined) {
               const m = await api.scoutMatch(platform, id);
               const mine = m?.info.participants.find((p) => p.puuid === puuid);
-              sum = mine ? { win: mine.win, championId: mine.championId } : null; // del JSON solo se conserva esto
+              sum = mine
+                ? { win: mine.win, championId: mine.championId, role: mine.teamPosition ?? '' }
+                : null; // del JSON solo se conserva esto
               if (this.summaries.size > 500) this.summaries.clear();
               this.summaries.set(key, sum);
             }
             if (!live()) return;
             if (!sum) continue;
             results.push(sum.win);
+            if (sum.role) roles[sum.role] = (roles[sum.role] ?? 0) + 1;
             if (e.championId !== null && sum.championId === e.championId) onChampion++;
           }
           const recent = {
@@ -234,6 +244,7 @@ export class ScoutingService {
             wins: results.filter(Boolean).length,
             onChampion,
             results,
+            roles,
           };
           const cur = this.players[i]!;
           this.update(i, {

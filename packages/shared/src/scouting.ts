@@ -37,12 +37,18 @@ export const ScoutRecent = z.object({
   onChampion: z.number().int(),
   /** Resultados, la más reciente primero. */
   results: z.array(z.boolean()),
+  /** Cuántas partidas recientes jugó en cada posición (`TOP`, `JUNGLE`, `MIDDLE`, `BOTTOM`, `UTILITY`): para detectar autofill. */
+  roles: z.record(z.string(), z.number().int()).default({}),
 });
 export type ScoutRecent = z.infer<typeof ScoutRecent>;
 
 export const ScoutedPlayer = z.object({
   /** Riot ID visible en la partida (`Nombre#TAG`). */
   name: z.string(),
+  /** Aliado o rival. */
+  side: z.enum(['ally', 'enemy']).default('enemy'),
+  /** Posición en esta partida (`top`, `jungle`, `middle`, `bottom`, `utility`; vacío si no se sabe). */
+  position: z.string().default(''),
   championId: z.number().int().nullable(),
   championName: z.string(),
   /** `pending`: todavía sin datos · `partial`: rango y maestría · `done`: también partidas recientes · `error`: no se pudo. */

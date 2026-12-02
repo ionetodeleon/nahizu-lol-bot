@@ -1,6 +1,12 @@
 'use client';
 
-import { rankLabel, winrateOf, type ScoutedPlayer, type ScoutTag } from '@lolcoach/shared';
+import {
+  lobbyInsights,
+  rankLabel,
+  winrateOf,
+  type ScoutedPlayer,
+  type ScoutTag,
+} from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
 /** Rojo = amenaza (un rival en racha o smurf), verde = ventaja (primera vez, racha de derrotas), dorado = OTP (dato a tener en cuenta). */
@@ -87,12 +93,51 @@ export function ScoutingPanel({
       </p>
     );
   if (players.length === 0)
-    return <p className="text-sm text-dim">Sin rivales con nombre visible todavía.</p>;
+    return <p className="text-sm text-dim">Sin jugadores con nombre visible todavía.</p>;
+  const insights = lobbyInsights(players);
+  const enemies = players.filter((p) => p.side !== 'ally');
+  const allies = players.filter((p) => p.side === 'ally');
   return (
-    <ul data-testid="scouting">
-      {players.map((p) => (
-        <Row key={p.name} p={p} maps={maps} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-4">
+      {insights.length > 0 && (
+        <section aria-label="Lo que conviene saber" data-testid="insights">
+          <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-dim">
+            Lo que conviene saber
+          </h4>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {insights.map((i) => (
+              <li key={`${i.player}-${i.kind}`} className="flex gap-2" data-testid="insight">
+                <span
+                  aria-hidden="true"
+                  className={
+                    i.tone === 'good' ? 'text-ok' : i.tone === 'watch' ? 'text-accent' : 'text-dim'
+                  }
+                >
+                  ●
+                </span>
+                <span>{i.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <ul data-testid="scouting">
+        {enemies.map((p) => (
+          <Row key={p.name} p={p} maps={maps} />
+        ))}
+      </ul>
+      {allies.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em] text-dim">
+            Tu equipo ({allies.length})
+          </summary>
+          <ul data-testid="scouting-allies">
+            {allies.map((p) => (
+              <Row key={p.name} p={p} maps={maps} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }
