@@ -9,8 +9,10 @@ export class LcuHttpError extends Error {
     readonly status: number,
     readonly path: string,
     message?: string,
+    /** Cuerpo de la respuesta de error de la LCU (recortado): dice por qué rechazó el pedido. */
+    readonly body?: string,
   ) {
-    super(message ?? `LCU ${status} en ${path}`);
+    super(message ?? `LCU ${status} en ${path}${body ? `: ${body}` : ''}`);
   }
 }
 
@@ -23,7 +25,16 @@ export class LcuHttp {
   private readonly auth: string;
   readonly baseUrl: string;
 
-  constructor(creds: Pick<LcuCredentials, 'port' | 'password'>) {
+  constructor(
+    creds: Pick<LcuCredentials, 'port' | 'password'>,
+    /** Se llama con cada pedido que NO es de lectura (PATCH/PUT/POST/DELETE): estado y cuerpo de la respuesta de la LCU, para el log. */
+    private readonly trace?: (e: {
+      method: string;
+      path: string;
+      status: number;
+      body: string;
+    }) => void,
+  ) {
     this.auth = `Basic ${Buffer.from(`riot:${creds.password}`).toString('base64')}`;
     this.baseUrl = `https://${LCU_HOST}:${creds.port}`;
   }
@@ -41,9 +52,21 @@ export class LcuHttp {
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
-    if (!res.ok) throw new LcuHttpError(res.status, path);
-    const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    const text = await res.text().catch(() => '');
+    if (method !== 'GET') {
+      try {
+        this.trace?.({ method, path, status: res.status, body: text.slice(0, 500) });
+      } catch {
+        /* el log nunca rompe un pedido */
+      }
+    }
+    if (!res.ok) throw new LcuHttpError(res.status, path, undefined, text.slice(0, 300));
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
   }
 
   get(path: string): Promise<unknown> {

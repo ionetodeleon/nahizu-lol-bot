@@ -183,7 +183,13 @@ export class PreGameService {
             : await importer.one(what, rec, summonerId, auto);
         this.o.state.setImportResult(result);
         // Se llama sobre `this.o.log` (los métodos de pino necesitan su `this`: desreferenciarlos tira "Cannot read properties of undefined").
-        const info = { what, auto, message: result.message };
+        const spells = result.parts.find((p) => p.spells)?.spells;
+        const info = {
+          what,
+          auto,
+          message: result.message,
+          ...(spells ? { spells, flashKey: rec.flashKey } : {}),
+        };
         if (result.ok) this.o.log.info(info, 'Importación');
         else this.o.log.warn(info, 'Importación');
       } finally {

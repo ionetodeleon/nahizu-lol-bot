@@ -113,7 +113,13 @@ export class LcuService {
   private async session(creds: LcuCredentials): Promise<boolean> {
     const { log, handlers } = this.opts;
     this.setStatus('connecting');
-    const http = new LcuHttp(creds);
+    // Todo lo que la app ESCRIBE en el cliente (runas, hechizos, item set) queda en el log con la respuesta de la LCU.
+    const http = new LcuHttp(creds, (e) =>
+      log.info(
+        { method: e.method, path: e.path, status: e.status, body: e.body },
+        'LCU: escritura',
+      ),
+    );
     const api = new LcuApi(http);
     let closed: () => void = () => {};
     const closedPromise = new Promise<void>((resolve) => (closed = resolve));

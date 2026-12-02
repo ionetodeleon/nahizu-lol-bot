@@ -36,7 +36,7 @@ export async function buildApp(
   settings.onChange((s) => state.setSettings(s));
 
   await app.register(cors, {
-    origin: [config.webOrigin],
+    origin: allowedOrigins(config.webOrigin),
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   });
   await app.register(websocket);
@@ -117,4 +117,21 @@ export async function buildApp(
   });
 
   return { app, hub, state, settings };
+}
+
+/**
+ * Orígenes de la web que pueden llamar a la API: el configurado y sus equivalentes de loopback (`localhost`, `127.0.0.1`, `[::1]`, mismo puerto).
+ * Sin esto, abrir la app como `http://127.0.0.1:3000` (la IP que imprime el server) bloquea el `PUT /api/settings` por CORS y
+ * ajustes como la tecla de Destello nunca llegaban al server.
+ */
+export function allowedOrigins(webOrigin: string): string[] {
+  try {
+    const u = new URL(webOrigin);
+    if (!['localhost', '127.0.0.1', '[::1]', '::1'].includes(u.hostname)) return [webOrigin];
+    return ['localhost', '127.0.0.1', '[::1]'].map(
+      (h) => `${u.protocol}//${h}${u.port ? `:${u.port}` : ''}`,
+    );
+  } catch {
+    return [webOrigin];
+  }
 }

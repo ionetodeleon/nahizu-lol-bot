@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type {
   ClientCommand,
   ImportResult,
@@ -31,12 +32,18 @@ function Icon({
   );
 }
 
-async function putSettings(patch: Partial<Settings>) {
-  await fetch(`${SERVER_URL}/api/settings`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
-  }).catch(() => {});
+/** Guarda un setting en el server; devuelve el motivo si no se pudo (antes un fallo —por ejemplo CORS— pasaba en silencio y la tecla no cambiaba). */
+async function putSettings(patch: Partial<Settings>): Promise<string | null> {
+  try {
+    const res = await fetch(`${SERVER_URL}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    return res.ok ? null : `El server rechazó el cambio (${res.status}).`;
+  } catch {
+    return 'No pude hablar con el server para guardar el cambio.';
+  }
 }
 
 export function PreGameCard({
@@ -52,6 +59,7 @@ export function PreGameCard({
   importResult: ImportResult | null;
   send: (cmd: ClientCommand) => void;
 }) {
+  const [saveError, setSaveError] = useState<string | null>(null);
   if (!rec)
     return (
       <p className="text-lg text-dim" data-testid="pregame-empty">
@@ -65,6 +73,10 @@ export function PreGameCard({
   const flashKey = settings?.flashKey ?? rec.flashKey;
   const autoImport = settings?.autoImport ?? false;
   const item = (id: number) => maps.items.get(id);
+  const spellsApplied = importResult?.parts
+    .filter((p) => p.what === 'spells' && p.spells)
+    .map((p) => ({ ok: p.ok, actual: p.spells!.actual }))
+    .at(-1);
 
   return (
     <section
@@ -81,7 +93,9 @@ export function PreGameCard({
             Destello en
             <select
               value={flashKey}
-              onChange={(e) => void putSettings({ flashKey: e.target.value as 'D' | 'F' })}
+              onChange={async (e) =>
+                setSaveError(await putSettings({ flashKey: e.target.value as 'D' | 'F' }))
+              }
               className="rounded-lg border border-line bg-bg px-2 py-1 text-ink"
               data-testid="flash-key"
             >
@@ -100,6 +114,11 @@ export function PreGameCard({
         </div>
       </div>
 
+      {saveError && (
+        <p className="mt-2 text-sm text-bad" data-testid="save-error" role="alert">
+          ✕ {saveError}
+        </p>
+      )}
       <p className="mt-2 text-base text-dim" data-testid="pregame-reason">
         {rec.reason}
       </p>
@@ -189,6 +208,17 @@ export function PreGameCard({
               </div>
             ))}
           </div>
+          {spellsApplied && (
+            <p
+              className={`mt-3 text-sm ${spellsApplied.ok ? 'text-ok' : 'text-bad'}`}
+              data-testid="spells-in-client"
+            >
+              {spellsApplied.actual
+                ? `En el cliente: D ${spell(spellsApplied.actual.d)?.name ?? spellsApplied.actual.d} · F ${spell(spellsApplied.actual.f)?.name ?? spellsApplied.actual.f}`
+                : 'Importados (no pude leer qué quedó en el cliente)'}
+              {!spellsApplied.ok ? ' — no coincide con lo pedido' : ''}
+            </p>
+          )}
           {rec.skillOrder.length > 0 && (
             <p className="mt-3 text-sm text-dim" data-testid="skill-order">
               Habilidades: {rec.skillOrder.join(' > ')}

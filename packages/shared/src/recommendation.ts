@@ -228,6 +228,13 @@ export const ImportResult = z.object({
         what: z.enum(['runes', 'spells', 'itemset']),
         ok: z.boolean(),
         message: z.string(),
+        /** Solo en hechizos: lo que se pidió y lo que quedó en el cliente (D = `spell1Id`, F = `spell2Id`). */
+        spells: z
+          .object({
+            requested: z.object({ d: z.number().int(), f: z.number().int() }),
+            actual: z.object({ d: z.number().int(), f: z.number().int() }).nullable(),
+          })
+          .optional(),
       }),
     )
     .default([]),

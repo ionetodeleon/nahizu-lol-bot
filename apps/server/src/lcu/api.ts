@@ -60,6 +60,10 @@ export class LcuApi {
   setCurrentPerkPage(id: number): Promise<unknown> {
     return this.http.put('/lol-perks/v1/currentpage', id);
   }
+  /** Selección actual del jugador en el champ select (hechizos y aspecto): sirve para verificar lo que quedó. */
+  mySelection(): Promise<unknown> {
+    return this.http.get('/lol-champ-select/v1/session/my-selection');
+  }
   /** Hechizos: `spell1Id` = tecla D, `spell2Id` = tecla F. */
   setMySelection(sel: { spell1Id: number; spell2Id: number }): Promise<unknown> {
     return this.http.patch('/lol-champ-select/v1/session/my-selection', sel);

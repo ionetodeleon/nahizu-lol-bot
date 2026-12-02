@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Writable } from 'node:stream';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +15,7 @@ import { buildPreGame } from '../src/pregame/builder';
 import { ClientImporter, type ClientApi } from '../src/pregame/importer';
 import { RuneAdvisor } from '../src/pregame/rune-advisor';
 import { PreGameService } from '../src/pregame/service';
+import { SettingsStore } from '../src/settings/store';
 import { StateStore } from '../src/state';
 import { CHAMPS, INDEX } from '../../../packages/shared/test/helpers/catalog';
 
@@ -580,5 +584,156 @@ describe('el logger nunca tira el server (bug: "Cannot read properties of undefi
     state.champSelectListener = (s) => svc.onChampSelect(s);
     expect(() => state.setChampSelect(cs())).not.toThrow();
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe('tecla de Destello: del setting al PATCH de la LCU', () => {
+  const tick2 = (ms = 15) => new Promise((r) => setTimeout(r, ms));
+
+  async function flow() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flash-'));
+    const settings = new SettingsStore(path.join(dir, 'settings.json'), 'la2');
+    const state = new StateStore(config);
+    state.setSummoner({
+      summonerId: 123,
+      puuid: 'p',
+      gameName: 'x',
+      tagLine: 'y',
+      summonerLevel: 30,
+    });
+    const sent: Array<{ spell1Id: number; spell2Id: number }> = [];
+    const api = fakeApi({
+      setMySelection: vi.fn(async (sel: { spell1Id: number; spell2Id: number }) => {
+        sent.push(sel);
+        return null;
+      }),
+    }).api;
+    const svc = new PreGameService({
+      state,
+      deps: deps(seed([[PAGE_A, 40, 26]])),
+      data: () => data,
+      settings,
+      client: () => api,
+      log: { info: () => {}, warn: () => {} },
+    });
+    state.champSelectListener = (s) => svc.onChampSelect(s);
+    settings.onChange(() => svc.onSettings()); // como en index.ts
+    state.setChampSelect(cs());
+    return { settings, state, svc, sent, dir };
+  }
+
+  it('flashKey D: Destello en spell1Id (D) y el otro hechizo en spell2Id (F)', async () => {
+    const h = await flow();
+    h.settings.update({ flashKey: 'D' });
+    expect(h.state.pregame).toMatchObject({ flashKey: 'D', spells: { spell1Id: 4, spell2Id: 14 } });
+    h.svc.command({ type: 'import', what: 'spells' });
+    await tick2();
+    expect(h.sent).toEqual([{ spell1Id: 4, spell2Id: 14 }]);
+  });
+
+  it('flashKey F: Destello en spell2Id (F) y el otro hechizo en spell1Id (D)', async () => {
+    const h = await flow();
+    h.settings.update({ flashKey: 'F' });
+    expect(h.state.pregame).toMatchObject({ flashKey: 'F', spells: { spell1Id: 14, spell2Id: 4 } });
+    h.svc.command({ type: 'import', what: 'spells' });
+    await tick2();
+    expect(h.sent).toEqual([{ spell1Id: 14, spell2Id: 4 }]);
+  });
+
+  it('el setting no queda con el default viejo: cambiar D → F → D vuelve a recalcular siempre', async () => {
+    const h = await flow();
+    for (const key of ['F', 'D', 'F'] as const) {
+      h.settings.update({ flashKey: key });
+      expect(h.state.pregame!.flashKey).toBe(key);
+      expect(h.state.pregame!.spells.spell1Id === 4).toBe(key === 'D');
+    }
+    // y se persiste: un server nuevo arranca con la última elección
+    expect(new SettingsStore(path.join(h.dir, 'settings.json'), 'la2').get().flashKey).toBe('F');
+  });
+
+  it('con "Importar todo" también va con la tecla elegida', async () => {
+    const h = await flow();
+    h.settings.update({ flashKey: 'F' });
+    h.svc.command({ type: 'import', what: 'all' });
+    await tick2(40);
+    expect(h.sent).toEqual([{ spell1Id: 14, spell2Id: 4 }]);
+    expect(h.state.importResult).toMatchObject({ ok: true });
+  });
+
+  it('cambiar la tecla DESPUÉS de bloquear con auto-importar no deja la tecla vieja: el import manual usa la nueva', async () => {
+    const h = await flow();
+    h.settings.update({ flashKey: 'D' });
+    h.state.setChampSelect(cs({ myChampionLocked: true }));
+    h.settings.update({ flashKey: 'F' });
+    h.svc.command({ type: 'import', what: 'spells' });
+    await tick2();
+    expect(h.sent.at(-1)).toEqual({ spell1Id: 14, spell2Id: 4 });
+  });
+});
+
+describe('verificación de los hechizos en el cliente', () => {
+  const rec = () =>
+    buildPreGame({ cs: cs(), flashKey: 'F', data, deps: deps(seed([[PAGE_A, 40, 26]])) })!.rec; // pide 14 en D y 4 en F
+  const instant = () => Promise.resolve();
+
+  it('lee lo que quedó y lo informa (D y F)', async () => {
+    const { api } = fakeApi({ mySelection: vi.fn(async () => ({ spell1Id: 14, spell2Id: 4 })) });
+    const r = await new ClientImporter(api, () => 1, instant).spells(rec());
+    expect(r).toMatchObject({
+      ok: true,
+      spells: { requested: { d: 14, f: 4 }, actual: { d: 14, f: 4 } },
+    });
+  });
+
+  it('si el cliente deja los hechizos al revés (Destello en la otra tecla), reintenta y avisa qué quedó en D y en F', async () => {
+    const setMySelection = vi.fn(async () => null);
+    const { api } = fakeApi({
+      setMySelection,
+      mySelection: vi.fn(async () => ({ spell1Id: 4, spell2Id: 14 })),
+    });
+    const r = await new ClientImporter(api, () => 1, instant).spells(rec());
+    expect(setMySelection).toHaveBeenCalledTimes(2); // un reintento
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/pedí 14 en D y 4 en F pero quedaron 4 en D y 14 en F/);
+    expect(r.spells).toEqual({ requested: { d: 14, f: 4 }, actual: { d: 4, f: 14 } });
+  });
+
+  it('si algo lo pisó la primera vez y el reintento funciona, queda bien', async () => {
+    let n = 0;
+    const { api } = fakeApi({
+      mySelection: vi.fn(async () =>
+        n++ === 0 ? { spell1Id: 4, spell2Id: 14 } : { spell1Id: 14, spell2Id: 4 },
+      ),
+    });
+    expect((await new ClientImporter(api, () => 1, instant).spells(rec())).ok).toBe(true);
+  });
+
+  it('si no se puede leer la selección no se inventa un fallo: queda como importado, sin "actual"', async () => {
+    const { api } = fakeApi({
+      mySelection: vi.fn(async () => {
+        throw new Error('404');
+      }),
+    });
+    const r = await new ClientImporter(api, () => 1, instant).spells(rec());
+    expect(r).toMatchObject({ ok: true, spells: { actual: null } });
+  });
+
+  it('el resultado viaja por el WebSocket con los hechizos pedidos y los que quedaron', () => {
+    const result = {
+      what: 'spells' as const,
+      ok: false,
+      message: 'x',
+      auto: false,
+      at: 1,
+      parts: [
+        {
+          what: 'spells' as const,
+          ok: false,
+          message: 'x',
+          spells: { requested: { d: 14, f: 4 }, actual: { d: 4, f: 14 } },
+        },
+      ],
+    };
+    expect(ServerEvent.safeParse({ type: 'import_result', result }).success).toBe(true);
   });
 });

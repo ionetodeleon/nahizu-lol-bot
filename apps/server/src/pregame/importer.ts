@@ -14,12 +14,19 @@ export interface ClientApi {
   createPerkPage(page: Record<string, unknown>): Promise<unknown>;
   setCurrentPerkPage(id: number): Promise<unknown>;
   setMySelection(sel: { spell1Id: number; spell2Id: number }): Promise<unknown>;
+  /** Lo que quedó seleccionado en el cliente (para verificar los hechizos). Opcional: sin esto no se puede verificar. */
+  mySelection?(): Promise<unknown>;
   itemSets(summonerId: number): Promise<unknown>;
   putItemSets(summonerId: number, body: unknown): Promise<unknown>;
 }
 
 type Part = 'runes' | 'spells' | 'itemset';
-type PartResult = { what: Part; ok: boolean; message: string };
+type PartResult = {
+  what: Part;
+  ok: boolean;
+  message: string;
+  spells?: { requested: { d: number; f: number }; actual: { d: number; f: number } | null };
+};
 
 interface PerkPage {
   id: number;
@@ -54,6 +61,8 @@ export class ClientImporter {
   constructor(
     private readonly api: ClientApi,
     private readonly now: () => number = Date.now,
+    private readonly wait: (ms: number) => Promise<void> = (ms) =>
+      new Promise((r) => setTimeout(r, ms)),
   ) {}
 
   async runes(rec: PreGameRecommendation): Promise<PartResult> {
@@ -92,15 +101,53 @@ export class ClientImporter {
     }
   }
 
+  /**
+   * Hechizos: `spell1Id` = tecla D y `spell2Id` = tecla F. Después del PATCH se LEE lo que quedó en el cliente y se compara con lo pedido:
+   * si el cliente no lo aplicó (o lo pisó), se reintenta una vez y, si sigue distinto, el aviso dice qué quedó en D y en F.
+   */
   async spells(rec: PreGameRecommendation): Promise<PartResult> {
+    const want = { spell1Id: rec.spells.spell1Id, spell2Id: rec.spells.spell2Id };
+    const requested = { d: want.spell1Id, f: want.spell2Id };
+    const read = async (): Promise<{ d: number; f: number } | null> => {
+      try {
+        const sel = (await this.api.mySelection?.()) as {
+          spell1Id?: number;
+          spell2Id?: number;
+        } | null;
+        return typeof sel?.spell1Id === 'number' && typeof sel.spell2Id === 'number'
+          ? { d: sel.spell1Id, f: sel.spell2Id }
+          : null;
+      } catch {
+        return null;
+      }
+    };
     try {
-      await this.api.setMySelection(rec.spells);
-      return { what: 'spells', ok: true, message: 'Hechizos importados' };
+      await this.api.setMySelection(want);
+      let actual = await read();
+      if (actual && (actual.d !== requested.d || actual.f !== requested.f)) {
+        await this.wait(400);
+        await this.api.setMySelection(want); // algo lo pisó (o el cliente todavía no lo aplicaba): un reintento
+        actual = await read();
+      }
+      if (actual && (actual.d !== requested.d || actual.f !== requested.f))
+        return {
+          what: 'spells',
+          ok: false,
+          message: `El cliente no aplicó los hechizos: pedí ${requested.d} en D y ${requested.f} en F pero quedaron ${actual.d} en D y ${actual.f} en F`,
+          spells: { requested, actual },
+        };
+      return {
+        what: 'spells',
+        ok: true,
+        message: 'Hechizos importados',
+        spells: { requested, actual },
+      };
     } catch (err) {
       return {
         what: 'spells',
         ok: false,
         message: `No pude importar los hechizos (solo se pueden cambiar durante la selección): ${why(err)}`,
+        spells: { requested, actual: null },
       };
     }
   }
