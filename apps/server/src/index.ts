@@ -18,6 +18,14 @@ import { MetaStore } from './meta/store';
 import { MetaSync } from './meta/sync';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
+import {
+  AccessStore,
+  DEFAULT_PROXY_URL,
+  accessMode,
+  proxyLlmFetch,
+  proxyRiotFetch,
+} from './access/store';
+import OpenAI from 'openai';
 import { ProfileService } from './profile/service';
 import { FakeLcu } from './sim/fake-lcu';
 import { fakeLpPoints } from './sim/fake-profile';
@@ -40,6 +48,15 @@ const secrets = new SecretsStore(path.join(baseConfig.dataDir, 'secrets.json'), 
 );
 const config = applySecrets(baseConfig, secrets.values());
 const log = createLogger(config);
+
+// Acceso: en la app instalada, Riot y la IA salen por el proxy compartido con un código de invitación (sin keys en la PC);
+// en desarrollo (o con ACCESS_MODE=local) se usan las keys propias.
+const mode = accessMode(process.env, config.sim);
+const access = new AccessStore(
+  path.join(config.dataDir, 'access.json'),
+  mode,
+  process.env.PROXY_URL || DEFAULT_PROXY_URL,
+);
 
 // Un rechazo o una excepción sin atrapar se loguea y el server sigue (es una app local de uso continuo: no se cae por un fallo suelto).
 process.on('unhandledRejection', (reason) => {
@@ -92,13 +109,25 @@ state.champSelectEnricher = (s) => {
 // (El asesor necesita avisarle al pipeline cuando llega una respuesta, y el pipeline necesita al asesor: se enlazan por esta referencia.)
 const ref: { pipeline?: GamePipeline } = {};
 // En el simulador la IA es una falsa que vive en este mismo server (`/api/dev/llm`): no hace falta key ni se gasta nada.
-const llmKey = config.sim ? 'sim-fake-key' : config.llmApiKey;
+const llmKey = config.sim ? 'sim-fake-key' : mode === 'proxy' ? 'via-proxy' : config.llmApiKey;
 const llmClient = llmKey
   ? new LlmClient({
       apiKey: llmKey,
       baseUrl: config.sim ? `http://127.0.0.1:${config.port}/api/dev/llm/v1` : config.llmBaseUrl,
       model: config.sim ? 'sim' : config.llmModel,
       log,
+      // Por el proxy: el SDK apunta a `<proxy>/api/llm/v1` y cada pedido lleva el token de la sesión (puede cambiar sin reiniciar).
+      ...(mode === 'proxy'
+        ? {
+            openai: new OpenAI({
+              apiKey: 'via-proxy',
+              baseURL: `${access.proxyUrl}/api/llm/v1`,
+              fetch: proxyLlmFetch(access),
+              maxRetries: 0,
+              timeout: 25_000,
+            }),
+          }
+        : {}),
     })
   : undefined;
 const advisor = llmClient
@@ -186,6 +215,7 @@ const { app } = await buildApp({
   settings,
   secrets,
   metaSync,
+  access,
   profile,
   get sim() {
     return sim;
@@ -198,11 +228,17 @@ const { app } = await buildApp({
 
 // Cliente de Riot (meta y scouting): solo si hay key; se verifica en segundo plano.
 const riot = await setupRiot({
-  apiKey: config.riotApiKey,
+  apiKey: mode === 'proxy' ? 'via-proxy' : config.riotApiKey,
   platform: settings.get().region,
   db,
   state,
   log,
+  ...(mode === 'proxy' ? { overrides: { fetch: proxyRiotFetch(access) } } : {}),
+});
+// Al entrar o salir con un código: se vuelve a comprobar el acceso a Riot y se recalcula lo que depende de la IA/meta.
+access.onChange(() => {
+  void riot?.api.platformStatus(settings.get().region).catch(() => {});
+  ref.pipeline?.refresh();
 });
 
 // Scouting de los rivales con nombre visible (rango, maestría, partidas recientes → etiquetas). Sin key de Riot no hace nada.
@@ -275,7 +311,7 @@ void ddragon
   .then(() => {
     // SIM: datos de meta sintéticos (los dos perfiles) para ver tarjetas, ranuras y comparación sin recolectar nada.
     if (config.sim && currentPatch() && seedSimMeta(metaStore, currentPatch()))
-      log.info('SIM: meta sintética cargada (Samira y Yone, estándar y Meta Korea)');
+      log.info('SIM: meta sintética cargada (Samira y Yone, estándar y Alto elo)');
   })
   .then(() => metaSync.sync()); // `sync` nunca lanza
 // Cada 6 horas (y cuando cambia el parche) se vuelve a mirar el manifiesto: es un pedido chico con ETag.

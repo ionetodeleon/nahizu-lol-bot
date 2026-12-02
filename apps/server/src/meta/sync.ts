@@ -197,7 +197,7 @@ export class MetaSync {
       );
 
     // El parche vigente y el anterior (los dos más nuevos que no superen el vigente).
-    // Se baja cada perfil (estándar y Meta Korea) por separado.
+    // Se baja cada perfil (estándar y alto elo) por separado.
     const wanted = [...new Set(m.manifest.patches.map((p) => p.profile))].flatMap((profile) =>
       m.manifest.patches
         .filter((p) => p.profile === profile && cmp(p.patch, current) <= 0)

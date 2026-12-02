@@ -199,7 +199,7 @@ describe('MetaService: perfiles', () => {
       profileFallback: false,
       others: [],
     });
-    // Pidió Meta Korea pero no hay datos de Corea para este campeón: usa el estándar y lo marca.
+    // Pidió Alto elo pero no hay datos de alto elo para este campeón: usa el estándar y lo marca.
     expect(kr('high_elo').forChampion(777, 'middle')!.info).toMatchObject({
       profile: 'standard',
       profileFallback: true,
@@ -213,7 +213,7 @@ describe('MetaService: perfiles', () => {
     const std = kr('standard').forChampion(777, 'middle')!;
     const high = kr('high_elo').forChampion(777, 'middle')!;
     expect(std.info.profile).toBe('standard');
-    expect(high.info).toMatchObject({ profile: 'high_elo', profileName: 'Meta Korea' });
+    expect(high.info).toMatchObject({ profile: 'high_elo', profileName: 'Alto elo' });
     expect(std.info.others[0]).toMatchObject({ profile: 'high_elo', games: 30 });
     expect(std.info.others[0]!.coreDiffers).toBe(true);
     expect(std.provider.coreBuild!(Q)!.ids[0]).toBe(3071);
@@ -228,5 +228,44 @@ describe('MetaService: perfiles', () => {
     expect(kr('standard').forChampion(777, 'middle')!.info.profileLabel).toBe(
       'Builds (estándar) · Esmeralda+',
     );
+  });
+});
+
+describe('MetaService: respaldo cuando el estándar no tiene muestra', () => {
+  it('sin muestra del estándar para este campeón y rol, usa Alto elo y lo avisa (profileFallback)', () => {
+    const k = (n: number, profile: 'standard' | 'high_elo') => {
+      for (let i = 0; i < n; i++)
+        store.insertMatch(
+          { ...base, matchId: `R${profile}${i}` },
+          [row({ first3: '3031>3036>3033', win: i % 2 === 0 })],
+          { profiles: [profile] },
+        );
+    };
+    k(5, 'standard'); // muy poca muestra (mínimo 10)
+    k(40, 'high_elo');
+    store.aggregateAll();
+    const svc = new MetaService(
+      store,
+      () => '16.23',
+      Date.now,
+      () => 'standard',
+    );
+    const r = svc.forChampion(777, 'middle')!;
+    expect(r.info).toMatchObject({
+      profile: 'high_elo',
+      profileName: 'Alto elo',
+      profileFallback: true,
+    });
+    expect(r.info.games).toBe(40);
+    // En cuanto el estándar tiene muestra suficiente, vuelve a usarlo.
+    k(30, 'standard');
+    store.aggregateAll();
+    const again = new MetaService(
+      store,
+      () => '16.23',
+      Date.now,
+      () => 'standard',
+    ).forChampion(777, 'middle')!;
+    expect(again.info).toMatchObject({ profile: 'standard', profileFallback: false });
   });
 });

@@ -25,7 +25,7 @@ describe('simulador: cada escenario es un bug que no puede volver', () => {
         'samira-ranuras-meta', // punto 5: ranuras 4–6 con n y winrate
         'eventos-sin-ruido', // ventas falsas, ids pelados
         'samira-meta-estandar',
-        'samira-meta-korea', // perfiles
+        'samira-alto-elo', // perfiles
         'samira-champ-select', // roles + importar
       ]),
     );

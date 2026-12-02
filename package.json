@@ -23,6 +23,7 @@
     "fixtures:build": "pnpm --filter @lolcoach/server fixtures:build",
     "logo:build": "python3 assets/logo/make-logo.py && node assets/logo/render.cjs",
     "sim:verify": "node scripts/sim-verify.cjs",
+    "proxy:invite": "pnpm --filter @lolcoach/proxy invite",
     "dev:mock": "node scripts/dev-mock.mjs",
     "sim:check": "pnpm --filter @lolcoach/server sim:check",
     "fixtures:ddragon": "tsx fixtures/ddragon/make.ts",
@@ -36,7 +37,6 @@
     "desktop:signer": "pnpm --filter @lolcoach/desktop signer",
     "release:version": "node scripts/set-version.mjs",
     "release:check": "node scripts/check-version.mjs",
-    "meta:probe-opgg": "pnpm --filter @lolcoach/server meta:probe-opgg",
     "meta:prune": "pnpm --filter @lolcoach/server meta:prune",
     "meta:publish": "pnpm --filter @lolcoach/server meta:publish"
   },

@@ -5,6 +5,15 @@ export class LlmError extends Error {}
 /** La key no sirve (401/403): no se reintenta. */
 export class LlmAuthError extends LlmError {}
 export class LlmRateLimitError extends LlmError {}
+/** Se llegó al tope de IA del acceso compartido (diario o global): no se reintenta hasta `retryAfterSec`. */
+export class LlmQuotaError extends LlmError {
+  constructor(
+    message: string,
+    readonly retryAfterSec: number,
+  ) {
+    super(message);
+  }
+}
 /** El modelo respondió, pero no con algo válido (JSON roto, ids fuera de la lista…) tras el reintento. */
 export class LlmValidationError extends LlmError {
   constructor(
@@ -156,6 +165,14 @@ export class LlmClient {
         const status = err.status;
         if (status === 401 || status === 403)
           throw new LlmAuthError(`El LLM rechazó la key (${status}). Revisá LLM_API_KEY.`);
+        const code = (err as { code?: string | null }).code ?? '';
+        if (status === 429 && code.startsWith('quota_')) {
+          throw new LlmQuotaError(
+            err.message.replace(/^429\s*/, '') ||
+              'Llegaste al límite de IA de hoy, seguís con recomendaciones del motor.',
+            Number(header(err, 'retry-after')) || 3600,
+          );
+        }
         if (status === 429) {
           this.usage.rateLimited++;
           const retryAfter = Number(header(err, 'retry-after'));

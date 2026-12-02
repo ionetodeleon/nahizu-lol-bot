@@ -138,7 +138,7 @@ export function buildPreGame(
       : null;
   if (picked?.fallback)
     notes.push(
-      `No hay datos de ${PROFILE_NAME[wanted]} para este campeón: uso ${PROFILE_NAME[picked.profile]}.`,
+      `Todavía no hay muestra de «${PROFILE_NAME[wanted]}» para este campeón y rol: te muestro «${PROFILE_NAME[picked.profile]}» como respaldo.`,
     );
   if (resolved?.fallback)
     notes.push(

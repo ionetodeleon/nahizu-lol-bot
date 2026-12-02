@@ -1,0 +1,190 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import OpenAI from 'openai';
+import { afterEach, describe, expect, it } from 'vitest';
+import { handleChat, handleRiot, handleRedeem, type Deps } from '../../proxy/src/handlers';
+import { loadConfig } from '../../proxy/src/config';
+import { createInvite, revokeInvite } from '../../proxy/src/invites';
+import { memoryKV } from '../../proxy/src/kv';
+import { AccessStore, accessMode, proxyLlmFetch, proxyRiotFetch } from '../src/access/store';
+import { LlmClient, LlmQuotaError } from '../src/llm/client';
+import { RiotApi } from '../src/riot/endpoints';
+import { RiotClient } from '../src/riot/client';
+
+/** El proxy REAL (sus handlers) servido por HTTP, con Redis en memoria y Riot/IA falsos: prueba la app y el proxy juntos. */
+async function startProxy(env: Record<string, string> = {}) {
+  const kv = memoryKV();
+  const upstream: string[] = [];
+  const deps: Deps = {
+    kv,
+    cfg: loadConfig({ RIOT_API_KEY: 'RGAPI-x', LLM_API_KEY: 'gsk-x', ...env }),
+    fetch: (async (url: string | URL | Request) => {
+      upstream.push(String(url));
+      const u = String(url);
+      if (u.includes('/chat/completions'))
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { role: 'assistant', content: '{"ok":true}' } }],
+            usage: { prompt_tokens: 3, completion_tokens: 2 },
+          }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({ id: 'LA2', name: 'LAS' }), { status: 200 });
+    }) as typeof fetch,
+  };
+  const server = http.createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = Buffer.concat(chunks);
+    const request = new Request(`http://127.0.0.1${req.url}`, {
+      method: req.method,
+      headers: req.headers as Record<string, string>,
+      ...(req.method === 'GET' || req.method === 'HEAD' ? {} : { body }),
+    });
+    const p = new URL(request.url).pathname;
+    const handler =
+      p === '/api/auth/redeem'
+        ? handleRedeem
+        : p.startsWith('/api/riot/')
+          ? handleRiot
+          : p === '/api/llm/v1/chat/completions'
+            ? handleChat
+            : null;
+    const out = handler ? await handler(request, deps) : new Response('{}', { status: 404 });
+    res.writeHead(out.status, Object.fromEntries(out.headers.entries()));
+    res.end(Buffer.from(await out.arrayBuffer()));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    url,
+    kv,
+    upstream,
+    close: () => new Promise<void>((r) => (server.closeAllConnections(), server.close(() => r()))),
+  };
+}
+
+let closers: Array<() => Promise<void> | void> = [];
+afterEach(async () => {
+  for (const c of closers) await c();
+  closers = [];
+});
+const tmp = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'access-'));
+  closers.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return path.join(dir, 'access.json');
+};
+
+describe('modo de acceso', () => {
+  it('proxy por defecto en la app instalada (supervisada), local en desarrollo; el simulador siempre local', () => {
+    expect(accessMode({ NAHIZU_SUPERVISED: '1' }, false)).toBe('proxy');
+    expect(accessMode({}, false)).toBe('local');
+    expect(accessMode({ NAHIZU_SUPERVISED: '1', ACCESS_MODE: 'local' }, false)).toBe('local');
+    expect(accessMode({ ACCESS_MODE: 'proxy' }, false)).toBe('proxy');
+    expect(accessMode({ NAHIZU_SUPERVISED: '1' }, true)).toBe('local');
+  });
+});
+
+describe('app + proxy de punta a punta', () => {
+  it('el código se canjea UNA vez y la sesión queda guardada (sobrevive a reiniciar y actualizar)', async () => {
+    const proxy = await startProxy();
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    const file = tmp();
+    const a = new AccessStore(file, 'proxy', proxy.url);
+    expect(a.status()).toMatchObject({ mode: 'proxy', signedIn: false, name: null });
+    expect(await a.redeem(inv.code)).toEqual({ ok: true, name: 'Juan' });
+    expect(a.status()).toMatchObject({ signedIn: true, name: 'Juan' });
+    // "Reiniciar / actualizar la app": otro AccessStore sobre el mismo archivo sigue con la sesión.
+    const b = new AccessStore(file, 'proxy', proxy.url);
+    expect(b.status()).toMatchObject({ signedIn: true, name: 'Juan' });
+    expect(b.token()).toBe(a.token());
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).installId).toMatch(/^inst-/);
+  });
+
+  it('código inválido o ya usado (otra instalación)', async () => {
+    const proxy = await startProxy();
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    expect(await new AccessStore(tmp(), 'proxy', proxy.url).redeem(inv.code)).toMatchObject({
+      ok: true,
+    });
+    const otra = await new AccessStore(tmp(), 'proxy', proxy.url).redeem(inv.code);
+    expect(otra).toEqual({ ok: false, message: 'Código inválido o ya usado' });
+    expect(
+      await new AccessStore(tmp(), 'proxy', proxy.url).redeem('NAHIZU-ZZZZ-ZZZZ'),
+    ).toMatchObject({ ok: false });
+  });
+
+  it('sin internet / proxy caído: mensaje claro, no se rompe', async () => {
+    const r = await new AccessStore(tmp(), 'proxy', 'http://127.0.0.1:1').redeem(
+      'NAHIZU-ABCD-EFGH',
+    );
+    expect(r).toMatchObject({ ok: false, message: expect.stringContaining('Revisá tu internet') });
+  });
+
+  it('Riot por el proxy: el cliente de la app funciona con el token y nunca manda una key de Riot', async () => {
+    const proxy = await startProxy();
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    const access = new AccessStore(tmp(), 'proxy', proxy.url);
+    await access.redeem(inv.code);
+    const api = new RiotApi(new RiotClient({ apiKey: 'via-proxy', fetch: proxyRiotFetch(access) }));
+    expect(await api.platformStatus('la2')).toMatchObject({ id: 'LA2' });
+    expect(proxy.upstream[0]).toBe('https://la2.api.riotgames.com/lol/status/v4/platform-data');
+  });
+
+  it('si el dueño revoca el código, la sesión deja de valer y la app vuelve a pedir uno', async () => {
+    const proxy = await startProxy();
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    const access = new AccessStore(tmp(), 'proxy', proxy.url);
+    await access.redeem(inv.code);
+    await revokeInvite(proxy.kv, inv.code);
+    const client = new RiotClient({
+      apiKey: 'via-proxy',
+      fetch: proxyRiotFetch(access),
+      retry: { maxServerErrors: 0, max429: 0, baseDelayMs: 1 },
+    });
+    await expect(new RiotApi(client).platformStatus('la2')).rejects.toThrow();
+    expect(access.status().signedIn).toBe(false);
+  });
+
+  it('IA por el proxy y aviso al llegar al tope diario (sin cortar la app)', async () => {
+    const proxy = await startProxy({ DEFAULT_LLM_PER_DAY: '1' });
+    closers.push(proxy.close);
+    const inv = await createInvite(proxy.kv, { name: 'Juan' });
+    const access = new AccessStore(tmp(), 'proxy', proxy.url);
+    await access.redeem(inv.code);
+    const llm = new LlmClient({
+      apiKey: 'via-proxy',
+      baseUrl: `${access.proxyUrl}/api/llm/v1`,
+      model: 'openai/gpt-oss-120b',
+      openai: new OpenAI({
+        apiKey: 'via-proxy',
+        baseURL: `${access.proxyUrl}/api/llm/v1`,
+        fetch: proxyLlmFetch(access),
+        maxRetries: 0,
+      }),
+    });
+    const { z } = await import('zod');
+    const ask = () =>
+      llm.chatJson({
+        system: 's',
+        user: 'u',
+        name: 'x',
+        jsonSchema: { type: 'object' },
+        schema: z.object({ ok: z.boolean() }),
+      });
+    expect((await ask()).data).toEqual({ ok: true });
+    const err = await ask().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LlmQuotaError);
+    expect((err as LlmQuotaError).message).toBe(
+      'Llegaste al límite de IA de hoy, seguís con recomendaciones del motor.',
+    );
+    expect((err as LlmQuotaError).retryAfterSec).toBeGreaterThan(0);
+  });
+});
