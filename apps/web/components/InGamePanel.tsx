@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  augmentProfileForMode,
   gameModeLabel,
   supportsRecommendations,
   unsupportedReason,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { JungleRouteCard } from './JungleRouteCard';
+import { AugmentsCard } from './hud/AugmentsCard';
 import { MatchupCard } from './MatchupCard';
 import { usePower } from '@/lib/usePower';
 import { useVoiceAnnouncements } from '@/lib/useVoiceAnnouncements';
@@ -72,6 +74,8 @@ export function InGamePanel({
   if (!snapshot) return <p className="p-8 text-lg text-dim">Cargando datos de la partida…</p>;
   const supported = supportsRecommendations(snapshot.gameMode, snapshot.mapNumber);
   const me = snapshot.players.find((p) => p.isActive);
+  // Arena / ARAM Caos: la tarjeta de aumentos es alta, así que el HUD de esos modos puede desplazarse en vez de apretar el resto.
+  const withAugments = augmentProfileForMode(snapshot.gameMode) !== null;
   const enemies = snapshot.players.filter((p) => me && p.team !== me.team);
 
   if (!supported)
@@ -90,13 +94,22 @@ export function InGamePanel({
     );
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
+    <div
+      className={`flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0 ${withAugments ? 'lg:overflow-y-auto' : ''}`}
+      data-testid="hud"
+    >
       {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
       <div className="order-2 flex flex-col gap-4 lg:order-none">
         <DuoCard />
         <PowerCard window={power.window} />
         <ObjectivesStrip snapshot={snapshot} />
         <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
+        <AugmentsCard
+          gameMode={snapshot.gameMode}
+          championId={me?.championId ?? null}
+          maps={maps}
+          snapshot={snapshot}
+        />
         {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
         {me?.position === 'jungle' && snapshot.gameTime < 150 && (
           <JungleRouteCard
@@ -107,7 +120,9 @@ export function InGamePanel({
           />
         )}
       </div>
-      <div className="order-1 grid flex-1 grid-cols-1 gap-4 lg:order-none lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
+      <div
+        className={`order-1 grid flex-1 grid-cols-1 gap-4 lg:order-none lg:grid-cols-[minmax(0,1fr)_28rem] ${withAugments ? 'lg:min-h-[30rem]' : 'lg:min-h-0'}`}
+      >
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.
           <div

@@ -1,4 +1,4 @@
-import type { LiveSnapshot } from '@lolcoach/shared';
+import { readLiveAugments, type LiveSnapshot } from '@lolcoach/shared';
 import { z } from 'zod';
 
 /** Dado el nombre interno (`Yone`, `MonkeyKing`) y el visible, devuelve el id numérico del campeón. */
@@ -42,24 +42,26 @@ const RawPlayer = z.object({
 });
 
 const RawRune = z.object({ id: z.number().int() });
-const RawActive = z.object({
-  currentGold: z.number(),
-  level: z.number().int(),
-  riotId: z.string().default(''),
-  summonerName: z.string().default(''),
-  championStats: z.record(z.string(), z.unknown()).default({}),
-  abilities: z
-    .record(z.string(), z.object({ abilityLevel: z.number().int().optional() }).passthrough())
-    .default({}),
-  fullRunes: z
-    .object({
-      keystone: RawRune.optional(),
-      generalRunes: z.array(RawRune).default([]),
-      statRunes: z.array(RawRune).default([]),
-    })
-    .partial()
-    .default({}),
-});
+const RawActive = z
+  .object({
+    currentGold: z.number(),
+    level: z.number().int(),
+    riotId: z.string().default(''),
+    summonerName: z.string().default(''),
+    championStats: z.record(z.string(), z.unknown()).default({}),
+    abilities: z
+      .record(z.string(), z.object({ abilityLevel: z.number().int().optional() }).passthrough())
+      .default({}),
+    fullRunes: z
+      .object({
+        keystone: RawRune.optional(),
+        generalRunes: z.array(RawRune).default([]),
+        statRunes: z.array(RawRune).default([]),
+      })
+      .partial()
+      .default({}),
+  })
+  .passthrough();
 
 const RawAllGameData = z.object({
   activePlayer: RawActive,
@@ -153,6 +155,7 @@ export function parseAllGameData(
       ),
     },
     players,
+    ...(readLiveAugments(active) ? { augments: readLiveAugments(active)! } : {}),
     events: d.events.Events.map((e) => {
       const { EventID, EventName, EventTime, ...data } = e;
       return {

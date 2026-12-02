@@ -40,6 +40,9 @@ import { ChampionExplorer } from './explorer/service';
 import { DdragonStore } from './ddragon/store';
 import { PatchService } from './patch/service';
 import { JungleRoutes } from './jungle/service';
+import { AugmentCatalog } from './augments/catalog';
+import { AugmentService } from './augments/service';
+import { SIM_AUGMENTS } from './sim/augments-sim';
 import { GoalsService } from './goals/service';
 import { LanServer } from './lan/server';
 import { LanToken } from './lan/token';
@@ -326,6 +329,15 @@ if (fakeLcu && profile.lpHistory('sim').length === 0)
 // El server de la red local necesita `app` y la API necesita al server: se enlazan por esta referencia.
 const lanToken = new LanToken(config.dataDir);
 const lanRef: { server?: LanServer } = {};
+// Catálogo de aumentos (nombres es_MX): en el simulador, la lista de prueba; en la app real, CommunityDragon con caché semanal.
+const augmentCatalog = new AugmentCatalog({
+  dataDir: config.dataDir,
+  locale: config.ddragonLocale,
+  ...(config.sim ? { offline: SIM_AUGMENTS } : {}),
+  log,
+});
+void augmentCatalog.refresh();
+
 const { app } = await buildApp({
   config,
   log,
@@ -342,6 +354,7 @@ const { app } = await buildApp({
   explorer: new ChampionExplorer(metaStore, currentPatch),
   goals: new GoalsService(db, postgame),
   jungle: new JungleRoutes(metaStore, currentPatch),
+  augments: new AugmentService(metaStore, currentPatch, () => augmentCatalog.get()),
   ...(llmClient ? { stt: (audio: Buffer, mime: string) => llmClient.transcribe(audio, mime) } : {}),
   assistant: async (question: string) => {
     const snap = state.snapshot;

@@ -76,6 +76,10 @@ export const LiveSnapshot = z.object({
   activePlayer: ActivePlayer,
   players: z.array(LivePlayer),
   events: z.array(GameEvent),
+  /** Aumentos que la Live API informe (Arena / ARAM Caos): elegidos y, si los expone, ofrecidos en la ronda. Ausente = la API no los da. */
+  augments: z
+    .object({ chosen: z.array(z.number().int()), offered: z.array(z.number().int()) })
+    .optional(),
 });
 export type LiveSnapshot = z.infer<typeof LiveSnapshot>;
 

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { BenchRow, MetaProfile } from '@lolcoach/shared';
+import { AUGMENT_PROFILES, BenchRow, MetaProfile } from '@lolcoach/shared';
 import { z } from 'zod';
 import type { Db } from '../db';
 import type { MetaStore } from './store';
@@ -9,7 +9,10 @@ import type { MetaStore } from './store';
  * Formato de la meta compartida: lo que `pnpm meta:publish` sube al repo de releases y las demás instalaciones descargan.
  * Solo AGREGADOS (por parche, campeón y rol): cantidades de partidas y victorias. Sin partidas, sin timelines, sin nombres ni puuids.
  */
-export const META_SCHEMA = 2;
+/** Esquema de los ARCHIVOS de meta: 3 = trae filas de aumentos (solo ARAM Caos y Arena); las apps viejas los descartan sin afectar a los demás perfiles. */
+export const META_SCHEMA = 3;
+/** Esquema del manifiesto: sigue en 2 para que las apps viejas lo lean. */
+export const MANIFEST_SCHEMA = 2;
 
 /** Categorías que la app realmente lee (se descartan las que nadie usa para que el archivo pese poco). */
 export const SHARED_CATEGORIES = [
@@ -26,6 +29,7 @@ export const SHARED_CATEGORIES = [
   'synergy',
   'jg_route',
   'jg_first',
+  'augment',
 ] as const;
 export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
 
@@ -151,6 +155,7 @@ export function buildMetaFile(
     );
     const keepFirst = (r: (typeof rows)[number]) =>
       r.category !== 'jg_first' || keptRoutes.has(r.key);
+    const keepAugments = top('augment', 120);
     const keepMatchup = top('matchup', 40);
     const keepSynergy = top('synergy', 25);
     const keepRunes = top('rune_page', maxRunes);
@@ -165,6 +170,7 @@ export function buildMetaFile(
             keepStart(r) &&
             keepSlots(r) &&
             keepMatchup(r) &&
+            keepAugments(r) &&
             keepSynergy(r) &&
             keepRoutes(r) &&
             keepFirst(r),
@@ -183,7 +189,7 @@ export function buildMetaFile(
   }
   out.sort((a, b) => a.c - b.c || a.r.localeCompare(b.r));
   return {
-    schema: META_SCHEMA,
+    schema: (AUGMENT_PROFILES as readonly string[]).includes(profile) ? META_SCHEMA : 2,
     profile,
     label: o.label ?? '',
     patch,
@@ -241,7 +247,7 @@ export function mergeManifest(
       .sort((a, b) => cmp(b.patch, a.patch))
       .slice(0, keep),
   );
-  return { schema: META_SCHEMA, updatedAt: now.toISOString(), patches };
+  return { schema: MANIFEST_SCHEMA, updatedAt: now.toISOString(), patches };
 }
 
 /**

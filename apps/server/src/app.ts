@@ -1,7 +1,7 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import { ClientCommand, GoalTypeSchema, toItemLite } from '@lolcoach/shared';
+import { ClientCommand, GoalTypeSchema, augmentProfileForMode, toItemLite } from '@lolcoach/shared';
 import { z } from 'zod';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
@@ -16,6 +16,7 @@ import { StateStore } from './state';
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
 import type { JungleRoutes } from './jungle/service';
+import type { AugmentService } from './augments/service';
 import type { GoalsService } from './goals/service';
 import { isLanRequest, type LanServer } from './lan/server';
 import type { LanToken } from './lan/token';
@@ -54,6 +55,7 @@ export interface AppDeps {
   lan?: { server: LanServer; token: LanToken };
   /** Rutas de apertura de jungla. */
   jungle?: JungleRoutes;
+  augments?: AugmentService;
   /** Resumen del parche personalizado. */
   patchSummary?: PatchService;
   /** Explorador de campeones (tier list y detalle, sin internet). */
@@ -361,6 +363,18 @@ export async function buildApp(
         side,
         req.query.profile === 'high_elo' ? 'high_elo' : 'standard',
       );
+    },
+  );
+
+  // Aumentos de Arena y ARAM Caos (de la meta guardada): `?mode=CHERRY|KIWI&champion=ID`. Solo recomienda; nunca elige.
+  app.get<{ Querystring: { mode?: string; champion?: string } }>(
+    '/api/augments',
+    async (req, reply) => {
+      const profile = augmentProfileForMode(req.query.mode ?? '');
+      const id = Number(req.query.champion);
+      if (!deps.augments || !profile || !Number.isInteger(id) || id <= 0)
+        return reply.code(404).send({ error: 'Sin aumentos para este modo.' });
+      return deps.augments.advice(profile, id);
     },
   );
 

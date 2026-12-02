@@ -116,6 +116,16 @@ export const MatchParticipant = z.object({
   item5: z.number().int().default(0),
   item6: z.number().int().default(0),
   perks: Perks,
+  /** Aumentos elegidos (Arena: hasta 6; ARAM Caos: hasta 4). 0/ausente = ninguno. */
+  playerAugment1: z.number().int().optional(),
+  playerAugment2: z.number().int().optional(),
+  playerAugment3: z.number().int().optional(),
+  playerAugment4: z.number().int().optional(),
+  playerAugment5: z.number().int().optional(),
+  playerAugment6: z.number().int().optional(),
+  /** Arena: el dúo (1 a 8) y su puesto final (1 a 8). */
+  playerSubteamId: z.number().int().optional(),
+  subteamPlacement: z.number().int().optional(),
 });
 export type MatchParticipant = z.infer<typeof MatchParticipant>;
 

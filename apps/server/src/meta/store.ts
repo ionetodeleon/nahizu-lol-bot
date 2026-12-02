@@ -25,7 +25,9 @@ export type MetaCategory =
   | 'synergy'
   /** Ruta de apertura del jungla (`blue:blue>gromp>wolves`) y, en `jg_first`, el minuto de su primer gank/cangrejo (en `ctx`). */
   | 'jg_route'
-  | 'jg_first';
+  | 'jg_first'
+  /** Aumento elegido (ARAM Caos y Arena): winrate y pickrate por campeón. */
+  | 'augment';
 
 /** Lo que hizo un jugador en una partida (para la referencia por liga). */
 export interface BenchSample {
@@ -158,8 +160,8 @@ export class MetaStore {
       'INSERT INTO meta_matches (match_id, platform, patch, queue, duration, collected_at, has_timeline, skipped, profiles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     const insPart = this.db.prepare(
-      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first)
-       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier, @opponent, @partner, @jgRoute, @jgFirst)`,
+      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first, augments)
+       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier, @opponent, @partner, @jgRoute, @jgFirst, @augments)`,
     );
     const touched = new Map<string, Group>();
     this.db.transaction(() => {
@@ -198,6 +200,7 @@ export class MetaStore {
             partner: p.partner ?? 0,
             jgRoute: p.jgRoute ?? null,
             jgFirst: p.jgFirst ?? null,
+            augments: p.augments?.length ? [...p.augments].sort((a, b) => a - b).join(',') : null,
             profile,
             tier: o.tier ?? '',
           });
@@ -341,8 +344,8 @@ export class MetaStore {
       for (const profile of missing) {
         this.db
           .prepare(
-            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first)
-             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?, opponent, partner, jg_route, jg_first
+            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first, augments)
+             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?, opponent, partner, jg_route, jg_first, augments
              FROM meta_participants WHERE match_id = ? AND profile = ?`,
           )
           .run(profile, tier, matchId, from);
@@ -432,6 +435,8 @@ export class MetaStore {
         add('jg_route', r.jg_route, win);
         if (typeof r.jg_first === 'number') add('jg_first', r.jg_route, win, String(r.jg_first));
       }
+      if (typeof r.augments === 'string' && r.augments)
+        for (const a of new Set(r.augments.split(','))) add('augment', a, win);
       if ((r.boots as number) > 0) add('boots', String(r.boots), win);
       for (const k of ['start_items', 'first3', 'skill_order', 'skill_start'] as const) {
         const v = r[k] as string | null;

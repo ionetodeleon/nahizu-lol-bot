@@ -186,3 +186,41 @@ export interface AugmentsAdvice {
 
 export const NO_CHAMPION_AUGMENTS_NOTICE =
   'Sin partidas de este campeón en el modo: te muestro la tier list general de aumentos.';
+
+function idsFrom(v: unknown): number[] {
+  if (!Array.isArray(v)) return [];
+  const out: number[] = [];
+  for (const x of v) {
+    const id =
+      typeof x === 'number'
+        ? x
+        : x && typeof x === 'object'
+          ? ((x as Record<string, unknown>).id ??
+            (x as Record<string, unknown>).ID ??
+            (x as Record<string, unknown>).augmentId ??
+            (x as Record<string, unknown>).augmentID)
+          : undefined;
+    if (typeof id === 'number' && Number.isInteger(id) && id > 0) out.push(id);
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * Lee los aumentos del jugador activo de la respuesta CRUDA de la Live API, si los trae. La Live API pública no documenta aumentos: esta lectura es
+ * defensiva (busca claves `*augment*` en `activePlayer`: `augments`/`playerAugments`/`chosenAugments` y `offeredAugments`/`augmentChoices`/`augmentOptions`)
+ * y devuelve `undefined` si no hay ninguna, para que la UI caiga a la tier list. Nunca inventa ni infiere.
+ */
+export function readLiveAugments(
+  activePlayer: unknown,
+): { chosen: number[]; offered: number[] } | undefined {
+  if (!activePlayer || typeof activePlayer !== 'object') return undefined;
+  const chosen: number[] = [];
+  const offered: number[] = [];
+  let seen = false;
+  for (const [k, v] of Object.entries(activePlayer as Record<string, unknown>)) {
+    if (!/augment/i.test(k)) continue;
+    seen = true;
+    (/offer|choice|option|available|selection/i.test(k) ? offered : chosen).push(...idsFrom(v));
+  }
+  return seen ? { chosen: [...new Set(chosen)], offered: [...new Set(offered)] } : undefined;
+}

@@ -1,6 +1,6 @@
 /* eslint-disable */
 // `node scripts/sim-verify.cjs` — verificación de punta a punta del simulador con un navegador real (Chromium de Playwright).
-// Requiere `pnpm dev:mock` corriendo. Recorre los 8 puntos de la lista, guarda capturas en docs/sim-verify/ y escribe REPORT.md.
+// Requiere `pnpm dev:mock` corriendo. Recorre los puntos de la lista (1–10), guarda capturas en docs/sim-verify/ y escribe REPORT.md.
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -334,19 +334,73 @@ async function layout(page, label, { vertical }) {
   ok('9 · Lobby: puntaje 0–10 en cada partida', Number(score) >= 0 && Number(score) <= 10, score);
   await p.locator('[data-testid="history-row"] button').first().click();
   ok('9 · Lobby: detalle expandible', (await T(p, 'history-detail').count()) === 1, '');
-  ok('9 · Lobby: "Últimas 20 partidas" fijo', /ltimas 20 partidas/i.test((await T(p, 'profile-summary').locator('h3').innerText().catch(() => '')) ?? ''), '');
+  ok(
+    '9 · Lobby: "Últimas 20 partidas" fijo',
+    /ltimas 20 partidas/i.test(
+      (await T(p, 'profile-summary')
+        .locator('h3')
+        .innerText()
+        .catch(() => '')) ?? '',
+    ),
+    '',
+  );
   const summaryText = (await text(p, 'profile-summary')) ?? '';
-  ok('9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias")', /\d+ victorias?|\d+ derrotas?/.test(summaryText) && !/\b1 victorias|\b1 derrotas/.test(summaryText), summaryText.slice(-60));
+  ok(
+    '9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias")',
+    /\d+ victorias?|\d+ derrotas?/.test(summaryText) &&
+      !/\b1 victorias|\b1 derrotas/.test(summaryText),
+    summaryText.slice(-60),
+  );
   const rowsText = await p.locator('[data-testid="history-row"]').allInnerTexts();
-  ok('9 · Lobby: ninguna derrota lleva el badge "Carry"', rowsText.every((t) => !(/Derrota/.test(t) && /Carry/.test(t))), '');
-  ok('9 · Lobby: radar contra la referencia real de tu liga', /tu liga \(Platino/.test((await text(p, 'profile-radar')) ?? ''), (await text(p, 'profile-radar'))?.slice(-110) ?? '');
-  ok('9 · Lobby: "Foco para la próxima" con consejos', (await p.locator('[data-testid="focus-tip"]').count()) >= 1, String(await p.locator('[data-testid="focus-tip"]').count()));
-  ok('9 · Lobby: maestrías (5)', (await p.locator('[data-testid="mastery-row"]').count()) === 5, '');
-  await T(p, 'profile-duos').locator('[data-testid="duo-row"]').first().waitFor({ timeout: 6000 }).catch(() => {});
-  ok('9 · Lobby: "Jugaste con" (Aiko primero)', /Aiko/.test(((await T(p, 'profile-duos').locator('[data-testid="duo-row"]').first().innerText().catch(() => '')) ?? '')), (await text(p, 'profile-duos'))?.slice(0, 90) ?? '');
-  await T(p, 'lane-detail').waitFor({ timeout: 6000 }).catch(() => {});
-  ok('9 · Lobby: detalle con el rival de línea', /Rival de línea/i.test((await text(p, 'lane-detail')) ?? ''), (await text(p, 'lane-detail'))?.slice(0, 120) ?? '');
-  ok('9 · Lobby: participación en los asesinatos', /Participaste en el \d+%/.test((await text(p, 'participation')) ?? ''), (await text(p, 'participation')) ?? '');
+  ok(
+    '9 · Lobby: ninguna derrota lleva el badge "Carry"',
+    rowsText.every((t) => !(/Derrota/.test(t) && /Carry/.test(t))),
+    '',
+  );
+  ok(
+    '9 · Lobby: radar contra la referencia real de tu liga',
+    /tu liga \(Platino/.test((await text(p, 'profile-radar')) ?? ''),
+    (await text(p, 'profile-radar'))?.slice(-110) ?? '',
+  );
+  ok(
+    '9 · Lobby: "Foco para la próxima" con consejos',
+    (await p.locator('[data-testid="focus-tip"]').count()) >= 1,
+    String(await p.locator('[data-testid="focus-tip"]').count()),
+  );
+  ok(
+    '9 · Lobby: maestrías (5)',
+    (await p.locator('[data-testid="mastery-row"]').count()) === 5,
+    '',
+  );
+  await T(p, 'profile-duos')
+    .locator('[data-testid="duo-row"]')
+    .first()
+    .waitFor({ timeout: 6000 })
+    .catch(() => {});
+  ok(
+    '9 · Lobby: "Jugaste con" (Aiko primero)',
+    /Aiko/.test(
+      (await T(p, 'profile-duos')
+        .locator('[data-testid="duo-row"]')
+        .first()
+        .innerText()
+        .catch(() => '')) ?? '',
+    ),
+    (await text(p, 'profile-duos'))?.slice(0, 90) ?? '',
+  );
+  await T(p, 'lane-detail')
+    .waitFor({ timeout: 6000 })
+    .catch(() => {});
+  ok(
+    '9 · Lobby: detalle con el rival de línea',
+    /Rival de línea/i.test((await text(p, 'lane-detail')) ?? ''),
+    (await text(p, 'lane-detail'))?.slice(0, 120) ?? '',
+  );
+  ok(
+    '9 · Lobby: participación en los asesinatos',
+    /Participaste en el \d+%/.test((await text(p, 'participation')) ?? ''),
+    (await text(p, 'participation')) ?? '',
+  );
   await shot('09a-lobby-perfil');
   await T(p, 'history-next').click();
   await settle(p, 400);
@@ -362,6 +416,84 @@ async function layout(page, label, { vertical }) {
     big.errors.length === 0,
     big.errors.slice(0, 3).join(' | '),
   );
+  // 10 · Aumentos de Arena y ARAM Caos (v3): tier list con buscador, opciones ofrecidas con recomendada y respaldo del modo.
+  {
+    const a = await open(browser, { width: 1280, height: 1000 });
+    const pa = a.page;
+    await goto(pa, 'arena-aumentos-tier-list', 300);
+    await settle(pa, 1200);
+    const card = pa.locator('[data-testid="augments-card"]');
+    ok(
+      '10 · Arena: tarjeta de aumentos con datos del campeón',
+      (await card.getAttribute('data-source')) === 'champion',
+      (await card.getAttribute('data-source')) ?? '',
+    );
+    ok(
+      '10 · Arena: sin opciones ofrecidas la Live API no inventa (hay tier list)',
+      (await pa.locator('[data-testid="augments-offered"]').count()) === 0 &&
+        (await pa.locator('[data-testid="augment-row"]').count()) > 3,
+      '',
+    );
+    ok(
+      '10 · Arena: ítems de Arena y compañeros de dúo',
+      (await pa.locator('[data-testid="arena-items"]').count()) === 1 &&
+        (await pa.locator('[data-testid="arena-partners"]').count()) === 1,
+      '',
+    );
+    await pa.locator('[data-testid="augments-search"]').fill('ultima');
+    await settle(pa, 300);
+    const found = await pa
+      .locator('[data-testid="augments-list"] [data-testid="augment-row"]')
+      .allInnerTexts();
+    ok(
+      '10 · Arena: el buscador ignora acentos y mayúsculas',
+      found.length === 1 && /Última palabra/.test(found[0]),
+      found.join(' / '),
+    );
+    await pa.locator('[data-testid="augments-search"]').fill('');
+    await pa.screenshot({ path: path.join(OUT, '13-aumentos-arena.png') });
+    await goto(pa, 'caos-aumentos-ofrecidos', 300);
+    await settle(pa, 1200);
+    const off = pa.locator('[data-testid="augments-offered"]');
+    ok(
+      '10 · Caos: las opciones de la ronda salen ordenadas con WR y n',
+      (await off.locator('[data-testid="augment-row"]').count()) === 3 &&
+        /n=\d+/.test(await off.innerText()),
+      '',
+    );
+    ok(
+      '10 · Caos: UNA opción recomendada (o ninguna), nunca más',
+      (await off.locator('[data-recommended="1"]').count()) <= 1,
+      '',
+    );
+    ok(
+      '10 · Caos: muestra los aumentos que ya elegiste',
+      /Ya elegiste: Escudo fantasma/.test(
+        (await pa
+          .locator('[data-testid="augments-chosen"]')
+          .innerText()
+          .catch(() => '')) ?? '',
+      ),
+      '',
+    );
+    await pa.screenshot({ path: path.join(OUT, '14-aumentos-caos.png') });
+    await goto(pa, 'arena-sin-muestra-del-campeon', 300);
+    await settle(pa, 1200);
+    ok(
+      '10 · Sin muestra del campeón: tier list general con aviso',
+      (await pa.locator('[data-testid="augments-notice"]').count()) === 1 &&
+        (await pa.locator('[data-testid="augments-card"]').getAttribute('data-source')) === 'mode',
+      '',
+    );
+    await pa.screenshot({ path: path.join(OUT, '15-aumentos-sin-muestra.png') });
+    ok(
+      '10 · Aumentos: sin errores de consola',
+      a.errors.length === 0,
+      a.errors.slice(0, 3).join(' | '),
+    );
+    await a.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

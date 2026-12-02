@@ -1,0 +1,63 @@
+{
+  "name": "caos-aumentos-ofrecidos",
+  "title": "ARAM Caos: opciones de la ronda ordenadas con WR y n",
+  "description": "ARAM Caos (KIWI). Se simula que la Live API informa 3 aumentos ofrecidos y 1 elegido: la tarjeta ordena las opciones con su winrate y n y marca UNA recomendada (sin elegir por el usuario).",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    }
+  ],
+  "game": {
+    "mode": "KIWI",
+    "frames": [
+      {
+        "t": 300,
+        "gold": 900,
+        "me": {
+          "level": 6,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 6,
+            "items": [
+              1055
+            ]
+          },
+          {
+            "level": 6,
+            "items": [
+              1056
+            ]
+          }
+        ]
+      }
+    ],
+    "augments": {
+      "chosen": [
+        9004
+      ],
+      "offered": [
+        9001,
+        9004,
+        9006
+      ]
+    }
+  },
+  "expect": []
+}

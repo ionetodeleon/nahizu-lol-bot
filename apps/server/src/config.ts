@@ -71,10 +71,10 @@ const EnvSchema = z.object({
   META_HIGH_ELO_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
   /** Parte del presupuesto de partidas que va al perfil Alto elo (0 a 1). */
   META_HIGH_ELO_SHARE: z.coerce.number().min(0).max(1).default(0.25),
-  /** Reparto del esfuerzo entre modos: "aram=0.2,mayhem=0.05,urf=0.05" (la Grieta es el resto). Vacío o "0" = solo la Grieta. */
+  /** Reparto del esfuerzo entre modos: "aram=0.2,mayhem=0.08,urf=0.05,arena=0.08" (la Grieta es el resto). Vacío o "0" = solo la Grieta. */
   META_MODE_SHARE: z
     .string()
-    .default('aram=0.2,mayhem=0.05,urf=0.05')
+    .default('aram=0.2,mayhem=0.08,urf=0.05,arena=0.08')
     .transform((v) => parseModeShares(v)),
   /** Cuántas de TUS partidas ranked se bajan para la build personal. */
   ME_MATCHES: z.coerce.number().int().min(10).max(500).default(200),

@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T21:39:27.620Z
+Corrida: 2026-12-02T22:17:59.645Z
 
-**68/68 comprobaciones OK**
+**77/77 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -57,7 +57,7 @@ Corrida: 2026-12-02T21:39:27.620Z
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
 | ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias |
 | ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
-| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 6300 partidas de la meta). |
+| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | DA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 12600 partidas de la meta). |
 | ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
 | ✅ | 9 · Lobby: maestrías (5) |  |
 | ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas · |
@@ -67,6 +67,17 @@ Corrida: 2026-12-02T21:39:27.620Z
 | ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
 | ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
 | ✅ | 8 · 1920×1080: sin errores de consola |  |
+| ✅ | 10 · Arena: tarjeta de aumentos con datos del campeón | champion |
+| ✅ | 10 · Arena: sin opciones ofrecidas la Live API no inventa (hay tier list) |  |
+| ✅ | 10 · Arena: ítems de Arena y compañeros de dúo |  |
+| ✅ | 10 · Arena: el buscador ignora acentos y mayúsculas | S
+Última palabra
+69,2 % · n=13 · uso 10,8 % |
+| ✅ | 10 · Caos: las opciones de la ronda salen ordenadas con WR y n |  |
+| ✅ | 10 · Caos: UNA opción recomendada (o ninguna), nunca más |  |
+| ✅ | 10 · Caos: muestra los aumentos que ya elegiste |  |
+| ✅ | 10 · Sin muestra del campeón: tier list general con aviso |  |
+| ✅ | 10 · Aumentos: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |
 | ✅ | 8 · 390×844 Champ select: sin scroll horizontal | 390/390 |

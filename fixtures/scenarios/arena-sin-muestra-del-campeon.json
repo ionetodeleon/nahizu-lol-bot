@@ -1,0 +1,53 @@
+{
+  "name": "arena-sin-muestra-del-campeon",
+  "title": "Arena: campeón sin muestra → tier list general del modo",
+  "description": "Arena con Jinx (muy pocas partidas): la tarjeta avisa «Sin partidas de este campeón en el modo» y muestra la tier list general del modo.",
+  "me": {
+    "champion": "Jinx",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    }
+  ],
+  "game": {
+    "mode": "CHERRY",
+    "frames": [
+      {
+        "t": 300,
+        "gold": 900,
+        "me": {
+          "level": 6,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 6,
+            "items": [
+              1055
+            ]
+          },
+          {
+            "level": 6,
+            "items": [
+              1056
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": []
+}

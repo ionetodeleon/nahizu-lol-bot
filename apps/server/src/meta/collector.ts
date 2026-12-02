@@ -332,10 +332,11 @@ export class MetaCollector {
     if (chosen.length === 0) return skip('sin campeones de interés');
     if (signal?.aborted) return 'aborted';
 
-    // El timeline cuesta 1 pedido más: solo si hay algo que registrar.
+    const arena = modeProfile === 'arena';
+    // El timeline cuesta 1 pedido más: solo si hay algo que registrar (en Arena no: los ítems y aumentos salen de la partida).
     let timeline: Awaited<ReturnType<RiotApi['timeline']>> = null;
     try {
-      timeline = await api.timeline(platform, matchId);
+      timeline = arena ? null : await api.timeline(platform, matchId);
       if (timeline) this.stats.timelines++;
     } catch (err) {
       if (err instanceof RiotAuthError) throw err;
@@ -349,6 +350,7 @@ export class MetaCollector {
         timeline: timeline ?? undefined,
         tagsByTeam,
         ...(modeProfile ? { role: MODE_ROLE } : {}),
+        ...(arena ? { arena: true } : {}),
       }),
     );
     const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows, member);

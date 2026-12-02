@@ -117,7 +117,7 @@ const SPECS: Spec[] = [
 const OPPONENTS = [222, 51, 202, 222, 51]; // Jinx, Caitlyn, Jhin…
 const PARTNERS = [412, 12, 412, 111, 12]; // Thresh, Alistar, Nautilus…
 const TAGS: ThreatTag[] = ['ad_heavy', 'ap_heavy', 'tanky', 'burst_assassins', 'heavy_cc'];
-const SEED_VERSION = 'sim-seed-4';
+const SEED_VERSION = 'sim-seed-7';
 
 /** Pesos → opción (determinístico: `i` recorre los pesos en orden). */
 function pick(options: Array<[number, number]>, i: number): number {
@@ -214,6 +214,80 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
   jg('blue:blue>gromp>wolves>raptors>red>krugs', 3, 48, 29);
   jg('blue:gromp>blue>red>krugs>scuttle_bot', 4, 36, 18);
   jg('red:red>krugs>raptors>blue>wolves>gromp', 3, 44, 26);
+  // Aumentos de ARAM Caos y Arena (ids de prueba de `augments-sim.ts`): Samira tiene muestra; Lux (99) no, para probar la tier list general.
+  // Se rehace desde cero (las partidas de prueba de aumentos se pueden regenerar al cambiar la tabla).
+  store.database().exec("DELETE FROM meta_participants WHERE match_id LIKE 'sim-aug-%'");
+  store.database().exec("DELETE FROM meta_matches WHERE match_id LIKE 'sim-aug-%'");
+  const augmentSeed = (
+    profile: 'mayhem' | 'arena',
+    championId: number,
+    games: number,
+    table: Array<[number, number, number]>, // [id, peso, winrate]
+    extra: Partial<ParticipantRow> = {},
+  ): void => {
+    for (let i = 0; i < games; i++) {
+      // Un aumento por partida de prueba (así cada uno conserva su propio winrate); la frecuencia sigue su peso.
+      const wsum = table.reduce((a, [, w]) => a + w, 0);
+      let r = (i * 37) % Math.round(wsum * 100);
+      let chosenRow = table[0]!;
+      for (const row of table) {
+        r -= Math.round(row[1] * 100);
+        if (r < 0) {
+          chosenRow = row;
+          break;
+        }
+      }
+      const augments = [chosenRow[0]];
+      const wr = chosenRow[2];
+      store.insertMatch(
+        {
+          matchId: `sim-aug-${profile}-${championId}-${i}`,
+          platform: 'la2',
+          patch,
+          queue: profile === 'arena' ? 1700 : 2400,
+          duration: 1200,
+          hasTimeline: false,
+        },
+        [
+          {
+            championId,
+            role: 'ALL',
+            win: ((i * 13) % 100) / 100 < wr,
+            runePage: '8000:8010,9111,9104,8299|8200:8226,8210|5005,5008,5011',
+            keystone: 8010,
+            shards: '5005,5008,5011',
+            spells: '4,7',
+            boots: 0,
+            itemsFinal: profile === 'arena' ? [[3031, 3036, 3085][i % 3]!, 6672] : [],
+            enemyTags: [],
+            startItems: null,
+            first3: null,
+            skillOrder: null,
+            skillStart: null,
+            augments,
+            ...(profile === 'arena' ? { partner: [412, 12, 117][i % 3]! } : {}),
+            ...extra,
+          },
+        ],
+        { profiles: [profile] },
+      );
+    }
+  };
+  const SIM_TABLE: Array<[number, number, number]> = [
+    [9001, 0.7, 0.62],
+    [9002, 0.6, 0.54],
+    [9003, 0.5, 0.66],
+    [9004, 0.8, 0.45],
+    [9005, 0.4, 0.58],
+    [9006, 0.5, 0.5],
+    [9007, 0.3, 0.7],
+    [9008, 0.6, 0.47],
+  ];
+  augmentSeed('arena', 360, 120, SIM_TABLE);
+  augmentSeed('mayhem', 360, 120, SIM_TABLE.slice(0, 7));
+  // Otro campeón con muy pocas partidas: el modo igual tiene tier list general.
+  augmentSeed('arena', 222, 12, SIM_TABLE.slice(2));
+  augmentSeed('mayhem', 222, 12, SIM_TABLE.slice(2));
   store.aggregateAll();
   store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
   store.kvSet('meta_label:high_elo', 'Alto elo · Maestro+ (la2, na1, kr)');

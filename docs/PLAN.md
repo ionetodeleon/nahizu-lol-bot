@@ -196,6 +196,10 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
 
 `pnpm dev:mock` + `/dev` (escenarios por bug, cliente de LoL falso, IA falsa, meta sintética, Data Dragon offline), `pnpm sim:check` y `pnpm sim:verify` con capturas en `docs/sim-verify/` (DECISIONS 161–163). Logo e íconos: `pnpm logo:build` (DECISIONS 164).
 
+### Plan de pruebas del simulador (`pnpm sim:verify`)
+
+Puntos 1–9 como siempre (ver `docs/sim-verify/REPORT.md`). **Punto 10 · Aumentos (Arena y ARAM Caos)**, con los escenarios `arena-aumentos-tier-list`, `caos-aumentos-ofrecidos` y `arena-sin-muestra-del-campeon`: (a) la tarjeta usa los datos del campeón; (b) sin aumentos ofrecidos informados por la Live API NO se inventan opciones: tier list S/A/B/C con buscador que ignora acentos; (c) ítems de Arena y compañeros de dúo; (d) con opciones ofrecidas, salen ordenadas con WR y n, con UNA recomendada como máximo y los ya elegidos; (e) sin muestra del campeón, tier list general del modo con aviso; (f) sin errores de consola. **A probar con el juego abierto** (no se puede en el simulador): si la Live API real expone aumentos (`readLiveAugments` busca claves `*augment*` en `activePlayer`), los ids/nombres reales del catálogo de CommunityDragon y `win` de Arena (top 4 vs 1.º).
+
 ### Pendientes (pedidos y no hechos todavía)
 
 - **Pantalla de perfil (lobby)**: hecha la primera versión (DECISIONS 166): rango, LP, últimas 20, radar, campeones, roles, historial paginado con puntaje e insignias. Faltan línea de tiempo y rival de línea por partida, dúos, maestrías, el foco (#7) y referencias por liga.

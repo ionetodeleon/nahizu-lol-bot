@@ -61,7 +61,7 @@ describe('loadConfig', () => {
       standardPlatforms: ['la2', 'na1', 'euw1', 'kr'],
       highEloPlatforms: ['la2', 'na1', 'kr'],
       highEloShare: 0.25,
-      modeShares: { aram: 0.2, mayhem: 0.05, urf: 0.05 },
+      modeShares: { aram: 0.2, mayhem: 0.08, urf: 0.05, arena: 0.08 },
     });
     const c = loadConfig({
       META_PLATFORMS: 'la2, kr ,na1',

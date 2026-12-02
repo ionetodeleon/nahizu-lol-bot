@@ -213,6 +213,8 @@ export interface ParticipantRow {
   /** Ruta de apertura del jungla (`blue:blue>gromp>wolves`) y minuto del primer gank/cangrejo (solo rol JUNGLE con timeline). */
   jgRoute?: string | null;
   jgFirst?: number | null;
+  /** Aumentos elegidos (ARAM Caos y Arena), sin repetir. */
+  augments?: number[];
 }
 
 /** Fila agregable de un participante. `timeline` puede faltar (entonces los campos del timeline quedan en `null`). */
@@ -226,35 +228,73 @@ export function participantRow(
     tagsByTeam: Map<number, ThreatTag[]>;
     /** Rol a guardar en lugar de la posición (modos sin líneas, como ARAM: `ALL`). */
     role?: string | undefined;
+    /** Arena: ítems finales crudos (los de Arena no son los de la Grieta), dúo por subequipo y «ganar» = top 4. Sin composición enemiga. */
+    arena?: boolean | undefined;
   },
 ): ParticipantRow {
   const runes = runePageKey(p);
   // Rasgos de la composición RIVAL de este participante (se calculan una vez por equipo).
   let tags = ctx.tagsByTeam.get(p.teamId);
-  if (!tags) {
+  if (!tags && !ctx.arena) {
     tags = enemyTags(match, p.teamId, ctx.champions, ctx.items);
     ctx.tagsByTeam.set(p.teamId, tags);
   }
   const t = ctx.timeline ? summarizeTimeline(ctx.timeline, p.participantId, ctx.items) : undefined;
+  const augments = augmentsOf(p);
   return {
     championId: p.championId,
     role: ctx.role ?? p.teamPosition,
-    opponent: laneOpponent(match, p),
-    partner: duoPartner(match, p),
-    ...jungleOf(p, ctx.timeline),
-    win: p.win,
+    opponent: ctx.arena ? 0 : laneOpponent(match, p),
+    partner: ctx.arena ? subteamPartner(match, p) : duoPartner(match, p),
+    ...(ctx.arena ? {} : jungleOf(p, ctx.timeline)),
+    ...(augments.length > 0 ? { augments } : {}),
+    win: ctx.arena ? arenaWin(p) : p.win,
     runePage: runes.key,
     keystone: runes.keystone,
     shards: runes.shards,
     spells: spellsKey(p),
     boots: finalBoots(p, ctx.items),
-    itemsFinal: finalLegendaries(p, ctx.items),
-    enemyTags: tags,
+    itemsFinal: ctx.arena ? arenaItems(p) : finalLegendaries(p, ctx.items),
+    enemyTags: ctx.arena ? [] : (tags ?? []),
     startItems: t?.startItems ?? null,
     first3: t?.first3 ?? null,
     skillOrder: t?.skillOrder ?? null,
     skillStart: t?.skillStart ?? null,
   };
+}
+
+/** Aumentos elegidos (`playerAugment1..6`), sin ceros ni repetidos. */
+export function augmentsOf(p: MatchParticipant): number[] {
+  const ids = [
+    p.playerAugment1,
+    p.playerAugment2,
+    p.playerAugment3,
+    p.playerAugment4,
+    p.playerAugment5,
+    p.playerAugment6,
+  ].filter((id): id is number => typeof id === 'number' && id > 0);
+  return [...new Set(ids)];
+}
+
+/** Arena: se «gana» quedando entre los 4 primeros equipos (8 equipos de 2); sin puesto informado se usa el `win` de la API. */
+export const arenaWin = (p: MatchParticipant): boolean =>
+  typeof p.subteamPlacement === 'number' && p.subteamPlacement > 0
+    ? p.subteamPlacement <= 4
+    : p.win;
+
+/** Ítems finales de Arena (casillas 0 a 5, sin el amuleto): se guardan crudos porque no son los de la Grieta. */
+export function arenaItems(p: MatchParticipant): number[] {
+  return [...new Set(finalSlots(p))].sort((a, b) => a - b);
+}
+
+/** Arena: el campeón del otro integrante del mismo subequipo (0 si no se sabe). */
+export function subteamPartner(match: Match, p: MatchParticipant): number {
+  if (!p.playerSubteamId) return 0;
+  return (
+    match.info.participants.find(
+      (o) => o.participantId !== p.participantId && o.playerSubteamId === p.playerSubteamId,
+    )?.championId ?? 0
+  );
 }
 
 /** Rival de línea: el participante del otro equipo con la misma posición asignada (0 si no hay). */

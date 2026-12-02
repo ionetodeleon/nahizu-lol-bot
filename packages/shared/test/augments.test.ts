@@ -4,6 +4,7 @@ import {
   augmentTier,
   buildAugmentRows,
   rankOffered,
+  readLiveAugments,
   searchAugments,
   type AugmentInfo,
 } from '../src';
@@ -95,5 +96,20 @@ describe('aumentos', () => {
     expect(searchAugments(rows, 'ULTIMA pal').map((r) => r.id)).toEqual([3]);
     expect(searchAugments(rows, '').length).toBe(2);
     expect(searchAugments(rows, 'zzz')).toEqual([]);
+  });
+});
+
+describe('readLiveAugments', () => {
+  it('sin claves de aumentos devuelve undefined (no inventa)', () => {
+    expect(readLiveAugments({ level: 3, championStats: {} })).toBeUndefined();
+    expect(readLiveAugments(null)).toBeUndefined();
+  });
+  it('elegidos y ofrecidos, con ids sueltos o en objetos', () => {
+    expect(
+      readLiveAugments({
+        augments: [{ id: 5 }, 6, { augmentId: 6 }, 'x'],
+        offeredAugments: [7, { ID: 8 }],
+      }),
+    ).toEqual({ chosen: [5, 6], offered: [7, 8] });
   });
 });

@@ -187,6 +187,7 @@ export default function HomePage() {
               <ChampSelectPanel
                 state={state.champSelect}
                 champions={maps.champions}
+                maps={maps}
                 draft={<DraftCard advice={state.draft} champions={maps.champions} />}
                 matchup={<MatchupCard sheet={state.matchup} />}
                 pregame={

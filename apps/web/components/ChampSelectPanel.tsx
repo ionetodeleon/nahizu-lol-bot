@@ -4,9 +4,11 @@ import type {
   ChampSelectState,
   InferredEnemyRole,
 } from '@lolcoach/shared';
-
+import { gameModeForQueue } from '@lolcoach/shared';
+import type { DdragonMaps } from '@/lib/useDdragon';
 import { POSITION_LABEL, splashUrl } from '@/lib/format';
 import { JungleRouteCard } from './JungleRouteCard';
+import { AugmentsCard } from './hud/AugmentsCard';
 
 type Champions = ReadonlyMap<number, Champion>;
 
@@ -87,12 +89,15 @@ function TeamRow({
 export function ChampSelectPanel({
   state,
   champions,
+  maps,
   pregame,
   draft,
   matchup,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
+  /** Para nombres de ítems (aumentos de Arena). */
+  maps?: DdragonMaps | undefined;
   /** Runas, hechizos e importación (se arma en `page.tsx` con el estado del server). */
   pregame?: React.ReactNode;
   /** Coach de draft (bans y picks sugeridos). */
@@ -184,6 +189,9 @@ export function ChampSelectPanel({
       {draft}
       {state.myPosition === 'jungle' && state.myChampionId > 0 && (
         <JungleRouteCard championId={state.myChampionId} side={state.mySide} active />
+      )}
+      {maps && state.myChampionId > 0 && gameModeForQueue(state.queueId) === 'CHERRY' && (
+        <AugmentsCard gameMode="CHERRY" championId={state.myChampionId} maps={maps} compact />
       )}
       {pregame}
       {matchup}

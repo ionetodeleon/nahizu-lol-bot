@@ -96,6 +96,13 @@ export const SimScenario = z.object({
   game: z
     .object({
       mode: z.string().default('CLASSIC'),
+      /** Aumentos que «informa» la Live API en este escenario (Arena / ARAM Caos). Sin esto la API no los da y la app muestra la tier list. */
+      augments: z
+        .object({
+          chosen: z.array(z.number().int()).default([]),
+          offered: z.array(z.number().int()).default([]),
+        })
+        .optional(),
       frames: z.array(Frame).min(1),
       /** Eventos de la Live API (`DragonKill`, `InhibKilled`…): aparecen cuando `t` ≤ al tiempo simulado. */
       events: z

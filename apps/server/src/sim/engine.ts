@@ -261,7 +261,7 @@ export function toSnapshot(sc: SimScenario, s: GState, find: ChampionLookup): Li
   return {
     gameTime: s.t,
     gameMode: sc.game?.mode ?? 'CLASSIC',
-    mapNumber: 11,
+    mapNumber: sc.game?.mode === 'KIWI' ? 12 : sc.game?.mode === 'CHERRY' ? 30 : 11,
     activePlayer: {
       name: me.name,
       level: s.me.level,
@@ -271,6 +271,7 @@ export function toSnapshot(sc: SimScenario, s: GState, find: ChampionLookup): Li
       abilityRanks: simRanks(s.me.level),
     },
     players,
+    ...(sc.game?.augments ? { augments: sc.game.augments } : {}),
     events: (sc.game?.events ?? [])
       .filter((e) => e.t <= s.t)
       .map((e, i) => ({ id: i, name: e.name, time: e.t, data: e.data })),

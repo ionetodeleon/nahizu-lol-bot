@@ -358,6 +358,13 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       ALTER TABLE meta_participants ADD COLUMN jg_first INTEGER;
     `,
   },
+  {
+    id: 13,
+    sql: `
+      -- Aumentos elegidos (ARAM Caos y Arena), ids separados por coma y ordenados. NULL = no aplica.
+      ALTER TABLE meta_participants ADD COLUMN augments TEXT;
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

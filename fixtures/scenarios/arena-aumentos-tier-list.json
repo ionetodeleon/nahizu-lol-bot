@@ -1,0 +1,53 @@
+{
+  "name": "arena-aumentos-tier-list",
+  "title": "Arena: aumentos de Samira sin que la Live API los dé (tier list + buscador)",
+  "description": "Arena (CHERRY). La Live API no informa los aumentos ofrecidos: la tarjeta muestra la tier list S/A/B/C del campeón con buscador, además de los ítems de Arena y los dúos con más winrate.",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    }
+  ],
+  "game": {
+    "mode": "CHERRY",
+    "frames": [
+      {
+        "t": 300,
+        "gold": 900,
+        "me": {
+          "level": 6,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 6,
+            "items": [
+              1055
+            ]
+          },
+          {
+            "level": 6,
+            "items": [
+              1056
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expect": []
+}
