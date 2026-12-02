@@ -95,6 +95,8 @@ jobs:
           owner: ${{ env.RELEASES_OWNER }}
           repo: ${{ env.RELEASES_REPO }}
           tagName: ${{ env.TAG }}
+          # El tag y el release se crean en el repo de releases: el commit de destino tiene que ser de ESE repo (por defecto tauri-action manda el SHA de este, que allá no existe).
+          releaseCommitish: main
           releaseName: Nahizu Sensei ${{ env.TAG }}
           releaseBody: |
             Instalador de **Nahizu Sensei** para Windows (`Nahizu Sensei_*_x64-setup.exe`).
