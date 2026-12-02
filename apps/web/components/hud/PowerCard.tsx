@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { WINDOW_LABEL, type PeakEvent, type PowerWindow } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
+import { useVoice } from '@/components/ui/VoiceProvider';
 import { mmss } from '@/lib/format';
 
 const STYLE = {
@@ -61,11 +62,14 @@ export function PeaksTimeline({
   teamPeak: boolean;
 }) {
   const { toast } = useToast();
+  const { say } = useVoice();
   const key = fresh.map((e) => `${e.player}:${e.text}`).join('|');
   useEffect(() => {
     // Solo los rojos (te afectan) avisan con un toast; lo demás queda en la línea de tiempo.
     const bad = fresh.filter((e) => e.tone === 'bad');
     if (bad.length > 0) toast('info', bad.map((e) => e.text).join(' · '));
+    for (const e of bad)
+      say({ event: 'peaks', key: `peak:${e.player}:${e.text}`, text: e.text, priority: 0 });
   }, [key]);
   if (events.length === 0 && !teamPeak) return null;
   return (

@@ -9,6 +9,7 @@ import {
   type LiveSnapshot,
 } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
+import { useVoice } from '@/components/ui/VoiceProvider';
 
 const SIDE: Record<'ally' | 'enemy', string> = { ally: 'Tu equipo', enemy: 'Rival' };
 
@@ -47,6 +48,7 @@ function JungleTimers({ now }: { now: number }) {
 /** Franja de objetivos: dragón (tipo y alma), heraldo, barón e inhibidores caídos, con cuenta regresiva y aviso a los 60 s y 30 s. */
 export function ObjectivesStrip({ snapshot }: { snapshot: LiveSnapshot }) {
   const { toast } = useToast();
+  const { say } = useVoice();
   const board = useMemo(() => objectiveBoard(snapshot), [snapshot]);
   const prev = useRef<number | null>(null);
   const fired = useRef(new Set<string>());
@@ -58,6 +60,7 @@ export function ObjectivesStrip({ snapshot }: { snapshot: LiveSnapshot }) {
       if (fired.current.has(w.key)) continue;
       fired.current.add(w.key);
       toast('info', w.text);
+      say({ event: 'objectives', key: `obj:${w.key}`, text: w.text, priority: 2 });
     }
   }, [board, snapshot.gameTime, toast]);
 

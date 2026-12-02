@@ -2,6 +2,7 @@
 
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
+import { VoiceUnlock } from '@/components/ui/VoiceUnlock';
 import { PatchScreen } from '@/components/PatchScreen';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { usePatchSummary } from '@/lib/usePatch';
@@ -84,6 +85,7 @@ export default function HomePage() {
         updateVersion={upd.update?.version ?? null}
         onUpdate={upd.reopen}
       />
+      <VoiceUnlock />
       {dialog === 'settings' && (
         <SettingsDialog
           settings={state.settings}
@@ -192,6 +194,7 @@ export default function HomePage() {
               recommendation={state.recommendation}
               threat={state.threat}
               matchup={state.matchup}
+              history={state.history}
               soundOn={soundOn}
               onRecalculate={
                 c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'

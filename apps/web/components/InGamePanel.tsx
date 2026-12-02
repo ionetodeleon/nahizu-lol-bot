@@ -4,6 +4,7 @@ import {
   gameModeLabel,
   supportsRecommendations,
   unsupportedReason,
+  type HistoryEntry,
   type ItemRecommendation,
   type LiveSnapshot,
   type MatchupSheet,
@@ -13,6 +14,7 @@ import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MatchupCard } from './MatchupCard';
 import { usePower } from '@/lib/usePower';
+import { useVoiceAnnouncements } from '@/lib/useVoiceAnnouncements';
 import { PeaksTimeline, PowerCard } from './hud/PowerCard';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
@@ -30,6 +32,7 @@ export function InGamePanel({
   recommendation,
   threat,
   matchup,
+  history,
   soundOn,
   onRecalculate,
 }: {
@@ -39,11 +42,14 @@ export function InGamePanel({
   threat: ThreatProfile | null;
   /** Ficha del matchup: se muestra compacta durante los primeros 10 minutos. */
   matchup?: MatchupSheet | null;
+  /** Cambios de recomendación (para decir el motivo en voz alta). */
+  history?: readonly HistoryEntry[];
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
 }) {
   const chime = useChime();
   const power = usePower(snapshot, maps);
+  useVoiceAnnouncements({ recommendation, history: history ?? [], window: power.window, maps });
   // Aviso sonoro (si está activado) solo cuando CAMBIA el ítem recomendado, no con cada actualización.
   const lastKey = useRef<string | null>(null);
   const key = recommendation ? `${recommendation.stage}:${recommendation.nextItemId}` : null;
