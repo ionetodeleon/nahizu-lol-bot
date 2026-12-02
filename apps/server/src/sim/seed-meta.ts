@@ -3,7 +3,7 @@ import type { ParticipantRow } from '../meta/extract';
 import type { MetaStore } from '../meta/store';
 
 /**
- * Meta SINTÉTICA para el simulador: da datos a "Builds (estándar)" y "Meta Korea" para los campeones de los escenarios, sin recolectar nada.
+ * Meta SINTÉTICA para el simulador: da datos a "Builds (estándar)" y "Alto elo" para los campeones de los escenarios, sin recolectar nada.
  * Las cifras no son reales (sirven para ver la tarjeta, la comparación y las ranuras 4–6); con la meta real no se usa.
  */
 interface Spec {
@@ -173,7 +173,7 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
     }
   store.aggregateAll();
   store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
-  store.kvSet('meta_label:high_elo', 'Meta Korea · Maestro+ (kr)');
+  store.kvSet('meta_label:high_elo', 'Alto elo · Maestro+ (la2, na1, kr)');
   store.kvSet('sim_seed', `${SEED_VERSION}:${patch}`);
   return true;
 }

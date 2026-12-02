@@ -59,7 +59,7 @@ describe('loadConfig', () => {
       maxAgeDays: 14,
       standardMinTier: 'EMERALD',
       standardPlatforms: ['la2', 'na1', 'euw1', 'kr'],
-      highEloPlatforms: ['kr'],
+      highEloPlatforms: ['la2', 'na1', 'kr'],
       highEloShare: 0.25,
     });
     const c = loadConfig({

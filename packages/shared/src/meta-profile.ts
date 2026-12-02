@@ -2,16 +2,16 @@ import { z } from 'zod';
 
 /**
  * Perfiles de la meta. Las builds por defecto son un **estándar** como el de u.gg / op.gg / MetaSRC (Esmeralda+ o lo configurado, varias regiones, máxima muestra);
- * el perfil de **alto elo** ("Meta Corea") es una vista aparte: Master+ de Corea. Se guardan, se publican y se muestran por separado.
+ * el perfil de **alto elo** es una vista aparte: Master+ de las regiones configuradas (por defecto la2, na1 y kr). Se guardan, se publican y se muestran por separado.
  */
 export const MetaProfile = z.enum(['standard', 'high_elo']);
 export type MetaProfile = z.infer<typeof MetaProfile>;
 export const META_PROFILES: readonly MetaProfile[] = ['standard', 'high_elo'];
 
-/** Los dos únicos nombres que ve el usuario: "Builds (estándar)" y "Meta Korea". */
+/** Los dos únicos nombres que ve el usuario: "Builds (estándar)" y "Alto elo". */
 export const PROFILE_NAME: Record<MetaProfile, string> = {
   standard: 'Builds (estándar)',
-  high_elo: 'Meta Korea',
+  high_elo: 'Alto elo',
 };
 
 /** Ligas de la escalera, de menor a mayor. */
@@ -52,7 +52,7 @@ export const tierRank = (tier: string): number => TIERS.indexOf(tier.toUpperCase
 /** Ligas desde `min` hacia arriba (incluida). */
 export const tiersFrom = (min: Tier): Tier[] => TIERS.filter((t) => tierRank(t) >= tierRank(min));
 
-/** "Builds (estándar) · Esmeralda+" / "Meta Korea · Maestro+ (kr)". */
+/** "Builds (estándar) · Esmeralda+" / "Alto elo · Maestro+ (la2, na1, kr)". */
 export function profileLabel(
   profile: MetaProfile,
   minTier: Tier,

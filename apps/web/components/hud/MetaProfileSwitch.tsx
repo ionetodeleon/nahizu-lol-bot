@@ -7,8 +7,8 @@ import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
 /**
- * De dónde salen los datos: "Builds (estándar) · Esmeralda+ · n=2.340", con el interruptor para ver la build de Meta Korea
- * y, si la del otro perfil es distinta, cómo (por ejemplo "Meta Korea arma distinto: A → B → C").
+ * De dónde salen los datos: "Builds (estándar) · Esmeralda+ · n=2.340", con el interruptor para ver la build de Alto elo
+ * y, si la del otro perfil es distinta, cómo (por ejemplo "Alto elo arma distinto: A → B → C").
  */
 export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: DdragonMaps }) {
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +45,9 @@ export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: Ddrago
       </div>
       {meta.profileFallback && (
         <p className="text-sm text-accent" data-testid="meta-profile-fallback">
-          ⚠ No hay datos de este campeón en el otro perfil: muestro {meta.profileName}.
+          ⚠ Todavía no hay muestra de «
+          {PROFILE_NAME[meta.profile === 'standard' ? 'high_elo' : 'standard']}» para este campeón y
+          rol: te muestro «{meta.profileName}» como respaldo.
         </p>
       )}
       {diff && (

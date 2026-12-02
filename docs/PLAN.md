@@ -189,19 +189,22 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
       (reusa la cola de la feature 6). Opcional con Tauri: overlay chico (ventana transparente siempre encima, sin inyección).
 
 ### Perfiles de la meta (hecho)
-"Builds (estándar)" (Esmeralda+, la2/na1/euw1/kr, muestreo parejo por liga y región) y "Meta Korea" (Master+ de kr), guardados, publicados y descargados por separado (DECISIONS 157–159). La UI muestra el perfil con su `n`, permite cambiar y compara cuando el core difiere. Configuración: `META_STANDARD_MIN_TIER`, `META_STANDARD_PLATFORMS`, `META_HIGH_ELO_PLATFORMS`, `META_HIGH_ELO_SHARE`.
+
+"Builds (estándar)" (Esmeralda+, la2/na1/euw1/kr, muestreo parejo por liga y región) y "Alto elo" (Master+ de la2, na1 y kr), guardados, publicados y descargados por separado (DECISIONS 157–159). La UI muestra el perfil con su `n`, permite cambiar y compara cuando el core difiere. Configuración: `META_STANDARD_MIN_TIER`, `META_STANDARD_PLATFORMS`, `META_HIGH_ELO_PLATFORMS`, `META_HIGH_ELO_SHARE`.
 
 ### Simulador y verificación (hecho)
+
 `pnpm dev:mock` + `/dev` (escenarios por bug, cliente de LoL falso, IA falsa, meta sintética, Data Dragon offline), `pnpm sim:check` y `pnpm sim:verify` con capturas en `docs/sim-verify/` (DECISIONS 161–163). Logo e íconos: `pnpm logo:build` (DECISIONS 164).
 
 ### Pendientes (pedidos y no hechos todavía)
+
 - **Pantalla de perfil (lobby)**: hecha la primera versión (DECISIONS 166): rango, LP, últimas 20, radar, campeones, roles, historial paginado con puntaje e insignias. Faltan línea de tiempo y rival de línea por partida, dúos, maestrías, el foco (#7) y referencias por liga.
 - **`apps/proxy` (Vercel + Upstash)** con códigos de invitación `NAHIZU-XXXX-XXXX`, cuotas por código y tope global, límite de Riot centralizado y modo `proxy` por defecto en el `.exe`. Importante: Riot exige la Production Key aprobada para atender a otros jugadores.
 - Release `v0.2.0` con todo lo nuevo (el `v0.1.0` publicado es anterior a perfiles, simulador y logo).
 
 ### Pendientes acordados con el usuario
+
 - **Key de producción de Riot** (acelera la recolección ~5x y deja la app en regla). Requiere una URL pública con qué es, quién lo hace, cómo se usa, privacidad y términos (landing estática en Vercel o GitHub Pages, gratis). Se hace después del release `v0.1.0`; el texto y el HTML los preparo cuando el usuario lo pida.
-- **OP.GG MCP** (`https://mcp-api.op.gg/mcp`, oficial): sonda `pnpm meta:probe-opgg [campeón] [posición]` para decidir si sirve como fuente opcional del perfil estándar (el entorno de desarrollo no llega a ese host: la corre el usuario). No reemplaza la recolección propia hasta revisar qué datos trae (ranuras 4–6, contexto por enemigos) y sus términos de uso.
 
 ## Reglas de Riot (transversales)
 

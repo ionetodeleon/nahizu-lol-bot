@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildAdvice, type ItemChoice } from '@lolcoach/shared';
 import { LlmItemAdvisor } from '../src/llm/advisor';
-import { LlmAuthError, LlmError, LlmValidationError, type LlmClient } from '../src/llm/client';
+import {
+  LlmAuthError,
+  LlmError,
+  LlmQuotaError,
+  LlmValidationError,
+  type LlmClient,
+} from '../src/llm/client';
 import { buildUserPrompt, relevantStateHash, responseJsonSchema } from '../src/llm/prompt';
 import {
   CHAMPION_MAP,
@@ -420,5 +426,36 @@ describe('prompt para el LLM', () => {
     expect(h(snapshot(jinx(), enemies([3157]), { time: 900 }))).not.toBe(base); // un enemigo compró
     expect(h(snapshot(jinx([...CORE, 3156]), enemies(), { time: 900 }))).not.toBe(base); // yo compré
     expect(h(snapshot(jinx([...CORE, 2003, 3340]), enemies(), { time: 900 }))).toBe(base); // pociones/amuleto no cuentan
+  });
+});
+
+describe('tope de IA del acceso compartido', () => {
+  it('avisa con discreción, no se apaga ni vuelve a consultar hasta que se renueve, y la app sigue con el motor', async () => {
+    const MSG = 'Llegaste al límite de IA de hoy, seguís con recomendaciones del motor.';
+    const a = input(snapshot(jinx(), enemies(), { time: 900 }));
+    const quota = stubClient(() => {
+      throw new LlmQuotaError(MSG, 3600);
+    });
+    let t = 1_000_000;
+    const adv = new LlmItemAdvisor({
+      client: quota.client,
+      log,
+      debounceMs: 5,
+      minIntervalMs: 0,
+      now: () => t,
+    });
+    adv.observe(a);
+    await sleep(60);
+    expect(adv.statusFor(a)).toEqual({ state: 'off', message: MSG });
+    expect(adv.enabled).toBe(true); // no se apagó para siempre
+    const calls = quota.raw.chatJson.mock.calls.length;
+    adv.observe(input(snapshot(jinx(), enemies([3157]), { time: 960 })));
+    adv.recalculate();
+    await sleep(40);
+    expect(quota.raw.chatJson.mock.calls.length).toBe(calls); // no insiste
+    t += 3_700_000; // se renovó
+    adv.observe(input(snapshot(jinx(), enemies([3157]), { time: 1020 })));
+    await sleep(60);
+    expect(quota.raw.chatJson.mock.calls.length).toBeGreaterThan(calls);
   });
 });

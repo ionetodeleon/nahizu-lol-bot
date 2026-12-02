@@ -35,7 +35,7 @@ const Row = z.tuple([
 
 export const MetaFile = z.object({
   schema: z.number().int(),
-  /** Perfil de la meta (estándar o Meta Korea). Los archivos del esquema 1 no lo traían: eran de alto elo. */
+  /** Perfil de la meta (estándar o alto elo). Los archivos del esquema 1 no lo traían: eran de alto elo. */
   profile: MetaProfile.default('high_elo'),
   /** Cómo se llama para el usuario ("Builds (estándar) · Esmeralda+"). */
   label: z.string().max(120).default(''),

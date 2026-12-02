@@ -36,7 +36,7 @@ export interface CollectorOptions {
   /**
    * Perfiles de la meta. Sin esto (modo simple) todo va al perfil estándar y solo se mira Master+.
    * Con esto: "Builds (estándar)" muestrea desde `standardMinTier` en `standardPlatforms` (parejo entre ligas y regiones) y
-   * "Meta Korea" toma Master+ de `highEloPlatforms`; `highEloShare` es la parte del esfuerzo que va a Master+ en esas plataformas.
+   * "Alto elo" toma Master+ de `highEloPlatforms`; `highEloShare` es la parte del esfuerzo que va a Master+ en esas plataformas.
    */
   profiles?: {
     standardMinTier: Tier;
@@ -384,7 +384,7 @@ export class MetaCollector {
     return used;
   }
 
-  /** Próximos jugadores. En una plataforma con Meta Korea, `highEloShare` del lote son Master+ y el resto las demás ligas (muestreo parejo). */
+  /** Próximos jugadores. En una plataforma de alto elo, `highEloShare` del lote son Master+ y el resto las demás ligas (muestreo parejo). */
   private duePlayers(platform: Platform, recheck: number, batch: number) {
     const onlyUseful = !!this.wanted;
     const cfg = this.o.profiles;

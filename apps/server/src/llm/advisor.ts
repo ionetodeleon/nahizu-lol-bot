@@ -6,7 +6,7 @@ import {
   type ItemIndex,
   type LiveSnapshot,
 } from '@lolcoach/shared';
-import { LlmAuthError, type LlmClient, type LlmUsage } from './client';
+import { LlmAuthError, LlmQuotaError, type LlmClient, type LlmUsage } from './client';
 import { SYSTEM_PROMPT, buildUserPrompt, relevantStateHash, responseJsonSchema } from './prompt';
 
 export interface AdvisorOptions {
@@ -65,6 +65,8 @@ export class LlmItemAdvisor {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lastCallAt = Number.NEGATIVE_INFINITY;
   private disabled = false;
+  /** Tope de IA del acceso compartido: hasta cuándo no se consulta y qué se le muestra al usuario. */
+  private quota: { until: number; message: string } | null = null;
   private readonly now: () => number;
   /** Tokens y costo de la partida en curso. */
   private game = { calls: 0, promptTokens: 0, completionTokens: 0, fallbacks: 0 };
@@ -83,8 +85,12 @@ export class LlmItemAdvisor {
   }
 
   /** Se llama en cada snapshot: programa (con debounce) una consulta si el estado relevante cambió y no hay respuesta. */
+  private get inQuota(): boolean {
+    return !!this.quota && this.now() < this.quota.until;
+  }
+
   observe(p: Pending): void {
-    if (this.disabled) return;
+    if (this.disabled || this.inQuota) return;
     this.latest = p;
     if (this.cache.has(p.hash) || this.inFlight === p.hash) return;
     if (this.timer) clearTimeout(this.timer);
@@ -97,7 +103,7 @@ export class LlmItemAdvisor {
 
   /** Botón "Recalcular": llama YA con el estado actual (sin debounce, sin esperar los 20 s y sin usar la caché). */
   recalculate(): void {
-    if (this.disabled || !this.latest) return;
+    if (this.disabled || this.inQuota || !this.latest) return;
     if (this.timer) clearTimeout(this.timer);
     this.cache.delete(this.latest.hash);
     this.meta.delete(this.latest.hash);
@@ -182,7 +188,13 @@ export class LlmItemAdvisor {
         latenciaMs: latencyMs,
         error: message,
       };
-      if (err instanceof LlmAuthError) {
+      if (err instanceof LlmQuotaError) {
+        // Tope diario del acceso compartido: aviso discreto, la app sigue con el motor y no se insiste hasta que se renueve.
+        this.quota = { until: this.now() + err.retryAfterSec * 1000, message: err.message };
+        this.failures.delete(p.hash);
+        this.o.onStatus?.('connected');
+        this.o.log.warn(ctx, 'LLM: tope de IA alcanzado; sigo con el motor');
+      } else if (err instanceof LlmAuthError) {
         this.disabled = true; // la key no sirve: no se insiste (hasta reiniciar)
         this.o.onStatus?.('disconnected');
         this.o.log.warn(ctx, 'LLM desactivado: la key fue rechazada. Sigo con la heurística.');
@@ -222,6 +234,7 @@ export class LlmItemAdvisor {
         state: 'not_needed',
         message: 'IA: una sola opción en este paso, no hace falta consultarla.',
       };
+    if (this.inQuota && this.quota) return { state: 'off', message: this.quota.message };
     const failed = this.failures.get(p.hash);
     if (failed) return { state: 'failed', message: `IA sin respuesta (${failed}): uso el motor.` };
     if (this.inFlight === p.hash) return { state: 'waiting', message: 'IA: consultando…' };

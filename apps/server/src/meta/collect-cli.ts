@@ -114,7 +114,7 @@ if (Number.isFinite(runMinutes) && runMinutes > 0) {
 const progress = setInterval(() => {
   const s = collector.stats;
   out(
-    `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · estándar ${s.byProfile.standard} / Corea ${s.byProfile.high_elo} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
+    `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · estándar ${s.byProfile.standard} / alto elo ${s.byProfile.high_elo} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
   );
 }, 30_000);
 

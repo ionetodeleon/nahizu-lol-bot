@@ -49,9 +49,9 @@ const EnvSchema = z.object({
   /** Perfil "Builds (estándar)": desde qué liga (por defecto Esmeralda) y de qué regiones se muestrea. */
   META_STANDARD_MIN_TIER: z.enum(TIERS).default('EMERALD'),
   META_STANDARD_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
-  /** Perfil "Meta Korea": regiones (Master+). */
+  /** Perfil "Alto elo": regiones (Master+). */
   META_HIGH_ELO_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
-  /** Parte del presupuesto de partidas que va al perfil Meta Korea (0 a 1). */
+  /** Parte del presupuesto de partidas que va al perfil Alto elo (0 a 1). */
   META_HIGH_ELO_SHARE: z.coerce.number().min(0).max(1).default(0.25),
   META_CHAMPIONS: csv,
   META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
@@ -170,7 +170,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         e.META_STANDARD_PLATFORMS.length > 0
           ? e.META_STANDARD_PLATFORMS
           : (['la2', 'na1', 'euw1', 'kr'] as Platform[]),
-      highEloPlatforms: e.META_HIGH_ELO_PLATFORMS.length > 0 ? e.META_HIGH_ELO_PLATFORMS : ['kr'],
+      highEloPlatforms:
+        e.META_HIGH_ELO_PLATFORMS.length > 0
+          ? e.META_HIGH_ELO_PLATFORMS
+          : (['la2', 'na1', 'kr'] as Platform[]),
       highEloShare: e.META_HIGH_ELO_SHARE,
     },
     metaSync: { enabled: e.META_IMPORT, baseUrl: e.META_SYNC_URL.replace(/\/+$/, '') },

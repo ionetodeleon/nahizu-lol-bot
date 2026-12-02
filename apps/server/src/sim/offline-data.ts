@@ -23,7 +23,7 @@ export function loadSnapshot(fixturesDir: string, locale = 'es_MX'): DdragonLoca
   });
 }
 
-/** Meta sintética en memoria (para los chequeos y los tests): estándar y Meta Korea. */
+/** Meta sintética en memoria (para los chequeos y los tests): estándar y Alto elo. */
 export function simMeta(profile: 'standard' | 'high_elo' = 'standard'): {
   store: MetaStore;
   service: MetaService;

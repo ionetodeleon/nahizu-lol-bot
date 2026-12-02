@@ -3,6 +3,7 @@
 import { PLATFORMS, type Settings } from '@lolcoach/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { SERVER_URL } from '@/lib/config';
+import type { AccessStatus } from '@/lib/useAccess';
 import { Dialog } from './Dialog';
 
 type Status = Record<
@@ -77,11 +78,16 @@ async function api<T>(
 /** Configuración: keys guardadas SOLO en este equipo (carpeta de datos de la app), nunca en el repo ni dentro del instalador. */
 export function SettingsDialog({
   settings,
+  access,
+  onSignOut,
   onClose,
 }: {
   settings: Settings | null;
+  access?: AccessStatus | null;
+  onSignOut?: () => Promise<void>;
   onClose: () => void;
 }) {
+  const viaProxy = access?.mode === 'proxy';
   const [status, setStatus] = useState<Status | null>(null);
   const [supervised, setSupervised] = useState(false);
   const [draft, setDraft] = useState<Partial<Record<keyof Status, string>>>({});
@@ -202,55 +208,82 @@ export function SettingsDialog({
           </span>
         </div>
 
-        {FIELDS.map((f) => {
-          const st = status?.[f.name];
-          return (
-            <label key={f.name} className="flex flex-col gap-1.5 text-sm">
-              <span className="flex items-center justify-between">
-                <span className="font-semibold">{f.label}</span>
-                {st?.set && (
-                  <span className="text-xs text-ok" data-testid={`state-${f.name}`}>
-                    {st.source === 'env'
-                      ? 'Definida por variable de entorno'
-                      : f.secret
-                        ? `Guardada (…${st.last4})`
-                        : 'Personalizada'}
-                  </span>
-                )}
-              </span>
-              <input
-                type={f.secret ? 'password' : 'text'}
-                autoComplete="off"
-                spellCheck={false}
-                value={draft[f.name] ?? ''}
-                onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })}
-                placeholder={
-                  st?.set && f.secret ? '•••••••• (escribí para reemplazarla)' : f.placeholder
-                }
-                disabled={st?.source === 'env'}
-                className="rounded-lg border border-line bg-bg px-3 py-2 text-ink placeholder:text-dim/60 disabled:opacity-50"
-                data-testid={`input-${f.name}`}
-              />
-              <span className="flex items-center justify-between text-xs text-dim">
-                <span>{f.help}</span>
-                {st?.source === 'file' && (
-                  <button
-                    type="button"
-                    className="text-bad hover:underline"
-                    onClick={() => void save({ [f.name]: null })}
-                  >
-                    Quitar
-                  </button>
-                )}
-              </span>
-            </label>
-          );
-        })}
+        {viaProxy && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-raised/40 p-4"
+            data-testid="access"
+          >
+            <div>
+              <div className="font-semibold" data-testid="access-line">
+                Acceso: {access?.name ?? 'Invitado'} · {access?.signedIn ? 'activo' : 'sin sesión'}
+              </div>
+              <div className="text-xs text-dim">
+                Riot y la IA se usan a través del acceso compartido: no hace falta ninguna key.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void onSignOut?.().then(onClose)}
+              className="rounded-lg border border-line px-4 py-2 font-semibold hover:border-bad hover:text-bad"
+              data-testid="access-logout"
+            >
+              Cerrar sesión
+            </button>
+          </div>
+        )}
 
-        <p className="text-xs text-dim">
-          Las keys se guardan solo en este equipo (carpeta de datos de la app) y nunca salen de acá
-          salvo hacia Riot o tu proveedor de IA.
-        </p>
+        {!viaProxy &&
+          FIELDS.map((f) => {
+            const st = status?.[f.name];
+            return (
+              <label key={f.name} className="flex flex-col gap-1.5 text-sm">
+                <span className="flex items-center justify-between">
+                  <span className="font-semibold">{f.label}</span>
+                  {st?.set && (
+                    <span className="text-xs text-ok" data-testid={`state-${f.name}`}>
+                      {st.source === 'env'
+                        ? 'Definida por variable de entorno'
+                        : f.secret
+                          ? `Guardada (…${st.last4})`
+                          : 'Personalizada'}
+                    </span>
+                  )}
+                </span>
+                <input
+                  type={f.secret ? 'password' : 'text'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={draft[f.name] ?? ''}
+                  onChange={(e) => setDraft({ ...draft, [f.name]: e.target.value })}
+                  placeholder={
+                    st?.set && f.secret ? '•••••••• (escribí para reemplazarla)' : f.placeholder
+                  }
+                  disabled={st?.source === 'env'}
+                  className="rounded-lg border border-line bg-bg px-3 py-2 text-ink placeholder:text-dim/60 disabled:opacity-50"
+                  data-testid={`input-${f.name}`}
+                />
+                <span className="flex items-center justify-between text-xs text-dim">
+                  <span>{f.help}</span>
+                  {st?.source === 'file' && (
+                    <button
+                      type="button"
+                      className="text-bad hover:underline"
+                      onClick={() => void save({ [f.name]: null })}
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </span>
+              </label>
+            );
+          })}
+
+        {!viaProxy && (
+          <p className="text-xs text-dim">
+            Las keys se guardan solo en este equipo (carpeta de datos de la app) y nunca salen de
+            acá salvo hacia Riot o tu proveedor de IA.
+          </p>
+        )}
 
         {msg && (
           <p

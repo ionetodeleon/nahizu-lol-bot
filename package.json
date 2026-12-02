@@ -37,7 +37,6 @@
     "desktop:signer": "pnpm --filter @lolcoach/desktop signer",
     "release:version": "node scripts/set-version.mjs",
     "release:check": "node scripts/check-version.mjs",
-    "meta:probe-opgg": "pnpm --filter @lolcoach/server meta:probe-opgg",
     "meta:prune": "pnpm --filter @lolcoach/server meta:prune",
     "meta:publish": "pnpm --filter @lolcoach/server meta:publish"
   },

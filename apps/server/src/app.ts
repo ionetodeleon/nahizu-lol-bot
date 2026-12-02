@@ -15,6 +15,7 @@ import { StateStore } from './state';
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
 import type { ProfileService } from './profile/service';
+import type { AccessStore } from './access/store';
 
 export interface AppDeps {
   config: Config;
@@ -28,6 +29,8 @@ export interface AppDeps {
   metaSync?: MetaSync;
   /** Reinicio supervisado (la app de escritorio vuelve a levantar el server). Por defecto: `process.exit(0)` solo si `NAHIZU_SUPERVISED=1`. */
   onRestart?: () => void;
+  /** Acceso al proxy compartido (código de invitación). Sin esto los endpoints `/api/access` no existen. */
+  access?: AccessStore;
   /** Perfil del jugador (pantalla de lobby). */
   profile?: ProfileService;
   /** Simulador (`SIM=1`): habilita `/api/dev/*`. */
@@ -125,6 +128,31 @@ export async function buildApp(
   });
 
   if (config.sim) registerSimRoutes(app, () => deps.sim);
+
+  // Acceso: estado de la sesión del proxy, canje del código (una sola vez) y cierre de sesión.
+  app.get(
+    '/api/access',
+    async () =>
+      deps.access?.status() ?? { mode: 'local', signedIn: false, name: null, proxyUrl: '' },
+  );
+  app.post('/api/access/redeem', async (req, reply) => {
+    if (!deps.access || deps.access.mode !== 'proxy')
+      return reply
+        .code(400)
+        .send({ ok: false, message: 'Este modo no usa códigos de invitación.' });
+    const code =
+      typeof (req.body as { code?: unknown } | null)?.code === 'string'
+        ? (req.body as { code: string }).code
+        : '';
+    if (code.trim().length < 6)
+      return reply.code(400).send({ ok: false, message: 'Código inválido o ya usado' });
+    const r = await deps.access.redeem(code);
+    return reply.code(r.ok ? 200 : 401).send(r);
+  });
+  app.post('/api/access/logout', async () => {
+    deps.access?.signOut();
+    return deps.access?.status();
+  });
 
   // Perfil: rango, últimas 20 partidas e historial de LP (de la LCU: sin key de Riot). `?force=1` ignora lo guardado.
   app.get<{ Querystring: { force?: string } }>('/api/profile', async (req) => {

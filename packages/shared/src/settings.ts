@@ -44,7 +44,7 @@ export const Settings = z.object({
   autoImport: fields.autoImport.default(false),
   /** Hotkeys (acción → tecla), para el backlog. */
   hotkeys: fields.hotkeys.default({}),
-  /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "Meta Korea". */
+  /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "Alto elo". */
   metaProfile: fields.metaProfile.default('standard'),
 });
 export type Settings = z.infer<typeof Settings>;

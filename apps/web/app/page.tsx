@@ -12,7 +12,9 @@ import { TopBar } from '@/components/TopBar';
 import { checkForUpdate, type AvailableUpdate } from '@/lib/tauri';
 import { useEffect, useState } from 'react';
 import { contextTitle } from '@/lib/title';
+import { useAccess } from '@/lib/useAccess';
 import { useDdragon } from '@/lib/useDdragon';
+import { Welcome } from '@/components/Welcome';
 import { usePersistentState } from '@/lib/usePersistentState';
 import { useServerState } from '@/lib/useServerState';
 
@@ -27,6 +29,7 @@ function Message({ title, children }: { title: string; children?: React.ReactNod
 
 export default function HomePage() {
   const state = useServerState();
+  const { access, redeem, signOut } = useAccess();
   const maps = useDdragon(state.ddragonVersion);
   const [sideOpen, setSideOpen] = usePersistentState('sidePanel', true);
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
@@ -42,6 +45,10 @@ export default function HomePage() {
     : contextTitle({ view, snapshot: state.snapshot, champSelect: state.champSelect, maps });
   const showSide = state.serverUp && view === 'in_game';
 
+  // Instalador sin sesión: primero el código de invitación (se pide una sola vez).
+  if (state.serverUp && access?.mode === 'proxy' && !access.signedIn)
+    return <Welcome onRedeem={redeem} />;
+
   return (
     <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <TopBar
@@ -56,7 +63,12 @@ export default function HomePage() {
         onUpdate={() => setDialog('about')}
       />
       {dialog === 'settings' && (
-        <SettingsDialog settings={state.settings} onClose={() => setDialog(null)} />
+        <SettingsDialog
+          settings={state.settings}
+          access={access}
+          onSignOut={signOut}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
