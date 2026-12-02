@@ -142,7 +142,9 @@ describe('ítems condicionales fuera del core', () => {
   });
 
   it('contra AP frágil (sin armadura ni curación) no aparecen Dominik ni Recordatorio Mortal', () => {
-    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) => rplayer(c));
+    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) =>
+      rplayer(c, { ids: [3089, 3116, 3135] }),
+    ); // tan avanzados como vos: nadie está atrasado
     const a = buildAdvice({
       ...base,
       snapshot: rsnapshot(me('Samira', [3031, 3072, 6676, 3006]), squishy, {
@@ -338,7 +340,9 @@ describe('botas, situacionales y muestra desde la meta', () => {
     }));
     const meta = full({ situationalPool: () => pool });
     const owned = [3031, 3072, 6676, 3006];
-    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) => rplayer(c));
+    const squishy = [C.Karma, C.Evelynn, C.Syndra, C.Veigar, C.Lux].map((c) =>
+      rplayer(c, { ids: [3089, 3116, 3135] }),
+    ); // tan avanzados como vos: nadie está atrasado
     const ap = run(owned, squishy, meta);
     const ad = run(owned, COMPS.ad(), meta);
     expect(ap.build?.situationalSource).toBe('meta');

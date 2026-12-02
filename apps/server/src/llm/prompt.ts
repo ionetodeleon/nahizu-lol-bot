@@ -20,6 +20,7 @@ Reglas no negociables:
 - En las etapas de core el orden viene de la meta o de la plantilla del arquetipo: la composición enemiga NO cambia el core, solo los situacionales y las botas.
 - "meta" (si existe) son estadísticas REALES del parche actual (winrate y partidas de jugadores de alto elo). Si la muestra es grande, dale mucho peso; no las contradigas sin una razón fuerte de la composición enemiga.
 - No conocés el parche actual: no afirmes nada sobre ítems o campeones que no esté en los datos que te paso.
+- Cada enemigo trae "forma" (su KDA, ítems completos y fuerza relativa al promedio de la partida): un asesino atrasado casi no es una amenaza y uno adelantado sí. No justifiques con un enemigo atrasado.
 - Priorizá lo que contrarresta la amenaza enemiga más importante (daño físico/mágico, curación, control, asesinos con burst) sin descuidar lo que el campeón necesita para hacer daño.
 - "reason": máximo 2 frases cortas en español, directo y sin relleno, usando los nombres de ítems EXACTAMENTE como aparecen en la lista. Citá el dato clave (por ejemplo, "el 62% del daño es mágico" o "Syndra va 7/1").
 - "pathIds": el resto de la build en orden de compra (hasta 5 ids de las listas, sin repetir el próximo ítem).
@@ -87,6 +88,7 @@ export function buildUserPrompt({ advice, snapshot, items, champions }: PromptIn
         dano: e.damageType === 'ad' ? 'físico' : e.damageType === 'ap' ? 'mágico' : 'mixto',
         items: (p?.items ?? []).map((i) => nameOf(items, i.id)),
         rasgos: e.labels,
+        forma: `${e.summary} (fuerza ${e.strength} respecto del promedio de la partida)`,
       };
     }),
     amenaza: {

@@ -53,12 +53,13 @@ describe('computeThreatProfile', () => {
   });
 
   it('detecta curación, control y asesinos con burst', () => {
+    // Todos con un ítem completo: parejos entre sí (si no, el que no compró nada está "atrasado" y casi no pesa).
     const snap = snapshot(me(), [
-      foe('Soraka'),
+      foe('Soraka', [3504]),
       foe('Warwick', [3074]),
-      foe('Alistar'),
-      foe('Sejuani'),
-      foe('Zed'),
+      foe('Alistar', [3143]),
+      foe('Sejuani', [3075]),
+      foe('Zed', [3036]),
     ]);
     const t = computeThreatProfile(snap, ctx);
     expect(t.tags).toEqual(

@@ -21,7 +21,16 @@ export function reasonText(r: ScoreReason, threat: ThreatProfile): string | unde
     case 'vs_cc':
       return 'el rival tiene mucho control';
     case 'vs_burst': {
-      const names = threat.burstThreats.slice(0, 2);
+      const details = threat.burstDetails.slice(0, 2);
+      const names =
+        details.length > 0
+          ? details.map((d) =>
+              // Si está claramente adelantado se dice por qué ("Pyke va 6/3/2 con 2 ítems").
+              d.strength >= 1.15
+                ? `${d.championName} (va ${d.kills}/${d.deaths}/${d.assists} con ${d.completedItems} ${d.completedItems === 1 ? 'ítem' : 'ítems'})`
+                : d.championName,
+            )
+          : threat.burstThreats.slice(0, 2);
       return `${names.join(' y ')} ${names.length > 1 ? 'te pueden' : 'te puede'} matar de golpe`;
     }
     case 'vs_crit':

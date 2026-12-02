@@ -23,6 +23,8 @@ export const EnemyLabel = z.enum([
   'healer',
   'cc',
   'shielder',
+  /** Atrasado respecto del promedio de la partida: pesa poco (ventaja para vos). */
+  'behind',
 ]);
 export type EnemyLabel = z.infer<typeof EnemyLabel>;
 
@@ -37,6 +39,11 @@ export const EnemyThreat = z.object({
   kills: z.number().int(),
   deaths: z.number().int(),
   assists: z.number().int(),
+  /** Fuerza relativa al promedio de la partida (1 = parejo): escala el peso de este enemigo. */
+  strength: z.number().default(1),
+  completedItems: z.number().int().default(0),
+  /** "va 6/3/4 con 2 ítems": el motivo visible. */
+  summary: z.string().default(''),
 });
 export type EnemyThreat = z.infer<typeof EnemyThreat>;
 
@@ -47,7 +54,21 @@ export const ThreatProfile = z.object({
   hardCc: z.number(),
   armor: z.number(),
   magicResist: z.number(),
+  /** Asesinos que realmente pesan (no están atrasados). */
   burstThreats: z.array(z.string()),
+  burstWeight: z.number().default(0),
+  burstDetails: z
+    .array(
+      z.object({
+        championName: z.string(),
+        kills: z.number().int(),
+        deaths: z.number().int(),
+        assists: z.number().int(),
+        completedItems: z.number().int(),
+        strength: z.number(),
+      }),
+    )
+    .default([]),
   critUsers: z.array(z.string()),
   /** Enemigos que pegan sobre todo con autoataques (tiradores, críticos, velocidad de ataque): lo que frenan las Punteras de acero. */
   autoAttackers: z.array(z.string()).default([]),

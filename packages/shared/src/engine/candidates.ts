@@ -154,7 +154,10 @@ export function scoreItem(item: Item, ctx: ScoreContext): ScoredItem {
   if (ANTI.burst.has(item.id) && threat.burstThreats.length > 0 && squishy)
     add({
       code: 'vs_burst',
-      value: 8 + 3 * Math.min(3, threat.burstThreats.length),
+      // Pesa por cuántos asesinos hay Y qué tan adelantados están (un asesino atrasado casi no suma).
+      value:
+        8 +
+        3 * Math.min(3, Math.max(1, Math.round(threat.burstWeight || threat.burstThreats.length))),
       detail: threat.burstThreats.length,
     });
   if (ANTI.crit.has(item.id) && threat.critUsers.length >= THRESHOLDS.critUsers)

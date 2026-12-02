@@ -7,13 +7,14 @@ import {
 import type { DdragonMaps } from '@/lib/useDdragon';
 
 /** Etiqueta de cada enemigo y su tono: rojo = amenaza, neutro = dato. */
-const LABEL: Array<[EnemyThreat['labels'][number], string, 'bad' | 'neutral']> = [
+const LABEL: Array<[EnemyThreat['labels'][number], string, 'bad' | 'ok' | 'neutral']> = [
   ['main_threat', 'Amenaza', 'bad'],
   ['assassin', 'Asesino', 'bad'],
   ['healer', 'Curación', 'bad'],
   ['cc', 'Control', 'bad'],
   ['shielder', 'Escudos', 'bad'],
   ['crit', 'Críticos', 'bad'],
+  ['behind', 'Atrasado', 'ok'],
   ['tank', 'Tanque', 'neutral'],
   ['lane', 'Tu línea', 'neutral'],
 ];
@@ -118,7 +119,7 @@ export function EnemyRow({
                 )}
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{champion?.name ?? p.championName}</div>
-                  <div className="num text-sm text-dim">
+                  <div className="num text-sm text-dim" title={info?.summary}>
                     {p.kills}/{p.deaths}/{p.assists}
                   </div>
                 </div>
@@ -127,7 +128,7 @@ export function EnemyRow({
                 {labels.map(([id, text, tone]) => (
                   <span
                     key={id}
-                    className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${tone === 'bad' ? TONE.bad : TONE.neutral}`}
+                    className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${TONE[tone]}`}
                   >
                     {text}
                   </span>
