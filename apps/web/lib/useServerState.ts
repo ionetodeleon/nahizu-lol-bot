@@ -2,6 +2,7 @@
 
 import {
   ServerEvent,
+  type DraftAdvice,
   appendEvents,
   type HistoryEntry,
   type ImportResult,
@@ -40,6 +41,7 @@ export interface ServerState {
   settings: Settings | null;
   /** Runas, hechizos e item set recomendados durante el champ select. */
   pregame: PreGameRecommendation | null;
+  draft: DraftAdvice | null;
   /** Último aviso de importación al cliente (manual o automática). */
   importResult: ImportResult | null;
   /** Scouting de los rivales con nombre visible (se completa de a poco). */
@@ -63,6 +65,7 @@ const INITIAL: ServerState = {
   threat: null,
   settings: null,
   pregame: null,
+  draft: null,
   importResult: null,
   scouting: [],
   history: [],
@@ -125,6 +128,9 @@ export function useServerState(): ServerState & { send: (cmd: ClientCommand) => 
             break;
           case 'settings':
             setState((s) => ({ ...s, settings: ev.settings }));
+            break;
+          case 'draft_advice':
+            setState((s) => ({ ...s, draft: ev.advice }));
             break;
           case 'pregame_recommendation':
             setState((s) => ({ ...s, pregame: ev.recommendation }));

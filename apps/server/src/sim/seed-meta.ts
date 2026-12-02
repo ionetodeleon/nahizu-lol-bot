@@ -114,8 +114,10 @@ const SPECS: Spec[] = [
   },
 ];
 
+const OPPONENTS = [222, 51, 202, 222, 51]; // Jinx, Caitlyn, Jhin…
+const PARTNERS = [412, 12, 412, 111, 12]; // Thresh, Alistar, Nautilus…
 const TAGS: ThreatTag[] = ['ad_heavy', 'ap_heavy', 'tanky', 'burst_assassins', 'heavy_cc'];
-const SEED_VERSION = 'sim-seed-2';
+const SEED_VERSION = 'sim-seed-3';
 
 /** Pesos → opción (determinístico: `i` recorre los pesos en orden). */
 function pick(options: Array<[number, number]>, i: number): number {
@@ -156,6 +158,9 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
           first3: order.join('>'),
           skillOrder: spec.skill,
           skillStart: 'QEW',
+          // Emparejamientos y sinergias de ejemplo (el coach de draft los lee de la misma tabla que la meta real).
+          opponent: OPPONENTS[i % OPPONENTS.length]!,
+          partner: PARTNERS[i % PARTNERS.length]!,
         };
         store.insertMatch(
           {

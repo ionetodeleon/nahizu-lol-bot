@@ -2,6 +2,7 @@
 
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
+import { DraftCard } from '@/components/DraftCard';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
 import { PostGameScreen } from '@/components/PostGameScreen';
@@ -102,6 +103,7 @@ export default function HomePage() {
             <ChampSelectPanel
               state={state.champSelect}
               champions={maps.champions}
+              draft={<DraftCard advice={state.draft} champions={maps.champions} />}
               pregame={
                 <PreGameCard
                   rec={state.pregame}

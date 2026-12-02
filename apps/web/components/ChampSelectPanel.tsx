@@ -87,11 +87,14 @@ export function ChampSelectPanel({
   state,
   champions,
   pregame,
+  draft,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
   /** Runas, hechizos e importación (se arma en `page.tsx` con el estado del server). */
   pregame?: React.ReactNode;
+  /** Coach de draft (bans y picks sugeridos). */
+  draft?: React.ReactNode;
 }) {
   if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
@@ -174,6 +177,7 @@ export function ChampSelectPanel({
           inferred={state.enemyRoles ?? []}
         />
       </div>
+      {draft}
       {pregame}
     </div>
   );

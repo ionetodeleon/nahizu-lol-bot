@@ -22,6 +22,8 @@ export const SHARED_CATEGORIES = [
   'skill_order',
   'core_step',
   'slot_item',
+  'matchup',
+  'synergy',
 ] as const;
 export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
 
@@ -141,13 +143,17 @@ export function buildMetaFile(
     }
     const keepSlots = (r: (typeof rows)[number]) =>
       r.category !== 'slot_item' || !!slotKeep.get(Number(r.key.split(':')[0]))?.has(r.key);
+    const keepMatchup = top('matchup', 40);
+    const keepSynergy = top('synergy', 25);
     const keepRunes = top('rune_page', maxRunes);
     const keepStart = top('start_items', maxStart);
     out.push({
       c: g.c,
       r: g.r,
       rows: rows
-        .filter((r) => keepRunes(r) && keepStart(r) && keepSlots(r))
+        .filter(
+          (r) => keepRunes(r) && keepStart(r) && keepSlots(r) && keepMatchup(r) && keepSynergy(r),
+        )
         .map(
           (r) =>
             [

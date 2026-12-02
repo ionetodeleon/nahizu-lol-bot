@@ -204,6 +204,9 @@ export interface ParticipantRow {
   first3: string | null;
   skillOrder: string | null;
   skillStart: string | null;
+  /** Rival de línea (mismo rol en el otro equipo) y compañero de dúo; 0/ausente = no se sabe. */
+  opponent?: number;
+  partner?: number;
 }
 
 /** Fila agregable de un participante. `timeline` puede faltar (entonces los campos del timeline quedan en `null`). */
@@ -230,6 +233,8 @@ export function participantRow(
   return {
     championId: p.championId,
     role: ctx.role ?? p.teamPosition,
+    opponent: laneOpponent(match, p),
+    partner: duoPartner(match, p),
     win: p.win,
     runePage: runes.key,
     keystone: runes.keystone,
@@ -243,4 +248,29 @@ export function participantRow(
     skillOrder: t?.skillOrder ?? null,
     skillStart: t?.skillStart ?? null,
   };
+}
+
+/** Rival de línea: el participante del otro equipo con la misma posición asignada (0 si no hay). */
+export function laneOpponent(match: Match, p: MatchParticipant): number {
+  if (!p.teamPosition) return 0;
+  return (
+    match.info.participants.find((o) => o.teamId !== p.teamId && o.teamPosition === p.teamPosition)
+      ?.championId ?? 0
+  );
+}
+
+const PARTNER: Record<string, string> = {
+  BOTTOM: 'UTILITY',
+  UTILITY: 'BOTTOM',
+  JUNGLE: 'MIDDLE',
+  MIDDLE: 'JUNGLE',
+};
+/** Compañero de dúo: ADC↔soporte y jungla↔mid (0 si no aplica). */
+export function duoPartner(match: Match, p: MatchParticipant): number {
+  const want = PARTNER[p.teamPosition];
+  if (!want) return 0;
+  return (
+    match.info.participants.find((o) => o.teamId === p.teamId && o.teamPosition === want)
+      ?.championId ?? 0
+  );
 }

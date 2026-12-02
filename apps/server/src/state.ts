@@ -1,5 +1,6 @@
 import type {
   ChampSelectState,
+  DraftAdvice,
   ConnectionState,
   ConnectionStatus,
   DiffEvent,
@@ -88,6 +89,13 @@ export class StateStore {
     this.champSelect = state;
     this.hub.broadcast({ type: 'champ_select', state }, true);
     this.champSelectListener?.(state);
+  }
+
+  draft: DraftAdvice | null = null;
+
+  setDraft(advice: DraftAdvice | null): void {
+    this.draft = advice;
+    this.hub.broadcast({ type: 'draft_advice', advice }, true);
   }
 
   setPreGame(recommendation: PreGameRecommendation | null): void {

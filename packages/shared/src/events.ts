@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { GameflowPhase, LiveSnapshot, DiffEvent } from './game';
 import { ChampSelectState, SummonerInfo } from './lcu';
+import { DraftAdvice } from './draft';
 import { ScoutedPlayer } from './scouting';
 import { Settings } from './settings';
 import {
@@ -50,6 +51,8 @@ export const ServerEvent = z.discriminatedUnion('type', [
     recommendation: PreGameRecommendation.nullable(),
   }),
   z.object({ type: z.literal('import_result'), result: ImportResult }),
+  /** Coach de draft: bans y picks sugeridos en champ select (`null` = no aplica). */
+  z.object({ type: z.literal('draft_advice'), advice: DraftAdvice.nullable() }),
   /** Scouting de los rivales con nombre visible (se completa de a poco a medida que llegan las respuestas de Riot). */
   z.object({ type: z.literal('scouting'), players: z.array(ScoutedPlayer) }),
 ]);

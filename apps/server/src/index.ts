@@ -26,6 +26,7 @@ import {
   proxyRiotFetch,
 } from './access/store';
 import OpenAI from 'openai';
+import { DraftService } from './draft/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
 import { FakeLcu } from './sim/fake-lcu';
@@ -199,7 +200,10 @@ const safe = (label: string, fn: () => void) => {
     log.warn({ err: String(err) }, `${label}: falló`);
   }
 };
-state.champSelectListener = (s) => safe('Champ select', () => pregame.onChampSelect(s));
+state.champSelectListener = (s) => {
+  safe('Champ select', () => pregame.onChampSelect(s));
+  safe('Draft', () => draft.onChampSelect(s));
+};
 settings.onChange(() => {
   safe('Settings', () => pregame.onSettings());
   safe('Settings', () => ref.pipeline?.refresh()); // p. ej. cambió el perfil de la meta: se recalcula la build ya
@@ -211,6 +215,16 @@ const profile = new ProfileService({
   bench: () => metaStore.benchRows(),
   source: () => fakeLcu ?? lcu?.api ?? null,
   summoner: () => state.summoner,
+  log,
+});
+const draft = new DraftService({
+  state,
+  store: metaStore,
+  champions: () => ddragon.get(config.ddragonLocale)?.champions ?? [],
+  currentPatch,
+  profile: () => settings.get().metaProfile,
+  player: () => profile.get(false),
+  minSample: config.meta.minSample,
   log,
 });
 if (fakeLcu && profile.lpHistory('sim').length === 0)

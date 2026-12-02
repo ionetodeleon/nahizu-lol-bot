@@ -310,6 +310,14 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE INDEX idx_post_games_ended ON post_games (ended_at);
     `,
   },
+  {
+    id: 9,
+    sql: `
+      -- Emparejamientos (rival de línea) y sinergias (compañero de dúo) para el coach de draft. 0 = no se sabe (partidas anteriores a esta migración).
+      ALTER TABLE meta_participants ADD COLUMN opponent INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE meta_participants ADD COLUMN partner INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {
