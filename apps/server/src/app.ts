@@ -12,6 +12,9 @@ import { SecretsValidationError, type SecretsStore } from './settings/secrets';
 import { SettingsStore, SettingsValidationError } from './settings/store';
 import { StateStore } from './state';
 
+import { registerSimRoutes } from './sim/routes';
+import type { SimService } from './sim/service';
+
 export interface AppDeps {
   config: Config;
   log: Logger;
@@ -24,6 +27,8 @@ export interface AppDeps {
   metaSync?: MetaSync;
   /** Reinicio supervisado (la app de escritorio vuelve a levantar el server). Por defecto: `process.exit(0)` solo si `NAHIZU_SUPERVISED=1`. */
   onRestart?: () => void;
+  /** Simulador (`SIM=1`): habilita `/api/dev/*`. */
+  sim?: SimService;
   /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
   onCommand?: (cmd: ClientCommand) => void;
 }
@@ -115,6 +120,8 @@ export async function buildApp(
       throw err;
     }
   });
+
+  if (deps.sim) registerSimRoutes(app, deps.sim);
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 

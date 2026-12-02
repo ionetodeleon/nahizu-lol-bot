@@ -18,6 +18,8 @@ import { MetaStore } from './meta/store';
 import { MetaSync } from './meta/sync';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
+import { FakeLcu } from './sim/fake-lcu';
+import { SimService } from './sim/service';
 import { GamePipeline } from './pipeline';
 import { ScoutingService } from './scouting/service';
 import { PreGameService } from './pregame/service';
@@ -114,6 +116,8 @@ const pipeline = new GamePipeline(
 );
 ref.pipeline = pipeline;
 let lcu: LcuService | undefined;
+const fakeLcu = config.sim ? new FakeLcu() : undefined;
+let sim: SimService | undefined;
 
 // Champ select → runas, hechizos e item set recomendados, e importación al cliente (manual o automática al bloquear, si se confirmó).
 let itemIndexMemo: { src: unknown; index: ReturnType<typeof createItemIndex> } | undefined;
@@ -137,7 +141,7 @@ const pregame = new PreGameService({
     return { champions: d.champions, items: itemIndexMemo.index, runes: d.runes };
   },
   settings,
-  client: () => lcu?.api ?? null,
+  client: () => fakeLcu ?? lcu?.api ?? null,
   runeAdvisor: llmClient
     ? new RuneAdvisor(llmClient, { onResult: () => pregame.refresh(), log })
     : undefined,
@@ -165,6 +169,9 @@ const { app } = await buildApp({
   settings,
   secrets,
   metaSync,
+  get sim() {
+    return sim;
+  },
   onCommand: (cmd) => {
     if (cmd.type === 'recalculate') pipeline.recalculate();
     else pregame.command(cmd);
@@ -196,7 +203,18 @@ state.snapshotListener = (snap) => safe('Scouting', () => scouting.onSnapshot(sn
 let liveClient: LiveClientService | undefined;
 let mock: MockService | undefined;
 
-if (config.mock) {
+if (config.sim && fakeLcu) {
+  // SIM=1: simulador con escenarios y controles (`/dev`).
+  sim = new SimService({
+    state,
+    pipeline,
+    data: () => ddragon.get(config.ddragonLocale),
+    dir: config.scenariosDir,
+    initial: config.mockScenario,
+    lcu: fakeLcu,
+    log,
+  });
+} else if (config.mock) {
   // MOCK=1: se reproducen fixtures por el mismo pipeline; no se toca el cliente real.
   const scenario = await loadScenario(config.fixturesDir, config.mockScenario);
   mock = new MockService({
@@ -252,6 +270,7 @@ try {
 
 lcu?.start();
 mock?.start();
+sim?.start();
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(
@@ -261,6 +280,7 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
         lcu?.stop(),
         liveClient?.stop(),
         mock?.stop(),
+        sim?.stop(),
         riot?.client.stop(),
         app.close(),
       ]).then(() => {

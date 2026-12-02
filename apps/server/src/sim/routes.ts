@@ -1,0 +1,94 @@
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import type { SimAction } from './engine';
+import type { SimService } from './service';
+
+const Phase = z.enum(['Lobby', 'ChampSelect', 'InProgress', 'EndOfGame']);
+const Action: z.ZodType<SimAction> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('enemyBuys'), index: z.number().int(), itemId: z.number().int() }),
+  z.object({ kind: z.literal('enemySells'), index: z.number().int(), itemId: z.number().int() }),
+  z.object({ kind: z.literal('enemyKills'), index: z.number().int() }),
+  z.object({ kind: z.literal('enemyDies'), index: z.number().int() }),
+  z.object({ kind: z.literal('enemyLevel'), index: z.number().int() }),
+  z.object({ kind: z.literal('meBuys'), itemId: z.number().int() }),
+  z.object({ kind: z.literal('meSells'), itemId: z.number().int() }),
+  z.object({ kind: z.literal('meKills') }),
+  z.object({ kind: z.literal('meDies') }),
+  z.object({ kind: z.literal('meLevel') }),
+  z.object({ kind: z.literal('gold'), delta: z.number() }),
+]);
+
+const Control = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('play') }),
+  z.object({ action: z.literal('pause') }),
+  z.object({ action: z.literal('speed'), speed: z.number() }),
+  z.object({ action: z.literal('seek'), t: z.number() }),
+  z.object({ action: z.literal('step'), delta: z.number().int() }),
+  z.object({ action: z.literal('csStep'), step: z.number().int() }),
+  z.object({ action: z.literal('phase'), phase: Phase }),
+  z.object({ action: z.literal('load'), name: z.string() }),
+  z.object({ action: z.literal('loadJson'), json: z.string().max(500_000) }),
+  z.object({ action: z.literal('act'), event: Action }),
+  z.object({ action: z.literal('lcuReset') }),
+]);
+
+/** `/api/dev/*`: solo existen con `SIM=1`. */
+export function registerSimRoutes(app: FastifyInstance, sim: SimService): void {
+  const fail = (reply: FastifyReply, err: unknown) =>
+    reply
+      .code(400)
+      .send({
+        error:
+          err instanceof z.ZodError
+            ? err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+            : String(err instanceof Error ? err.message : err),
+      });
+
+  app.get('/api/dev/state', async () => sim.status());
+
+  app.post('/api/dev/control', async (req, reply) => {
+    const parsed = Control.safeParse(req.body);
+    if (!parsed.success) return fail(reply, parsed.error);
+    const c = parsed.data;
+    try {
+      switch (c.action) {
+        case 'play':
+          sim.play();
+          break;
+        case 'pause':
+          sim.pause();
+          break;
+        case 'speed':
+          sim.setSpeed(c.speed);
+          break;
+        case 'seek':
+          sim.seek(c.t);
+          break;
+        case 'step':
+          sim.stepFrame(c.delta);
+          break;
+        case 'csStep':
+          sim.setChampSelectStep(c.step);
+          break;
+        case 'phase':
+          sim.setPhase(c.phase);
+          break;
+        case 'load':
+          sim.load(c.name);
+          break;
+        case 'loadJson':
+          sim.loadJson(c.json);
+          break;
+        case 'act':
+          sim.act(c.event);
+          break;
+        case 'lcuReset':
+          sim.resetLcu();
+          break;
+      }
+    } catch (err) {
+      return fail(reply, err);
+    }
+    return sim.status();
+  });
+}

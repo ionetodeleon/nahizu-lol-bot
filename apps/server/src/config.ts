@@ -33,6 +33,9 @@ const EnvSchema = z.object({
   MOCK_LOOP: boolish,
   /** Data Dragon desde `fixtures/ddragon` (sin internet, datos fijos). Lo prende `pnpm dev:mock`. */
   DDRAGON_OFFLINE: boolish,
+  /** Simulador (`pnpm dev:mock`): escenarios de `fixtures/scenarios` con controles en `/dev`. Implica MOCK. */
+  SIM: boolish,
+  SCENARIOS_DIR: z.string().default('fixtures/scenarios'),
   FIXTURES_DIR: z.string().default('fixtures'),
   LIVE_CLIENT_PORT: z.coerce.number().int().default(2999),
   LOL_LOCKFILE_PATH: z.string().default('C:\\Riot Games\\League of Legends\\lockfile'),
@@ -83,6 +86,8 @@ export interface Config {
   mockSpeed: number;
   mockLoop: boolean;
   ddragonOffline: boolean;
+  sim: boolean;
+  scenariosDir: string;
   fixturesDir: string;
   liveClientPort: number;
   lockfilePath: string;
@@ -139,11 +144,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // Relativo → contra la raíz del repo (no contra el cwd, que cambia según cómo se lance el comando).
     dataDir: path.resolve(findRepoRoot(), e.DATA_DIR),
     webOrigin: e.WEB_ORIGIN,
-    mock: e.MOCK,
+    mock: e.MOCK || e.SIM,
     mockScenario: e.MOCK_SCENARIO,
     mockSpeed: e.MOCK_SPEED,
     mockLoop: e.MOCK_LOOP,
     ddragonOffline: e.DDRAGON_OFFLINE,
+    sim: e.SIM,
+    scenariosDir: path.resolve(findRepoRoot(), e.SCENARIOS_DIR),
     fixturesDir: path.resolve(findRepoRoot(), e.FIXTURES_DIR),
     liveClientPort: e.LIVE_CLIENT_PORT,
     lockfilePath: e.LOL_LOCKFILE_PATH,
