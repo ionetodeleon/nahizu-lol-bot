@@ -24,6 +24,7 @@ import {
 } from '@lolcoach/shared';
 import { POSITION_LABEL, itemName, num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 
 const TIER_ES: Record<string, string> = {
@@ -396,14 +397,30 @@ function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
 function FocusCard({
   matches,
   reference,
+  post,
 }: {
   matches: readonly ProfileMatch[];
   reference: Reference | null;
+  post: PostGameHistory | null;
 }) {
-  if (!reference) return null;
-  const tips = focusTips(matches, reference);
+  if (!reference && !post?.focus) return null;
+  const tips = reference ? focusTips(matches, reference) : [];
   return (
     <Card title="Foco para la próxima" testId="profile-focus">
+      {post?.focus && (
+        <div
+          className="mb-4 rounded-xl border border-accent/50 bg-accent/10 px-4 py-3"
+          data-testid="postgame-focus"
+        >
+          <div className="text-sm font-semibold text-accent">De tus últimas partidas</div>
+          <p className="text-base">{post.focus.text}</p>
+          {post.progress.slice(0, 2).map((p) => (
+            <p key={p.type} className="num mt-1 text-sm text-dim">
+              {p.text}
+            </p>
+          ))}
+        </div>
+      )}
       {tips.length === 0 ? (
         <p className="text-sm text-dim">
           Con pocas partidas todavía no puedo recomendarte en qué enfocarte.
@@ -487,6 +504,7 @@ function DuosCard() {
 /** Pantalla de lobby = tu perfil (rango, últimas partidas, desempeño). Todo viene del cliente de LoL: no necesita key de Riot. */
 export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
   const { data, loading, error } = useProfile(true);
+  const postFocus = usePostGameFocus(true);
   const [page, setPage] = useState(0);
   const now = data?.updatedAt ?? 0;
   const matches = useMemo(
@@ -632,7 +650,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           )}
         </Card>
 
-        <FocusCard matches={matches} reference={data.reference} />
+        <FocusCard matches={matches} reference={data.reference} post={postFocus} />
 
         <Card title="Historial de partidas" testId="profile-history">
           <ul className="flex flex-col gap-2">

@@ -14,6 +14,7 @@ import { StateStore } from './state';
 
 import { registerSimRoutes } from './sim/routes';
 import type { SimService } from './sim/service';
+import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
 import type { AccessStore } from './access/store';
 
@@ -33,6 +34,8 @@ export interface AppDeps {
   access?: AccessStore;
   /** Perfil del jugador (pantalla de lobby). */
   profile?: ProfileService;
+  /** Análisis de fin de partida e historial («Mis partidas»). */
+  postgame?: PostGameService;
   /** Simulador (`SIM=1`): habilita `/api/dev/*`. */
   sim?: SimService;
   /** Comandos que llegan de la web por WS (p. ej. "Recalcular"). */
@@ -193,6 +196,22 @@ export async function buildApp(
         updatedAt: Date.now(),
       };
     return svc.get(req.query.force === '1');
+  });
+
+  // Fin de partida: el último análisis, el historial («Mis partidas»), el progreso entre partidas y el foco para la próxima.
+  app.get('/api/postgame/latest', async () => {
+    const l = deps.postgame?.latest() ?? null;
+    return { latest: l?.analysis ?? null, id: l?.id ?? null };
+  });
+  app.get('/api/postgame', async () => ({
+    games: deps.postgame?.list() ?? [],
+    progress: deps.postgame?.progress() ?? [],
+    focus: deps.postgame?.focus() ?? null,
+  }));
+  app.get<{ Params: { id: string } }>('/api/postgame/:id', async (req, reply) => {
+    const id = Number(req.params.id);
+    const a = Number.isInteger(id) && id > 0 ? (deps.postgame?.get(id) ?? null) : null;
+    return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
 
   app.get('/api/ddragon/status', async () => ddragon.status());

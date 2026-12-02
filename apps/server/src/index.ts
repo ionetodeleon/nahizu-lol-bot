@@ -26,6 +26,7 @@ import {
   proxyRiotFetch,
 } from './access/store';
 import OpenAI from 'openai';
+import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
 import { FakeLcu } from './sim/fake-lcu';
 import { fakeLpPoints } from './sim/fake-profile';
@@ -146,6 +147,7 @@ const advisor = llmClient
       ...(config.llmPrice ? { pricePerMillion: config.llmPrice } : {}),
     })
   : undefined;
+const postgame = new PostGameService(db, () => metaStore.benchRows());
 const pipeline = new GamePipeline(
   state,
   ddragon,
@@ -154,6 +156,7 @@ const pipeline = new GamePipeline(
   log,
   advisor,
   new RecommendationLog(db),
+  postgame,
 );
 ref.pipeline = pipeline;
 let lcu: LcuService | undefined;
@@ -223,6 +226,7 @@ const { app } = await buildApp({
   metaSync,
   access,
   profile,
+  postgame,
   get sim() {
     return sim;
   },

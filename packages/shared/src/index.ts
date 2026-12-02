@@ -9,6 +9,7 @@ export * from './diff';
 export * from './gamemode';
 export * from './skills';
 export * from './objectives';
+export * from './postgame';
 export * from './engine';
 export * from './settings';
 export * from './roles';

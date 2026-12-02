@@ -292,6 +292,24 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       );
     `,
   },
+  {
+    id: 8,
+    sql: `
+      -- Análisis post-partida (uno por partida): JSON completo + el conteo de errores por tipo para ver el progreso entre partidas.
+      CREATE TABLE post_games (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        game_key      TEXT NOT NULL UNIQUE,
+        ended_at      INTEGER NOT NULL,
+        champion_name TEXT NOT NULL,
+        role          TEXT NOT NULL,
+        win           INTEGER,
+        duration_sec  INTEGER NOT NULL,
+        analysis_json TEXT NOT NULL,
+        errors_json   TEXT NOT NULL
+      );
+      CREATE INDEX idx_post_games_ended ON post_games (ended_at);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

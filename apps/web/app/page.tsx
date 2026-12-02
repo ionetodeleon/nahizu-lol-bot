@@ -4,6 +4,7 @@ import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
+import { PostGameScreen } from '@/components/PostGameScreen';
 import { ProfileScreen } from '@/components/profile/ProfileScreen';
 import { SidePanel } from '@/components/hud/SidePanel';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
@@ -127,7 +128,7 @@ export default function HomePage() {
               }
             />
           ) : (
-            <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>
+            <PostGameScreen maps={maps} />
           )}
         </main>
         {showSide && (

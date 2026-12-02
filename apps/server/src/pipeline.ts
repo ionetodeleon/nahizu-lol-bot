@@ -17,12 +17,15 @@ import {
   type MetaProvider,
   type SkillHint,
   type SkillKey,
+  analyzeGame,
   parseSkillLetters,
   skillAdvice,
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
 import { LlmItemAdvisor } from './llm/advisor';
+import { GameRecorder } from './postgame/recorder';
+import type { PostGameService } from './postgame/service';
 import type { RecommendationLog } from './llm/rec-log';
 import type { MetaService } from './meta/provider';
 import type { StateStore } from './state';
@@ -52,7 +55,11 @@ export class GamePipeline {
     private readonly llm?: LlmItemAdvisor,
     /** Registro por partida de las recomendaciones y sus motivos (opcional). */
     private readonly recLog?: RecommendationLog,
+    /** Análisis de fin de partida (opcional): se arma con lo que se fue anotando y se guarda en SQLite. */
+    private readonly postgame?: PostGameService,
   ) {}
+
+  private readonly recorder = new GameRecorder();
 
   private lastSnapshot: LiveSnapshot | null = null;
   private history: HistoryEntry[] = [];
@@ -322,6 +329,7 @@ export class GamePipeline {
       this.lastLogged = { next: nextId, source: advice.source };
       return;
     }
+    this.recorder.addRec(snapshot.gameTime, nextId, advice.reason);
     this.gameKey ??= this.recLog.newGameKey();
     try {
       this.recLog.add({
@@ -355,6 +363,7 @@ export class GamePipeline {
     this.lastSnapshot = snapshot;
     this.state.setSnapshot(snapshot);
     if (events.length > 0) this.state.emitDiff(events);
+    this.recorder.push(snapshot, events);
     this.advise(snapshot, events);
   }
 
@@ -368,7 +377,28 @@ export class GamePipeline {
     this.llm?.recalculate();
   }
 
+  /** Fin de la partida: arma y guarda el análisis (si la partida fue de verdad, no un simulacro de unos segundos). */
+  private finalizeGame(): void {
+    const record = this.recorder.finish();
+    const idx = this.itemIndex();
+    if (!record || !this.postgame || !idx) return;
+    try {
+      const analysis = analyzeGame(record, {
+        ref: this.postgame.refFor(record.role),
+        itemName: (id) => idx.get(normalizeItemId(id))?.name ?? 'un ítem',
+        isCompleted: (id) => {
+          const k = idx.get(normalizeItemId(id))?.kind;
+          return k === 'legendary' || k === 'boots';
+        },
+      });
+      this.postgame.save(analysis);
+    } catch (err) {
+      this.log?.warn({ err: String(err) }, 'No pude armar el análisis de la partida');
+    }
+  }
+
   reset(): void {
+    this.finalizeGame();
     this.prev = null;
     this.lastSnapshot = null;
     this.advice = null;
