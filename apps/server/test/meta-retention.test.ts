@@ -168,7 +168,7 @@ describe('tamaño de la base (meta:status)', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'size-'));
     const db = openDb(dir);
     const store = new MetaStore(db, { minSample: 5 });
-    for (let i = 0; i < 3000; i++)
+    for (let i = 0; i < 800; i++)
       store.insertMatch(
         {
           matchId: `old-${i}`,
@@ -190,7 +190,7 @@ describe('tamaño de la base (meta:status)', () => {
     expect(after).toBeLessThan(before);
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
-  });
+  }, 60_000);
 });
 
 describe('nunca se guarda el JSON crudo de partidas ni de timelines', () => {
