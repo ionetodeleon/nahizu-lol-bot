@@ -79,7 +79,7 @@ describe('loadConfig', () => {
       loadConfig({ META_STANDARD_MIN_TIER: 'DIAMOND', META_HIGH_ELO_SHARE: '0.5' }).meta,
     ).toMatchObject({ standardMinTier: 'DIAMOND', highEloShare: 0.5 });
     expect(
-      loadConfig({ META_MODE_SHARE: 'aram=0.5, urf=0.1, arena=0.3, mayhem=x' }).meta.modeShares,
+      loadConfig({ META_MODE_SHARE: 'aram=0.5, urf=0.1, swarm=0.3, mayhem=x' }).meta.modeShares,
     ).toEqual({
       aram: 0.5,
       urf: 0.1,
