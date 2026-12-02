@@ -56,6 +56,14 @@ for (const profile of META_PROFILES) {
   out(
     `${PROFILE_NAME[profile]} · parche ${patch}: ${file.groups.length} combinaciones · ${pub.entry.games} partidas · ${(pub.gz.length / 1024).toFixed(0)} KB · sha256 ${pub.entry.sha256.slice(0, 12)}…`,
   );
+  // Una base nueva (cache vacío, otra máquina) tiene menos partidas que la ya publicada: no se pisa una meta mejor con una peor.
+  const published = manifest?.patches.find((e) => e.patch === patch && e.profile === profile);
+  if (published && published.games > pub.entry.games && process.env.PUBLISH_FORCE !== '1') {
+    out(
+      `${PROFILE_NAME[profile]}: ya hay una publicada con más partidas (${published.games} > ${pub.entry.games}); no se reemplaza (PUBLISH_FORCE=1 para forzar).`,
+    );
+    continue;
+  }
   pubs.push(pub);
   manifest = mergeManifest(manifest, pub.entry);
 }
