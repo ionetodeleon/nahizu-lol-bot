@@ -64,6 +64,21 @@ export async function buildApp(
   });
   await app.register(websocket);
 
+  // Un POST/PUT sin cuerpo pero con `Content-Type: application/json` (por ejemplo los botones "Buscar ahora" o "Reiniciar") no es un error:
+  // se toma como `{}`. (Fastify, por defecto, contesta 400 "Body cannot be empty when content-type is set to 'application/json'".)
+  // Un JSON mal formado sigue siendo 400.
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    const text = typeof body === 'string' ? body : body.toString('utf8');
+    if (text.trim() === '') return done(null, {});
+    try {
+      done(null, JSON.parse(text));
+    } catch (err) {
+      Object.assign(err as Error, { statusCode: 400 });
+      done(err as Error, undefined);
+    }
+  });
+
   // Los pedidos que CAMBIAN algo solo se aceptan desde la propia web (o sin `Origin`, como curl): una página cualquiera abierta en el
   // navegador no puede tocar tus keys ni tus settings aunque sepa el puerto.
   const allowed = new Set(allowedOrigins(config.webOrigin));

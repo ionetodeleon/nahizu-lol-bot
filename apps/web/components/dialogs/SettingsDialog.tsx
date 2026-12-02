@@ -63,7 +63,11 @@ async function api<T>(
   try {
     const res = await fetch(`${SERVER_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      // `Content-Type: application/json` solo si hay cuerpo: un POST sin cuerpo con ese encabezado lo rechazan los servers ("Body cannot be empty…").
+      headers: {
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.headers ?? {}),
+      },
     });
     return {
       ok: res.ok,

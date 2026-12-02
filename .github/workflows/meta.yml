@@ -77,8 +77,10 @@ jobs:
         if: always()
         run: pnpm meta:status || true
 
+      # Solo si ESTA corrida tocó la base: una corrida que falla antes de recolectar (por ejemplo, sin la key) no puede guardar una caché vacía,
+      # porque la próxima restauraría esa y se perdería lo acumulado.
       - name: Guardar la base para la próxima corrida
-        if: always()
+        if: always() && hashFiles('.nahizu-data/*.sqlite') != ''
         uses: actions/cache/save@v4
         with:
           path: .nahizu-data

@@ -9,7 +9,12 @@ const game = () => ({
     currentGold: 1,
   },
   allPlayers: [
-    { riotId: 'Invocador#9999', riotIdGameName: 'Invocador', summonerName: 'Invocador', team: 'ORDER' },
+    {
+      riotId: 'Invocador#9999',
+      riotIdGameName: 'Invocador',
+      summonerName: 'Invocador',
+      team: 'ORDER',
+    },
     {
       riotId: 'Amigo Pro#LAS',
       riotIdGameName: 'Amigo Pro',
