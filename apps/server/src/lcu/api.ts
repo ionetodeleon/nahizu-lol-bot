@@ -48,6 +48,15 @@ export class LcuApi {
     );
   }
 
+  /** Detalle de una partida terminada (los 10 jugadores): sirve para el rival de línea y "Jugaste con". */
+  matchDetail(gameId: number): Promise<unknown> {
+    return this.http.get(`/lol-match-history/v1/games/${gameId}`);
+  }
+  /** Maestrías del propio jugador. */
+  championMastery(): Promise<unknown> {
+    return this.http.get('/lol-champion-mastery/v1/local-player/champion-mastery');
+  }
+
   perkPages(): Promise<unknown> {
     return this.http.get('/lol-perks/v1/pages');
   }

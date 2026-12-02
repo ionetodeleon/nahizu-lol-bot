@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T08:01:05.146Z
+Corrida: 2026-12-02T16:20:00.227Z
 
-**59/59 comprobaciones OK**
+**68/68 comprobaciones OK**
 
 |     | Comprobación                                                             | Detalle                                                                                                                                                          |
 | --- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,7 +33,7 @@ Corrida: 2026-12-02T08:01:05.146Z
 | ✅  | 7 · Con varias opciones la IA se usa y la tarjeta lo dice                | ✦ Justificación de la IA · 0.0 s                                                                                                                                 |
 | ✅  | 7 · Con una sola opción dice "no hace falta"                             | IA: una sola opción en este paso, no hace falta consultarla.                                                                                                     |
 | ✅  | Meta · muestra "Builds (estándar) · Esmeralda+ · n="                     | Builds (estándar) · Esmeralda+ · n=640                                                                                                                           |
-| ✅  | Meta · el interruptor cambia a Meta Korea                                | Meta Korea · Maestro+ (kr) · n=210                                                                                                                               |
+| ✅  | Meta · el interruptor cambia a Alto elo                                  | Alto elo · Maestro+ (la2, na1, kr) · n=210                                                                                                                       |
 | ✅  | 8 · 1920×1080 En juego: sin scroll horizontal                            | 1920/1920                                                                                                                                                        |
 | ✅  | 8 · 1920×1080 En juego: sin scroll vertical                              | 1080/1080                                                                                                                                                        |
 | ✅  | 8 · 1920×1080 En juego: sin texto cortado                                |                                                                                                                                                                  |
@@ -54,6 +54,15 @@ Corrida: 2026-12-02T08:01:05.146Z
 | ✅  | 9 · Lobby: 10 partidas en la primera página                              | 10                                                                                                                                                               |
 | ✅  | 9 · Lobby: puntaje 0–10 en cada partida                                  | 9.4                                                                                                                                                              |
 | ✅  | 9 · Lobby: detalle expandible                                            |                                                                                                                                                                  |
+| ✅  | 9 · Lobby: "Últimas 20 partidas" fijo                                    |                                                                                                                                                                  |
+| ✅  | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias")          | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias                                                                                                     |
+| ✅  | 9 · Lobby: ninguna derrota lleva el badge "Carry"                        |                                                                                                                                                                  |
+| ✅  | 9 · Lobby: radar contra la referencia real de tu liga                    | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 2100 partidas de la meta).                                                   |
+| ✅  | 9 · Lobby: "Foco para la próxima" con consejos                           | 1                                                                                                                                                                |
+| ✅  | 9 · Lobby: maestrías (5)                                                 |                                                                                                                                                                  |
+| ✅  | 9 · Lobby: "Jugaste con" (Aiko primero)                                  | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas ·                                                                       |
+| ✅  | 9 · Lobby: detalle con el rival de línea                                 | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). RIVAL DE LÍNEA · JINX (GALA#NA1) Vos Rival KDA 11/2/8                                          |
+| ✅  | 9 · Lobby: participación en los asesinatos                               | Participaste en el 73% de los asesinatos de tu equipo (19 de 26).                                                                                                |
 | ✅  | 9 · Lobby: paginado (página 2 de 2, 10 filas)                            | Página 2 de 2                                                                                                                                                    |
 | ✅  | 9 · 1920×1080 Lobby: sin scroll horizontal                               | 1920/1920                                                                                                                                                        |
 | ✅  | 9 · 1920×1080 Lobby: sin texto cortado                                   |                                                                                                                                                                  |

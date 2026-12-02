@@ -205,6 +205,7 @@ settings.onChange(() => {
 // Perfil del jugador: rango y partidas recientes salen de la LCU (o del cliente falso del simulador), sin key de Riot.
 const profile = new ProfileService({
   db,
+  bench: () => metaStore.benchRows(),
   source: () => fakeLcu ?? lcu?.api ?? null,
   summoner: () => state.summoner,
   log,

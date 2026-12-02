@@ -169,6 +169,15 @@ export async function buildApp(
     return deps.access?.status();
   });
 
+  // Detalle de una partida del perfil (rival de línea) y "Jugaste con" (compañeros que se repiten). Salen de tu propio cliente.
+  app.get<{ Params: { id: string } }>('/api/profile/match/:id', async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: 'id inválido' });
+    const d = (await deps.profile?.detail(id)) ?? null;
+    return d ? d : reply.code(404).send({ error: 'No pude leer esa partida del cliente.' });
+  });
+  app.get('/api/profile/duos', async () => ({ duos: (await deps.profile?.duos()) ?? [] }));
+
   // Perfil: rango, últimas 20 partidas e historial de LP (de la LCU: sin key de Riot). `?force=1` ignora lo guardado.
   app.get<{ Querystring: { force?: string } }>('/api/profile', async (req) => {
     const svc = deps.profile;

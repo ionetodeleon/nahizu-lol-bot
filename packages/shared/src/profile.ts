@@ -23,6 +23,8 @@ export const ProfileMatch = z.object({
   items: z.array(z.number().int()).default([]),
   /** ms desde epoch. */
   createdAt: z.number(),
+  /** Asesinatos totales de tu equipo (si se conocen: sale del detalle de la partida). Sirve para la participación en las muertes. */
+  teamKills: z.number().int().optional(),
 });
 export type ProfileMatch = z.infer<typeof ProfileMatch>;
 
@@ -45,6 +47,42 @@ export const LpPoint = z.object({
 });
 export type LpPoint = z.infer<typeof LpPoint>;
 
+/** Estadísticas por rol de una referencia (la de tu liga, o la aproximada). */
+export const RoleStats = z.object({
+  games: z.number(),
+  csPerMin: z.number(),
+  visionPerMin: z.number(),
+  deathsPerMin: z.number(),
+  kda: z.number(),
+  winrate: z.number(),
+});
+export type RoleStats = z.infer<typeof RoleStats>;
+
+export const Reference = z.object({
+  /** Cómo se llama en pantalla ("Oro", "referencia aproximada por rol"). */
+  label: z.string(),
+  /** `liga` = datos reales de la meta; `aprox` = constantes por rol. */
+  source: z.enum(['liga', 'aprox']),
+  tier: z.string().nullable(),
+  /** Partidas en que se basa (0 si es aproximada). */
+  n: z.number().int(),
+  perRole: z.record(z.string(), RoleStats),
+  /** Mezcla según los roles que juega el jugador. */
+  mix: RoleStats,
+});
+export type Reference = z.infer<typeof Reference>;
+
+export const Mastery = z.object({
+  championId: z.number().int(),
+  level: z.number().int(),
+  points: z.number().int(),
+  lastPlayed: z.number().optional(),
+});
+export type Mastery = z.infer<typeof Mastery>;
+
+/** Cuántas partidas recientes se muestran (fijo: la LCU a veces devuelve una de más). */
+export const PROFILE_MATCH_LIMIT = 20;
+
 export const ProfileData = z.object({
   available: z.boolean(),
   /** Por qué no hay datos (cliente cerrado, sin partidas…). */
@@ -57,6 +95,10 @@ export const ProfileData = z.object({
   highest: z.object({ tier: z.string(), division: z.string() }).nullable().default(null),
   matches: z.array(ProfileMatch).default([]),
   lpHistory: z.array(LpPoint).default([]),
+  /** Tus mejores campeones por maestría (de la LCU). */
+  masteries: z.array(Mastery).default([]),
+  /** Con qué se compara el radar y el foco: la de tu liga si hay muestra en la meta; si no, la aproximada. */
+  reference: Reference.nullable().default(null),
   updatedAt: z.number(),
 });
 export type ProfileData = z.infer<typeof ProfileData>;
@@ -135,12 +177,27 @@ export interface Badge {
   id: string;
   label: string;
 }
-/** Insignias de una partida (solo con lo que informa la LCU). */
+/**
+ * Insignias de una partida (solo con lo que informa la LCU). Las positivas miran también las MUERTES (y la victoria): un 15/14/1 derrotado no es "Carry".
+ * - Sin muertes: 0 muertes y al menos 5 entre asesinatos y asistencias.
+ * - KDA alto: KDA ≥ 5, buena participación (≥ 8 entre asesinatos y asistencias) y como mucho 4 muertes.
+ * - Carry: GANÓ, ≥ 8 asesinatos, pocas muertes (≤ 5, o ≤ la mitad de sus asesinatos) y participó en ≥ 15 asesinatos; si se conocen los asesinatos
+ *   del equipo, además participó en el 55 % o más.
+ */
 export function badges(m: ProfileMatch): Badge[] {
   const out: Badge[] = [];
-  if (m.deaths === 0 && m.kills + m.assists >= 5) out.push({ id: 'perfect', label: 'Sin muertes' });
-  if (kdaOf(m) >= 5 && m.kills + m.assists >= 8) out.push({ id: 'kda', label: 'KDA alto' });
-  if (m.kills >= 10) out.push({ id: 'carry', label: 'Carry' });
+  const ka = m.kills + m.assists;
+  if (m.deaths === 0 && ka >= 5) out.push({ id: 'perfect', label: 'Sin muertes' });
+  if (kdaOf(m) >= 5 && ka >= 8 && m.deaths <= 4) out.push({ id: 'kda', label: 'KDA alto' });
+  const participation = m.teamKills && m.teamKills > 0 ? ka / m.teamKills : null;
+  if (
+    m.win &&
+    m.kills >= 8 &&
+    m.deaths <= Math.max(5, Math.floor(m.kills / 2)) &&
+    ka >= 15 &&
+    (participation === null || participation >= 0.55)
+  )
+    out.push({ id: 'carry', label: 'Carry' });
   if (m.role !== 'utility' && csPerMin(m) >= bench(m.role).csPerMin + 1.5)
     out.push({ id: 'farm', label: 'Gran farmeo' });
   if (
@@ -285,6 +342,15 @@ const ROLE_FROM_LANE: Record<string, string> = {
   NONE: '',
 };
 
+/** Rol (`top`, `jungle`, `middle`, `bottom`, `utility`) a partir del `timeline` de un participante de la LCU. */
+export function roleFromTimeline(timeline: unknown): string {
+  const tl = (timeline ?? {}) as Record<string, unknown>;
+  const lane = str(tl.lane).toUpperCase();
+  return lane === 'BOTTOM' && str(tl.role).toUpperCase().includes('SUPPORT')
+    ? 'utility'
+    : (ROLE_FROM_LANE[lane] ?? '');
+}
+
 /** `/lol-match-history/v1/products/lol/current-summoner/matches` → partidas. Ignora lo que no entiende (nunca lanza). */
 export function parseMatchHistory(raw: unknown): ProfileMatch[] {
   const games = ((raw as { games?: { games?: unknown[] } } | null)?.games?.games ?? []) as Array<
@@ -295,12 +361,7 @@ export function parseMatchHistory(raw: unknown): ProfileMatch[] {
     const p = (g.participants as Array<Record<string, unknown>> | undefined)?.[0];
     const s = (p?.stats ?? {}) as Record<string, unknown>;
     if (!p || typeof g.gameId !== 'number') continue;
-    const tl = (p.timeline ?? {}) as Record<string, unknown>;
-    const lane = str(tl.lane).toUpperCase();
-    const role =
-      lane === 'BOTTOM' && str(tl.role).toUpperCase().includes('SUPPORT')
-        ? 'utility'
-        : (ROLE_FROM_LANE[lane] ?? '');
+    const role = roleFromTimeline(p.timeline);
     const items = [0, 1, 2, 3, 4, 5, 6].map((i) => num(s[`item${i}`])).filter((id) => id > 0);
     const parsed = ProfileMatch.safeParse({
       gameId: g.gameId,
@@ -324,7 +385,8 @@ export function parseMatchHistory(raw: unknown): ProfileMatch[] {
     });
     if (parsed.success) out.push(parsed.data);
   }
-  return out;
+  // Las más nuevas primero y SIEMPRE las últimas 20 (la LCU trata `endIndex` como inclusivo y puede devolver 21).
+  return out.sort((a, b) => b.createdAt - a.createdAt).slice(0, PROFILE_MATCH_LIMIT);
 }
 
 /** `/lol-ranked/v1/current-ranked-stats` → colas con rango y mejor rango. */

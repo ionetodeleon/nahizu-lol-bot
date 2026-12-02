@@ -1,6 +1,6 @@
 import type { ClientApi } from '../pregame/importer';
 import type { ProfileSource } from '../profile/service';
-import { fakeMatchHistory, fakeRankedStats } from './fake-profile';
+import { fakeMastery, fakeMatchDetail, fakeMatchHistory, fakeRankedStats } from './fake-profile';
 
 export interface FakePerkPage {
   id: number;
@@ -64,6 +64,12 @@ export class FakeLcu implements ClientApi, ProfileSource {
   }
   async matchHistory(): Promise<unknown> {
     return fakeMatchHistory(this.now());
+  }
+  async matchDetail(gameId: number): Promise<unknown> {
+    return fakeMatchDetail(gameId, this.now());
+  }
+  async championMastery(): Promise<unknown> {
+    return fakeMastery();
   }
 
   async perkPages(): Promise<unknown> {

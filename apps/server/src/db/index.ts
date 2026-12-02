@@ -272,6 +272,26 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE INDEX idx_lp_snapshots ON lp_snapshots (puuid, queue, at);
     `,
   },
+  {
+    id: 7,
+    sql: `
+      -- Referencia por liga y rol (pantalla de perfil): SUMAS de lo que hicieron los jugadores recolectados (asesinatos, muertes, asistencias, súbditos,
+      -- visión, duración). Son totales, no partidas: de ahí salen CS/min, KDA, muertes/min y visión/min de "tu liga".
+      CREATE TABLE meta_bench (
+        tier         TEXT NOT NULL,
+        role         TEXT NOT NULL,
+        games        INTEGER NOT NULL DEFAULT 0,
+        wins         INTEGER NOT NULL DEFAULT 0,
+        kills        INTEGER NOT NULL DEFAULT 0,
+        deaths       INTEGER NOT NULL DEFAULT 0,
+        assists      INTEGER NOT NULL DEFAULT 0,
+        cs           INTEGER NOT NULL DEFAULT 0,
+        vision       INTEGER NOT NULL DEFAULT 0,
+        duration_sec INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tier, role)
+      );
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

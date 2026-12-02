@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { MetaProfile } from '@lolcoach/shared';
+import { BenchRow, MetaProfile } from '@lolcoach/shared';
 import { z } from 'zod';
 import type { Db } from '../db';
 import type { MetaStore } from './store';
@@ -45,6 +45,8 @@ export const MetaFile = z.object({
   groups: z
     .array(z.object({ c: z.number().int(), r: z.string().max(20), rows: z.array(Row).max(20_000) }))
     .max(20_000),
+  /** Referencia por liga y rol (CS/min, KDA, muertes/min, visión/min de cada liga) para la pantalla de perfil. Solo lo trae el perfil estándar. */
+  bench: z.array(BenchRow).max(2000).default([]),
 });
 export type MetaFile = z.infer<typeof MetaFile>;
 
@@ -167,6 +169,7 @@ export function buildMetaFile(
     generatedAt: (o.now?.() ?? new Date()).toISOString(),
     minSample: o.minSample,
     groups: out,
+    bench: profile === 'standard' ? store.benchRows() : [],
   };
 }
 
@@ -253,8 +256,28 @@ export function importMetaFile(db: Db, file: MetaFile): { groups: number; rows: 
   const ins = db.prepare(
     'INSERT INTO meta_agg (patch, profile, champion_id, role, category, key, ctx, games, wins) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
+  // La referencia por liga se queda con la muestra más grande (no es de un parche: se acumula).
+  const bench = db.prepare(
+    `INSERT INTO meta_bench (tier, role, games, wins, kills, deaths, assists, cs, vision, duration_sec) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(tier, role) DO UPDATE SET games = excluded.games, wins = excluded.wins, kills = excluded.kills, deaths = excluded.deaths,
+       assists = excluded.assists, cs = excluded.cs, vision = excluded.vision, duration_sec = excluded.duration_sec
+     WHERE excluded.games > meta_bench.games`,
+  );
   let rows = 0;
   db.transaction(() => {
+    for (const b of file.bench)
+      bench.run(
+        b.tier.toUpperCase(),
+        b.role.toLowerCase(),
+        b.games,
+        b.wins,
+        b.kills,
+        b.deaths,
+        b.assists,
+        b.cs,
+        b.vision,
+        b.durationSec,
+      );
     del.run(file.patch, file.profile);
     for (const g of file.groups)
       for (const [category, key, ctx, games, wins] of g.rows) {

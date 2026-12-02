@@ -2,7 +2,13 @@
 
 import { useMemo, useState } from 'react';
 import {
+  PROFILE_MATCH_LIMIT,
   RADAR_AXES,
+  focusTips,
+  plural,
+  radarAgainst,
+  type Mastery,
+  type Reference,
   badges,
   championTable,
   csPerMin,
@@ -18,7 +24,7 @@ import {
 } from '@lolcoach/shared';
 import { POSITION_LABEL, itemName, num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
-import { useProfile } from '@/lib/useProfile';
+import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',
@@ -154,7 +160,7 @@ function LpChart({ data }: { data: ProfileData }) {
         <span>{first.label}</span>
         <span className={diff >= 0 ? 'text-ok' : 'text-bad'}>
           {diff >= 0 ? '+' : '−'}
-          {Math.abs(diff)} PL en {series.length} registros
+          {Math.abs(diff)} PL en {plural(series.length, 'registro', 'registros')}
         </span>
         <span>{last.label}</span>
       </div>
@@ -162,8 +168,14 @@ function LpChart({ data }: { data: ProfileData }) {
   );
 }
 
-function RadarChart({ matches }: { matches: readonly ProfileMatch[] }) {
-  const r = radar(matches);
+function RadarChart({
+  matches,
+  reference,
+}: {
+  matches: readonly ProfileMatch[];
+  reference: Reference | null;
+}) {
+  const r = reference ? radarAgainst(matches, reference) : radar(matches);
   const S = 220;
   const c = S / 2;
   const R = 78;
@@ -216,7 +228,10 @@ function RadarChart({ matches }: { matches: readonly ProfileMatch[] }) {
       </svg>
       <p className="mt-1 text-xs text-dim">
         <span className="text-accent">■</span> Vos (últimas {matches.length}) · <span>▭</span>{' '}
-        referencia aproximada por rol (no es de tu liga).
+        {reference?.source === 'liga'
+          ? `tu liga (${reference.label}, ${plural(reference.n, 'partida', 'partidas')} de la meta)`
+          : 'referencia aproximada por rol (todavía no hay muestra de tu liga)'}
+        .
       </p>
     </div>
   );
@@ -302,13 +317,170 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
             {m.vision !== undefined && <span>Visión {num(m.vision)}</span>}
             <span>Súbditos {m.cs}</span>
           </p>
-          <p className="mt-1 text-xs text-dim">
-            La línea de tiempo y la comparación con tu rival de línea todavía no están en esta
-            versión.
-          </p>
+          <LaneDetail m={m} maps={maps} />
         </div>
       )}
     </li>
+  );
+}
+
+function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
+  const d = useMatchDetail(m.gameId, true);
+  if (d === undefined)
+    return <p className="mt-2 text-xs text-dim">Leyendo el detalle de la partida…</p>;
+  if (d === null)
+    return (
+      <p className="mt-2 text-xs text-dim" data-testid="lane-unavailable">
+        No pude leer el detalle de esta partida del cliente.
+      </p>
+    );
+  const part =
+    d.teamKills > 0 ? Math.round(((d.me.kills + d.me.assists) / d.teamKills) * 100) : null;
+  const foe = d.laneOpponent;
+  const foeChamp = foe ? maps.champions.get(foe.championId) : undefined;
+  const row = (label: string, a: number, b: number, fmt: (n: number) => string = num) => (
+    <tr key={label} className="border-t border-line/50">
+      <td className="py-1 text-dim">{label}</td>
+      <td className={`py-1 text-right ${a >= b ? 'font-semibold text-ok' : ''}`}>{fmt(a)}</td>
+      <td className={`py-1 text-right ${b > a ? 'font-semibold text-bad' : ''}`}>{fmt(b)}</td>
+    </tr>
+  );
+  return (
+    <div className="mt-3" data-testid="lane-detail">
+      {part !== null && (
+        <p className="text-xs text-dim" data-testid="participation">
+          Participaste en el {part}% de los asesinatos de tu equipo ({d.me.kills + d.me.assists} de{' '}
+          {d.teamKills}).
+        </p>
+      )}
+      {foe ? (
+        <div className="mt-2">
+          <div
+            className="text-xs font-semibold uppercase tracking-wide text-dim"
+            data-testid="lane-title"
+          >
+            Rival de línea · {foeChamp?.name ?? `#${foe.championId}`} ({foe.name})
+          </div>
+          <table className="num mt-1 w-full max-w-md text-sm">
+            <thead className="text-xs text-dim">
+              <tr>
+                <th className="text-left font-medium"> </th>
+                <th className="text-right font-medium">Vos</th>
+                <th className="text-right font-medium">Rival</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-line/50">
+                <td className="py-1 text-dim">KDA</td>
+                <td className="py-1 text-right">
+                  {d.me.kills}/{d.me.deaths}/{d.me.assists}
+                </td>
+                <td className="py-1 text-right">
+                  {foe.kills}/{foe.deaths}/{foe.assists}
+                </td>
+              </tr>
+              {row('Súbditos', d.me.cs, foe.cs)}
+              {row('Oro', d.me.gold, foe.gold)}
+              {row('Daño a campeones', d.me.damage, foe.damage)}
+              {row('Visión', d.me.vision, foe.vision)}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-dim">No se conoce el rival de tu línea en esta partida.</p>
+      )}
+    </div>
+  );
+}
+
+function FocusCard({
+  matches,
+  reference,
+}: {
+  matches: readonly ProfileMatch[];
+  reference: Reference | null;
+}) {
+  if (!reference) return null;
+  const tips = focusTips(matches, reference);
+  return (
+    <Card title="Foco para la próxima" testId="profile-focus">
+      {tips.length === 0 ? (
+        <p className="text-sm text-dim">
+          Con pocas partidas todavía no puedo recomendarte en qué enfocarte.
+        </p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {tips.map((t, i) => (
+            <li key={t.id} className="flex gap-3" data-testid="focus-tip">
+              <span className="num grid size-7 shrink-0 place-items-center rounded-full border border-accent/60 text-sm font-bold text-accent">
+                {i + 1}
+              </span>
+              <div>
+                <div className="font-semibold">{t.title}</div>
+                <p className="text-sm text-dim">{t.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+function MasteryCard({ masteries, maps }: { masteries: readonly Mastery[]; maps: DdragonMaps }) {
+  return (
+    <Card title="Maestrías" testId="profile-mastery">
+      {masteries.length === 0 ? (
+        <p className="text-sm text-dim">El cliente no informó tus maestrías.</p>
+      ) : (
+        <ul className="flex flex-col gap-2 text-sm">
+          {masteries.map((m) => {
+            const ch = maps.champions.get(m.championId);
+            return (
+              <li key={m.championId} className="flex items-center gap-3" data-testid="mastery-row">
+                <Icon src={ch?.icon} alt={ch?.name ?? `Campeón ${m.championId}`} size="size-9" />
+                <span className="min-w-0 flex-1 break-words font-semibold">
+                  {ch?.name ?? `#${m.championId}`}
+                </span>
+                <span className="num text-dim">
+                  nivel {m.level} · {num(m.points)} pts
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function DuosCard() {
+  const { duos } = useDuos(true);
+  return (
+    <Card title="Jugaste con" testId="profile-duos">
+      {duos === null ? (
+        <p className="text-sm text-dim">Leyendo tus partidas…</p>
+      ) : duos.length === 0 ? (
+        <p className="text-sm text-dim">
+          Todavía no repetiste compañeros (hacen falta 2 partidas juntos).
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2 text-sm">
+          {duos.map((d) => (
+            <li
+              key={d.name}
+              className="flex items-baseline justify-between gap-3"
+              data-testid="duo-row"
+            >
+              <span className="min-w-0 break-words font-semibold">{d.name}</span>
+              <span className="num shrink-0 text-dim">
+                {plural(d.games, 'partida', 'partidas')} · {pct(d.winrate)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -413,7 +585,16 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           <LpChart data={data} />
         </Card>
 
-        <Card title={`Últimas ${s.games} partidas`} testId="profile-summary">
+        <Card
+          title={
+            s.games >= PROFILE_MATCH_LIMIT
+              ? `Últimas ${PROFILE_MATCH_LIMIT} partidas`
+              : s.games === 1
+                ? 'Última partida'
+                : `Últimas ${s.games} partidas`
+          }
+          testId="profile-summary"
+        >
           {s.games === 0 ? (
             <p className="text-sm text-dim">Todavía no hay partidas para mostrar.</p>
           ) : (
@@ -428,7 +609,9 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
                 ['CS/min', s.csPerMin.toFixed(1)],
                 [
                   'Racha',
-                  s.streak > 0 ? `${s.streak} victorias` : `${Math.abs(s.streak)} derrotas`,
+                  s.streak > 0
+                    ? plural(s.streak, 'victoria', 'victorias')
+                    : plural(Math.abs(s.streak), 'derrota', 'derrotas'),
                 ],
               ].map(([k, v]) => (
                 <div key={k}>
@@ -439,6 +622,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
             </dl>
           )}
         </Card>
+
+        <FocusCard matches={matches} reference={data.reference} />
 
         <Card title="Historial de partidas" testId="profile-history">
           <ul className="flex flex-col gap-2">
@@ -480,7 +665,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
 
       <div className="flex min-w-0 flex-col gap-4">
         <Card title="Desempeño" testId="profile-radar-card">
-          <RadarChart matches={matches} />
+          <RadarChart matches={matches} reference={data.reference} />
         </Card>
         <Card title="Campeones (últimas partidas)" testId="profile-champions">
           <table className="num w-full text-sm">
@@ -516,6 +701,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
             </tbody>
           </table>
         </Card>
+        <MasteryCard masteries={data.masteries} maps={maps} />
+        <DuosCard />
         <Card title="Roles" testId="profile-roles">
           <ul className="flex flex-col gap-2 text-sm">
             {roles.map((r) => (

@@ -1,6 +1,6 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
-import { MIN_ROLE_SHARE, type MetaProfile } from '@lolcoach/shared';
+import { MIN_ROLE_SHARE, type BenchRow, type MetaProfile } from '@lolcoach/shared';
 import { comparePatches, makeStat, wilsonLowerBound, type MetaStat } from './stats';
 
 export type MetaCategory =
@@ -19,6 +19,18 @@ export type MetaCategory =
   | 'core_step'
   /** Qué ítem se completó en la ranura 4, 5 o 6 (`4:6694`), con su winrate (y según la composición enemiga en `ctx`): lo que muestra MetaSRC por ranura. */
   | 'slot_item';
+
+/** Lo que hizo un jugador en una partida (para la referencia por liga). */
+export interface BenchSample {
+  win: boolean;
+  kills: number;
+  deaths: number;
+  assists: number;
+  /** Súbditos + monstruos. */
+  cs: number;
+  vision: number;
+  durationSec: number;
+}
 
 export interface Group {
   patch: string;
@@ -494,6 +506,38 @@ export class MetaStore {
       )
       .all(patch) as Array<{ platform: string; n: number }>;
     return Object.fromEntries(rows.map((r) => [r.platform, r.n]));
+  }
+
+  /** Suma a la referencia de la liga lo que hizo un jugador en una partida (se llama una vez por participante de cada partida NUEVA). */
+  addBench(tier: string, role: string, s: BenchSample): void {
+    if (!tier || !role) return;
+    this.db
+      .prepare(
+        `INSERT INTO meta_bench (tier, role, games, wins, kills, deaths, assists, cs, vision, duration_sec)
+         VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(tier, role) DO UPDATE SET games = games + 1, wins = wins + excluded.wins, kills = kills + excluded.kills,
+           deaths = deaths + excluded.deaths, assists = assists + excluded.assists, cs = cs + excluded.cs,
+           vision = vision + excluded.vision, duration_sec = duration_sec + excluded.duration_sec`,
+      )
+      .run(
+        tier.toUpperCase(),
+        role.toLowerCase(),
+        s.win ? 1 : 0,
+        s.kills,
+        s.deaths,
+        s.assists,
+        s.cs,
+        s.vision,
+        Math.round(s.durationSec),
+      );
+  }
+
+  benchRows(): BenchRow[] {
+    return this.db
+      .prepare(
+        'SELECT tier, role, games, wins, kills, deaths, assists, cs, vision, duration_sec AS durationSec FROM meta_bench ORDER BY tier, role',
+      )
+      .all() as unknown as BenchRow[];
   }
 
   /** Partidas de cada campeón + rol de un parche y perfil (para el resumen de cobertura de `meta:status`). */

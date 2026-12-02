@@ -330,6 +330,18 @@ export class MetaCollector {
       }),
     );
     const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows, member);
+    // Referencia por liga: lo que hizo CADA participante de esta partida nueva (todos de una liga parecida a la del jugador recolectado).
+    if (member.tier)
+      for (const p of match.info.participants)
+        store.addBench(member.tier, p.teamPosition || '', {
+          win: p.win,
+          kills: p.kills,
+          deaths: p.deaths,
+          assists: p.assists,
+          cs: p.totalMinionsKilled + p.neutralMinionsKilled,
+          vision: p.visionScore,
+          durationSec: match.info.gameDuration,
+        });
     this.queue(touched);
     for (const pr of member.profiles) this.stats.byProfile[pr]++;
     this.stats.matchesUsed++;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { ProfileData } from '@lolcoach/shared';
+import type { DuoRow, MatchDetail, ProfileData } from '@lolcoach/shared';
 import { SERVER_URL } from './config';
 
 /** Perfil del jugador (de la LCU, sin key de Riot). Se pide al entrar al lobby y se refresca cada minuto. */
@@ -39,4 +39,38 @@ export function useProfile(active: boolean): {
     };
   }, [active]);
   return { data, loading, error };
+}
+
+/** "Jugaste con": compañeros que se repiten en tus últimas partidas (se pide aparte porque lee el detalle de cada una). */
+export function useDuos(active: boolean): { duos: DuoRow[] | null } {
+  const [duos, setDuos] = useState<DuoRow[] | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let cancelled = false;
+    fetch(`${SERVER_URL}/api/profile/duos`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ duos: DuoRow[] }>) : { duos: [] }))
+      .then((j) => !cancelled && setDuos(j.duos))
+      .catch(() => !cancelled && setDuos([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+  return { duos };
+}
+
+/** Detalle de una partida (rival de línea y participación). `undefined` = cargando, `null` = no disponible. */
+export function useMatchDetail(gameId: number, open: boolean): MatchDetail | null | undefined {
+  const [detail, setDetail] = useState<MatchDetail | null | undefined>(undefined);
+  useEffect(() => {
+    if (!open || detail !== undefined) return;
+    let cancelled = false;
+    fetch(`${SERVER_URL}/api/profile/match/${gameId}`)
+      .then((r) => (r.ok ? (r.json() as Promise<MatchDetail>) : null))
+      .then((j) => !cancelled && setDetail(j))
+      .catch(() => !cancelled && setDetail(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, open, detail]);
+  return detail;
 }

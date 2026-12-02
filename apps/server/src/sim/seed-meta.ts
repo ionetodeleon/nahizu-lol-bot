@@ -115,7 +115,7 @@ const SPECS: Spec[] = [
 ];
 
 const TAGS: ThreatTag[] = ['ad_heavy', 'ap_heavy', 'tanky', 'burst_assassins', 'heavy_cc'];
-const SEED_VERSION = 'sim-seed-1';
+const SEED_VERSION = 'sim-seed-2';
 
 /** Pesos → opción (determinístico: `i` recorre los pesos en orden). */
 function pick(options: Array<[number, number]>, i: number): number {
@@ -174,6 +174,26 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
   store.aggregateAll();
   store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
   store.kvSet('meta_label:high_elo', 'Alto elo · Maestro+ (la2, na1, kr)');
+  // Referencia por liga (Platino: la liga de las partidas falsas del perfil): suficiente muestra para que reemplace a la aproximada.
+  const bench: Array<[string, number, number, number, number, number, number]> = [
+    // rol, partidas, K, D, A por partida, CS/min, visión/min
+    ['bottom', 520, 6.8, 5.6, 7.4, 7.0, 0.55],
+    ['utility', 360, 2.1, 5.9, 12.3, 1.2, 2.3],
+    ['middle', 440, 7.0, 5.4, 6.8, 6.8, 0.6],
+    ['top', 400, 6.2, 5.8, 6.0, 6.2, 0.55],
+    ['jungle', 380, 6.5, 5.7, 8.4, 5.0, 0.85],
+  ];
+  for (const [role, games, k, d, a, csMin, visMin] of bench)
+    for (let i = 0; i < games; i++)
+      store.addBench('PLATINUM', role, {
+        win: i % 2 === 0,
+        kills: Math.round(k),
+        deaths: Math.round(d),
+        assists: Math.round(a),
+        cs: Math.round(csMin * 30),
+        vision: Math.round(visMin * 30),
+        durationSec: 1800,
+      });
   store.kvSet('sim_seed', `${SEED_VERSION}:${patch}`);
   return true;
 }

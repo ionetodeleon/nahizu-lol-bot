@@ -102,6 +102,10 @@ export const MatchParticipant = z.object({
   kills: z.number().int().default(0),
   deaths: z.number().int().default(0),
   assists: z.number().int().default(0),
+  /** Para la referencia por liga (CS/min y visión/min). */
+  totalMinionsKilled: z.number().int().default(0),
+  neutralMinionsKilled: z.number().int().default(0),
+  visionScore: z.number().int().default(0),
   summoner1Id: z.number().int(),
   summoner2Id: z.number().int(),
   item0: z.number().int().default(0),

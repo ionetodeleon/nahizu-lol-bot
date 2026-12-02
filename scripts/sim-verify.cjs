@@ -277,11 +277,11 @@ async function layout(page, label, { vertical }) {
   await T(p, 'meta-profile-high_elo').click();
   await settle(p, 1800);
   ok(
-    'Meta · el interruptor cambia a Meta Korea',
-    /Meta Korea/.test((await text(p, 'meta-profile-label')) ?? ''),
+    'Meta · el interruptor cambia a Alto elo',
+    /Alto elo/.test((await text(p, 'meta-profile-label')) ?? ''),
     (await text(p, 'meta-profile-label')) ?? '',
   );
-  await shot('08a-meta-korea');
+  await shot('08a-alto-elo');
   await T(p, 'meta-profile-standard').click();
   await settle(p, 1500);
 
@@ -334,6 +334,19 @@ async function layout(page, label, { vertical }) {
   ok('9 · Lobby: puntaje 0–10 en cada partida', Number(score) >= 0 && Number(score) <= 10, score);
   await p.locator('[data-testid="history-row"] button').first().click();
   ok('9 · Lobby: detalle expandible', (await T(p, 'history-detail').count()) === 1, '');
+  ok('9 · Lobby: "Últimas 20 partidas" fijo', /ltimas 20 partidas/i.test((await T(p, 'profile-summary').locator('h3').innerText().catch(() => '')) ?? ''), '');
+  const summaryText = (await text(p, 'profile-summary')) ?? '';
+  ok('9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias")', /\d+ victorias?|\d+ derrotas?/.test(summaryText) && !/\b1 victorias|\b1 derrotas/.test(summaryText), summaryText.slice(-60));
+  const rowsText = await p.locator('[data-testid="history-row"]').allInnerTexts();
+  ok('9 · Lobby: ninguna derrota lleva el badge "Carry"', rowsText.every((t) => !(/Derrota/.test(t) && /Carry/.test(t))), '');
+  ok('9 · Lobby: radar contra la referencia real de tu liga', /tu liga \(Platino/.test((await text(p, 'profile-radar')) ?? ''), (await text(p, 'profile-radar'))?.slice(-110) ?? '');
+  ok('9 · Lobby: "Foco para la próxima" con consejos', (await p.locator('[data-testid="focus-tip"]').count()) >= 1, String(await p.locator('[data-testid="focus-tip"]').count()));
+  ok('9 · Lobby: maestrías (5)', (await p.locator('[data-testid="mastery-row"]').count()) === 5, '');
+  await T(p, 'profile-duos').locator('[data-testid="duo-row"]').first().waitFor({ timeout: 6000 }).catch(() => {});
+  ok('9 · Lobby: "Jugaste con" (Aiko primero)', /Aiko/.test(((await T(p, 'profile-duos').locator('[data-testid="duo-row"]').first().innerText().catch(() => '')) ?? '')), (await text(p, 'profile-duos'))?.slice(0, 90) ?? '');
+  await T(p, 'lane-detail').waitFor({ timeout: 6000 }).catch(() => {});
+  ok('9 · Lobby: detalle con el rival de línea', /Rival de línea/i.test((await text(p, 'lane-detail')) ?? ''), (await text(p, 'lane-detail'))?.slice(0, 120) ?? '');
+  ok('9 · Lobby: participación en los asesinatos', /Participaste en el \d+%/.test((await text(p, 'participation')) ?? ''), (await text(p, 'participation')) ?? '');
   await shot('09a-lobby-perfil');
   await T(p, 'history-next').click();
   await settle(p, 400);
