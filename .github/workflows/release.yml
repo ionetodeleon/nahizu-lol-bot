@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag a publicar (por ejemplo v0.1.0). Debe existir en este repo.'
+        description: 'Tag a publicar (por ejemplo v0.2.0). Si no existe, se crea sobre la última versión de main.'
         required: true
 
 permissions:
@@ -25,7 +25,34 @@ env:
   RELEASES_REPO: nahizu-lol-bot-releases
 
 jobs:
+  # Lanzado a mano: crea el tag sobre main si todavía no existe (así no hace falta empujarlo desde otra máquina).
+  ensure-tag:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Crear el tag si falta
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "El tag $TAG ya existe: se usa tal cual."
+          else
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git tag "$TAG"
+            git push origin "$TAG"
+            echo "Tag $TAG creado sobre $(git rev-parse --short HEAD)."
+          fi
+
   windows:
+    needs: [ensure-tag]
+    # Con un push de tag `ensure-tag` se saltea (no hace falta); con ejecución manual tiene que haber salido bien.
+    if: ${{ !cancelled() && (needs.ensure-tag.result == 'success' || needs.ensure-tag.result == 'skipped') }}
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
