@@ -1,4 +1,13 @@
-import { normalizeItemId, type DiffEvent, type LiveSnapshot } from '@lolcoach/shared';
+import {
+  gameModeLabel,
+  normalizeItemId,
+  supportsRecommendations,
+  unsupportedReason,
+  type DiffEvent,
+  type ItemRecommendation,
+  type LiveSnapshot,
+  type ThreatProfile,
+} from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import type { LoggedEvent } from '@/lib/useServerState';
 
@@ -16,7 +25,9 @@ function describe(e: DiffEvent, maps: DdragonMaps): string {
     case 'own_item_sold':
       return `Vendiste ${item(e.itemId)}`;
     case 'level_up':
-      return `Subiste al nivel ${e.level}`;
+      return e.level - e.from > 1
+        ? `Subiste del nivel ${e.from} al ${e.level}`
+        : `Subiste al nivel ${e.level}`;
     case 'player_died':
       return 'Moriste';
     case 'player_respawned':
@@ -26,67 +37,169 @@ function describe(e: DiffEvent, maps: DdragonMaps): string {
   }
 }
 
+const num = (n: number) => Math.round(n).toLocaleString('es-MX');
+
+function NextItemCard({
+  rec,
+  snapshot,
+  maps,
+}: {
+  rec: ItemRecommendation;
+  snapshot: LiveSnapshot;
+  maps: DdragonMaps;
+}) {
+  const item = maps.items.get(rec.nextItemId);
+  const gold = snapshot.activePlayer.currentGold;
+  const have = Math.max(0, rec.completionCost - rec.goldMissing);
+  const pct = rec.completionCost > 0 ? Math.min(100, (have / rec.completionCost) * 100) : 100;
+  const buyNow = rec.buyNowIds.map((id) => maps.items.get(id)?.name ?? `ítem ${id}`);
+  return (
+    <section
+      className="rounded-2xl border-2 border-accent/60 bg-panel p-6"
+      aria-label="Próximo ítem"
+    >
+      <div className="text-sm font-semibold uppercase tracking-wide text-accent">Próximo ítem</div>
+      <div className="mt-3 flex items-center gap-5">
+        {item ? (
+          <img src={item.icon} alt={item.name} className="size-24 rounded-xl border border-line" />
+        ) : (
+          <div className="size-24 rounded-xl border border-dashed border-line" aria-hidden />
+        )}
+        <div>
+          <div className="text-4xl font-bold">{item?.name ?? `Ítem ${rec.nextItemId}`}</div>
+          <div className="mt-1 text-lg text-dim">{rec.reason}</div>
+        </div>
+      </div>
+      <div className="mt-5">
+        <div className="flex justify-between text-lg">
+          <span>
+            {num(Math.min(gold, rec.completionCost))} / {num(rec.completionCost)} de oro
+          </span>
+          <span className="text-dim">
+            {rec.goldMissing > 0 ? `te faltan ${num(rec.goldMissing)}` : 'ya te alcanza'}
+          </span>
+        </div>
+        <div className="mt-2 h-3 overflow-hidden rounded-full bg-line">
+          <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      {buyNow.length > 0 ? (
+        <div className="mt-4 rounded-xl bg-accent/10 px-4 py-3 text-lg text-accent">
+          Comprá ahora: {buyNow.join(' + ')}
+        </div>
+      ) : (
+        <div className="mt-4 text-dim">Todavía no te alcanza para nada de esta build.</div>
+      )}
+    </section>
+  );
+}
+
+const TAG_LABEL: Record<string, string> = {
+  ad_heavy: 'Daño físico',
+  ap_heavy: 'Daño mágico',
+  mixed_damage: 'Daño mixto',
+  heavy_healing: 'Mucha curación',
+  heavy_shields: 'Muchos escudos',
+  heavy_cc: 'Mucho control',
+  tanky: 'Equipo tanque',
+  burst_assassins: 'Asesinos',
+  crit_heavy: 'Críticos',
+};
+
 export function InGamePanel({
   snapshot,
   events,
   maps,
+  recommendation,
+  threat,
 }: {
   snapshot: LiveSnapshot | null;
   events: LoggedEvent[];
   maps: DdragonMaps;
+  recommendation: ItemRecommendation | null;
+  threat: ThreatProfile | null;
 }) {
   if (!snapshot) return <p className="text-lg text-dim">Cargando datos de la partida…</p>;
+  const supported = supportsRecommendations(snapshot.gameMode, snapshot.mapNumber);
   const me = snapshot.players.find((p) => p.isActive);
   const enemies = snapshot.players.filter((p) => me && p.team !== me.team);
   return (
     <div className="grid grid-cols-[1fr_20rem] gap-8">
       <div className="flex flex-col gap-6">
-        <div className="flex items-baseline gap-8">
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
           <span className="text-5xl font-bold tabular-nums">{mmss(snapshot.gameTime)}</span>
           <span className="text-2xl text-accent tabular-nums">
-            {Math.round(snapshot.activePlayer.currentGold)} de oro
+            {num(snapshot.activePlayer.currentGold)} de oro
           </span>
           <span className="text-xl text-dim">Nivel {snapshot.activePlayer.level}</span>
+          <span
+            className="rounded-full border border-line px-3 py-1 text-sm text-dim"
+            data-testid="game-mode"
+          >
+            {gameModeLabel(snapshot.gameMode)}
+          </span>
         </div>
-        <ul className="flex flex-col gap-2" aria-label="Equipo enemigo">
-          {enemies.map((p) => (
-            <li
-              key={p.name}
-              className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-2"
-            >
-              <span className="w-32 font-semibold">{p.championName}</span>
-              <span className="w-20 text-dim tabular-nums">
-                {p.kills}/{p.deaths}/{p.assists}
-              </span>
-              <span className="flex gap-1">
-                {p.items
-                  .filter((i) => {
-                    const kind = maps.items.get(normalizeItemId(i.id))?.kind;
-                    return kind !== 'trinket' && kind !== 'consumable';
-                  })
-                  .map((i) => {
-                    const it = maps.items.get(normalizeItemId(i.id));
-                    return it ? (
-                      <img
-                        key={`${i.slot}-${i.id}`}
-                        src={it.icon}
-                        alt={it.name}
-                        title={it.name}
-                        className="size-10 rounded border border-line"
-                      />
-                    ) : (
-                      <span
-                        key={`${i.slot}-${i.id}`}
-                        className="grid size-10 place-items-center rounded border border-dashed border-line text-xs text-dim"
-                      >
-                        {i.id}
-                      </span>
-                    );
-                  })}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {!supported ? (
+          <p className="max-w-2xl text-xl text-dim" data-testid="unsupported">
+            {unsupportedReason(snapshot.gameMode)}
+          </p>
+        ) : (
+          <>
+            {recommendation ? (
+              <NextItemCard rec={recommendation} snapshot={snapshot} maps={maps} />
+            ) : (
+              <p className="text-lg text-dim">Calculando la recomendación…</p>
+            )}
+            {threat && threat.tags.length > 0 && (
+              <ul className="flex flex-wrap gap-2" aria-label="Rasgos del equipo rival">
+                {threat.tags.map((t) => (
+                  <li key={t} className="rounded-full bg-panel px-3 py-1 text-sm text-dim">
+                    {TAG_LABEL[t] ?? t}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className="flex flex-col gap-2" aria-label="Equipo enemigo">
+              {enemies.map((p) => (
+                <li
+                  key={p.name}
+                  className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-2"
+                >
+                  <span className="w-32 font-semibold">{p.championName}</span>
+                  <span className="w-20 text-dim tabular-nums">
+                    {p.kills}/{p.deaths}/{p.assists}
+                  </span>
+                  <span className="flex gap-1">
+                    {p.items
+                      .filter((i) => {
+                        const kind = maps.items.get(normalizeItemId(i.id))?.kind;
+                        return kind !== 'trinket' && kind !== 'consumable';
+                      })
+                      .map((i) => {
+                        const it = maps.items.get(normalizeItemId(i.id));
+                        return it ? (
+                          <img
+                            key={`${i.slot}-${i.id}`}
+                            src={it.icon}
+                            alt={it.name}
+                            title={it.name}
+                            className="size-10 rounded border border-line"
+                          />
+                        ) : (
+                          <span
+                            key={`${i.slot}-${i.id}`}
+                            className="grid size-10 place-items-center rounded border border-dashed border-line text-xs text-dim"
+                          >
+                            {i.id}
+                          </span>
+                        );
+                      })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <aside aria-label="Eventos">
         <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">

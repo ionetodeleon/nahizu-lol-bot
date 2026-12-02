@@ -27,6 +27,8 @@ export const Item = z.object({
   /** Ítems que se construyen a partir de este (ids). */
   into: z.array(z.number().int()),
   kind: ItemKind,
+  /** Nombres de las pasivas (`<passive>`). Dos ítems con la misma pasiva no se acumulan: el motor no recomienda ambos. */
+  passives: z.array(z.string()).default([]),
   /** Ítem exclusivo de un campeón (id de Data Dragon, p. ej. `Viktor`). */
   requiredChampion: z.string().optional(),
   stats: z.record(z.string(), z.number()).default({}),

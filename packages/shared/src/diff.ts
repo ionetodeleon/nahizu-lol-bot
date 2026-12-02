@@ -76,7 +76,12 @@ export function diffSnapshots(
   const myPrev = me ? prevByKey.get(keyOf(me)) : undefined;
 
   if (next.activePlayer.level > prev.activePlayer.level)
-    events.push({ type: 'level_up', level: next.activePlayer.level, at });
+    events.push({
+      type: 'level_up',
+      from: prev.activePlayer.level,
+      level: next.activePlayer.level,
+      at,
+    });
 
   let respawned = false;
   if (me && myPrev) {
@@ -120,4 +125,26 @@ export function diffSnapshots(
       });
   }
   return events;
+}
+
+/**
+ * Agrega eventos nuevos (en orden cronológico) a un log con el más reciente primero.
+ * Subidas de nivel seguidas (sin otro evento en el medio y a ≤ `windowSec` de partida) se funden en una sola:
+ * "nivel 8 → 16 → 18" se ve como "del 8 al 18" (en práctica se sube de golpe).
+ */
+export function appendEvents<T extends DiffEvent>(
+  log: readonly T[],
+  incoming: readonly T[],
+  windowSec = 20,
+): T[] {
+  const out = [...log];
+  for (const e of incoming) {
+    const head = out[0];
+    if (e.type === 'level_up' && head?.type === 'level_up' && e.at - head.at <= windowSec) {
+      out[0] = { ...head, level: e.level, at: e.at };
+    } else {
+      out.unshift(e);
+    }
+  }
+  return out;
 }

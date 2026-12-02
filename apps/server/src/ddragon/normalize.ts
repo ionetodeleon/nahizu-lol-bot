@@ -37,6 +37,14 @@ export function stripHtml(input: string): string {
     .trim();
 }
 
+/** Nombres de las pasivas (`<passive>Nombre</passive>`) del HTML crudo de la descripción. */
+export function extractPassives(html: string): string[] {
+  const names = [...html.matchAll(/<passive>(.*?)<\/passive>/gis)].map((m) =>
+    stripHtml(m[1] ?? ''),
+  );
+  return [...new Set(names.filter((n) => n.length > 0))];
+}
+
 export function classifyItem(id: number, raw: RawItem): ItemKind {
   const override = ITEM_KIND_OVERRIDES[id];
   if (override) return override;
@@ -83,6 +91,7 @@ export function normalizeItems(json: unknown, version: string): Item[] {
       from: (raw.from ?? []).map(Number),
       into: (raw.into ?? []).map(Number),
       kind: classifyItem(id, raw),
+      passives: extractPassives(raw.description),
       ...(raw.requiredChampion ? { requiredChampion: raw.requiredChampion } : {}),
       stats: raw.stats,
       icon: `${DDRAGON_CDN}/${version}/img/item/${raw.image.full}`,

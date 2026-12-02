@@ -90,7 +90,7 @@ export function formatAll(items: readonly Item[]): string {
     lines.push('', `== ${kind} (${group.length}) ==`);
     for (const i of group)
       lines.push(
-        `[${i.id}] ${i.name} | ${i.goldTotal}g | ${i.tags.join(',') || '-'} | from:${i.from.length} into:${i.into.length}${i.requiredChampion ? ` | solo ${i.requiredChampion}` : ''}`,
+        `[${i.id}] ${i.name} | ${i.goldTotal}g | ${i.tags.join(',') || '-'} | from:${i.from.length} into:${i.into.length}${i.passives.length ? ` | pasivas: ${i.passives.join(' / ')}` : ''}${i.requiredChampion ? ` | solo ${i.requiredChampion}` : ''}`,
       );
   }
   return lines.join('\n');

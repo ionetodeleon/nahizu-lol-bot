@@ -4,6 +4,8 @@ import type {
   ConnectionStatus,
   DiffEvent,
   GameflowPhase,
+  ItemRecommendation,
+  ThreatProfile,
   LiveSnapshot,
   SummonerInfo,
 } from '@lolcoach/shared';
@@ -27,6 +29,8 @@ export class StateStore {
   summoner: SummonerInfo | null = null;
   champSelect: ChampSelectState | null = null;
   snapshot: LiveSnapshot | null = null;
+  recommendation: ItemRecommendation | null = null;
+  threat: ThreatProfile | null = null;
 
   constructor(config: Config) {
     this.connections = initialConnections(config);
@@ -35,6 +39,8 @@ export class StateStore {
     this.hub.broadcast({ type: 'summoner', summoner: null }, true);
     this.hub.broadcast({ type: 'champ_select', state: null }, true);
     this.hub.broadcast({ type: 'snapshot', snapshot: null }, true);
+    this.hub.broadcast({ type: 'item_recommendation', recommendation: null }, true);
+    this.hub.broadcast({ type: 'threat_profile', profile: null }, true);
   }
 
   setConnection(key: keyof ConnectionStatus, state: ConnectionState): void {
@@ -63,6 +69,16 @@ export class StateStore {
     this.hub.broadcast({ type: 'snapshot', snapshot }, true);
   }
 
+  setRecommendation(recommendation: ItemRecommendation | null): void {
+    this.recommendation = recommendation;
+    this.hub.broadcast({ type: 'item_recommendation', recommendation }, true);
+  }
+
+  setThreat(profile: ThreatProfile | null): void {
+    this.threat = profile;
+    this.hub.broadcast({ type: 'threat_profile', profile }, true);
+  }
+
   /** Eventos del diff: no son sticky (un cliente nuevo no necesita el pasado). */
   emitDiff(events: DiffEvent[]): void {
     this.hub.broadcast({ type: 'diff', events });
@@ -75,6 +91,8 @@ export class StateStore {
       summoner: this.summoner,
       champSelect: this.champSelect,
       snapshot: this.snapshot,
+      recommendation: this.recommendation,
+      threat: this.threat,
     };
   }
 }

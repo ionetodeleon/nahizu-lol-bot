@@ -1,0 +1,324 @@
+import { describe, expect, it } from 'vitest';
+import type { MetaProvider } from '../src';
+import {
+  buildAdvice,
+  championRole,
+  eligibleFor,
+  explain,
+  itemFlags,
+  toItemRecommendation,
+} from '../src';
+import { CHAMPION_MAP, CHAMPS as C, INDEX, player, snapshot } from './helpers/catalog';
+
+const base = { champions: CHAMPION_MAP, items: INDEX };
+const foe = (c: keyof typeof C, ids: number[] = [], o = {}) =>
+  player({ champ: C[c]!, ids, position: '', ...o });
+const yone = (ids: number[] = [], extra = {}) =>
+  player({ champ: C.Yone!, ids, position: 'middle', ...extra });
+const apTeam = () => [
+  foe('Karma'),
+  foe('Evelynn', [3089]),
+  foe('Syndra', [3089]),
+  foe('Veigar'),
+  foe('Lux'),
+];
+const adTankTeam = () => [
+  foe('Darius', [3071]),
+  foe('Sejuani', [3075]),
+  foe('Zed', [3036]),
+  foe('Caitlyn', [3031]),
+  foe('Alistar', [3143]),
+];
+const topIds = (a: ReturnType<typeof buildAdvice>, n = 3) =>
+  a.candidates.slice(0, n).map((c) => c.item.id);
+
+describe('rol del campeón e ítems elegibles', () => {
+  it('rol por clase y daño dominante', () => {
+    expect(championRole(C.Yone)).toBe('ad');
+    expect(championRole(C.Syndra)).toBe('ap');
+    expect(championRole(C.Ornn)).toBe('tank');
+    expect(championRole(C.Janna)).toBe('support');
+    expect(championRole(undefined)).toBe('hybrid');
+  });
+
+  it('un campeón AD no recibe ítems solo-AP ni de soporte; un AP no recibe ítems solo-AD', () => {
+    const f = (id: number) => itemFlags(INDEX.get(id)!);
+    expect(eligibleFor('ad', f(3089))).toBe(false); // Rabadon
+    expect(eligibleFor('ad', f(3157))).toBe(false); // Zhonya
+    expect(eligibleFor('ad', f(3504))).toBe(false); // Pebetero Ardiente (soporte/AP, trae AttackSpeed)
+    expect(eligibleFor('ad', f(3156))).toBe(true); // Maw (AD + RM)
+    expect(eligibleFor('ap', f(3031))).toBe(false); // Filo del Infinito
+    expect(eligibleFor('ap', f(3157))).toBe(true);
+    expect(eligibleFor('tank', f(3075))).toBe(true);
+    expect(eligibleFor('tank', f(3031))).toBe(false);
+  });
+
+  it('el candidato nunca es un ítem de otro campeón ni uno ya comprado ni uno excluido', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(
+        player({ champ: C.Syndra!, position: 'middle', ids: [3089] }),
+        adTankTeam(),
+      ),
+      topN: 40,
+    });
+    const ids = a.candidates.map((c) => c.item.id);
+    expect(ids).not.toContain(9001); // requiredChampion: Viktor
+    expect(ids).not.toContain(3089); // ya lo tiene
+    expect(ids).not.toContain(3041); // Mejai excluido
+    const v = buildAdvice({
+      ...base,
+      snapshot: snapshot(player({ champ: C.Viktor!, position: 'middle' }), adTankTeam()),
+      topN: 40,
+    });
+    expect(v.candidates.map((c) => c.item.id)).toContain(9001); // el de Viktor sí, para Viktor
+  });
+
+  it('pasivas en conflicto: con Hidra Voraz no se recomienda Hidra Titánica', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3074]), adTankTeam()), topN: 40 });
+    expect(a.candidates.map((c) => c.item.id)).not.toContain(3748);
+    const b = buildAdvice({ ...base, snapshot: snapshot(yone([]), adTankTeam()), topN: 40 });
+    expect(b.candidates.map((c) => c.item.id)).toContain(3748);
+  });
+});
+
+describe('recomendación según la composición enemiga (Yone mid)', () => {
+  it('contra mucho AP sube la resistencia mágica (Maw / Mercurial) y baja la armadura pura', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam()) });
+    expect(a.threat.tags).toContain('ap_heavy');
+    const ids = topIds(a, 4);
+    expect(ids.some((id) => [3156, 3139].includes(id))).toBe(true);
+    expect(
+      a.candidates.find((c) => c.item.id === 3156)?.reasons.some((r) => r.code === 'vs_magic'),
+    ).toBe(true);
+    expect(a.candidates.find((c) => c.item.id === 3075)?.score ?? 0).toBeLessThan(
+      a.candidates[0]!.score,
+    );
+  });
+
+  it('contra AD/tanque sube la penetración de armadura y la armadura', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone(), adTankTeam()), topN: 10 });
+    expect(a.threat.tags).toEqual(expect.arrayContaining(['ad_heavy', 'tanky']));
+    const ids = topIds(a, 5);
+    expect(ids.some((id) => [3071, 3036, 3033, 3814, 6695].includes(id))).toBe(true); // penetración
+    expect(ids.some((id) => [6333, 3026].includes(id))).toBe(true); // armadura
+    const penetrationReasons = a.candidates
+      .slice(0, 6)
+      .flatMap((c) => c.reasons.map((r) => r.code));
+    expect(penetrationReasons).toContain('vs_armor');
+    expect(penetrationReasons).toContain('vs_physical');
+  });
+
+  it('el motivo es una frase en español que menciona la causa', () => {
+    const ap = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam()) });
+    expect(ap.reason).toMatch(/mágico/);
+    expect(ap.reason).not.toContain(ap.next!.item.name); // el nombre ya va de título en la UI
+    expect(ap.reason.charAt(0)).toBe(ap.reason.charAt(0).toUpperCase());
+    expect(ap.reason.endsWith('.')).toBe(true);
+    expect(ap.reason.length).toBeLessThanOrEqual(400);
+  });
+
+  it('concordancia: un asesino "te puede matar", dos "te pueden matar"', () => {
+    const textFor = (enemies: ReturnType<typeof foe>[]) => {
+      const a = buildAdvice({
+        ...base,
+        snapshot: snapshot(yone(), enemies, { time: 300 }),
+        topN: 40,
+      });
+      const ga = a.candidates.find((c) => c.item.id === 3026)!; // Ángel Guardián: anti-burst
+      return explain({ ...ga, reasons: ga.reasons.filter((r) => r.code === 'vs_burst') }, a.threat);
+    };
+    expect(textFor([foe('Zed'), foe('Karma'), foe('Lux'), foe('Veigar'), foe('Syndra')])).toBe(
+      'Zed te puede matar de golpe.',
+    );
+    expect(textFor([foe('Zed'), foe('Evelynn'), foe('Lux'), foe('Veigar'), foe('Syndra')])).toBe(
+      'Zed y Evelynn te pueden matar de golpe.',
+    );
+  });
+
+  it('mucha curación → prioriza heridas graves; escudos → Colmillo de Serpiente', () => {
+    const heal = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), [
+        foe('Soraka'),
+        foe('Warwick', [3074]),
+        foe('Darius'),
+        foe('Karma'),
+        foe('Lux'),
+      ]),
+      topN: 40,
+    });
+    expect(heal.threat.tags).toContain('heavy_healing');
+    expect(
+      heal.candidates.find((c) => c.item.id === 3075)?.reasons.some((r) => r.code === 'vs_healing'),
+    ).toBe(true);
+    expect(
+      heal.candidates.find((c) => c.item.id === 6609)?.reasons.some((r) => r.code === 'vs_healing'),
+    ).toBe(true);
+  });
+
+  it('un tanque no recibe el bono de "supervivencia contra burst" (ya es resistente)', () => {
+    const t = buildAdvice({
+      ...base,
+      snapshot: snapshot(player({ champ: C.Ornn!, position: 'top' }), [
+        foe('Zed'),
+        foe('Karma'),
+        foe('Lux'),
+        foe('Veigar'),
+        foe('Syndra'),
+      ]),
+      topN: 40,
+    });
+    expect(t.candidates.find((c) => c.item.id === 3031)).toBeUndefined(); // Filo del Infinito: puro daño, no es de tanque
+    for (const c of t.candidates) expect(c.reasons.some((r) => r.code === 'vs_burst')).toBe(false);
+  });
+});
+
+describe('próximo ítem, botas y plan de compra', () => {
+  it('sin ítems y poco tiempo: primero un legendario; el plan usa el oro actual', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), apTeam(), { gold: 1000, time: 300 }),
+    });
+    expect(a.next?.item.kind).toBe('legendary');
+    expect(a.plan?.buyNow.length).toBeGreaterThan(0);
+    expect(a.plan!.goldMissing).toBeGreaterThan(0);
+    expect(a.path[0]).toBe(a.next!.item);
+  });
+
+  it('pasados los 10 minutos sin botas, las botas pasan a ser lo próximo (Mercurio vs AP, Acero vs AD)', () => {
+    const ap = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { time: 700 }) });
+    expect(ap.next?.item.kind).toBe('boots');
+    expect(ap.next?.item.id).toBe(3111);
+    const ad = buildAdvice({ ...base, snapshot: snapshot(yone(), adTankTeam(), { time: 700 }) });
+    expect(ad.next?.item.id).toBe(3047);
+  });
+
+  it('con un legendario y sin botas, las botas van primero aunque sea temprano; con botas ya no se sugieren', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3031]), apTeam(), { time: 400 }) });
+    expect(a.next?.item.kind).toBe('boots');
+    const b = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([3031, 3047]), apTeam(), { time: 1200 }),
+    });
+    expect(b.boots).toEqual([]);
+    expect(b.next?.item.kind).toBe('legendary');
+  });
+
+  it('el progreso de componentes evita cambiar de objetivo: con Picacha + Rubí sigue Cuchilla Oscura', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([1037, 1028]), adTankTeam(), { gold: 600, time: 400 }),
+    });
+    expect(a.next?.item.id).toBe(3071);
+    expect(a.next?.reasons.some((r) => r.code === 'progress')).toBe(true);
+    expect(a.plan?.ownedComponents.map((i) => i.id).sort()).toEqual([1028, 1037]);
+  });
+
+  it('es determinístico: mismo estado, misma recomendación', () => {
+    const s = snapshot(yone(), apTeam());
+    expect(
+      buildAdvice({ ...base, snapshot: s }).candidates.map((c) => [c.item.id, c.score]),
+    ).toEqual(buildAdvice({ ...base, snapshot: s }).candidates.map((c) => [c.item.id, c.score]));
+  });
+
+  it('la ruta no repite ítems ni mete ítems con la misma pasiva', () => {
+    const a = buildAdvice({ ...base, snapshot: snapshot(yone(), adTankTeam()), topN: 40 });
+    const ids = a.path.map((i) => i.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.includes(3074) && ids.includes(3748)).toBe(false);
+  });
+});
+
+describe('modos sin recomendación', () => {
+  it('herramienta de práctica: no recomienda y explica por qué', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), apTeam(), { mode: 'PRACTICETOOL' }),
+    });
+    expect(a.supported).toBe(false);
+    expect(a.unsupportedReason).toMatch(/práctica/);
+    expect(a.next).toBeNull();
+    expect(toItemRecommendation(a, 100)).toBeNull();
+  });
+
+  it('ARAM tampoco; sin jugador activo no rompe', () => {
+    expect(
+      buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { mode: 'ARAM', map: 12 }) })
+        .supported,
+    ).toBe(false);
+    const s = snapshot(yone(), apTeam());
+    s.players = s.players.map((p) => ({ ...p, isActive: false }));
+    expect(buildAdvice({ ...base, snapshot: s }).supported).toBe(false);
+  });
+});
+
+describe('meta enchufable', () => {
+  const metaFor = (
+    stats: Record<number, { winrate: number; games: number; reliable: boolean }>,
+  ): MetaProvider => ({
+    itemStat: (id) => stats[id],
+  });
+
+  it('un ítem con winrate alto y muestra confiable sube; sin muestra suficiente se ignora', () => {
+    const s = snapshot(yone(), apTeam());
+    const none = buildAdvice({ ...base, snapshot: s, topN: 40 });
+    const reliable = buildAdvice({
+      ...base,
+      snapshot: s,
+      topN: 40,
+      meta: metaFor({ 3053: { winrate: 0.62, games: 400, reliable: true } }),
+    });
+    const unreliable = buildAdvice({
+      ...base,
+      snapshot: s,
+      topN: 40,
+      meta: metaFor({ 3053: { winrate: 0.9, games: 3, reliable: false } }),
+    });
+    const score = (a: typeof none) => a.candidates.find((c) => c.item.id === 3053)!.score;
+    expect(score(reliable)).toBeGreaterThan(score(none));
+    expect(score(unreliable)).toBe(score(none));
+    const meta = reliable.candidates
+      .find((c) => c.item.id === 3053)!
+      .reasons.find((r) => r.code === 'meta');
+    expect(meta).toMatchObject({ detail: 0.62, detail2: 400 });
+  });
+
+  it('el motivo cita winrate y partidas cuando la meta es de lo que más pesa; la meta no puede tapar una amenaza clara', () => {
+    const s = snapshot(yone(), apTeam(), { time: 300 });
+    const a = buildAdvice({
+      ...base,
+      snapshot: s,
+      topN: 40,
+      meta: metaFor({ 3156: { winrate: 0.7, games: 900, reliable: true } }),
+    });
+    expect(a.next?.item.id).toBe(3156);
+    expect(a.reason).toMatch(/70% de victorias en 900 partidas/);
+    // La meta aporta como máximo +18: Sterak con 70% de winrate no desplaza a lo que contrarresta el daño mágico.
+    const b = buildAdvice({
+      ...base,
+      snapshot: s,
+      topN: 40,
+      meta: metaFor({ 3053: { winrate: 0.7, games: 900, reliable: true } }),
+    });
+    expect(b.next?.item.id).not.toBe(3053);
+  });
+});
+
+describe('toItemRecommendation', () => {
+  it('arma el formato que viaja a la UI (ids, oro que falta, fuente heurística)', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), apTeam(), { gold: 1300, time: 300 }),
+    });
+    const r = toItemRecommendation(a, 300)!;
+    expect(r).toMatchObject({ nextItemId: a.next!.item.id, source: 'heuristic', gameTime: 300 });
+    expect(r.pathIds[0]).toBe(r.nextItemId);
+    expect(r.buyNowIds).toEqual(a.plan!.buyNow.map((i) => i.id));
+    expect(r.goldMissing).toBe(a.plan!.goldMissing);
+    expect(r.completionCost).toBe(a.plan!.completionCost);
+    expect(r.completionCost - 1300).toBeCloseTo(r.goldMissing, 5);
+    expect(r.confidence).toBeGreaterThan(0);
+    expect(r.confidence).toBeLessThanOrEqual(0.7);
+  });
+});

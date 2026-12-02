@@ -6,3 +6,5 @@ export * from './items';
 export * from './lcu';
 export * from './view';
 export * from './diff';
+export * from './gamemode';
+export * from './engine';

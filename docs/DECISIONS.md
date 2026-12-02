@@ -106,3 +106,33 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 40. **`pnpm record` anonimiza por defecto** (Riot IDs → `Jugador#LAS` / `Aliado N` / `Rival N`, también dentro de `events`; champ select sin
     `summonerId`/`puuid`/nombres). `--keep-names` lo desactiva. Graba la sesión de champ select solo cuando cambia y la partida cada `--interval` ms.
 41. **Las claves `RIOT_API_KEY` y `LLM_API_KEY` no se verifican todavía**: aparecen como `configured` ("Key lista"); la verificación real llega con la fase 5 (Riot) y 6 (LLM).
+
+## Fase 4 y ajustes tras la prueba con el juego real
+
+42. **Modo de juego**: solo `CLASSIC` en el mapa 11 recibe recomendaciones (`supportsRecommendations`). La Herramienta de práctica (`PRACTICETOOL`),
+    ARAM, etc. muestran el modo en español y un aviso; el server no emite recomendación ni perfil de amenaza.
+43. **Subidas de nivel agrupadas**: `level_up` lleva `from`/`level`; `appendEvents` funde subidas seguidas (sin otro evento en el medio y a ≤ 20 s de partida)
+    en una sola ("Subiste del nivel 8 al 18"). Lógica pura en shared, con tests.
+44. **El motor vive en `packages/shared/src/engine`** (puro, sin red): lo usan el server, los tests y, más adelante, la agregación de la meta.
+45. **Rol de build** por clase primaria y daño dominante de Data Dragon (`info.attack` vs `info.magic`): `ad`, `ap`, `tank`, `support` o `hybrid`.
+    `eligibleFor` filtra ítems por tags (`Damage/CriticalStrike/ArmorPenetration` = AD; `SpellDamage/MagicPenetration` = AP; `Health/Armor/SpellBlock` = defensa;
+    `Aura/ManaRegen` = soporte). **`AttackSpeed` no cuenta como AD** (el Pebetero Ardiente lo trae y es un ítem de soporte).
+46. **Scoring** = 50 base + aportes trazables (`reasons`): encaje con el rol (+8), contra daño mágico/físico (hasta +22), penetración vs armadura/RM acumuladas,
+    heridas graves, rompe-escudos, tenacidad/limpieza, anti-burst, anti-crítico, **progreso de componentes (hasta +40: no se cambia de objetivo por nada)**
+    y meta (±, tope +18: la meta **no** puede tapar una amenaza clara). Desempate: más caro primero, luego id (determinístico).
+47. **Conocimiento curado** (`engine/kits.ts`): curación, escudos, control duro y daño verdadero por campeón, y los ids de ítems "anti-X" (verificados contra
+    el 16.23.1). Son aproximaciones editables; Data Dragon no las trae. Los umbrales (`THRESHOLDS`) también son ajustables (control duro: 5).
+48. **Ítems mutuamente excluyentes por pasiva compartida**: el normalizador extrae los `<passive>` y el motor no recomienda dos ítems con la misma pasiva
+    (hidras, spellblade…). **Pendiente de verificar con datos reales** (`pnpm ddragon:audit --all` ahora lista las pasivas).
+49. **Plan de compra** (`planPurchase`): árbol de componentes con consumo del inventario, costo de completar, oro que falta y `buyNow` voraz (el ítem más caro
+    alcanzable primero) respetando 6 espacios (fusionar piezas libera lugar). `inventoryFull` avisa cuando algo alcanza pero no entra.
+50. **Botas**: pasan a ser el próximo ítem tras el primer legendario o pasados los 10 min (`BOOTS_TIME_SEC`); se elige entre las de nivel 2 en adelante.
+51. **Ítems excluidos como candidatos**: Robaalmas de Mejai (solo con ventaja de snowball). El motivo se redacta en es_MX sin repetir el nombre del ítem.
+52. **Key de Riot personal (aprobada, no vence)**, mismos límites 20/1 s y 100/2 min: el recolector de la meta puede dejarse corriendo días. Se quitaron las
+    menciones a "vence cada 24 h".
+53. **Importación al cliente (fase 7, pedido del usuario)**: hechizos por `PATCH /lol-champ-select/v1/session/my-selection` respetando `flashKey` (D|F),
+    item set por `/lol-item-sets/v1/item-sets/{summonerId}/sets` (el PUT reemplaza el objeto entero → leer, fusionar y escribir sin pisar sets del usuario),
+    un botón "Importar todo" y un switch de auto-importar con confirmación y aviso.
+54. **Settings persistentes** (`flashKey`, `autoImport`, `region`): se construyen al inicio de la fase 5 porque la región alimenta al `RiotClient`; la UI para
+    editarlos llega con la fase 7/9.
+55. **Backlog v2 y criterios de rediseño de la fase 9** quedaron en `docs/PLAN.md` (el mockup del usuario es referencia de jerarquía/layout, no de valores).

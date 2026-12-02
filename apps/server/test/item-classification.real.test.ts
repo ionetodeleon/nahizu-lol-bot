@@ -84,6 +84,15 @@ describe.skipIf(!real)('clasificación de ítems contra item.json real', () => {
     expect(items.filter((i) => i.id >= 10_000).map((i) => i.id)).toEqual([]);
   });
 
+  it('se extraen las pasivas (la mayoría de los legendarios tiene al menos una)', () => {
+    const legendaries = items.filter((i) => i.kind === 'legendary');
+    const withPassives = legendaries.filter((i) => i.passives.length > 0).length;
+    expect(
+      withPassives / legendaries.length,
+      'si falla: revisar el formato de <passive> en la descripción',
+    ).toBeGreaterThan(0.6);
+  });
+
   it('no quedan ítems "other" (todo se clasifica o se corrige por override)', () => {
     expect(items.filter((i) => i.kind === 'other').map((i) => `${i.id} ${i.name}`)).toEqual([]);
   });

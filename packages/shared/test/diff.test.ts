@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, LivePlayer, LiveSnapshot } from '../src';
-import { createItemIndex, diffSnapshots, normalizeItemId } from '../src';
+import { appendEvents, createItemIndex, diffSnapshots, normalizeItemId } from '../src';
 
 const item = (id: number, kind: Item['kind'], from: number[] = []): Item => ({
   id,
@@ -161,7 +161,7 @@ describe('diffSnapshots', () => {
   it('subir de nivel', () => {
     const prev = snap(600, [me(), foe()], { level: 6 });
     const next = snap(601, [me(), foe()], { level: 7 });
-    expect(diffSnapshots(prev, next)).toEqual([{ type: 'level_up', level: 7, at: 601 }]);
+    expect(diffSnapshots(prev, next)).toEqual([{ type: 'level_up', from: 6, level: 7, at: 601 }]);
   });
 
   it('morir, y reaparecer (= volver a base)', () => {
@@ -195,5 +195,38 @@ describe('diffSnapshots', () => {
     const prev = snap(600, [me()]);
     const next = snap(601, [me(), foe({ items: [3089] })]);
     expect(diffSnapshots(prev, next, { items: index })).toEqual([]);
+  });
+});
+
+describe('appendEvents (agrupa subidas de nivel seguidas)', () => {
+  const lvl = (from: number, level: number, at: number) => ({
+    type: 'level_up' as const,
+    from,
+    level,
+    at,
+  });
+
+  it('8 → 16 → 18 en pocos segundos queda como un solo evento "del 8 al 18"', () => {
+    let log = appendEvents([], [lvl(1, 8, 31)]);
+    log = appendEvents(log, [lvl(8, 16, 32)]);
+    log = appendEvents(log, [lvl(16, 18, 33)]);
+    expect(log).toEqual([lvl(1, 18, 33)]);
+  });
+
+  it('subidas separadas por otro evento o por mucho tiempo no se funden', () => {
+    const died = { type: 'player_died' as const, at: 400 };
+    expect(appendEvents([lvl(5, 6, 300)], [died, lvl(6, 7, 410)])).toEqual([
+      lvl(6, 7, 410),
+      died,
+      lvl(5, 6, 300),
+    ]);
+    expect(appendEvents([lvl(5, 6, 300)], [lvl(6, 7, 400)])).toHaveLength(2);
+  });
+
+  it('no muta el log original y mantiene el más reciente primero', () => {
+    const log = [lvl(5, 6, 300)];
+    const next = appendEvents(log, [{ type: 'player_died', at: 310 }]);
+    expect(log).toHaveLength(1);
+    expect(next[0]?.type).toBe('player_died');
   });
 });

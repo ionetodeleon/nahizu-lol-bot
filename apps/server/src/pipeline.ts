@@ -1,6 +1,10 @@
 import {
+  buildAdvice,
   createItemIndex,
   diffSnapshots,
+  toItemRecommendation,
+  type BuildAdvice,
+  type Champion,
   type ItemIndex,
   type LiveSnapshot,
 } from '@lolcoach/shared';
@@ -15,6 +19,9 @@ import type { StateStore } from './state';
 export class GamePipeline {
   private prev: LiveSnapshot | null = null;
   private indexCache: { source: object; index: ItemIndex } | undefined;
+  private championsCache: { source: object; map: ReadonlyMap<number, Champion> } | undefined;
+  /** Último consejo del motor (lo usará la capa LLM como base). */
+  advice: BuildAdvice | null = null;
   private resolverCache: { source: object; resolver: ChampionResolver } | undefined;
 
   constructor(
@@ -44,15 +51,38 @@ export class GamePipeline {
     return resolver;
   }
 
+  private championsByKey(): ReadonlyMap<number, Champion> | undefined {
+    const data = this.ddragon.get(this.locale);
+    if (!data) return undefined;
+    if (this.championsCache?.source !== data)
+      this.championsCache = { source: data, map: new Map(data.champions.map((c) => [c.key, c])) };
+    return this.championsCache.map;
+  }
+
+  /** Motor determinístico sobre el snapshot (si Data Dragon todavía no cargó, no hay consejo). */
+  private advise(snapshot: LiveSnapshot): void {
+    const items = this.itemIndex();
+    const champions = this.championsByKey();
+    this.advice = items && champions ? buildAdvice({ snapshot, items, champions }) : null;
+    this.state.setThreat(this.advice?.supported ? this.advice.threat : null);
+    this.state.setRecommendation(
+      this.advice ? toItemRecommendation(this.advice, snapshot.gameTime) : null,
+    );
+  }
+
   push(snapshot: LiveSnapshot): void {
     const events = diffSnapshots(this.prev, snapshot, { items: this.itemIndex() });
     this.prev = snapshot;
     this.state.setSnapshot(snapshot);
     if (events.length > 0) this.state.emitDiff(events);
+    this.advise(snapshot);
   }
 
   reset(): void {
     this.prev = null;
+    this.advice = null;
     this.state.setSnapshot(null);
+    this.state.setRecommendation(null);
+    this.state.setThreat(null);
   }
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { GameflowPhase, LiveSnapshot, DiffEvent } from './game';
 import { ChampSelectState, SummonerInfo } from './lcu';
-import { ItemRecommendation, PreGameRecommendation } from './recommendation';
+import { ItemRecommendation, PreGameRecommendation, ThreatProfile } from './recommendation';
 
 export const ConnectionState = z.enum([
   'connected',
@@ -30,7 +30,11 @@ export const ServerEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('champ_select'), state: ChampSelectState.nullable() }),
   z.object({ type: z.literal('snapshot'), snapshot: LiveSnapshot.nullable() }),
   z.object({ type: z.literal('diff'), events: z.array(DiffEvent) }),
-  z.object({ type: z.literal('item_recommendation'), recommendation: ItemRecommendation }),
+  z.object({
+    type: z.literal('item_recommendation'),
+    recommendation: ItemRecommendation.nullable(),
+  }),
+  z.object({ type: z.literal('threat_profile'), profile: ThreatProfile.nullable() }),
   z.object({ type: z.literal('pregame_recommendation'), recommendation: PreGameRecommendation }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEvent>;

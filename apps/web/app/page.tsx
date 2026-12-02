@@ -80,7 +80,13 @@ export default function HomePage() {
         ) : view === 'loading' ? (
           <Message title="Cargando la partida…" />
         ) : view === 'in_game' ? (
-          <InGamePanel snapshot={state.snapshot} events={state.events} maps={maps} />
+          <InGamePanel
+            snapshot={state.snapshot}
+            events={state.events}
+            maps={maps}
+            recommendation={state.recommendation}
+            threat={state.threat}
+          />
         ) : (
           <Message title="Terminó la partida">Volvé al lobby para la próxima.</Message>
         )}

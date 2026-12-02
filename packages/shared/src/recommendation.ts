@@ -14,6 +14,32 @@ export const ThreatTag = z.enum([
 ]);
 export type ThreatTag = z.infer<typeof ThreatTag>;
 
+export const EnemyLabel = z.enum([
+  'main_threat',
+  'lane',
+  'tank',
+  'assassin',
+  'crit',
+  'healer',
+  'cc',
+  'shielder',
+]);
+export type EnemyLabel = z.infer<typeof EnemyLabel>;
+
+/** Lectura por enemigo (para la fila del equipo rival en la UI). */
+export const EnemyThreat = z.object({
+  name: z.string(),
+  championName: z.string(),
+  championId: z.number().int().nullable(),
+  /** Tipo de daño dominante estimado. */
+  damageType: z.enum(['ad', 'ap', 'mixed']),
+  labels: z.array(EnemyLabel),
+  kills: z.number().int(),
+  deaths: z.number().int(),
+  assists: z.number().int(),
+});
+export type EnemyThreat = z.infer<typeof EnemyThreat>;
+
 export const ThreatProfile = z.object({
   damage: z.object({ ad: z.number(), ap: z.number(), true: z.number() }),
   healing: z.number(),
@@ -25,6 +51,8 @@ export const ThreatProfile = z.object({
   critUsers: z.array(z.string()),
   mainThreat: z.string().nullable(),
   laneOpponent: z.string().nullable(),
+  tanks: z.array(z.string()),
+  enemies: z.array(EnemyThreat),
   tags: z.array(ThreatTag),
 });
 export type ThreatProfile = z.infer<typeof ThreatProfile>;
@@ -42,6 +70,8 @@ export const ItemRecommendation = z.object({
   source: RecommendationSource,
   /** Oro que falta para terminar `nextItemId` con el oro actual (0 si ya alcanza). */
   goldMissing: z.number().min(0),
+  /** Oro total que cuesta terminarlo (ya descontados los componentes que tenés): para la barra de progreso. */
+  completionCost: z.number().min(0),
   gameTime: z.number(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;

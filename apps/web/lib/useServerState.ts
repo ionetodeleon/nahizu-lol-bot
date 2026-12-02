@@ -2,6 +2,9 @@
 
 import {
   ServerEvent,
+  appendEvents,
+  type ItemRecommendation,
+  type ThreatProfile,
   type ChampSelectState,
   type ConnectionStatus,
   type DiffEvent,
@@ -26,6 +29,8 @@ export interface ServerState {
   summoner: SummonerInfo | null;
   champSelect: ChampSelectState | null;
   snapshot: LiveSnapshot | null;
+  recommendation: ItemRecommendation | null;
+  threat: ThreatProfile | null;
   /** Más reciente primero. Se borra al terminar la partida. */
   events: LoggedEvent[];
 }
@@ -39,6 +44,8 @@ const INITIAL: ServerState = {
   summoner: null,
   champSelect: null,
   snapshot: null,
+  recommendation: null,
+  threat: null,
   events: [],
 };
 
@@ -88,13 +95,20 @@ export function useServerState(): ServerState {
           case 'snapshot':
             setState((s) => ({ ...s, snapshot: ev.snapshot, events: ev.snapshot ? s.events : [] }));
             break;
+          case 'item_recommendation':
+            setState((s) => ({ ...s, recommendation: ev.recommendation }));
+            break;
+          case 'threat_profile':
+            setState((s) => ({ ...s, threat: ev.profile }));
+            break;
           case 'diff':
             setState((s) => ({
               ...s,
-              events: [
-                ...ev.events.map((e) => ({ ...e, seq: seq++ })).reverse(),
-                ...s.events,
-              ].slice(0, MAX_EVENTS),
+              // Subidas de nivel seguidas se funden en una sola ("del 8 al 18").
+              events: appendEvents(
+                s.events,
+                ev.events.map((e) => ({ ...e, seq: seq++ })),
+              ).slice(0, MAX_EVENTS),
             }));
             break;
           default:

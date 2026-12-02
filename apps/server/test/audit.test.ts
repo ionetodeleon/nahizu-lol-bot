@@ -16,6 +16,7 @@ const base: Item = {
   from: [],
   into: [],
   kind: 'other',
+  passives: [],
   stats: {},
   icon: '',
 };

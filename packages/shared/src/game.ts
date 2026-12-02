@@ -95,7 +95,12 @@ export const DiffEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('own_item_bought'), itemId: z.number().int(), at: z.number() }),
   z.object({ type: z.literal('own_item_sold'), itemId: z.number().int(), at: z.number() }),
-  z.object({ type: z.literal('level_up'), level: z.number().int(), at: z.number() }),
+  z.object({
+    type: z.literal('level_up'),
+    from: z.number().int(),
+    level: z.number().int(),
+    at: z.number(),
+  }),
   z.object({ type: z.literal('player_died'), at: z.number() }),
   z.object({ type: z.literal('player_respawned'), at: z.number() }),
   /**

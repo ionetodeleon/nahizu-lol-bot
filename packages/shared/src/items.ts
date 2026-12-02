@@ -3,6 +3,7 @@ import type { Item } from './ddragon';
 /** Índice por id con helpers sobre el árbol de componentes (`from` / `into`). */
 export interface ItemIndex {
   byId: ReadonlyMap<number, Item>;
+  all: readonly Item[];
   get(id: number): Item | undefined;
   /** Todos los componentes (recursivo, con repetidos) para construir `id`, sin incluirlo. */
   allComponents(id: number): Item[];
@@ -22,7 +23,7 @@ export function createItemIndex(items: readonly Item[]): ItemIndex {
     }
     return out;
   };
-  return { byId, get: (id) => byId.get(id), allComponents: (id) => allComponents(id) };
+  return { byId, all: items, get: (id) => byId.get(id), allComponents: (id) => allComponents(id) };
 }
 
 /**

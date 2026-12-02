@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createItemIndex } from '@lolcoach/shared';
 import {
+  extractPassives,
   normalizeChampions,
   normalizeItems,
   normalizeRunes,
@@ -61,6 +62,21 @@ describe('normalizeItems', () => {
 
   it('propaga requiredChampion', () => {
     expect(byId(3041)?.requiredChampion).toBe('Viktor');
+  });
+});
+
+describe('pasivas', () => {
+  it('extrae los nombres de <passive> sin repetir y sin HTML', () => {
+    expect(
+      extractPassives(
+        '<mainText><passive>Hendidura</passive><br><passive> Niebla </passive> <passive>Hendidura</passive></mainText>',
+      ),
+    ).toEqual(['Hendidura', 'Niebla']);
+    expect(extractPassives('sin pasivas')).toEqual([]);
+  });
+  it('quedan en el ítem normalizado', () => {
+    expect(byId(3153)?.passives).toEqual(['Niebla']);
+    expect(byId(1001)?.passives).toEqual([]);
   });
 });
 
