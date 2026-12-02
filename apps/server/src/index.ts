@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { buildApp } from './app';
 import { loadConfig } from './config';
+import { DdragonClient } from './ddragon/client';
+import { offlineFetch } from './ddragon/offline';
 import { DdragonService } from './ddragon/service';
 import { createItemIndex } from '@lolcoach/shared';
 import { withInferredRoles } from './lcu/champ-select';
@@ -50,6 +52,13 @@ const ddragon = new DdragonService({
   // La locale de la UI primero; en_US queda cacheada para el prompt del LLM.
   locales: [...new Set([config.ddragonLocale, 'en_US'])],
   log,
+  ...(config.ddragonOffline
+    ? {
+        client: new DdragonClient({
+          fetch: offlineFetch(path.join(config.fixturesDir, 'ddragon')),
+        }),
+      }
+    : {}),
 });
 
 const db = openDb(config.dataDir);

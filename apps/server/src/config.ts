@@ -31,6 +31,8 @@ const EnvSchema = z.object({
   MOCK_SCENARIO: z.string().default('yone-mid-vs-ap'),
   MOCK_SPEED: z.coerce.number().positive().default(1),
   MOCK_LOOP: boolish,
+  /** Data Dragon desde `fixtures/ddragon` (sin internet, datos fijos). Lo prende `pnpm dev:mock`. */
+  DDRAGON_OFFLINE: boolish,
   FIXTURES_DIR: z.string().default('fixtures'),
   LIVE_CLIENT_PORT: z.coerce.number().int().default(2999),
   LOL_LOCKFILE_PATH: z.string().default('C:\\Riot Games\\League of Legends\\lockfile'),
@@ -80,6 +82,7 @@ export interface Config {
   /** Multiplicador de velocidad de la reproducción (2 = el doble de rápido). */
   mockSpeed: number;
   mockLoop: boolean;
+  ddragonOffline: boolean;
   fixturesDir: string;
   liveClientPort: number;
   lockfilePath: string;
@@ -140,6 +143,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mockScenario: e.MOCK_SCENARIO,
     mockSpeed: e.MOCK_SPEED,
     mockLoop: e.MOCK_LOOP,
+    ddragonOffline: e.DDRAGON_OFFLINE,
     fixturesDir: path.resolve(findRepoRoot(), e.FIXTURES_DIR),
     liveClientPort: e.LIVE_CLIENT_PORT,
     lockfilePath: e.LOL_LOCKFILE_PATH,
