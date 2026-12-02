@@ -1,0 +1,16 @@
+{
+  "name": "@lolcoach/proxy",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Proxy de Nahizu Sensei (Vercel + Upstash): guarda las keys de Riot y de la IA y atiende solo a quienes tienen un c\u00f3digo de invitaci\u00f3n.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "invite": "tsx --env-file-if-exists=../../.env scripts/invite.ts"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.34.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {}
+}
