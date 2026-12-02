@@ -65,7 +65,8 @@ mod tests {
     #[test]
     fn un_ejecutable_en_uso_no_se_libera_hasta_matar_el_proceso() {
         let dir = tmp("en-uso");
-        let exe = dir.join("node");
+        // Se llama `sleep` (no `node`): en algunas distribuciones `/bin/sleep` es un binario multi-llamada (coreutils) que decide qué ser por su nombre.
+        let exe = dir.join("sleep");
         std::fs::copy("/bin/sleep", &exe).expect("copiar /bin/sleep");
         let mut child = std::process::Command::new(&exe).arg("600").spawn().expect("arrancar");
         std::thread::sleep(Duration::from_millis(300));
