@@ -4,6 +4,8 @@ import { PLATFORMS, type Settings } from '@lolcoach/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { SERVER_URL } from '@/lib/config';
 import type { AccessStatus } from '@/lib/useAccess';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { useToast } from '@/components/ui/Toast';
 import { Dialog } from './Dialog';
 
 type Status = Record<
@@ -91,7 +93,9 @@ export function SettingsDialog({
   onSignOut?: () => Promise<void>;
   onClose: () => void;
 }) {
+  const { toast } = useToast();
   const viaProxy = access?.mode === 'proxy';
+  const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [supervised, setSupervised] = useState(false);
   const [draft, setDraft] = useState<Partial<Record<keyof Status, string>>>({});
@@ -105,7 +109,11 @@ export function SettingsDialog({
     if (r.data) {
       setStatus(r.data.status);
       setSupervised(r.data.supervised);
-    } else setMsg({ tone: 'bad', text: 'No pude hablar con el server local.' });
+    } else
+      setMsg({
+        tone: 'bad',
+        text: 'No pude hablar con la app local. Cerrala y volvé a abrirla; si sigue igual, reinstalá la última versión.',
+      });
   }, []);
   useEffect(() => void load(), [load]);
   useEffect(() => {
@@ -117,9 +125,14 @@ export function SettingsDialog({
     const r = await api<MetaStatus>('/api/meta/sync', { method: 'POST' });
     setMeta(r.data);
     setMetaBusy(false);
+    if (!r.data)
+      toast('error', 'No pude buscar la meta. Revisá tu conexión a internet y probá de nuevo.');
+    else if (r.data.status === 'error' || !r.ok) toast('error', r.data.message);
+    else toast('ok', r.data.message || 'Meta al día.');
   };
 
   const save = async (patch: Record<string, string | null>) => {
+    setSaving(true);
     const r = await api<{
       error?: string;
       issues?: Array<{ path: string; message: string }>;
@@ -128,7 +141,9 @@ export function SettingsDialog({
       method: 'PUT',
       body: JSON.stringify(patch),
     });
+    setSaving(false);
     if (r.ok) {
+      toast('ok', 'Guardado en este equipo.');
       setMsg({ tone: 'ok', text: 'Guardado en este equipo.' });
       setNeedsRestart(true);
       setDraft({});
@@ -137,9 +152,11 @@ export function SettingsDialog({
       const why = r.data?.issues?.[0]
         ? `${r.data.issues[0].path}: ${r.data.issues[0].message}`
         : r.status === 0
-          ? 'sin conexión con el server'
-          : `error ${r.status}`;
-      setMsg({ tone: 'bad', text: `No se guardó (${why}).` });
+          ? 'no hay conexión con la app local'
+          : 'la app local rechazó el valor';
+      const text = `No se guardó: ${why}. Revisá lo que escribiste y probá de nuevo.`;
+      toast('error', text);
+      setMsg({ tone: 'bad', text });
     }
   };
 
@@ -149,7 +166,10 @@ export function SettingsDialog({
       const v = draft[f.name]?.trim();
       if (v) patch[f.name] = v;
     }
-    if (Object.keys(patch).length === 0) return setMsg({ tone: 'bad', text: 'No cambiaste nada.' });
+    if (Object.keys(patch).length === 0) {
+      toast('info', 'No cambiaste nada: escribí una key o un valor para guardar.');
+      return setMsg({ tone: 'bad', text: 'No cambiaste nada.' });
+    }
     void save(patch);
   };
 
@@ -164,6 +184,8 @@ export function SettingsDialog({
 
   const putSetting = async (patch: Partial<Settings>) => {
     const r = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) });
+    if (r.ok) toast('ok', 'Guardado.');
+    else toast('error', 'No pude guardar el cambio. Probá de nuevo en unos segundos.');
     setMsg(
       r.ok
         ? { tone: 'ok', text: 'Guardado.' }
@@ -203,7 +225,13 @@ export function SettingsDialog({
               className="rounded-lg border border-line px-3 py-1 text-xs hover:border-accent disabled:opacity-50"
               data-testid="meta-sync-now"
             >
-              {metaBusy ? 'Buscando…' : 'Buscar ahora'}
+              {metaBusy ? (
+                <>
+                  <span className="spinner" aria-hidden="true" /> Buscando…
+                </>
+              ) : (
+                'Buscar ahora'
+              )}
             </button>
           </div>
           <span className="text-xs text-dim" data-testid="meta-sync-msg">
@@ -225,14 +253,13 @@ export function SettingsDialog({
                 Riot y la IA se usan a través del acceso compartido: no hace falta ninguna key.
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void onSignOut?.().then(onClose)}
+            <ConfirmButton
+              label="Cerrar sesión"
+              confirmLabel="¿Seguro? Tocá de nuevo"
+              onConfirm={() => void onSignOut?.().then(onClose)}
               className="rounded-lg border border-line px-4 py-2 font-semibold hover:border-bad hover:text-bad"
-              data-testid="access-logout"
-            >
-              Cerrar sesión
-            </button>
+              testId="access-logout"
+            />
           </div>
         )}
 
@@ -263,19 +290,18 @@ export function SettingsDialog({
                     st?.set && f.secret ? '•••••••• (escribí para reemplazarla)' : f.placeholder
                   }
                   disabled={st?.source === 'env'}
-                  className="rounded-lg border border-line bg-bg px-3 py-2 text-ink placeholder:text-dim/60 disabled:opacity-50"
+                  className="rounded-lg border border-line bg-bg px-3 py-2 text-ink placeholder:text-dim disabled:opacity-50"
                   data-testid={`input-${f.name}`}
                 />
                 <span className="flex items-center justify-between text-xs text-dim">
                   <span>{f.help}</span>
                   {st?.source === 'file' && (
-                    <button
-                      type="button"
-                      className="text-bad hover:underline"
-                      onClick={() => void save({ [f.name]: null })}
-                    >
-                      Quitar
-                    </button>
+                    <ConfirmButton
+                      label="Quitar"
+                      confirmLabel="¿Quitar la key? Tocá de nuevo"
+                      className="rounded-md px-2 text-bad hover:underline"
+                      onConfirm={() => void save({ [f.name]: null })}
+                    />
                   )}
                 </span>
               </label>
@@ -313,10 +339,17 @@ export function SettingsDialog({
             <button
               type="button"
               onClick={onSave}
+              disabled={saving}
               className="rounded-lg bg-accent px-5 py-2 font-semibold text-bg hover:opacity-90"
               data-testid="save-secrets"
             >
-              Guardar
+              {saving ? (
+                <>
+                  <span className="spinner" aria-hidden="true" /> Guardando…
+                </>
+              ) : (
+                'Guardar'
+              )}
             </button>
           </div>
         )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { friendlyError } from '@/lib/errors';
 import { UPDATE_CHECK_INTERVAL_MS, shouldCheckNow } from '@lolcoach/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { checkForUpdate, type AvailableUpdate } from './tauri';
@@ -58,7 +59,12 @@ export function useUpdater(inGame: boolean, ready = true) {
     try {
       await update.install(setProgress);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No pude instalar la actualización.');
+      setError(
+        friendlyError(
+          err,
+          'No pude instalar la actualización. Probá de nuevo; si sigue igual, bajá el instalador desde la página de releases.',
+        ),
+      );
       setPhase('prompt');
     }
   }, [update]);

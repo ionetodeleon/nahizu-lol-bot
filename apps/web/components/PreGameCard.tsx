@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   ClientCommand,
   ImportResult,
   PreGameRecommendation,
   Settings,
 } from '@lolcoach/shared';
+import { useToast } from '@/components/ui/Toast';
 import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
@@ -47,6 +48,37 @@ export function PreGameCard({
   send: (cmd: ClientCommand) => void;
 }) {
   const [saveError, setSaveError] = useState<string | null>(null);
+  const { toast } = useToast();
+  // Feedback inmediato: "Importando…" desde el click hasta que llega el resultado (o 10 s), y un aviso con el resultado.
+  const [busy, setBusy] = useState<string | null>(null);
+  const lastResult = useRef(importResult);
+  useEffect(() => {
+    if (importResult && importResult !== lastResult.current) {
+      lastResult.current = importResult;
+      setBusy(null);
+      if (!importResult.auto) toast(importResult.ok ? 'ok' : 'error', importResult.message);
+    }
+  }, [importResult, toast]);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => {
+      setBusy(null);
+      toast('error', 'El cliente de LoL no respondió. Revisá que siga abierto y probá de nuevo.');
+    }, 10_000);
+    return () => clearTimeout(t);
+  }, [busy, toast]);
+  const doImport = (what: 'all' | 'runes' | 'spells' | 'itemset') => {
+    setBusy(what);
+    send({ type: 'import', what });
+  };
+  const label = (what: string, text: string) =>
+    busy === what ? (
+      <>
+        <span className="spinner" aria-hidden="true" /> Importando…
+      </>
+    ) : (
+      text
+    );
   if (!rec)
     return (
       <p className="text-lg text-dim" data-testid="pregame-empty">
@@ -92,11 +124,12 @@ export function PreGameCard({
           </label>
           <button
             type="button"
-            onClick={() => send({ type: 'import', what: 'all' })}
+            onClick={() => doImport('all')}
+            disabled={busy !== null}
             className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg hover:opacity-90"
             data-testid="import-all"
           >
-            Importar todo
+            {label('all', 'Importar todo')}
           </button>
         </div>
       </div>
@@ -132,10 +165,11 @@ export function PreGameCard({
             Runas
             <button
               type="button"
-              onClick={() => send({ type: 'import', what: 'runes' })}
+              onClick={() => doImport('runes')}
+              disabled={busy !== null}
               className="rounded border border-line px-2 py-0.5 text-xs normal-case text-ink hover:border-accent"
             >
-              Importar
+              {label('runes', 'Importar')}
             </button>
           </h3>
           <div className="flex items-center gap-2">
@@ -179,10 +213,11 @@ export function PreGameCard({
             Hechizos
             <button
               type="button"
-              onClick={() => send({ type: 'import', what: 'spells' })}
+              onClick={() => doImport('spells')}
+              disabled={busy !== null}
               className="rounded border border-line px-2 py-0.5 text-xs normal-case text-ink hover:border-accent"
             >
-              Importar
+              {label('spells', 'Importar')}
             </button>
           </h3>
           <div className="flex gap-4">
@@ -223,10 +258,11 @@ export function PreGameCard({
             Build (item set)
             <button
               type="button"
-              onClick={() => send({ type: 'import', what: 'itemset' })}
+              onClick={() => doImport('itemset')}
+              disabled={busy !== null}
               className="rounded border border-line px-2 py-0.5 text-xs normal-case text-ink hover:border-accent"
             >
-              Importar
+              {label('itemset', 'Importar')}
             </button>
           </h3>
           <ul className="space-y-1.5">

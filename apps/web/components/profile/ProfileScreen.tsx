@@ -503,10 +503,19 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Estás en el lobby</h2>
         <p className="max-w-2xl text-lg text-dim">
           {error
-            ? 'No pude hablar con el server local.'
+            ? 'No pude hablar con la app local. Revisá que siga abierta y reintentá.'
             : (data?.reason ?? 'Todavía no hay datos de tu perfil.')}{' '}
           Cuando arranque la selección de campeones te muestro runas y hechizos.
         </p>
+        {error && (
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-accent"
+          >
+            Reintentar
+          </button>
+        )}
       </div>
     );
 

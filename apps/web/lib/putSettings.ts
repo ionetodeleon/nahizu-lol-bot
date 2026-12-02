@@ -9,8 +9,8 @@ export async function putSettings(patch: Partial<Settings>): Promise<string | nu
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-    return res.ok ? null : `El server rechazó el cambio (${res.status}).`;
+    return res.ok ? null : 'No se pudo guardar el cambio. Probá de nuevo.';
   } catch {
-    return 'No pude hablar con el server para guardar el cambio.';
+    return 'No pude hablar con la app local para guardar el cambio. Revisá que siga abierta.';
   }
 }

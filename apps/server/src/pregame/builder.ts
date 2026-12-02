@@ -111,7 +111,6 @@ export function buildPreGame(
   if (!championId) return null;
   const champion = data.champions.find((c) => c.key === championId);
   if (!champion) return null;
-  const patchNow = deps.patch();
   const position = cs.myPosition || '';
   const wanted = deps.meta.requested();
   // Modo de la partida (por la cola): ARAM/Caos/URF usan su meta (rol `ALL`); si no hay muestra de este campeón, la de la Grieta con aviso.

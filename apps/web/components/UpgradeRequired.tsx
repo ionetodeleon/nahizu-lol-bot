@@ -1,5 +1,6 @@
 'use client';
 
+import { friendlyError } from '@/lib/errors';
 import { useState } from 'react';
 import { checkForUpdate } from '@/lib/tauri';
 
@@ -29,7 +30,12 @@ export function UpgradeRequired({
       }
       await u.install(setProgress);
     } catch (err) {
-      setNote(err instanceof Error ? err.message : 'No pude instalar la actualización.');
+      setNote(
+        friendlyError(
+          err,
+          'No pude instalar la actualización. Probá de nuevo; si sigue igual, bajá el instalador desde la página de releases.',
+        ),
+      );
       setBusy(false);
     }
   };

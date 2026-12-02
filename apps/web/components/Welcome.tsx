@@ -42,7 +42,7 @@ export function Welcome({
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            className="num rounded-lg border border-line bg-bg px-4 py-3 text-center text-lg tracking-widest text-ink placeholder:text-dim/60"
+            className="num rounded-lg border border-line bg-bg px-4 py-3 text-center text-lg tracking-widest text-ink placeholder:text-dim"
             data-testid="welcome-code"
           />
         </label>

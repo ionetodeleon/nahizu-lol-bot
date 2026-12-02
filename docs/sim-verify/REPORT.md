@@ -1,76 +1,76 @@
 # Verificación del simulador
 
-Corrida: 2026-12-02T16:20:00.227Z
+Corrida: 2026-12-02T16:41:36.641Z
 
 **68/68 comprobaciones OK**
 
-|     | Comprobación                                                             | Detalle                                                                                                                                                          |
-| --- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅  | 1 · Orden de build: la meta pone Filo → Coleccionista → Arco             | 1. Filo del Infinito · n=640 2. El Coleccionista · n=640 3. Arco de Escudo Inmortal · n=640                                                                      |
-| ✅  | 1 · Próximo ítem = primero del core                                      | Filo del Infinito                                                                                                                                                |
-| ✅  | 1 · Con Filo completo, el próximo es El Coleccionista                    | El Coleccionista                                                                                                                                                 |
-| ✅  | 2 · Botas del Berserker: no avisa "faltan botas"                         |                                                                                                                                                                  |
-| ✅  | 2 · Botas del Berserker: no recomienda botas de nuevo                    | Filo del Infinito                                                                                                                                                |
-| ✅  | 2 · Grebas de Armacero (mejora por misión): no avisa "faltan botas"      |                                                                                                                                                                  |
-| ✅  | 2 · Grebas de Armacero (mejora por misión): no recomienda botas de nuevo | Filo del Infinito                                                                                                                                                |
-| ✅  | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza"                      | Pyke 0/5/1 Atrasado                                                                                                                                              |
-| ✅  | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza"                                    | Pyke 8/1/4 Amenaza Asesino                                                                                                                                       |
-| ✅  | 4 · La recomendación no vuelve atrás (A→B→A)                             | Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → El Coleccionista → Arco de Escudo Inmort |
-| ✅  | 5 · El panel de eventos muestra la venta real (Veigar) una sola vez      | ÚLTIMOS EVENTOS 18:00 Warwick mejoró Grebas del Berserker → Grebas de Armacero 15:00 Veigar vendió Sortija de Doran 13:00 Syndra compró Varita Explosiva 13:00 Z |
-| ✅  | 5 · El panel muestra la mejora por misión como mejora (no compra/venta)  |                                                                                                                                                                  |
-| ✅  | 5 · Sin ids pelados en lo que se muestra                                 | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
-| ✅  | 5 · Sin "vendió" por fundir componentes ni consumibles                   |                                                                                                                                                                  |
-| ✅  | 5 · Sin "ítem desconocido"                                               |                                                                                                                                                                  |
-| ✅  | 6 · Champ select: muestra el rival de línea                              | RIVAL · INFERIOR Caitlyn ≈ 99% seguro                                                                                                                            |
-| ✅  | 6 · Champ select: tarjeta de recomendación                               |                                                                                                                                                                  |
-| ✅  | 6 · Champ select: etiqueta del rol                                       | Inferior ✓                                                                                                                                                       |
-| ✅  | 6 · "Importar todo" deja Destello en D                                   | D=4 F=7                                                                                                                                                          |
-| ✅  | 6 · "Importar todo" activa la página de runas (D)                        | Nahizu Sensei – Samira · sets 1                                                                                                                                  |
-| ✅  | 6 · Resultado visible en la app (D)                                      | ✓ Importé runas, hechizos e item set de Samira                                                                                                                   |
-| ✅  | 6 · "Importar todo" deja Destello en F                                   | D=7 F=4                                                                                                                                                          |
-| ✅  | 6 · "Importar todo" activa la página de runas (F)                        | Nahizu Sensei – Samira · sets 1                                                                                                                                  |
-| ✅  | 6 · Resultado visible en la app (F)                                      | ✓ Importé runas, hechizos e item set de Samira                                                                                                                   |
-| ✅  | 7 · Con varias opciones la IA se usa y la tarjeta lo dice                | ✦ Justificación de la IA · 0.0 s                                                                                                                                 |
-| ✅  | 7 · Con una sola opción dice "no hace falta"                             | IA: una sola opción en este paso, no hace falta consultarla.                                                                                                     |
-| ✅  | Meta · muestra "Builds (estándar) · Esmeralda+ · n="                     | Builds (estándar) · Esmeralda+ · n=640                                                                                                                           |
-| ✅  | Meta · el interruptor cambia a Alto elo                                  | Alto elo · Maestro+ (la2, na1, kr) · n=210                                                                                                                       |
-| ✅  | 8 · 1920×1080 En juego: sin scroll horizontal                            | 1920/1920                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego: sin scroll vertical                              | 1080/1080                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego: sin texto cortado                                |                                                                                                                                                                  |
-| ✅  | 8 · 1920×1080 En juego (temprano): sin scroll horizontal                 | 1920/1920                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego (temprano): sin scroll vertical                   | 1080/1080                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego (temprano): sin texto cortado                     |                                                                                                                                                                  |
-| ✅  | 8 · 1920×1080 En juego (Pyke): sin scroll horizontal                     | 1920/1920                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego (Pyke): sin scroll vertical                       | 1080/1080                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 En juego (Pyke): sin texto cortado                         |                                                                                                                                                                  |
-| ✅  | 8 · 1920×1080 Champ select: sin scroll horizontal                        | 1920/1920                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 Champ select: sin scroll vertical                          | 1080/1080                                                                                                                                                        |
-| ✅  | 8 · 1920×1080 Champ select: sin texto cortado                            |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: muestra el rango (Platino IV · 38 PL)                         | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53% de victorias 🔥 En racha · Mejor rango: Platin                                         |
-| ✅  | 9 · Lobby: gráfico de LP                                                 |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: resumen de las últimas 20                                     |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: radar de desempeño                                            |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: tabla de campeones con Samira primera                         |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: 10 partidas en la primera página                              | 10                                                                                                                                                               |
-| ✅  | 9 · Lobby: puntaje 0–10 en cada partida                                  | 9.4                                                                                                                                                              |
-| ✅  | 9 · Lobby: detalle expandible                                            |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: "Últimas 20 partidas" fijo                                    |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias")          | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias                                                                                                     |
-| ✅  | 9 · Lobby: ninguna derrota lleva el badge "Carry"                        |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: radar contra la referencia real de tu liga                    | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 2100 partidas de la meta).                                                   |
-| ✅  | 9 · Lobby: "Foco para la próxima" con consejos                           | 1                                                                                                                                                                |
-| ✅  | 9 · Lobby: maestrías (5)                                                 |                                                                                                                                                                  |
-| ✅  | 9 · Lobby: "Jugaste con" (Aiko primero)                                  | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas ·                                                                       |
-| ✅  | 9 · Lobby: detalle con el rival de línea                                 | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). RIVAL DE LÍNEA · JINX (GALA#NA1) Vos Rival KDA 11/2/8                                          |
-| ✅  | 9 · Lobby: participación en los asesinatos                               | Participaste en el 73% de los asesinatos de tu equipo (19 de 26).                                                                                                |
-| ✅  | 9 · Lobby: paginado (página 2 de 2, 10 filas)                            | Página 2 de 2                                                                                                                                                    |
-| ✅  | 9 · 1920×1080 Lobby: sin scroll horizontal                               | 1920/1920                                                                                                                                                        |
-| ✅  | 9 · 1920×1080 Lobby: sin texto cortado                                   |                                                                                                                                                                  |
-| ✅  | 8 · 1920×1080: sin errores de consola                                    |                                                                                                                                                                  |
-| ✅  | 8 · 390×844 En juego: sin scroll horizontal                              | 390/390                                                                                                                                                          |
-| ✅  | 8 · 390×844 En juego: sin texto cortado                                  |                                                                                                                                                                  |
-| ✅  | 8 · 390×844 Champ select: sin scroll horizontal                          | 390/390                                                                                                                                                          |
-| ✅  | 8 · 390×844 Champ select: sin texto cortado                              |                                                                                                                                                                  |
-| ✅  | 9 · 390×844 Lobby (perfil): sin scroll horizontal                        | 390/390                                                                                                                                                          |
-| ✅  | 9 · 390×844 Lobby (perfil): sin texto cortado                            |                                                                                                                                                                  |
-| ✅  | 8 · 390×844: sin errores de consola                                      |                                                                                                                                                                  |
+| | Comprobación | Detalle |
+|---|---|---|
+| ✅ | 1 · Orden de build: la meta pone Filo → Coleccionista → Arco | 1. Filo del Infinito · n=640 2. El Coleccionista · n=640 3. Arco de Escudo Inmortal · n=640 |
+| ✅ | 1 · Próximo ítem = primero del core | Filo del Infinito |
+| ✅ | 1 · Con Filo completo, el próximo es El Coleccionista | El Coleccionista |
+| ✅ | 2 · Botas del Berserker: no avisa "faltan botas" |  |
+| ✅ | 2 · Botas del Berserker: no recomienda botas de nuevo | Filo del Infinito |
+| ✅ | 2 · Grebas de Armacero (mejora por misión): no avisa "faltan botas" |  |
+| ✅ | 2 · Grebas de Armacero (mejora por misión): no recomienda botas de nuevo | Filo del Infinito |
+| ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
+| ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
+| ✅ | 4 · La recomendación no vuelve atrás (A→B→A) | Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → El Coleccionista → Arco de Escudo Inmort |
+| ✅ | 5 · El panel de eventos muestra la venta real (Veigar) una sola vez | ÚLTIMOS EVENTOS 18:00 Warwick mejoró Grebas del Berserker → Grebas de Armacero 15:00 Veigar vendió Sortija de Doran 13:00 Syndra compró Varita Explosiva 13:00 Z |
+| ✅ | 5 · El panel muestra la mejora por misión como mejora (no compra/venta) |  |
+| ✅ | 5 · Sin ids pelados en lo que se muestra | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
+| ✅ | 5 · Sin "vendió" por fundir componentes ni consumibles |  |
+| ✅ | 5 · Sin "ítem desconocido" |  |
+| ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99% seguro |
+| ✅ | 6 · Champ select: tarjeta de recomendación |  |
+| ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
+| ✅ | 6 · "Importar todo" deja Destello en D | D=4 F=7 |
+| ✅ | 6 · "Importar todo" activa la página de runas (D) | Nahizu Sensei – Samira · sets 1 |
+| ✅ | 6 · Resultado visible en la app (D) | ✓ Importé runas, hechizos e item set de Samira |
+| ✅ | 6 · "Importar todo" deja Destello en F | D=7 F=4 |
+| ✅ | 6 · "Importar todo" activa la página de runas (F) | Nahizu Sensei – Samira · sets 1 |
+| ✅ | 6 · Resultado visible en la app (F) | ✓ Importé runas, hechizos e item set de Samira |
+| ✅ | 7 · Con varias opciones la IA se usa y la tarjeta lo dice | ✦ Justificación de la IA · 0.0 s |
+| ✅ | 7 · Con una sola opción dice "no hace falta" | IA: una sola opción en este paso, no hace falta consultarla. |
+| ✅ | Meta · muestra "Builds (estándar) · Esmeralda+ · n=" | Builds (estándar) · Esmeralda+ · n=640 |
+| ✅ | Meta · el interruptor cambia a Alto elo | Alto elo · Maestro+ (la2, na1, kr) · n=210 |
+| ✅ | 8 · 1920×1080 En juego: sin scroll horizontal | 1920/1920 |
+| ✅ | 8 · 1920×1080 En juego: sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego: sin texto cortado |  |
+| ✅ | 8 · 1920×1080 En juego (temprano): sin scroll horizontal | 1920/1920 |
+| ✅ | 8 · 1920×1080 En juego (temprano): sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego (temprano): sin texto cortado |  |
+| ✅ | 8 · 1920×1080 En juego (Pyke): sin scroll horizontal | 1920/1920 |
+| ✅ | 8 · 1920×1080 En juego (Pyke): sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego (Pyke): sin texto cortado |  |
+| ✅ | 8 · 1920×1080 Champ select: sin scroll horizontal | 1920/1920 |
+| ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
+| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53% de victorias 🔥 En racha · Mejor rango: Platin |
+| ✅ | 9 · Lobby: gráfico de LP |  |
+| ✅ | 9 · Lobby: resumen de las últimas 20 |  |
+| ✅ | 9 · Lobby: radar de desempeño |  |
+| ✅ | 9 · Lobby: tabla de campeones con Samira primera |  |
+| ✅ | 9 · Lobby: 10 partidas en la primera página | 10 |
+| ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9.4 |
+| ✅ | 9 · Lobby: detalle expandible |  |
+| ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
+| ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias |
+| ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
+| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 2100 partidas de la meta). |
+| ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
+| ✅ | 9 · Lobby: maestrías (5) |  |
+| ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas · |
+| ✅ | 9 · Lobby: detalle con el rival de línea | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). RIVAL DE LÍNEA · JINX (GALA#NA1) Vos Rival KDA 11/2/8  |
+| ✅ | 9 · Lobby: participación en los asesinatos | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). |
+| ✅ | 9 · Lobby: paginado (página 2 de 2, 10 filas) | Página 2 de 2 |
+| ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
+| ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
+| ✅ | 8 · 1920×1080: sin errores de consola |  |
+| ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
+| ✅ | 8 · 390×844 En juego: sin texto cortado |  |
+| ✅ | 8 · 390×844 Champ select: sin scroll horizontal | 390/390 |
+| ✅ | 8 · 390×844 Champ select: sin texto cortado |  |
+| ✅ | 9 · 390×844 Lobby (perfil): sin scroll horizontal | 390/390 |
+| ✅ | 9 · 390×844 Lobby (perfil): sin texto cortado |  |
+| ✅ | 8 · 390×844: sin errores de consola |  |

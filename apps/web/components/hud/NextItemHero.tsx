@@ -1,3 +1,4 @@
+import { RecalcButton } from '@/components/ui/RecalcButton';
 import { MetaProfileSwitch } from './MetaProfileSwitch';
 import { patchLabel, type ItemRecommendation, type LiveSnapshot } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
@@ -165,15 +166,7 @@ export function NextItemHero({
           <span data-testid="source-badge">
             {rec.source === 'llm' ? 'Elegido por la IA' : 'Según el motor'}
           </span>
-          {onRecalculate && (
-            <button
-              type="button"
-              onClick={onRecalculate}
-              className="rounded-lg border border-line px-3 py-1 text-ink hover:border-accent"
-            >
-              Recalcular
-            </button>
-          )}
+          {onRecalculate && <RecalcButton onClick={onRecalculate} watch={rec} />}
         </div>
       </div>
 
