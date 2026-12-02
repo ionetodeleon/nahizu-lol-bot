@@ -5,6 +5,7 @@ import { MetaCollector, type CollectorOptions } from '../src/meta/collector';
 import { MetaStore } from '../src/meta/store';
 import { RiotAuthError, RiotClient } from '../src/riot/client';
 import { RiotApi } from '../src/riot/endpoints';
+import { formatProgress } from '../src/meta/collector';
 import { apMatch, ev, mkMatch, mkTimeline } from './helpers/meta-fixtures';
 import { startFakeRiot, type FakeRiot } from './helpers/fake-riot';
 
@@ -18,6 +19,7 @@ const LADDER = '/lol/league/v4/challengerleagues/by-queue/RANKED_SOLO_5x5';
 const IDS = (p: string) => `/lol/match/v5/matches/by-puuid/${p}/ids`;
 const M = (id: string) => `/lol/match/v5/matches/${id}`;
 const TL = (id: string) => `${M(id)}/timeline`;
+const MASTERY = (p: string) => `/lol/champion-mastery/v4/champion-masteries/by-puuid/${p}/top`;
 
 let fake: FakeRiot | undefined;
 let client: RiotClient | undefined;
@@ -132,6 +134,7 @@ describe('MetaCollector', () => {
       queue: 'RANKED_SOLO_5x5',
       entries: [{ puuid: 'p1' }],
     });
+    fake.routes.set(MASTERY('p1'), [{ championId: 777, championPoints: 90_000 }]); // es de Yone
     fake.routes.set(IDS('p1'), ['CON', 'SIN']);
     fake.routes.set(M('CON'), apMatch('CON'));
     // partida sin Yone
@@ -290,5 +293,194 @@ describe('MetaCollector', () => {
     await collector.refreshLadders();
     await collector.runOnce();
     expect(store.total(G).games).toBe(3); // el último lote se vuelca al terminar la pasada
+  });
+});
+
+describe('MetaCollector — eficiencia (filtro por maestría, parche, paralelismo)', () => {
+  const ladder = (puuids: string[]) => ({
+    tier: 'CHALLENGER',
+    queue: 'RANKED_SOLO_5x5',
+    entries: puuids.map((puuid) => ({ puuid })),
+  });
+
+  it('con META_CHAMPIONS solo se bajan partidas de jugadores que juegan esos campeones; los demás no gastan ni un pedido de partidas', async () => {
+    const { fake, store, collector, hits } = await setup({ champions: new Set([777, 360]) });
+    fake.routes.set(LADDER, ladder(['yone', 'ninguno', 'samira']));
+    fake.routes.set(MASTERY('yone'), [
+      { championId: 777, championPoints: 300_000 },
+      { championId: 1, championPoints: 20_000 },
+    ]);
+    fake.routes.set(MASTERY('ninguno'), [
+      { championId: 1, championPoints: 100_000 },
+      { championId: 2, championPoints: 90_000 },
+    ]);
+    fake.routes.set(MASTERY('samira'), [
+      { championId: 5, championPoints: 100 },
+      { championId: 360, championPoints: 80 },
+    ]); // 2.º
+    fake.routes.set(IDS('yone'), ['A1']);
+    fake.routes.set(IDS('samira'), ['A2']);
+    fake.routes.set(IDS('ninguno'), ['NUNCA']);
+    for (const id of ['A1', 'A2']) {
+      fake.routes.set(M(id), apMatch(id));
+      fake.routes.set(TL(id), tl());
+    }
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(hits(IDS('ninguno'))).toBe(0); // 0 pedidos de partidas para quien no juega los campeones
+    expect(hits(M('NUNCA'))).toBe(0);
+    expect(collector.stats).toMatchObject({ masteryChecked: 3, playersUseful: 2, players: 2 });
+    expect(store.masteryCounts()).toEqual({ evaluated: 3, useful: 2, pending: 0 });
+  });
+
+  it('los OTP van primero: más arriba en su maestría y con más peso de sus puntos = más prioridad', async () => {
+    const { fake, collector } = await setup({ champions: new Set([777]) });
+    fake.routes.set(LADDER, ladder(['ocasional', 'otp']));
+    fake.routes.set(MASTERY('ocasional'), [
+      { championId: 1, championPoints: 500_000 },
+      { championId: 777, championPoints: 20_000 },
+    ]); // 2.º, poco peso
+    fake.routes.set(MASTERY('otp'), [
+      { championId: 777, championPoints: 400_000 },
+      { championId: 1, championPoints: 10_000 },
+    ]); // 1.º, casi todo
+    fake.routes.set(IDS('ocasional'), []);
+    fake.routes.set(IDS('otp'), []);
+    await collector.refreshLadders();
+    await collector.runOnce();
+    const order = fake.log
+      .filter((l) => l.url.includes('/by-puuid/') && l.url.includes('/ids'))
+      .map((l) => (l.url.includes('/otp/') ? 'otp' : 'ocasional'));
+    expect(order).toEqual(['otp', 'ocasional']);
+  });
+
+  it('la evaluación se guarda: una segunda pasada no vuelve a pedir la maestría ni a bajar a los que no sirven', async () => {
+    const { fake, collector, hits } = await setup({ champions: new Set([777]) });
+    fake.routes.set(LADDER, ladder(['a', 'b']));
+    fake.routes.set(MASTERY('a'), [{ championId: 777, championPoints: 1000 }]);
+    fake.routes.set(MASTERY('b'), [{ championId: 1, championPoints: 1000 }]);
+    fake.routes.set(IDS('a'), []);
+    await collector.refreshLadders();
+    await collector.runOnce();
+    await collector.runOnce();
+    expect(hits(MASTERY('a'))).toBe(1);
+    expect(hits(MASTERY('b'))).toBe(1);
+    expect(hits(IDS('b'))).toBe(0);
+  });
+
+  it('si cambian los campeones de interés, se vuelve a evaluar a todos', async () => {
+    const { fake, store, collector } = await setup({ champions: new Set([777]) });
+    fake.routes.set(LADDER, ladder(['a']));
+    fake.routes.set(MASTERY('a'), [{ championId: 360, championPoints: 1000 }]); // juega Samira, no Yone
+    fake.routes.set(IDS('a'), []);
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(store.masteryCounts().useful).toBe(0);
+    const again = new MetaCollector({
+      api: new (await import('../src/riot/endpoints')).RiotApi(client!),
+      store,
+      log: { info() {}, warn() {}, debug() {} },
+      platforms: ['la2'],
+      tiers: ['challenger'],
+      champions: new Set([360]),
+      currentPatch: () => '16.23',
+      items: INDEX,
+      championsMap: CHAMPION_MAP,
+      recheckMs: -1,
+    });
+    expect(store.masteryCounts().pending).toBe(1); // reiniciado
+    await again.runOnce();
+    expect(store.masteryCounts().useful).toBe(1);
+  });
+
+  it('un error al evaluar la maestría de un jugador no traba el lote ni corta la recolección', async () => {
+    const { fake, collector } = await setup({ champions: new Set([777]) });
+    fake.routes.set(LADDER, ladder(['roto', 'bueno']));
+    fake.routes.set(MASTERY('roto'), () => ({ status: 500 }));
+    fake.routes.set(MASTERY('bueno'), [{ championId: 777, championPoints: 1000 }]);
+    fake.routes.set(IDS('bueno'), []);
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(collector.stats.errors).toBe(1);
+    expect(collector.stats.playersUseful).toBe(1);
+  });
+
+  it('la lista viene del más nuevo al más viejo: al llegar a un parche anterior se corta, sin pedir el resto, y se aprende el final del parche anterior', async () => {
+    const { fake, store, collector, hits } = await setup();
+    fake.routes.set(LADDER, ladder(['p1']));
+    fake.routes.set(IDS('p1'), ['NUEVA', 'VIEJA1', 'VIEJA2', 'VIEJA3']);
+    fake.routes.set(M('NUEVA'), apMatch('NUEVA', { created: 2_000_000 }));
+    fake.routes.set(M('VIEJA1'), apMatch('VIEJA1', { version: '16.22.9.9', created: 1_500_000 }));
+    fake.routes.set(TL('NUEVA'), tl());
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(hits(M('VIEJA1'))).toBe(1);
+    expect(hits(M('VIEJA2'))).toBe(0);
+    expect(hits(M('VIEJA3'))).toBe(0);
+    expect(collector.stats.matchesSpared).toBe(2);
+    expect(store.kvGet('oldpatch_end:la2')).toBe('1500000');
+  });
+
+  it('startTime: pide ids solo desde el final del parche anterior (más nuevo que el límite por antigüedad)', async () => {
+    const day = 24 * 3_600_000;
+    const now = 100 * day;
+    const { fake, store, collector } = await setup({ now: () => now, maxAgeDays: 14 });
+    fake.routes.set(LADDER, ladder(['p1']));
+    fake.routes.set(IDS('p1'), []);
+    await collector.refreshLadders();
+    await collector.collectPlayer('la2', 'p1');
+    expect(fake.log.at(-1)?.url).toContain(
+      `startTime=${Math.floor((now - 14 * day) / 1000)}&`.replace('&', ''),
+    ); // sin parche aprendido: límite por antigüedad
+    store.kvSet('oldpatch_end:la2', String(95 * day)); // el parche anterior terminó hace 5 días
+    await collector.collectPlayer('la2', 'p1');
+    expect(fake.log.at(-1)?.url).toContain(`startTime=${Math.floor((95 * day + 1) / 1000)}`);
+    expect(fake.log.at(-1)?.url).toContain('queue=420'); // y siempre solo ranked solo/duo
+    store.kvSet('oldpatch_end:la2', String(10 * day)); // un parche viejísimo: manda el límite por antigüedad
+    await collector.collectPlayer('la2', 'p1');
+    expect(fake.log.at(-1)?.url).toContain(`startTime=${Math.floor((now - 14 * day) / 1000)}`);
+  });
+
+  it('las plataformas trabajan EN PARALELO, cada una con su cola (no una detrás de la otra)', async () => {
+    const { fake, store, collector } = await setup({ platforms: ['la2', 'kr'], aggregateEvery: 1 });
+    // Mismo servidor falso para todo: se distingue por jugador. Cada partida tarda 120 ms.
+    fake.routes.set(LADDER, ladder(['la-p', 'kr-p']));
+    fake.routes.set(IDS('la-p'), ['L1', 'L2']);
+    fake.routes.set(IDS('kr-p'), ['K1', 'K2']);
+    for (const id of ['L1', 'L2', 'K1', 'K2']) {
+      fake.routes.set(M(id), () => ({ status: 200, body: apMatch(id), delayMs: 120 }));
+      fake.routes.set(TL(id), tl());
+    }
+    await collector.refreshLadders();
+    // Cada plataforma tiene sus jugadores (la lista de la escalera es la misma en el servidor falso: se reparte a mano).
+    store.upsertPlayers('la2', 'CHALLENGER', ['la-p']);
+    store.upsertPlayers('kr', 'CHALLENGER', ['kr-p']);
+    const t0 = Date.now();
+    await collector.runOnce();
+    const elapsed = Date.now() - t0;
+    // En serie serían ≥ 4 × 120 = 480 ms solo de partidas (más ladder y demás); en paralelo, ~240 ms.
+    expect(store.hasMatch('L1') && store.hasMatch('K1')).toBe(true);
+    expect(elapsed).toBeLessThan(430);
+  });
+
+  it('muestra el avance por campeón ("Yone 12/30 · Samira 7/30") contra la muestra mínima', async () => {
+    const { fake, store, collector } = await setup({ champions: new Set([777, 360]) });
+    store.upsertPlayers('la2', 'CHALLENGER', ['p1']);
+    store.setMastery('la2', 'p1', { useful: true, priority: 1 });
+    fake.routes.set(IDS('p1'), ['A1', 'A2']);
+    for (const id of ['A1', 'A2']) {
+      fake.routes.set(M(id), apMatch(id));
+      fake.routes.set(TL(id), tl());
+    }
+    await collector.runOnce();
+    const rows = collector.progress();
+    expect(rows.find((r) => r.championId === 777)).toMatchObject({
+      name: 'Yone',
+      role: 'MIDDLE',
+      games: 2,
+      minSample: 1,
+    });
+    expect(rows.find((r) => r.championId === 360)).toMatchObject({ games: 0, role: null });
+    expect(formatProgress(rows)).toMatch(/^Yone 2\/1 \(MIDDLE\) · /);
   });
 });

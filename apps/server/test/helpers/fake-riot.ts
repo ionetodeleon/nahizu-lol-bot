@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 type Handler = (
   n: number,
   req: http.IncomingMessage,
-) => { status: number; body?: unknown; headers?: Record<string, string> };
+) => { status: number; body?: unknown; headers?: Record<string, string>; delayMs?: number };
 
 export interface FakeRiot {
   port: number;
@@ -30,7 +30,7 @@ export async function startFakeRiot(): Promise<FakeRiot> {
     const out =
       typeof route === 'function'
         ? route(n, req)
-        : { status: 200, body: route, headers: undefined };
+        : { status: 200, body: route, headers: undefined, delayMs: undefined };
     res
       .writeHead(out.status, { 'Content-Type': 'application/json', ...(out.headers ?? {}) })
       .end(JSON.stringify(out.body ?? {}));

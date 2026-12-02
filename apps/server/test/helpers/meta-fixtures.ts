@@ -57,12 +57,15 @@ export function mkMatch(o: {
   version?: string;
   queue?: number;
   duration?: number;
+  /** gameCreation (ms). */
+  created?: number;
   participants: MatchParticipant[];
 }): Match {
   return {
     metadata: { matchId: o.id },
     info: {
       gameVersion: o.version ?? '16.23.614.1',
+      ...(o.created ? { gameCreation: o.created } : {}),
       queueId: o.queue ?? 420,
       gameDuration: o.duration ?? 1800,
       participants: o.participants,
@@ -103,6 +106,7 @@ export function apMatch(
     yoneItems?: number[];
     yoneWins?: boolean;
     version?: string;
+    created?: number;
     yoneRunes?: { sub?: [number, number] };
   } = {},
 ): Match {
@@ -124,6 +128,7 @@ export function apMatch(
   return mkMatch({
     id,
     ...(o.version ? { version: o.version } : {}),
+    ...(o.created ? { created: o.created } : {}),
     participants: [
       part({ id: 1, team: 100, champ: C.ornn, win }),
       part({ id: 2, team: 100, champ: C.lee, win }),

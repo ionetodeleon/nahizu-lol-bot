@@ -36,10 +36,14 @@ pnpm meta:status     # qué hay en la base y qué tan confiable es
 pnpm meta:aggregate  # recalcula los agregados (rara vez hace falta)
 ```
 
-- Respeta los límites de Riot (20 pedidos/1 s y 100/2 min por región; usa 18 y 95) con una cola de ventana deslizante y prioridades: lo que ves en pantalla va antes que el recolector.
-- Cada partida nueva cuesta ~2 pedidos (detalle + timeline), así que con una sola región salen unos ~1.000 partidas por hora. `META_CHAMPIONS` ahorra el timeline de las partidas sin tus campeones.
-- Solo ranked solo/duo del **parche vigente** (según Data Dragon); sin duplicados (por `matchId`); sin nombres ni puuids en las filas de partidas.
-- Cada estadística lleva su cantidad de partidas; por debajo de `META_MIN_SAMPLE` no se usa. Si el parche actual no alcanza, la app usa el anterior y **te avisa**.
+- Respeta los límites de Riot (20 pedidos/1 s y 100/2 min por **región de routing**; usa 18 y 95) con una cola de ventana deslizante y prioridades: lo que ves en pantalla va antes que el recolector.
+  `la2` y `na1` comparten la cola de `americas`; `kr` usa la de `asia`. Cada plataforma tiene su propio trabajador, **en paralelo**.
+- **Con `META_CHAMPIONS` filtra por maestría**: antes de bajar partidas de un jugador, 1 pedido (`champion-mastery-v4`, top 5) decide si juega esos campeones; solo se bajan las partidas de los que sí, los **OTP primero**.
+  El resultado se guarda (también el de los que no sirven) y se reevalúa cada 7 días o si cambiás los campeones. Sin `META_CHAMPIONS` se recolecta todo.
+- No pide de más: la lista de partidas de cada jugador viene del más nuevo al más viejo, así que al aparecer una de un parche anterior se corta el resto, y `startTime` se ajusta solo al final del parche anterior. Siempre `queue=420`.
+- El progreso muestra el avance por campeón contra la muestra mínima: `Yone 12/30 (MIDDLE) · Samira 7/30 (BOTTOM)`.
+- Cada partida nueva con tus campeones cuesta ~2 pedidos (detalle + timeline). Solo ranked solo/duo del **parche vigente** (según Data Dragon); sin duplicados (por `matchId`); sin nombres ni puuids en las filas de partidas.
+- Cada estadística lleva su cantidad de partidas; por debajo de `META_MIN_SAMPLE` no se usa. Si el parche actual no alcanza, la app usa el anterior y **te avisa**; mientras tanto la tarjeta muestra `Meta: 12/30 partidas`.
 - Datos en `data/nahizu-sensei.sqlite` (se comparte con el server).
 
 ## Probar sin el juego (modo mock)

@@ -9,7 +9,7 @@ import { createLogger } from '../logger';
 import { SqliteCache } from '../riot/cache';
 import { RiotAuthError, RiotClient } from '../riot/client';
 import { RiotApi } from '../riot/endpoints';
-import { MetaCollector } from './collector';
+import { MetaCollector, formatProgress } from './collector';
 import { resolveChampions } from './champions';
 import { openMetaRuntime } from './runtime';
 
@@ -60,7 +60,12 @@ out(
   `  Campeones      : ${champions ? [...champions].map((k) => rt.championsMap.get(k)?.name ?? k).join(', ') : 'todos'}`,
 );
 out(`  Muestra mínima : ${config.meta.minSample} partidas`);
-out(`  Límite Riot    : 18 req/1 s · 95 req/2 min por región (key personal)`);
+out(
+  `  Límite Riot    : 18 req/1 s · 95 req/2 min por región de routing (la2 y na1 comparten americas; kr usa asia)`,
+);
+out(
+  `  Estrategia     : una cola por plataforma en paralelo${champions ? ' · filtro por maestría (top 5): solo se bajan partidas de jugadores que juegan estos campeones, los OTP primero' : ''}`,
+);
 out('  Ctrl+C para guardar y salir. Se puede volver a correr: continúa donde quedó.\n');
 
 const ctl = new AbortController();
@@ -89,6 +94,8 @@ try {
 } finally {
   clearInterval(progress);
   rt.store.aggregateAll();
+  if (champions)
+    out(`Avance de la meta (parche ${rt.patch}): ${formatProgress(collector.progress())}`);
   const sum = rt.store.summary();
   out(
     `\nListo. Partidas en la base: ${sum.used} usadas, ${sum.skipped} descartadas, ${sum.participants} participantes.`,

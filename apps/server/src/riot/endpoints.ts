@@ -25,6 +25,15 @@ export type LeagueList = z.infer<typeof LeagueList>;
 
 export const PlatformData = z.object({ id: z.string() });
 
+export const MasteryTop = z.array(
+  z.object({
+    championId: z.number().int(),
+    championPoints: z.number().default(0),
+    championLevel: z.number().default(0),
+  }),
+);
+export type MasteryTop = z.infer<typeof MasteryTop>;
+
 export const MatchIds = z.array(z.string());
 
 const Perks = z.object({
@@ -65,6 +74,8 @@ export const Match = z.object({
   metadata: z.object({ matchId: z.string() }),
   info: z.object({
     gameVersion: z.string(),
+    /** Inicio de la partida (ms). Sirve para aprender dónde empezó el parche. */
+    gameCreation: z.number().optional(),
     queueId: z.number().int(),
     gameDuration: z.number(),
     participants: z.array(MatchParticipant),
@@ -151,6 +162,25 @@ export class RiotApi {
       },
     );
     return ids ?? [];
+  }
+
+  /** Campeones más jugados de un jugador (por puntos de maestría), de más a menos. 1 pedido por jugador. */
+  async masteryTop(
+    platform: Platform,
+    puuid: string,
+    count = 5,
+    priority: number = Priority.meta,
+  ): Promise<MasteryTop> {
+    const top = await this.client.get(
+      platformHost(platform),
+      `/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/top`,
+      {
+        schema: MasteryTop,
+        priority,
+        query: { count },
+      },
+    );
+    return top ?? [];
   }
 
   /** Sin caché: la meta guarda lo que necesita en SQLite y no duplica el cuerpo completo. */

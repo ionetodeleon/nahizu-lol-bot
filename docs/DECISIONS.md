@@ -229,3 +229,17 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     (`1103`/`1105`). **No pude verificar** con datos oficiales las misiones de top y mid, ni recompensas como slots o stats extra, ni cómo las reporta la Live API; no las voy a inventar. El mecanismo es general (recetas de Data
     Dragon), así que cualquier mejora gratuita se reconoce sola. Para documentarlas con datos reales: `pnpm ddragon:audit --upgrades` lista TODAS las mejoras automáticas del parche (con su motivo); hay tests contra el
     `item.json` real que fallan si `3867`/`1105` no están o no se reconocen como mejora.
+
+## Mejoras del recolector tras la primera corrida real (18 min, la2+kr+na1, Yone+Samira)
+
+91. **Medición de la primera corrida**: 946 pedidos en 18 min ≈ 52/min, 106 partidas útiles contra 658 descartadas (~14 %), 0 errores, 0 × 429, `puuid` presente en las ligas de `la2`, `kr` y `na1` (confirmado). El techo real
+    **no** era 3 × 95/2 min: los límites de `match-v5` son por **región de routing** y `la2` + `na1` comparten `americas`, `kr` usa `asia` → 2 colas, ~95 pedidos/min. Los ~52/min coincidían con una sola cola activa a la vez.
+92. **Un trabajador por plataforma, en paralelo** (`run`, `runOnce`, `refreshLadders` con `Promise.all`): mientras una espera su ventana de 2 min, la otra avanza. Las plataformas que comparten región comparten el limitador (ya era así por host).
+    Una pasada además no repite jugadores aunque `recheckMs` los deje pendientes (robustez; un test dio un bucle infinito por esto).
+93. **Filtro por maestría** (solo con `META_CHAMPIONS`): `champion-mastery-v4` top 5 por PUUID (1 pedido). Sirve si algún campeón de interés está en el top; **prioridad** = (5 − posición)/5 + puntos del campeón / puntos del top → los OTP
+    primero. Se guarda en `meta_players` (`mastery_checked`, `useful`, `priority`, migración 3): los que no sirven no se vuelven a consultar hasta pasados 7 días, y si cambia el conjunto de campeones (`kv mastery_set`) se reevalúa
+    a todos. Alterna lotes: evaluar 15 jugadores → bajar partidas de los útiles → repetir. Un error al evaluar a uno lo marca "no útil" por ahora para no trabar el lote.
+94. **Sin pedir ids/partidas de más**: `queue=420` ya se enviaba. Nuevo: las listas vienen del más nuevo al más viejo, así que al llegar a una partida de un parche anterior se **corta** el resto (`matchesSpared`) y se aprende el final del
+    parche anterior (`gameCreation` → `kv oldpatch_end:<plataforma>`), que pasa a ser el `startTime` (siempre el más nuevo entre ese valor y el límite por antigüedad).
+95. **Progreso por campeón** en el log cada 30 s y al terminar: `Yone 12/30 (MIDDLE) · Samira 7/30 (BOTTOM)`, más jugadores que sirven/evaluados, % de partidas útiles y partidas ahorradas. Rol = el más jugado del campeón en el parche.
+96. **Pendiente de medir con datos reales**: cuánto sube el ritmo y el % de partidas útiles con estos cambios (hay que correr `pnpm meta:collect` otra vez). El costo extra es 1 pedido de maestría por jugador cada 7 días.

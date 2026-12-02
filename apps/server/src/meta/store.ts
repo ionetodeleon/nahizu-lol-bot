@@ -119,17 +119,67 @@ export class MetaStore {
     return puuids.length;
   }
 
-  /** Jugadores que hace más de `olderThanMs` que no se revisan (los nunca revisados primero). */
+  /**
+   * Jugadores que hace más de `olderThanMs` que no se revisan. Con `onlyUseful` (hay filtro de campeones): solo los que ya se evaluaron por maestría
+   * y sirven, los de mayor prioridad (OTP) primero. Sin filtro: todos, los nunca revisados primero.
+   */
   duePlayers(
     platform: string,
     olderThanMs: number,
     limit: number,
+    o: { onlyUseful?: boolean } = {},
   ): Array<{ puuid: string; tier: string }> {
+    const useful = o.onlyUseful ? 'AND mastery_checked > 0 AND useful = 1' : '';
     return this.db
       .prepare(
-        'SELECT puuid, tier FROM meta_players WHERE platform = ? AND last_checked < ? ORDER BY last_checked ASC LIMIT ?',
+        `SELECT puuid, tier FROM meta_players WHERE platform = ? AND last_checked < ? ${useful} ORDER BY priority DESC, last_checked ASC LIMIT ?`,
       )
       .all(platform, this.now() - olderThanMs, limit) as Array<{ puuid: string; tier: string }>;
+  }
+
+  /** Jugadores sin evaluar por maestría (o con la evaluación vencida), de las ligas más altas primero. */
+  needsMastery(platform: string, staleAfterMs: number, limit: number): Array<{ puuid: string }> {
+    return this.db
+      .prepare(
+        `SELECT puuid FROM meta_players WHERE platform = ? AND mastery_checked < ?
+         ORDER BY CASE tier WHEN 'CHALLENGER' THEN 0 WHEN 'GRANDMASTER' THEN 1 ELSE 2 END, puuid LIMIT ?`,
+      )
+      .all(platform, this.now() - staleAfterMs, limit) as Array<{ puuid: string }>;
+  }
+
+  setMastery(platform: string, puuid: string, r: { useful: boolean; priority: number }): void {
+    this.db
+      .prepare(
+        'UPDATE meta_players SET mastery_checked = ?, useful = ?, priority = ? WHERE platform = ? AND puuid = ?',
+      )
+      .run(this.now(), r.useful ? 1 : 0, r.priority, platform, puuid);
+  }
+
+  /** Si cambian los campeones de interés, hay que volver a evaluar a todos. */
+  resetMastery(): void {
+    this.db.prepare('UPDATE meta_players SET mastery_checked = 0, useful = 1, priority = 0').run();
+  }
+
+  masteryCounts(platform?: string): { evaluated: number; useful: number; pending: number } {
+    const where = platform ? 'WHERE platform = ?' : '';
+    const args = platform ? [platform] : [];
+    const r = this.db
+      .prepare(
+        `SELECT SUM(mastery_checked > 0) AS evaluated, SUM(mastery_checked > 0 AND useful = 1) AS useful, SUM(mastery_checked = 0) AS pending FROM meta_players ${where}`,
+      )
+      .get(...args) as { evaluated: number | null; useful: number | null; pending: number | null };
+    return { evaluated: r.evaluated ?? 0, useful: r.useful ?? 0, pending: r.pending ?? 0 };
+  }
+
+  /** Mejor rol de cada campeón en un parche, con sus partidas: para "Yone 12/30 · Samira 7/30". */
+  championProgress(
+    championIds: Iterable<number>,
+    patch: string,
+  ): Array<{ championId: number; role: string | null; games: number }> {
+    return [...championIds].map((championId) => {
+      const role = this.mostPlayedRole(championId, patch);
+      return { championId, role, games: role ? this.total({ patch, championId, role }).games : 0 };
+    });
   }
 
   markChecked(platform: string, puuid: string): void {

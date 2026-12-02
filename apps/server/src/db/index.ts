@@ -182,6 +182,16 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       );
     `,
   },
+  {
+    // Filtro por maestría: se guarda si un jugador sirve para los campeones de interés (y con qué prioridad) para no volver a consultarlo.
+    id: 3,
+    sql: `
+      ALTER TABLE meta_players ADD COLUMN mastery_checked INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE meta_players ADD COLUMN useful INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE meta_players ADD COLUMN priority REAL NOT NULL DEFAULT 0;
+      CREATE INDEX meta_players_useful ON meta_players (platform, useful, priority);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {
@@ -194,6 +204,7 @@ export function migrate(db: Db, migrations = MIGRATIONS): number[] {
     ),
   );
   const applied: number[] = [];
+
   for (const m of [...migrations].sort((a, b) => a.id - b.id)) {
     if (done.has(m.id)) continue;
     db.transaction(() => {

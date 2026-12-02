@@ -8,8 +8,8 @@ import {
   type RiotApi,
 } from '../riot/endpoints';
 import { participantRow, type ParticipantRow } from './extract';
-import type { Group, MetaStore } from './store';
 import { comparePatches } from './stats';
+import type { Group, MetaStore } from './store';
 
 export interface CollectorOptions {
   api: RiotApi;
@@ -21,7 +21,7 @@ export interface CollectorOptions {
   };
   platforms: Platform[];
   tiers?: LadderTier[];
-  /** Ids numéricos de campeones de interés. Vacío/ausente = todos. */
+  /** Ids numéricos de campeones de interés. Vacío/ausente = todos (sin filtro por maestría). */
   champions?: ReadonlySet<number> | undefined;
   /** Parche vigente (de Data Dragon): se descartan partidas de parches ANTERIORES. */
   currentPatch: () => string;
@@ -34,6 +34,12 @@ export interface CollectorOptions {
   recheckMs?: number;
   /** Cada cuántas partidas nuevas se recalculan los agregados. */
   aggregateEvery?: number;
+  /** Con filtro de campeones: cuántos de la maestría de cada jugador se miran (por defecto 5). */
+  masteryTop?: number;
+  /** Cada cuánto se vuelve a evaluar la maestría de un jugador (por defecto 7 días). */
+  masteryTtlMs?: number;
+  /** Jugadores evaluados por maestría entre dos tandas de partidas (por defecto 15). */
+  masteryBatch?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -46,13 +52,28 @@ export interface CollectorStats {
   timelines: number;
   errors: number;
   ladderEntriesWithoutPuuid: number;
+  /** Jugadores evaluados por maestría / de ellos, los que sirven. */
+  masteryChecked: number;
+  playersUseful: number;
+  /** Partidas que NO se pidieron porque la lista ya había llegado a un parche anterior. */
+  matchesSpared: number;
 }
 
+type MatchOutcome = 'used' | 'skipped' | 'old' | 'aborted';
+
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /**
  * Recolector de la meta: league-v4 (Challenger/GM/Master) → match-v5 por jugador, solo ranked solo/duo del parche vigente.
- * Dedup por matchId (también se registran las descartadas para no volver a pedirlas). Reanudable: todo el estado vive en SQLite.
+ *
+ * - **Una cola por plataforma, en paralelo**: cada plataforma tiene su trabajador. (Los pedidos de `match-v5` comparten el límite de su
+ *   región de routing —`la2` y `na1` van por `americas`, `kr` por `asia`—: el `RiotClient` ya lo respeta.)
+ * - **Filtro por maestría** (con `META_CHAMPIONS`): 1 pedido por jugador (`champion-mastery-v4`, top 5) decide si vale la pena bajar sus partidas;
+ *   los que juegan esos campeones de forma intensiva (OTP) van primero. El resultado queda en SQLite.
+ * - **Sin pedir de más**: las listas vienen del más nuevo al más viejo, así que al ver una partida de un parche anterior se corta el resto;
+ *   y `startTime` se ajusta al final del parche anterior apenas se aprende.
+ * - Dedup por matchId (también se registran las descartadas). Reanudable: todo el estado vive en SQLite.
  */
 export class MetaCollector {
   readonly stats: CollectorStats = {
@@ -63,6 +84,9 @@ export class MetaCollector {
     timelines: 0,
     errors: 0,
     ladderEntriesWithoutPuuid: 0,
+    masteryChecked: 0,
+    playersUseful: 0,
+    matchesSpared: 0,
   };
   private readonly pending = new Map<string, Group>();
   private newSinceAggregate = 0;
@@ -70,28 +94,40 @@ export class MetaCollector {
 
   constructor(private readonly o: CollectorOptions) {
     this.now = o.now ?? Date.now;
+    // Si cambió el conjunto de campeones de interés, lo evaluado por maestría ya no vale.
+    const wanted = [...(o.champions ?? [])].sort((a, b) => a - b).join(',');
+    if (o.store.kvGet('mastery_set') !== wanted) {
+      o.store.resetMastery();
+      o.store.kvSet('mastery_set', wanted);
+    }
   }
 
+  private get wanted(): ReadonlySet<number> | undefined {
+    return this.o.champions && this.o.champions.size > 0 ? this.o.champions : undefined;
+  }
   private get matchesPerPlayer() {
     return this.o.matchesPerPlayer ?? 20;
   }
 
-  /** Actualiza la lista de jugadores desde la escalera si pasó el intervalo. */
-  async refreshLadders(signal?: AbortSignal, force = false): Promise<void> {
-    for (const platform of this.o.platforms) {
-      const stamp = `ladder:${platform}`;
-      const last = Number(this.o.store.kvGet(stamp) ?? 0);
-      if (!force && this.now() - last < (this.o.ladderRefreshMs ?? 6 * HOUR)) continue;
-      for (const tier of this.o.tiers ?? LADDER_TIERS) {
-        if (signal?.aborted) return;
-        const list = await this.o.api.ladder(platform, tier);
-        const puuids = (list?.entries ?? []).flatMap((e) => (e.puuid ? [e.puuid] : []));
-        this.stats.ladderEntriesWithoutPuuid += (list?.entries.length ?? 0) - puuids.length;
-        this.o.store.upsertPlayers(platform, tier, puuids);
-        this.o.log.info({ platform, tier, players: puuids.length }, 'Meta: escalera actualizada');
-      }
-      this.o.store.kvSet(stamp, String(this.now()));
+  /** Actualiza la lista de jugadores de UNA plataforma desde la escalera si pasó el intervalo. */
+  async refreshLadder(platform: Platform, signal?: AbortSignal, force = false): Promise<void> {
+    const stamp = `ladder:${platform}`;
+    const last = Number(this.o.store.kvGet(stamp) ?? 0);
+    if (!force && this.now() - last < (this.o.ladderRefreshMs ?? 6 * HOUR)) return;
+    for (const tier of this.o.tiers ?? LADDER_TIERS) {
+      if (signal?.aborted) return;
+      const list = await this.o.api.ladder(platform, tier);
+      const puuids = (list?.entries ?? []).flatMap((e) => (e.puuid ? [e.puuid] : []));
+      this.stats.ladderEntriesWithoutPuuid += (list?.entries.length ?? 0) - puuids.length;
+      this.o.store.upsertPlayers(platform, tier.toUpperCase(), puuids);
+      this.o.log.info({ platform, tier, players: puuids.length }, 'Meta: escalera actualizada');
     }
+    this.o.store.kvSet(stamp, String(this.now()));
+  }
+
+  /** Todas las plataformas (en paralelo). */
+  async refreshLadders(signal?: AbortSignal, force = false): Promise<void> {
+    await Promise.all(this.o.platforms.map((p) => this.refreshLadder(p, signal, force)));
   }
 
   private flush(): void {
@@ -101,12 +137,32 @@ export class MetaCollector {
     this.newSinceAggregate = 0;
   }
 
-  /** Procesa una partida nueva. Devuelve `true` si se usó (no si se descartó). */
+  /** ¿Sirve este jugador para los campeones de interés? 1 pedido; el resultado se guarda para no repetirlo. */
+  async evaluateMastery(platform: Platform, puuid: string): Promise<boolean> {
+    const wanted = this.wanted;
+    if (!wanted) return true;
+    const n = this.o.masteryTop ?? 5;
+    const top = await this.o.api.masteryTop(platform, puuid, n);
+    const total = top.reduce((a, m) => a + m.championPoints, 0);
+    let priority = 0;
+    top.forEach((m, rank) => {
+      if (!wanted.has(m.championId)) return;
+      // Más arriba en su maestría y más peso de sus puntos totales = más OTP = más prioridad.
+      priority = Math.max(priority, (n - rank) / n + (total > 0 ? m.championPoints / total : 0));
+    });
+    const useful = priority > 0;
+    this.o.store.setMastery(platform, puuid, { useful, priority });
+    this.stats.masteryChecked++;
+    if (useful) this.stats.playersUseful++;
+    return useful;
+  }
+
+  /** Procesa una partida nueva. */
   private async collectMatch(
     platform: Platform,
     matchId: string,
     signal?: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<MatchOutcome> {
     const { api, store, items, championsMap } = this.o;
     const match = await api.match(platform, matchId);
     this.stats.matchesSeen++;
@@ -124,7 +180,7 @@ export class MetaCollector {
         [],
       );
       this.stats.matchesSkipped++;
-      return false;
+      return 'skipped';
     }
     const patch = patchOf(match.info.gameVersion);
     const base = {
@@ -134,19 +190,26 @@ export class MetaCollector {
       queue: match.info.queueId,
       duration: match.info.gameDuration,
     };
-    const skip = (reason: string) => {
+    const skip = (reason: string): MatchOutcome => {
       store.insertMatch({ ...base, hasTimeline: false, skipped: reason }, []);
       this.stats.matchesSkipped++;
-      return false;
+      return 'skipped';
     };
     if (match.info.queueId !== RANKED_SOLO_QUEUE_ID) return skip('cola');
     if (match.info.gameDuration < (this.o.minDurationSec ?? 300)) return skip('remake');
-    if (comparePatches(patch, this.o.currentPatch()) < 0) return skip('parche anterior');
+    if (comparePatches(patch, this.o.currentPatch()) < 0) {
+      // Final del parche anterior: de acá en adelante todo es del parche vigente (se usa como `startTime`).
+      const end = match.info.gameCreation;
+      const key = `oldpatch_end:${platform}`;
+      if (end && end > Number(store.kvGet(key) ?? 0)) store.kvSet(key, String(end));
+      skip('parche anterior');
+      return 'old';
+    }
 
-    const wanted = this.o.champions && this.o.champions.size > 0 ? this.o.champions : undefined;
+    const wanted = this.wanted;
     const chosen = match.info.participants.filter((p) => !wanted || wanted.has(p.championId));
     if (chosen.length === 0) return skip('sin campeones de interés');
-    if (signal?.aborted) return false;
+    if (signal?.aborted) return 'aborted';
 
     // El timeline cuesta 1 pedido más: solo si hay algo que registrar.
     let timeline: Awaited<ReturnType<RiotApi['timeline']>> = null;
@@ -170,22 +233,33 @@ export class MetaCollector {
     for (const g of touched) this.pending.set(`${g.patch}|${g.championId}|${g.role}`, g);
     this.stats.matchesUsed++;
     if (++this.newSinceAggregate >= (this.o.aggregateEvery ?? 25)) this.flush();
-    return true;
+    return 'used';
   }
 
-  /** Todas las partidas nuevas de un jugador. Devuelve cuántas se usaron. */
+  /** Desde cuándo pedir ids: lo más nuevo entre el límite por antigüedad y el final del parche anterior (si ya se aprendió). */
+  private startTimeSec(platform: Platform): number {
+    const byAge = this.now() - (this.o.maxAgeDays ?? 14) * DAY;
+    const oldEnd = Number(this.o.store.kvGet(`oldpatch_end:${platform}`) ?? 0);
+    return Math.floor(Math.max(byAge, oldEnd + 1) / 1000);
+  }
+
+  /** Todas las partidas nuevas de un jugador (del más nuevo al más viejo; se corta al llegar a un parche anterior). Devuelve cuántas se usaron. */
   async collectPlayer(platform: Platform, puuid: string, signal?: AbortSignal): Promise<number> {
-    const startTime = Math.floor((this.now() - (this.o.maxAgeDays ?? 14) * 24 * HOUR) / 1000);
     const ids = await this.o.api.matchIds(platform, puuid, {
       count: this.matchesPerPlayer,
-      startTime,
+      startTime: this.startTimeSec(platform),
     });
     let used = 0;
-    for (const id of ids) {
+    for (const [i, id] of ids.entries()) {
       if (signal?.aborted) return used;
       if (this.o.store.hasMatch(id)) continue; // dedup por matchId: ni se pide
       try {
-        if (await this.collectMatch(platform, id, signal)) used++;
+        const out = await this.collectMatch(platform, id, signal);
+        if (out === 'used') used++;
+        if (out === 'old') {
+          this.stats.matchesSpared += ids.length - i - 1; // el resto es todavía más viejo: no se pide
+          break;
+        }
       } catch (err) {
         if (err instanceof RiotAuthError) throw err;
         this.stats.errors++;
@@ -198,21 +272,58 @@ export class MetaCollector {
     return used;
   }
 
-  /** Una pasada por los jugadores que tocan revisar. Devuelve cuántos jugadores procesó. */
-  async runOnce(signal?: AbortSignal, batch = 50): Promise<number> {
+  /**
+   * Una pasada de UNA plataforma. Con filtro de campeones alterna: evaluar por maestría a un lote de jugadores → bajar las partidas de los que sirven
+   * (los OTP primero) → repetir, hasta que no quede nada por hacer. Devuelve cuántos jugadores procesó.
+   */
+  async runOncePlatform(platform: Platform, signal?: AbortSignal, batch = 50): Promise<number> {
+    const { store } = this.o;
+    const recheck = this.o.recheckMs ?? 6 * HOUR;
     let processed = 0;
-    for (const platform of this.o.platforms) {
-      const due = this.o.store.duePlayers(platform, this.o.recheckMs ?? 6 * HOUR, batch);
-      for (const { puuid } of due) {
-        if (signal?.aborted) {
-          this.flush();
-          return processed;
+    const doneThisPass = new Set<string>(); // una pasada no repite jugadores, aunque `recheckMs` los vuelva a dejar pendientes
+    for (;;) {
+      if (signal?.aborted) break;
+      let didWork = false;
+
+      if (this.wanted) {
+        const todo = store.needsMastery(
+          platform,
+          this.o.masteryTtlMs ?? 7 * DAY,
+          this.o.masteryBatch ?? 15,
+        );
+        for (const { puuid } of todo) {
+          if (signal?.aborted) break;
+          try {
+            await this.evaluateMastery(platform, puuid);
+          } catch (err) {
+            if (err instanceof RiotAuthError) {
+              this.flush();
+              throw err;
+            }
+            this.stats.errors++;
+            this.o.log.warn(
+              { err: String(err) },
+              'Meta: error al evaluar la maestría (queda para la próxima)',
+            );
+            // Para que un jugador problemático no trabe el lote: se marca como evaluado "no útil" por ahora.
+            store.setMastery(platform, puuid, { useful: false, priority: 0 });
+          }
+          didWork = true;
         }
+      }
+
+      const due = store
+        .duePlayers(platform, recheck, batch, { onlyUseful: !!this.wanted })
+        .filter((p) => !doneThisPass.has(p.puuid));
+      for (const { puuid } of due) {
+        if (signal?.aborted) break;
+        doneThisPass.add(puuid);
         try {
           await this.collectPlayer(platform, puuid, signal);
-          this.o.store.markChecked(platform, puuid);
+          store.markChecked(platform, puuid);
           this.stats.players++;
           processed++;
+          didWork = true;
         } catch (err) {
           if (err instanceof RiotAuthError) {
             this.flush();
@@ -225,12 +336,23 @@ export class MetaCollector {
           );
         }
       }
+      if (!didWork) break;
+      // Sin filtro no hay lotes de maestría: una pasada alcanza.
+      if (!this.wanted) break;
     }
     this.flush();
     return processed;
   }
 
-  /** Corre hasta que se aborte la señal. Si no hay jugadores pendientes, espera y vuelve a mirar la escalera. */
+  /** Una pasada por todas las plataformas, **en paralelo**. Devuelve cuántos jugadores procesó. */
+  async runOnce(signal?: AbortSignal, batch = 50): Promise<number> {
+    const counts = await Promise.all(
+      this.o.platforms.map((p) => this.runOncePlatform(p, signal, batch)),
+    );
+    return counts.reduce((a, b) => a + b, 0);
+  }
+
+  /** Corre hasta que se aborte la señal: un trabajador por plataforma, cada uno con su propio ritmo. */
   async run(signal: AbortSignal, idleMs = 10 * 60_000): Promise<void> {
     const sleep =
       this.o.sleep ??
@@ -246,14 +368,48 @@ export class MetaCollector {
             { once: true },
           );
         }));
-    while (!signal.aborted) {
-      await this.refreshLadders(signal);
-      const n = await this.runOnce(signal);
-      if (n === 0 && !signal.aborted) {
-        this.o.log.info({ stats: this.stats }, 'Meta: no hay jugadores pendientes; espero');
-        await sleep(idleMs);
+    const worker = async (platform: Platform) => {
+      while (!signal.aborted) {
+        await this.refreshLadder(platform, signal);
+        const n = await this.runOncePlatform(platform, signal);
+        if (n === 0 && !signal.aborted) {
+          this.o.log.info(
+            { platform, stats: this.stats },
+            'Meta: no hay jugadores pendientes; espero',
+          );
+          await sleep(idleMs);
+        }
       }
+    };
+    try {
+      await Promise.all(this.o.platforms.map(worker));
+    } finally {
+      this.flush();
     }
-    this.flush();
   }
+
+  /** Avance por campeón de interés (mejor rol) contra la muestra mínima: "Yone 12/30 (MIDDLE)". */
+  progress(): Array<{
+    championId: number;
+    name: string;
+    role: string | null;
+    games: number;
+    minSample: number;
+  }> {
+    const patch = this.o.currentPatch();
+    return this.o.store.championProgress(this.wanted ?? [], patch).map((p) => ({
+      ...p,
+      name: this.o.championsMap.get(p.championId)?.name ?? `#${p.championId}`,
+      minSample: this.o.store.opts.minSample,
+    }));
+  }
+}
+
+/** "Yone 12/30 · Samira 7/30". */
+export function formatProgress(rows: ReturnType<MetaCollector['progress']>): string {
+  return rows.length === 0
+    ? ''
+    : rows
+        .map((r) => `${r.name} ${r.games}/${r.minSample}${r.role ? ` (${r.role})` : ''}`)
+        .join(' · ');
 }
