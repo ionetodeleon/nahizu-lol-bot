@@ -227,6 +227,33 @@ export async function buildApp(
     return a ? a : reply.code(404).send({ error: 'No encuentro esa partida en tu historial.' });
   });
 
+  // Imágenes de Data Dragon para la tarjeta de fin de partida (el canvas necesita CORS): solo ese host, nada más.
+  app.get<{ Querystring: { u?: string } }>('/api/img', async (req, reply) => {
+    let url: URL;
+    try {
+      url = new URL(req.query.u ?? '');
+    } catch {
+      return reply.code(400).send({ error: 'URL inválida' });
+    }
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'ddragon.leagueoflegends.com' ||
+      !url.pathname.startsWith('/cdn/')
+    )
+      return reply.code(400).send({ error: 'Solo imágenes de Data Dragon.' });
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('image/'))
+        return reply.code(502).send({ error: 'No pude traer la imagen.' });
+      return reply
+        .header('content-type', res.headers.get('content-type')!)
+        .header('cache-control', 'public, max-age=86400')
+        .send(Buffer.from(await res.arrayBuffer()));
+    } catch {
+      return reply.code(502).send({ error: 'No pude traer la imagen.' });
+    }
+  });
+
   // Resumen del parche: qué cambió desde el parche anterior y qué de eso te afecta.
   app.get('/api/patch', async () => ({
     summary: (await deps.patchSummary?.summary().catch(() => null)) ?? null,

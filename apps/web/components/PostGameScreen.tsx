@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { clock, type Finding, type PostGameAnalysis } from '@lolcoach/shared';
 import { num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { ShareCard } from './ShareCard';
 import { usePostGame, type PostGameListItem } from '@/lib/usePostGame';
 
 const mmss = (s: number) => clock(s);
@@ -286,7 +287,13 @@ function History({
 }
 
 /** Pantalla de fin de partida: análisis en 3 puntos, qué hiciste bien y qué mejorar, modo aprendizaje, progreso y el historial «Mis partidas». */
-export function PostGameScreen({ maps }: { maps: DdragonMaps }) {
+export function PostGameScreen({
+  maps,
+  riotId = null,
+}: {
+  maps: DdragonMaps;
+  riotId?: string | null;
+}) {
   const { latest, history, loading, open } = usePostGame(true);
   const [tab, setTab] = useState<'esta' | 'mis'>('esta');
   const [picked, setPicked] = useState<{ id: number; a: PostGameAnalysis } | null>(null);
@@ -323,6 +330,7 @@ export function PostGameScreen({ maps }: { maps: DdragonMaps }) {
         shown ? (
           <>
             <Analysis a={shown} maps={maps} />
+            <ShareCard analysis={shown} maps={maps} riotId={riotId} />
             {progress.length > 0 && (
               <Card title="Tu progreso" testId="pg-progress">
                 <ul className="flex flex-col gap-2 text-sm">

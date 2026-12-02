@@ -85,6 +85,7 @@ describe('PostGameService', () => {
         role: 'middle',
         win: true,
         durationSec: 900,
+        multikill: 0,
         samples: [],
         purchases: [],
         deaths: [],
@@ -138,5 +139,20 @@ describe('PostGameService', () => {
     expect(real.label).toMatch(/400 partidas/);
     const approx = new PostGameService(openMemoryDb(), () => []).refFor('bottom');
     expect(approx.label).toMatch(/aproximada/);
+  });
+});
+
+describe('rachas de asesinatos (tarjeta de fin de partida)', () => {
+  it('toma la mejor racha propia del evento Multikill (no la de otros)', () => {
+    const r = new GameRecorder();
+    const ev = (name: string, streak: number) => ({
+      id: streak,
+      name: 'Multikill',
+      time: 100,
+      data: { KillerName: name, KillStreak: streak },
+    });
+    for (let t = 0; t <= 400; t += 30) r.push(snap(t), []);
+    r.push(snap(430, { events: [ev('yo#LAS', 3), ev('otro', 5), ev('Yo', 4)] }), []);
+    expect(r.finish()!.multikill).toBe(4);
   });
 });

@@ -26,6 +26,7 @@ export class GameRecorder {
       role: me.position,
       win: null,
       durationSec: 0,
+      multikill: 0,
       samples: [],
       purchases: [],
       deaths: [],
@@ -38,6 +39,15 @@ export class GameRecorder {
     for (const e of events)
       if (e.type === 'own_item_bought')
         r.purchases.push({ t: e.at, itemId: e.itemId, gold: this.prevGold });
+    // Rachas de asesinatos propias (evento `Multikill` de la Live API con `KillStreak`: 2 doble … 5 pentakill).
+    const mine = me.name.split('#')[0]!.toLowerCase();
+    for (const e of snapshot.events) {
+      if (e.name !== 'Multikill') continue;
+      const killer =
+        typeof e.data.KillerName === 'string' ? e.data.KillerName.split('#')[0]!.toLowerCase() : '';
+      const streak = Number(e.data.KillStreak);
+      if (killer === mine && Number.isFinite(streak)) r.multikill = Math.max(r.multikill, streak);
+    }
     const result = snapshot.events.find((e) => e.name === 'GameEnd')?.data.Result;
     if (result === 'Win') r.win = true;
     else if (result === 'Lose') r.win = false;

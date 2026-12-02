@@ -16,6 +16,7 @@ export * from './insights';
 export * from './power';
 export * from './personal';
 export * from './patch-diff';
+export * from './share-card';
 export * from './engine';
 export * from './settings';
 export * from './roles';

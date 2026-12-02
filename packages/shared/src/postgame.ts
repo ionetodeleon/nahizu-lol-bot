@@ -24,6 +24,8 @@ export const GameRecord = z.object({
   purchases: z.array(z.object({ t: z.number(), itemId: z.number().int(), gold: z.number() })),
   /** Muertes con el oro que tenía sin gastar. */
   deaths: z.array(z.object({ t: z.number(), gold: z.number() })),
+  /** Mejor racha de asesinatos seguidos que hice (Live API `Multikill`): 2 doble … 5 pentakill. 0 = ninguna. */
+  multikill: z.number().int().default(0),
   /** Lo que se recomendó (cada cambio), con su motivo. */
   recs: z.array(z.object({ at: z.number(), nextItem: z.number().int(), reason: z.string() })),
 });
@@ -106,6 +108,8 @@ export const PostGameAnalysis = z.object({
       gold: z.number(),
     }),
   ),
+  /** Mejor racha de asesinatos (2–5), para la tarjeta de fin de partida. */
+  multikill: z.number().int().default(0),
   errors: z.record(z.string(), z.number()).default({}),
   recommended: z.array(z.number().int()),
   built: z.array(z.number().int()),
@@ -328,6 +332,7 @@ export function analyzeGame(g: GameRecord, o: AnalyzeOptions): PostGameAnalysis 
     bad,
     learning,
     series,
+    multikill: g.multikill,
     errors,
     recommended: [...new Set(g.recs.map((r) => r.nextItem))],
     built: completed.map((p) => p.itemId),

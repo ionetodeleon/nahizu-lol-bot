@@ -197,7 +197,7 @@ export default function HomePage() {
               }
             />
           ) : (
-            <PostGameScreen maps={maps} />
+            <PostGameScreen maps={maps} riotId={who} />
           )}
         </main>
         {showSide && (
