@@ -3,9 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../config';
 import { resolveChampions } from './champions';
+import { coverage, formatChampion, formatCoverage } from './coverage';
 import { openMetaRuntime } from './runtime';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
+const argv = process.argv.slice(2);
+const all = argv.includes('--all');
+const champIdx = argv.indexOf('--champ');
+const champArg = champIdx >= 0 ? argv[champIdx + 1] : undefined;
 const config = loadConfig();
 const rt = await openMetaRuntime(config);
 const sum = rt.store.summary();
@@ -62,5 +67,21 @@ if (config.meta.champions.length > 0) {
         `  ${name(k)} ${role}: ${games} en ${rt.patch}${r ? (r.fallback ? ` → se usaría ${r.patch} (${r.games})` : ' ✓') : ' · insuficiente'}`,
       );
   }
+}
+
+// Cobertura por perfil (estándar / alto elo): cuántos campeón+rol alcanzan la muestra mínima y cuáles no.
+{
+  const cov = coverage(
+    rt.store,
+    rt.patch,
+    config.meta.minSample,
+    rt.champions.map((c) => c.key),
+    name,
+  );
+  if (champArg) {
+    const { keys, unknown } = resolveChampions([champArg], rt.champions);
+    if (unknown.length > 0 || keys.size === 0) out(`\n⚠ No reconozco el campeón "${champArg}".`);
+    for (const k of keys) out(formatChampion(cov, k, { nameOf: name }));
+  } else out(formatCoverage(cov, { all, nameOf: name }));
 }
 rt.db.close();

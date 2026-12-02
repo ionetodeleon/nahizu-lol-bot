@@ -496,6 +496,18 @@ export class MetaStore {
     return Object.fromEntries(rows.map((r) => [r.platform, r.n]));
   }
 
+  /** Partidas de cada campeón + rol de un parche y perfil (para el resumen de cobertura de `meta:status`). */
+  totals(
+    patch: string,
+    profile: MetaProfile,
+  ): Array<{ championId: number; role: string; games: number }> {
+    return this.db
+      .prepare(
+        "SELECT champion_id AS championId, role, games FROM meta_agg WHERE patch = ? AND profile = ? AND category = 'total'",
+      )
+      .all(patch, profile) as Array<{ championId: number; role: string; games: number }>;
+  }
+
   /** Acceso a la base para las utilidades de publicación/importación de la meta (`share.ts`). */
   database(): Db {
     return this.db;
