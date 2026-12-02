@@ -26,6 +26,8 @@ import {
   proxyRiotFetch,
 } from './access/store';
 import OpenAI from 'openai';
+import { ChampionSpells } from './matchup/spells';
+import { MatchupService } from './matchup/service';
 import { DraftService } from './draft/service';
 import { PostGameService } from './postgame/service';
 import { ProfileService } from './profile/service';
@@ -203,6 +205,7 @@ const safe = (label: string, fn: () => void) => {
 state.champSelectListener = (s) => {
   safe('Champ select', () => pregame.onChampSelect(s));
   safe('Draft', () => draft.onChampSelect(s));
+  safe('Matchup', () => matchup.onChampSelect(s));
 };
 settings.onChange(() => {
   safe('Settings', () => pregame.onSettings());
@@ -224,6 +227,28 @@ const draft = new DraftService({
   currentPatch,
   profile: () => settings.get().metaProfile,
   player: () => profile.get(false),
+  minSample: config.meta.minSample,
+  log,
+});
+const matchup = new MatchupService({
+  state,
+  db,
+  store: metaStore,
+  spells: new ChampionSpells({
+    dataDir: config.dataDir,
+    client: new DdragonClient(
+      config.ddragonOffline
+        ? { fetch: offlineFetch(path.join(config.fixturesDir, 'ddragon')) }
+        : {},
+    ),
+    version: () => ddragon.status().version,
+    locale: config.ddragonLocale,
+    log,
+  }),
+  champions: () => ddragon.get(config.ddragonLocale)?.champions ?? [],
+  currentPatch,
+  profile: () => settings.get().metaProfile,
+  llm: () => llmClient ?? null,
   minSample: config.meta.minSample,
   log,
 });

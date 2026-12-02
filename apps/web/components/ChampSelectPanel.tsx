@@ -88,6 +88,7 @@ export function ChampSelectPanel({
   champions,
   pregame,
   draft,
+  matchup,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
@@ -95,6 +96,8 @@ export function ChampSelectPanel({
   pregame?: React.ReactNode;
   /** Coach de draft (bans y picks sugeridos). */
   draft?: React.ReactNode;
+  /** Ficha del matchup (debajo de las runas). */
+  matchup?: React.ReactNode;
 }) {
   if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
@@ -179,6 +182,7 @@ export function ChampSelectPanel({
       </div>
       {draft}
       {pregame}
+      {matchup}
     </div>
   );
 }

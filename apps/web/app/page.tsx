@@ -3,6 +3,7 @@
 import { deriveViewState } from '@lolcoach/shared';
 import { ChampSelectPanel } from '@/components/ChampSelectPanel';
 import { DraftCard } from '@/components/DraftCard';
+import { MatchupCard } from '@/components/MatchupCard';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
 import { PostGameScreen } from '@/components/PostGameScreen';
@@ -104,6 +105,7 @@ export default function HomePage() {
               state={state.champSelect}
               champions={maps.champions}
               draft={<DraftCard advice={state.draft} champions={maps.champions} />}
+              matchup={<MatchupCard sheet={state.matchup} />}
               pregame={
                 <PreGameCard
                   rec={state.pregame}
@@ -122,6 +124,7 @@ export default function HomePage() {
               maps={maps}
               recommendation={state.recommendation}
               threat={state.threat}
+              matchup={state.matchup}
               soundOn={soundOn}
               onRecalculate={
                 c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'

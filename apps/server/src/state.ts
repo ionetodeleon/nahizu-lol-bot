@@ -1,6 +1,7 @@
 import type {
   ChampSelectState,
   DraftAdvice,
+  MatchupSheet,
   ConnectionState,
   ConnectionStatus,
   DiffEvent,
@@ -89,6 +90,13 @@ export class StateStore {
     this.champSelect = state;
     this.hub.broadcast({ type: 'champ_select', state }, true);
     this.champSelectListener?.(state);
+  }
+
+  matchup: MatchupSheet | null = null;
+
+  setMatchup(sheet: MatchupSheet | null): void {
+    this.matchup = sheet;
+    this.hub.broadcast({ type: 'matchup_sheet', sheet }, true);
   }
 
   draft: DraftAdvice | null = null;

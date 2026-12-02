@@ -1,0 +1,16 @@
+{
+  "type": "champion",
+  "version": "16.23.1",
+  "data": {
+    "Caitlyn": {
+      "id": "Caitlyn",
+      "name": "Caitlyn",
+      "spells": [
+        { "id": "CaitlynQ", "name": "Disparo Pacificador", "description": "Caitlyn dispara una bala penetrante que inflige daño físico y empuja a Caitlyn hacia atrás.", "cooldown": [10, 9, 8, 7, 6] },
+        { "id": "CaitlynW", "name": "Trampa de Yordle", "description": "Caitlyn coloca una trampa que inmoviliza al primer campeón enemigo que pisa.", "cooldown": [25, 20, 16, 12, 9] },
+        { "id": "CaitlynE", "name": "Red calibre 90", "description": "Caitlyn dispara una red que empuja a los enemigos y ralentiza al impactado.", "cooldown": [16, 14, 12, 10, 8] },
+        { "id": "CaitlynR", "name": "Proyectil Definitivo", "description": "Caitlyn apunta a un campeón y le dispara una bala devastadora.", "cooldown": [90, 75, 60] }
+      ]
+    }
+  }
+}

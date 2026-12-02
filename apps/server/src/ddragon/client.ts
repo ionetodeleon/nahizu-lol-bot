@@ -45,6 +45,13 @@ export class DdragonClient {
     return versions[0] as string;
   }
 
+  /** Detalle de un campeón (habilidades con enfriamientos). `id` es la clave de Data Dragon ("MonkeyKing"). */
+  fetchChampion(version: string, locale: string, id: string): Promise<unknown> {
+    return this.getJson(
+      `${this.baseUrl}/cdn/${version}/data/${locale}/champion/${encodeURIComponent(id)}.json`,
+    );
+  }
+
   fetchFile(version: string, locale: string, file: DdragonFile): Promise<unknown> {
     return this.getJson(`${this.baseUrl}/cdn/${version}/data/${locale}/${file}.json`);
   }

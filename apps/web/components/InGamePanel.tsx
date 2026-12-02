@@ -6,10 +6,12 @@ import {
   unsupportedReason,
   type ItemRecommendation,
   type LiveSnapshot,
+  type MatchupSheet,
   type ThreatProfile,
 } from '@lolcoach/shared';
 import { useEffect, useRef } from 'react';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { MatchupCard } from './MatchupCard';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
@@ -25,6 +27,7 @@ export function InGamePanel({
   maps,
   recommendation,
   threat,
+  matchup,
   soundOn,
   onRecalculate,
 }: {
@@ -32,6 +35,8 @@ export function InGamePanel({
   maps: DdragonMaps;
   recommendation: ItemRecommendation | null;
   threat: ThreatProfile | null;
+  /** Ficha del matchup: se muestra compacta durante los primeros 10 minutos. */
+  matchup?: MatchupSheet | null;
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
 }) {
@@ -67,6 +72,7 @@ export function InGamePanel({
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0" data-testid="hud">
       <ObjectivesStrip snapshot={snapshot} />
+      {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
       <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_28rem]">
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.

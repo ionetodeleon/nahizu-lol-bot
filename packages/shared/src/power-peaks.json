@@ -1,0 +1,18 @@
+{
+  "_nota": "Picos de poder por campeón (editable, sin tocar la lógica): niveles en los que se vuelve fuerte y cuántos ítems completos lo hacen fuerte. Se usa en la ficha del matchup y, más adelante, en las ventanas de poder. Lo que no esté acá usa `default`.",
+  "default": { "levels": [6, 11, 16], "items": [1] },
+  "champions": {
+    "Syndra": { "levels": [6, 9, 11], "items": [2] },
+    "Zed": { "levels": [6, 9], "items": [1, 2] },
+    "Yone": { "levels": [6, 11], "items": [2, 3] },
+    "Lux": { "levels": [6, 11], "items": [2] },
+    "Veigar": { "levels": [6, 16], "items": [2, 3] },
+    "Pyke": { "levels": [6], "items": [1] },
+    "Samira": { "levels": [6, 11], "items": [2] },
+    "Draven": { "levels": [2, 6], "items": [1, 2] },
+    "Darius": { "levels": [3, 6, 11], "items": [1] },
+    "Lee Sin": { "levels": [3, 6], "items": [1, 2] },
+    "Warwick": { "levels": [3, 6], "items": [1] },
+    "Ornn": { "levels": [6, 13], "items": [2] }
+  }
+}

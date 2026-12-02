@@ -318,6 +318,20 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       ALTER TABLE meta_participants ADD COLUMN partner INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 10,
+    sql: `
+      -- Ficha del matchup (champ select): se calcula una vez por campeón propio + rival + parche y se reutiliza (no se vuelve a llamar a la IA).
+      CREATE TABLE matchup_cache (
+        me        TEXT NOT NULL,
+        rival     TEXT NOT NULL,
+        patch     TEXT NOT NULL,
+        sheet_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (me, rival, patch)
+      );
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {
