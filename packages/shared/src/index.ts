@@ -8,3 +8,4 @@ export * from './view';
 export * from './diff';
 export * from './gamemode';
 export * from './engine';
+export * from './settings';

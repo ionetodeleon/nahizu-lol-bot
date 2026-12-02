@@ -1,11 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { PlatformSchema, type Platform } from '@lolcoach/shared';
 import { z } from 'zod';
 
 const boolish = z
   .enum(['0', '1', 'true', 'false', ''])
   .default('0')
   .transform((v) => v === '1' || v === 'true');
+
+/** Lista separada por comas: "la2, kr" → ['la2', 'kr'] (vacíos descartados). */
+const csv = z
+  .string()
+  .default('')
+  .transform((v) =>
+    v
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
 
 const emptyToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
 
@@ -24,8 +36,15 @@ const EnvSchema = z.object({
   LOL_LOCKFILE_PATH: z.string().default('C:\\Riot Games\\League of Legends\\lockfile'),
   DDRAGON_LOCALE: z.string().default('es_MX'),
   RIOT_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
-  RIOT_PLATFORM: z.string().default('la2'),
+  RIOT_PLATFORM: PlatformSchema.default('la2'),
   RIOT_REGION: z.string().default('americas'),
+  // --- Meta data (pnpm meta:collect) ---
+  META_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
+  META_TIERS: csv.pipe(z.array(z.enum(['challenger', 'grandmaster', 'master']))),
+  META_CHAMPIONS: csv,
+  META_MIN_SAMPLE: z.coerce.number().int().min(1).default(30),
+  META_MATCHES_PER_PLAYER: z.coerce.number().int().min(1).max(100).default(20),
+  META_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(60).default(14),
   LLM_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
   LLM_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LLM_MODEL: z.string().default('openai/gpt-oss-120b'),
@@ -47,8 +66,18 @@ export interface Config {
   lockfilePath: string;
   ddragonLocale: string;
   riotApiKey: string | undefined;
-  riotPlatform: string;
+  /** Plataforma inicial (los settings guardados la pisan). */
+  riotPlatform: Platform;
   riotRegion: string;
+  meta: {
+    platforms: Platform[];
+    tiers: Array<'challenger' | 'grandmaster' | 'master'>;
+    /** Nombres o ids tal cual los escribió el usuario (se resuelven contra Data Dragon). Vacío = todos. */
+    champions: string[];
+    minSample: number;
+    matchesPerPlayer: number;
+    maxAgeDays: number;
+  };
   /** Endpoint OpenAI-compatible (Groq por defecto). */
   llmBaseUrl: string;
   /** Sin key la app funciona solo con la heurística. */
@@ -92,6 +121,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     riotApiKey: e.RIOT_API_KEY,
     riotPlatform: e.RIOT_PLATFORM,
     riotRegion: e.RIOT_REGION,
+    meta: {
+      platforms: e.META_PLATFORMS.length > 0 ? e.META_PLATFORMS : ['la2'],
+      tiers: e.META_TIERS.length > 0 ? e.META_TIERS : ['challenger', 'grandmaster', 'master'],
+      champions: e.META_CHAMPIONS,
+      minSample: e.META_MIN_SAMPLE,
+      matchesPerPlayer: e.META_MATCHES_PER_PLAYER,
+      maxAgeDays: e.META_MAX_AGE_DAYS,
+    },
     llmBaseUrl: e.LLM_BASE_URL,
     llmApiKey: e.LLM_API_KEY,
     llmModel: e.LLM_MODEL,

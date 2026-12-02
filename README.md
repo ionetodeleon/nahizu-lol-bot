@@ -19,6 +19,24 @@ pnpm lcu:check     # prueba la conexión con el cliente de LoL (abierto)
 
 Uso diario: `pnpm build && pnpm start`.
 
+## Meta data: estadísticas reales del parche
+
+Las builds y runas **no** salen del conocimiento de la IA (no conoce el parche actual): salen de partidas reales de Challenger / Grandmaster / Master recolectadas
+con la API oficial de Riot (nada de scrapear otros sitios).
+
+```bash
+# .env:  RIOT_API_KEY=...   (opcional: META_PLATFORMS=la2,kr  META_CHAMPIONS=Yone,Ahri)
+pnpm meta:collect    # se puede dejar corriendo horas; Ctrl+C guarda y sale; al volver a correrlo continúa
+pnpm meta:status     # qué hay en la base y qué tan confiable es
+pnpm meta:aggregate  # recalcula los agregados (rara vez hace falta)
+```
+
+- Respeta los límites de Riot (20 pedidos/1 s y 100/2 min por región; usa 18 y 95) con una cola de ventana deslizante y prioridades: lo que ves en pantalla va antes que el recolector.
+- Cada partida nueva cuesta ~2 pedidos (detalle + timeline), así que con una sola región salen unos ~1.000 partidas por hora. `META_CHAMPIONS` ahorra el timeline de las partidas sin tus campeones.
+- Solo ranked solo/duo del **parche vigente** (según Data Dragon); sin duplicados (por `matchId`); sin nombres ni puuids en las filas de partidas.
+- Cada estadística lleva su cantidad de partidas; por debajo de `META_MIN_SAMPLE` no se usa. Si el parche actual no alcanza, la app usa el anterior y **te avisa**.
+- Datos en `data/nahizu-sensei.sqlite` (se comparte con el server).
+
 ## Probar sin el juego (modo mock)
 
 ```bash

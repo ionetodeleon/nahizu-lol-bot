@@ -168,3 +168,33 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 67. **Páginas de runas e item sets** de la app se llaman `Nahizu Sensei – <Campeón>`. **A verificar en la fase 7**: el cliente puede limitar la longitud del nombre de la página (~25 caracteres);
     si lo hace, se usa el prefijo corto `NS – <Campeón>`. El prefijo es una constante única.
 68. **Aviso legal de Riot** en el README (y en "Acerca de" de la fase 10): requisito habitual de las políticas para apps de terceros.
+
+## Fase 5 — Meta data (implementada)
+
+69. **Cola propia de ventana deslizante en vez de `bottleneck`** (desvío del brief): el `reservoir` de `bottleneck` es de ventana fija y rellena en ticks propios, así que puede lanzar `N` pedidos justo antes del
+    tick y `N` justo después; Riot cuenta en sus ventanas y vería `2N` → 429. `HostLimiter` registra cada arranque y solo deja pasar si en los últimos 1 s hubo < 18 y en los últimos 2 min < 95, y separa los
+    arranques (~56 ms). Prioridades: interactivo (1) > scouting (3) > meta (7). Un 429 bloquea todo el host durante `Retry-After`. Margen del 10 %/5 % sobre los límites de Riot. Se quitó la dependencia `bottleneck`.
+70. **`RiotClient`**: una cola por host (plataforma o región: Riot limita cada uno por separado), la key solo en el header `X-Riot-Token` (nunca en URL ni logs), reintentos (5xx/red con backoff; 429 con `Retry-After`),
+    401/403 → `RiotAuthError` sin reintentar (el indicador pasa a "desconectado"), 404 → `null`, caché SQLite con TTL solo para lo que cambia poco (ligas 30 min, listas 5 min). Las partidas no se cachean ahí:
+    la meta guarda lo que necesita y no duplica el cuerpo. La key se verifica al arrancar con `/lol/status/v4/platform-data`.
+71. **Settings** en `data/settings.json` (JSON legible, escritura atómica, un archivo roto vuelve a los defaults y avisa): `region`, `flashKey`, `autoImport`, `hotkeys`. `GET/PUT /api/settings` valida con zod (claves
+    desconocidas rechazadas; el parche **no** rellena lo ausente: bug detectado por los tests), difunde por WS y CORS permite `PUT` solo desde el origen de la web.
+72. **SQLite** (`better-sqlite3`, WAL, `busy_timeout`) compartida entre el server y `meta:collect` (procesos distintos), con migraciones numeradas que nunca se editan. Tablas: `riot_cache`, `meta_players`,
+    `meta_matches` (toda partida consultada queda registrada, incluso las descartadas, con el motivo: así no se vuelve a pedir), `meta_participants` (sin nombres ni puuids) y `meta_agg`.
+73. **Qué se recolecta y cómo**: `league-v4` Challenger/GM/Master (las ligas actuales devuelven `puuid`; las entradas sin él se saltean y se cuentan) → `match-v5` por jugador, `queue=420`, últimos `META_MAX_AGE_DAYS`.
+    Se descartan: otra cola, remakes (<5 min) y partidas de un parche **anterior** al vigente. **Se aceptan parches posteriores** (Data Dragon puede ir atrasado unas horas) y quedan guardadas bajo su propio parche.
+    Timeline solo si hay algo que registrar (con `META_CHAMPIONS`, solo partidas con esos campeones y solo su fila). Un error en una partida o jugador no frena al resto; un 403 corta todo.
+74. **Extracción**: página de runas completa (estilo, 4 runas en orden, estilo secundario con sus 2 runas **ordenadas**, 3 fragmentos), hechizos ordenados (D/F no importa), legendarios finales (Ornn normalizado, otros modos
+    descartados), botas finales (las mejoras gratuitas de evento se llevan a sus botas base), y del timeline: ítems iniciales (≤60 s, sin amuleto), orden de los 3 primeros legendarios (con `ITEM_UNDO`), orden de
+    maxeo (quién llega antes a nivel 5) y primeros 3 niveles. Las **etiquetas de la composición enemiga** se calculan con el mismo `computeThreatProfile` que usa la app en vivo, pero con el **estado final** de la
+    partida (limitación: no es la composición a mitad de partida).
+75. **Agregación** por `(parche, campeón, rol)` con winrate y pickrate de: páginas de runas, runa clave, fragmentos, hechizos, ítems iniciales, botas, orden de legendarios, orden de habilidades, y de **cada legendario base
+    y según cada rasgo del rival**. Se recalcula por lotes de 25 partidas y al terminar. Ranking por **límite inferior de Wilson**; `reliable` = `games ≥ META_MIN_SAMPLE` (por defecto 30).
+76. **`resolvePatch`**: el parche vigente si tiene muestra; si no, el más reciente anterior que la tenga (`fallback: true`, avisado en la UI con "todavía hay pocos datos del parche X"); si ninguno, `null` y la app usa solo
+    la heurística. Sin posición asignada (custom/bots) se usa el rol más jugado del campeón. El fallback depende de lo recolectado cuando ese parche era el vigente: **el primer parche no tiene anterior**.
+77. **La meta pesa, pero no manda**: entra al motor como `MetaProvider` con un aporte de hasta +18 puntos (−12 si rinde peor), solo con muestra confiable. Con un rasgo enemigo con datos suficientes se usa el winrate
+    condicionado (comparado con el winrate base del ítem); si no, el winrate general del ítem (comparado con el del campeón). La recomendación lleva `meta: {patch, games, fallback, currentPatch, currentGames}`.
+78. **Comandos**: `pnpm meta:collect` (reanudable, progreso cada 30 s, Ctrl+C limpio), `meta:status` (cobertura, incluida la de `META_CHAMPIONS` con su fallback) y `meta:aggregate`. `META_CHAMPIONS` acepta nombres
+    visibles, ids de Data Dragon o numéricos, sin importar tildes ni signos.
+79. **Pendiente de verificar con datos reales** (no tengo acceso a la API de Riot desde este entorno): que las entradas de `league-v4` traigan `puuid` en `la2`, el formato exacto de `perks` y `timeline`, y el
+    rendimiento real de pedidos/hora. Las pruebas usan un servidor Riot falso con la forma documentada de las respuestas.

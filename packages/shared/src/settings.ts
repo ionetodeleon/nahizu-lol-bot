@@ -1,0 +1,56 @@
+import { z } from 'zod';
+
+/** Plataformas de Riot y su región de routing (para match-v5 / account-v1). */
+export const PLATFORM_ROUTING = {
+  br1: 'americas',
+  la1: 'americas',
+  la2: 'americas',
+  na1: 'americas',
+  euw1: 'europe',
+  eun1: 'europe',
+  tr1: 'europe',
+  ru: 'europe',
+  jp1: 'asia',
+  kr: 'asia',
+  oc1: 'sea',
+  ph2: 'sea',
+  sg2: 'sea',
+  th2: 'sea',
+  tw2: 'sea',
+  vn2: 'sea',
+} as const;
+export type Platform = keyof typeof PLATFORM_ROUTING;
+export type RoutingRegion = (typeof PLATFORM_ROUTING)[Platform];
+export const PLATFORMS = Object.keys(PLATFORM_ROUTING) as [Platform, ...Platform[]];
+export const PlatformSchema = z.enum(PLATFORMS);
+
+/** Campos de los settings, sin defaults (los usa también el parche, que NO debe rellenar lo que no viene). */
+const fields = {
+  region: PlatformSchema,
+  flashKey: z.enum(['D', 'F']),
+  autoImport: z.boolean(),
+  hotkeys: z.record(z.string(), z.string()),
+};
+
+/** Settings persistentes del usuario (se guardan en `data/settings.json`). */
+export const Settings = z.object({
+  /** Plataforma de Riot (LAS = `la2`). Alimenta al cliente de la API. */
+  region: fields.region.default('la2'),
+  /** Tecla donde va Destello: la recomendación de hechizos lo respeta. */
+  flashKey: fields.flashKey.default('D'),
+  /** Importar runas/hechizos/item set solo al bloquear campeón. */
+  autoImport: fields.autoImport.default(false),
+  /** Hotkeys (acción → tecla), para el backlog. */
+  hotkeys: fields.hotkeys.default({}),
+});
+export type Settings = z.infer<typeof Settings>;
+
+/** Cambios parciales: solo claves conocidas (cualquier otra se rechaza) y SIN defaults: lo que no viene no se toca. */
+export const SettingsPatch = z.object(fields).partial().strict();
+export type SettingsPatch = z.infer<typeof SettingsPatch>;
+
+export const DEFAULT_SETTINGS: Settings = Settings.parse({});
+
+export function routingFor(platform: Platform): RoutingRegion {
+  return PLATFORM_ROUTING[platform];
+}

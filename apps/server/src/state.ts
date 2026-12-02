@@ -7,6 +7,7 @@ import type {
   ItemRecommendation,
   ThreatProfile,
   LiveSnapshot,
+  Settings,
   SummonerInfo,
 } from '@lolcoach/shared';
 import type { Config } from './config';
@@ -32,6 +33,8 @@ export class StateStore {
   recommendation: ItemRecommendation | null = null;
   threat: ThreatProfile | null = null;
 
+  settings: Settings | null = null;
+
   constructor(config: Config) {
     this.connections = initialConnections(config);
     this.hub.broadcast({ type: 'connections', status: this.connections }, true);
@@ -41,6 +44,11 @@ export class StateStore {
     this.hub.broadcast({ type: 'snapshot', snapshot: null }, true);
     this.hub.broadcast({ type: 'item_recommendation', recommendation: null }, true);
     this.hub.broadcast({ type: 'threat_profile', profile: null }, true);
+  }
+
+  setSettings(settings: Settings): void {
+    this.settings = settings;
+    this.hub.broadcast({ type: 'settings', settings }, true);
   }
 
   setConnection(key: keyof ConnectionStatus, state: ConnectionState): void {
@@ -91,6 +99,7 @@ export class StateStore {
       summoner: this.summoner,
       champSelect: this.champSelect,
       snapshot: this.snapshot,
+      settings: this.settings,
       recommendation: this.recommendation,
       threat: this.threat,
     };

@@ -22,7 +22,10 @@
     "lcu:check": "pnpm --filter @lolcoach/server lcu:check",
     "fixtures:build": "pnpm --filter @lolcoach/server fixtures:build",
     "record": "pnpm --filter @lolcoach/server record",
-    "engine:demo": "pnpm --filter @lolcoach/server engine:demo"
+    "engine:demo": "pnpm --filter @lolcoach/server engine:demo",
+    "meta:collect": "pnpm --filter @lolcoach/server meta:collect",
+    "meta:status": "pnpm --filter @lolcoach/server meta:status",
+    "meta:aggregate": "pnpm --filter @lolcoach/server meta:aggregate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

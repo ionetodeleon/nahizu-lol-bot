@@ -1,12 +1,19 @@
+import path from 'node:path';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { DdragonService } from './ddragon/service';
 import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
 import { createLogger } from './logger';
+import { openDb } from './db';
+import { MetaService } from './meta/provider';
+import { MetaStore } from './meta/store';
 import { loadScenario } from './mock/fixture';
 import { MockService } from './mock/service';
 import { GamePipeline } from './pipeline';
+import { patchOf } from './riot/endpoints';
+import { setupRiot } from './riot/setup';
+import { SettingsStore } from './settings/store';
 import { StateStore } from './state';
 
 const config = loadConfig();
@@ -19,9 +26,30 @@ const ddragon = new DdragonService({
   log,
 });
 
+const db = openDb(config.dataDir);
+const settings = new SettingsStore(
+  path.join(config.dataDir, 'settings.json'),
+  config.riotPlatform,
+  (m) => log.warn(m),
+);
 const state = new StateStore(config);
-const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale);
-const { app } = await buildApp({ config, log, ddragon, state });
+// Meta: estadísticas reales (base compartida con `pnpm meta:collect`); sin datos suficientes el motor usa solo la heurística.
+const currentPatch = () => {
+  const v = ddragon.status().version;
+  return v ? patchOf(v) : '';
+};
+const meta = new MetaService(new MetaStore(db, { minSample: config.meta.minSample }), currentPatch);
+const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale, meta);
+const { app } = await buildApp({ config, log, ddragon, state, settings });
+
+// Cliente de Riot (meta y scouting): solo si hay key; se verifica en segundo plano.
+const riot = await setupRiot({
+  apiKey: config.riotApiKey,
+  platform: settings.get().region,
+  db,
+  state,
+  log,
+});
 
 let lcu: LcuService | undefined;
 let liveClient: LiveClientService | undefined;
@@ -81,8 +109,15 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(
     sig,
     () =>
-      void Promise.all([lcu?.stop(), liveClient?.stop(), mock?.stop(), app.close()]).then(() =>
-        process.exit(0),
-      ),
+      void Promise.all([
+        lcu?.stop(),
+        liveClient?.stop(),
+        mock?.stop(),
+        riot?.client.stop(),
+        app.close(),
+      ]).then(() => {
+        db.close();
+        process.exit(0);
+      }),
   );
 }

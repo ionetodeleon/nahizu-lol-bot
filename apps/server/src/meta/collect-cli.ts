@@ -1,0 +1,99 @@
+/**
+ * `pnpm meta:collect` — recolector de la meta. Se puede dejar corriendo horas: es reanudable y Ctrl+C guarda y sale.
+ *
+ * Variables (.env): RIOT_API_KEY (obligatoria), META_PLATFORMS (la2,kr,na1…), META_TIERS, META_CHAMPIONS (Yone,Ahri…), META_MIN_SAMPLE,
+ * META_MATCHES_PER_PLAYER, META_MAX_AGE_DAYS.
+ */
+import { loadConfig } from '../config';
+import { createLogger } from '../logger';
+import { SqliteCache } from '../riot/cache';
+import { RiotAuthError, RiotClient } from '../riot/client';
+import { RiotApi } from '../riot/endpoints';
+import { MetaCollector } from './collector';
+import { resolveChampions } from './champions';
+import { openMetaRuntime } from './runtime';
+
+const out = (s = '') => process.stdout.write(`${s}\n`);
+const config = loadConfig();
+if (!config.riotApiKey) {
+  out('Falta RIOT_API_KEY en el .env (la key personal de https://developer.riotgames.com).');
+  process.exit(1);
+}
+
+const rt = await openMetaRuntime(config);
+const log = createLogger({ logLevel: config.logLevel });
+let champions: Set<number> | undefined;
+if (config.meta.champions.length > 0) {
+  const { keys, unknown } = resolveChampions(config.meta.champions, rt.champions);
+  if (unknown.length > 0)
+    out(`⚠ No reconozco estos campeones de META_CHAMPIONS: ${unknown.join(', ')}`);
+  if (keys.size === 0) {
+    out(
+      'Ningún campeón de META_CHAMPIONS es válido. Corregilo o dejalo vacío para recolectar todos.',
+    );
+    process.exit(1);
+  }
+  champions = keys;
+}
+
+const client = new RiotClient({ apiKey: config.riotApiKey, cache: new SqliteCache(rt.db), log });
+const collector = new MetaCollector({
+  api: new RiotApi(client),
+  store: rt.store,
+  log,
+  platforms: config.meta.platforms,
+  tiers: config.meta.tiers,
+  champions,
+  currentPatch: () => rt.patch,
+  items: rt.items,
+  championsMap: rt.championsMap,
+  matchesPerPlayer: config.meta.matchesPerPlayer,
+  maxAgeDays: config.meta.maxAgeDays,
+});
+
+out(`Nahizu Sensei — recolector de la meta`);
+out(`  Parche vigente : ${rt.patch} (Data Dragon ${rt.ddragonVersion})`);
+out(
+  `  Plataformas    : ${config.meta.platforms.join(', ')}  ·  ligas: ${config.meta.tiers.join(', ')}`,
+);
+out(
+  `  Campeones      : ${champions ? [...champions].map((k) => rt.championsMap.get(k)?.name ?? k).join(', ') : 'todos'}`,
+);
+out(`  Muestra mínima : ${config.meta.minSample} partidas`);
+out(`  Límite Riot    : 18 req/1 s · 95 req/2 min por región (key personal)`);
+out('  Ctrl+C para guardar y salir. Se puede volver a correr: continúa donde quedó.\n');
+
+const ctl = new AbortController();
+let stopping = false;
+process.on('SIGINT', () => {
+  if (stopping) process.exit(1);
+  stopping = true;
+  out('\nCerrando: termino la partida en curso y guardo los agregados…');
+  ctl.abort();
+});
+
+const progress = setInterval(() => {
+  const s = collector.stats;
+  out(
+    `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
+  );
+}, 30_000);
+
+let exitCode = 0;
+try {
+  await collector.run(ctl.signal);
+} catch (err) {
+  if (err instanceof RiotAuthError) out(`\n✗ ${err.message}`);
+  else out(`\n✗ ${String(err)}`);
+  exitCode = 1;
+} finally {
+  clearInterval(progress);
+  rt.store.aggregateAll();
+  const sum = rt.store.summary();
+  out(
+    `\nListo. Partidas en la base: ${sum.used} usadas, ${sum.skipped} descartadas, ${sum.participants} participantes.`,
+  );
+  await client.stop();
+  rt.db.close();
+}
+process.exit(exitCode);

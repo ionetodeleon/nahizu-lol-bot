@@ -37,6 +37,28 @@ function describe(e: DiffEvent, maps: DdragonMaps): string {
   }
 }
 
+/** De dónde salen los datos de la recomendación: meta del parche, parche anterior (aviso) o solo heurística. */
+function MetaLine({ meta }: { meta: ItemRecommendation['meta'] }) {
+  if (!meta)
+    return (
+      <p className="mt-3 text-sm text-dim" data-testid="meta-line">
+        Sin datos de meta para este campeón: recomendación según la composición enemiga.
+      </p>
+    );
+  if (meta.fallback)
+    return (
+      <p className="mt-3 text-sm text-accent" data-testid="meta-line">
+        ⚠ Todavía hay pocos datos del parche {meta.currentPatch} ({meta.currentGames} partidas): uso
+        el {meta.patch} ({num(meta.games)} partidas).
+      </p>
+    );
+  return (
+    <p className="mt-3 text-sm text-dim" data-testid="meta-line">
+      Datos del parche {meta.patch} · {num(meta.games)} partidas de alto elo
+    </p>
+  );
+}
+
 const num = (n: number) => Math.round(n).toLocaleString('es-MX');
 
 function NextItemCard({
@@ -90,6 +112,7 @@ function NextItemCard({
       ) : (
         <div className="mt-4 text-dim">Todavía no te alcanza para nada de esta build.</div>
       )}
+      <MetaLine meta={rec.meta} />
     </section>
   );
 }

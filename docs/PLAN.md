@@ -45,7 +45,10 @@ resto muestran el modo y un aviso. Subidas de nivel seguidas se agrupan en un ev
 - Scoring heurístico con motivos trazables, progreso de componentes, plan de compra con el oro actual y 6 espacios de inventario, motivo en es_MX.
 - Conectado al pipeline: el server emite `item_recommendation` y `threat_profile` por WS (fuente `heuristic`).
 
-### Fase 5 — Meta data (NUEVA)
+### ✅ Fase 5 — Meta data
+
+Implementada: settings persistentes, base SQLite con migraciones, `RiotClient` con cola de ventana deslizante, recolector (`meta:collect`), agregación, `MetaProvider` conectado al motor y
+procedencia (parche, muestra, fallback) en la UI. **Pendiente de verificar con una corrida real** de `pnpm meta:collect` (ver DECISIONS 69–76).
 
 **0. Settings persistentes** (infraestructura previa; ver fase 7): archivo/SQLite en `data/` con `region` (plataforma, por defecto `la2`),
 `flashKey`, `autoImport` y `hotkeys` (para el backlog). API `GET/PUT /api/settings` + evento WS. La región alimenta al `RiotClient`.

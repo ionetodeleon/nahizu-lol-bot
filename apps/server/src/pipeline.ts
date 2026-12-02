@@ -10,6 +10,7 @@ import {
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
+import type { MetaService } from './meta/provider';
 import type { StateStore } from './state';
 
 /**
@@ -28,6 +29,7 @@ export class GamePipeline {
     private readonly state: StateStore,
     private readonly ddragon: Pick<DdragonService, 'get'>,
     private readonly locale: string,
+    private readonly meta?: MetaService,
   ) {}
 
   /** Índice de ítems del parche actual (se reconstruye si Data Dragon se recargó). */
@@ -63,10 +65,15 @@ export class GamePipeline {
   private advise(snapshot: LiveSnapshot): void {
     const items = this.itemIndex();
     const champions = this.championsByKey();
-    this.advice = items && champions ? buildAdvice({ snapshot, items, champions }) : null;
+    const me = snapshot.players.find((p) => p.isActive);
+    const withMeta = me ? this.meta?.forChampion(me.championId, me.position) : undefined;
+    this.advice =
+      items && champions
+        ? buildAdvice({ snapshot, items, champions, meta: withMeta?.provider })
+        : null;
     this.state.setThreat(this.advice?.supported ? this.advice.threat : null);
     this.state.setRecommendation(
-      this.advice ? toItemRecommendation(this.advice, snapshot.gameTime) : null,
+      this.advice ? toItemRecommendation(this.advice, snapshot.gameTime, withMeta?.info) : null,
     );
   }
 

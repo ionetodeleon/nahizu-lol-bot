@@ -1,0 +1,123 @@
+import type { MetaInfo, MetaItemStat, MetaProvider, MetaQuery } from '@lolcoach/shared';
+import type { MetaStore, ResolvedPatch } from './store';
+import type { MetaStat } from './stats';
+
+const TTL_MS = 60_000;
+
+/** Posición de la Live API (`middle`) → rol de Riot (`MIDDLE`). */
+export const roleOf = (position: string): string => position.toUpperCase();
+
+interface GroupData {
+  resolved: ResolvedPatch;
+  championId: number;
+  role: string;
+  /** Winrate general del campeón/rol (referencia cuando solo hay datos sin condicionar). */
+  overall: number;
+  base: Map<string, MetaStat>;
+  byTag: Map<string, Map<string, MetaStat>>;
+  expires: number;
+}
+
+/**
+ * Enchufa las estadísticas de la meta al motor: para un campeón y rol, resuelve el parche (actual o anterior) y responde, por ítem, su winrate
+ * condicionado por la composición enemiga (si hay muestra) o su winrate general. Precarga y cachea por grupo para no consultar SQLite por ítem.
+ */
+export class MetaService {
+  private readonly cache = new Map<string, GroupData>();
+
+  constructor(
+    private readonly store: MetaStore,
+    private readonly currentPatch: () => string,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  private load(championId: number, role: string): GroupData | null {
+    const currentPatch = this.currentPatch();
+    const key = `${currentPatch}|${championId}|${role}`;
+    const hit = this.cache.get(key);
+    if (hit && hit.expires > this.now()) return hit;
+    const resolved = this.store.resolvePatch(championId, role, currentPatch);
+    if (!resolved) {
+      this.cache.delete(key);
+      return null;
+    }
+    const g = { patch: resolved.patch, championId, role };
+    const total = this.store.total(g);
+    const index = (ctx: string) =>
+      new Map(this.store.stats(g, 'item', { ctx }).map((s) => [s.key, s]));
+    const data: GroupData = {
+      resolved,
+      championId,
+      role,
+      overall: total.games > 0 ? total.wins / total.games : 0.5,
+      base: index(''),
+      byTag: new Map(),
+      expires: this.now() + TTL_MS,
+    };
+    this.cache.set(key, data);
+    return data;
+  }
+
+  private tagStats(d: GroupData, tag: string): Map<string, MetaStat> {
+    let m = d.byTag.get(tag);
+    if (!m) {
+      m = new Map(
+        this.store
+          .stats({ patch: d.resolved.patch, championId: d.championId, role: d.role }, 'item', {
+            ctx: tag,
+          })
+          .map((s) => [s.key, s]),
+      );
+      d.byTag.set(tag, m);
+    }
+    return m;
+  }
+
+  /** Rol a usar: el de la posición si se conoce; si no (custom, bots), el rol más jugado del campeón en el parche actual. */
+  private roleFor(championId: number, position: string): string | null {
+    if (position) return roleOf(position);
+    return this.store.mostPlayedRole(championId, this.currentPatch());
+  }
+
+  /** Proveedor + procedencia para el campeón/posición, o `null` si no hay datos suficientes (la app usa solo la heurística). */
+  forChampion(
+    championId: number | null,
+    position: string,
+  ): { provider: MetaProvider; info: MetaInfo } | null {
+    if (championId === null) return null;
+    const role = this.roleFor(championId, position);
+    if (!role) return null;
+    const data = this.load(championId, role);
+    if (!data) return null;
+    const minSample = this.store.opts.minSample;
+    const provider: MetaProvider = {
+      itemStat: (itemId: number, query: MetaQuery): MetaItemStat | undefined => {
+        const base = data.base.get(String(itemId));
+        if (!base) return undefined;
+        // Mejor evidencia: el rasgo enemigo actual con más partidas de este ítem y muestra suficiente.
+        let best: MetaStat | undefined;
+        for (const tag of query.tags) {
+          const s = this.tagStats(data, tag).get(String(itemId));
+          if (s && s.games >= minSample && (!best || s.games > best.games)) best = s;
+        }
+        if (best)
+          return {
+            winrate: best.winrate,
+            games: best.games,
+            reliable: true,
+            baseWinrate: base.winrate,
+          };
+        if (base.games >= minSample)
+          return {
+            winrate: base.winrate,
+            games: base.games,
+            reliable: true,
+            baseWinrate: data.overall,
+          };
+        return { winrate: base.winrate, games: base.games, reliable: false };
+      },
+    };
+    const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
+    return { provider, info: { patch, games, fallback, currentPatch, currentGames } };
+  }
+}

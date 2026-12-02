@@ -2,7 +2,7 @@ import type { Champion, Item } from '../ddragon';
 import type { LiveSnapshot } from '../game';
 import { supportsRecommendations, unsupportedReason } from '../gamemode';
 import { normalizeItemId } from '../items';
-import type { ItemRecommendation, ThreatProfile } from '../recommendation';
+import type { ItemRecommendation, MetaInfo, ThreatProfile } from '../recommendation';
 import {
   bootsCandidates,
   byScore,
@@ -136,6 +136,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
 export function toItemRecommendation(
   advice: BuildAdvice,
   gameTime: number,
+  meta?: MetaInfo | null,
 ): ItemRecommendation | null {
   if (!advice.next || !advice.plan) return null;
   return {
@@ -148,5 +149,6 @@ export function toItemRecommendation(
     goldMissing: advice.plan.goldMissing,
     completionCost: advice.plan.completionCost,
     gameTime,
+    meta: meta ?? null,
   };
 }

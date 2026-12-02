@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import { ClientCommand } from '@lolcoach/shared';
@@ -6,6 +7,7 @@ import type { Logger } from 'pino';
 import type { Config } from './config';
 import type { DdragonService } from './ddragon/service';
 import type { Hub } from './hub';
+import { SettingsStore, SettingsValidationError } from './settings/store';
 import { StateStore } from './state';
 
 export interface AppDeps {
@@ -13,17 +15,28 @@ export interface AppDeps {
   log: Logger;
   ddragon: DdragonService;
   state?: StateStore;
+  settings?: SettingsStore;
 }
 
 export async function buildApp(
   deps: AppDeps,
-): Promise<{ app: FastifyInstance; hub: Hub; state: StateStore }> {
+): Promise<{ app: FastifyInstance; hub: Hub; state: StateStore; settings: SettingsStore }> {
   const { config, log, ddragon } = deps;
   const app: FastifyInstance = Fastify({ loggerInstance: log as FastifyBaseLogger });
   const state = deps.state ?? new StateStore(config);
   const hub = state.hub;
+  const settings =
+    deps.settings ??
+    new SettingsStore(path.join(config.dataDir, 'settings.json'), config.riotPlatform, (m) =>
+      log.warn(m),
+    );
+  state.setSettings(settings.get());
+  settings.onChange((s) => state.setSettings(s));
 
-  await app.register(cors, { origin: [config.webOrigin] });
+  await app.register(cors, {
+    origin: [config.webOrigin],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  });
   await app.register(websocket);
 
   app.get('/api/health', async () => ({
@@ -34,6 +47,18 @@ export async function buildApp(
   }));
 
   app.get('/api/state', async () => state.toJSON());
+
+  app.get('/api/settings', async () => settings.get());
+
+  app.put('/api/settings', async (req, reply) => {
+    try {
+      return settings.update(req.body);
+    } catch (err) {
+      if (err instanceof SettingsValidationError)
+        return reply.code(400).send({ error: 'settings inválidos', issues: err.issues });
+      throw err;
+    }
+  });
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 
@@ -80,5 +105,5 @@ export async function buildApp(
     });
   });
 
-  return { app, hub, state };
+  return { app, hub, state, settings };
 }

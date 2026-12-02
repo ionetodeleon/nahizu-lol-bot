@@ -57,6 +57,20 @@ export const ThreatProfile = z.object({
 });
 export type ThreatProfile = z.infer<typeof ThreatProfile>;
 
+/** De dónde salen las estadísticas que respaldan la recomendación (para mostrarlo en la UI). */
+export const MetaInfo = z.object({
+  /** Parche de los datos usados. */
+  patch: z.string(),
+  /** Partidas de ese campeón/rol en ese parche. */
+  games: z.number().int(),
+  /** `true` si no había muestra suficiente del parche actual y se usó uno anterior. */
+  fallback: z.boolean(),
+  currentPatch: z.string(),
+  /** Partidas que hay del parche actual (para el aviso de fallback). */
+  currentGames: z.number().int(),
+});
+export type MetaInfo = z.infer<typeof MetaInfo>;
+
 export const RecommendationSource = z.enum(['heuristic', 'llm']);
 export type RecommendationSource = z.infer<typeof RecommendationSource>;
 
@@ -73,6 +87,8 @@ export const ItemRecommendation = z.object({
   /** Oro total que cuesta terminarlo (ya descontados los componentes que tenés): para la barra de progreso. */
   completionCost: z.number().min(0),
   gameTime: z.number(),
+  /** Estadísticas reales que respaldan la recomendación. `null`/ausente = solo heurística. */
+  meta: MetaInfo.nullable().optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;
 

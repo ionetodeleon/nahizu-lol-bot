@@ -48,6 +48,34 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATA_DIR: path.join(root, 'otra') }).dataDir).toBe(path.join(root, 'otra'));
   });
 
+  it('META_*: listas separadas por comas, defaults (la2, las 3 ligas, muestra 30) y validación', () => {
+    const d = loadConfig({}).meta;
+    expect(d).toEqual({
+      platforms: ['la2'],
+      tiers: ['challenger', 'grandmaster', 'master'],
+      champions: [],
+      minSample: 30,
+      matchesPerPlayer: 20,
+      maxAgeDays: 14,
+    });
+    const c = loadConfig({
+      META_PLATFORMS: 'la2, kr ,na1',
+      META_TIERS: 'challenger',
+      META_CHAMPIONS: 'Yone, Wukong',
+      META_MIN_SAMPLE: '50',
+    }).meta;
+    expect(c).toMatchObject({
+      platforms: ['la2', 'kr', 'na1'],
+      tiers: ['challenger'],
+      champions: ['Yone', 'Wukong'],
+      minSample: 50,
+    });
+    expect(() => loadConfig({ META_PLATFORMS: 'la2,mordor' })).toThrow(/META_PLATFORMS/);
+    expect(() => loadConfig({ META_TIERS: 'bronze' })).toThrow(/META_TIERS/);
+    expect(() => loadConfig({ META_MIN_SAMPLE: '0' })).toThrow(/META_MIN_SAMPLE/);
+    expect(() => loadConfig({ RIOT_PLATFORM: 'zzz' })).toThrow(/RIOT_PLATFORM/);
+  });
+
   it('falla con mensaje claro ante valores inválidos', () => {
     expect(() => loadConfig({ PORT: 'abc' })).toThrow(/Configuración inválida.*PORT/);
   });

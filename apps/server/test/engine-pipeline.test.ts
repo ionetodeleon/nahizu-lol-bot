@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DdragonLocaleData, ServerEvent } from '@lolcoach/shared';
 import { loadConfig } from '../src/config';
 import { loadScenario, type Scenario } from '../src/mock/fixture';
+import { openMemoryDb } from '../src/db';
+import type { ParticipantRow } from '../src/meta/extract';
+import { MetaService } from '../src/meta/provider';
+import { MetaStore } from '../src/meta/store';
 import { MockService } from '../src/mock/service';
 import { GamePipeline } from '../src/pipeline';
 import { StateStore } from '../src/state';
@@ -19,12 +23,12 @@ const ddragon = {
   }),
 };
 
-async function play(scenario: Scenario) {
+async function play(scenario: Scenario, meta?: MetaService) {
   const state = new StateStore(config);
   const events: ServerEvent[] = [];
   const orig = state.hub.broadcast.bind(state.hub);
   state.hub.broadcast = (e, sticky) => (events.push(e), orig(e, sticky));
-  const pipeline = new GamePipeline(state, ddragon, 'es_MX');
+  const pipeline = new GamePipeline(state, ddragon, 'es_MX', meta);
   const mock = new MockService({ state, pipeline, scenario, speed: 1_000_000, loop: false, log });
   mock.start();
   await mock.done();
@@ -98,5 +102,74 @@ describe('motor conectado al pipeline', () => {
     mock.start();
     await mock.done();
     expect(state.recommendation).toBeNull();
+  });
+});
+
+describe('meta conectada al pipeline', () => {
+  const row = (o: Partial<ParticipantRow>): ParticipantRow => ({
+    championId: 777,
+    role: 'MIDDLE',
+    win: true,
+    runePage: 'p',
+    keystone: 8010,
+    shards: '1,2,3',
+    spells: '4,14',
+    boots: 0,
+    itemsFinal: [3156],
+    enemyTags: ['ap_heavy'],
+    startItems: null,
+    first3: null,
+    skillOrder: null,
+    skillStart: null,
+    ...o,
+  });
+  const seed = (patch: string, games: number) => {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    for (let i = 0; i < games; i++)
+      store.insertMatch(
+        {
+          matchId: `${patch}-${i}`,
+          platform: 'la2',
+          patch,
+          queue: 420,
+          duration: 1800,
+          hasTimeline: false,
+        },
+        [row({ win: i < games * 0.75 })],
+      );
+    store.aggregateAll();
+    return store;
+  };
+
+  it('sin meta: la recomendación no trae procedencia (solo heurística)', async () => {
+    const { recs } = await play(await loadScenario(config.fixturesDir, 'yone-mid-vs-ap'));
+    expect(recs.every((r) => !r.meta)).toBe(true);
+  });
+
+  it('con meta del parche actual: la recomendación lleva parche y muestra, y la meta mueve el ranking', async () => {
+    const sc = await loadScenario(config.fixturesDir, 'yone-mid-vs-ap');
+    const plain = await play(sc);
+    const withMeta = await play(sc, new MetaService(seed('16.23', 40), () => '16.23'));
+    const last = withMeta.recs.at(-1)!;
+    expect(last.meta).toEqual({
+      patch: '16.23',
+      games: 40,
+      fallback: false,
+      currentPatch: '16.23',
+      currentGames: 40,
+    });
+    expect(last.nextItemId).toBe(3156); // 75 % de victorias vs AP con Maw
+    expect(plain.recs.at(-1)!.nextItemId).toBeDefined();
+  });
+
+  it('con datos solo del parche anterior: avisa el fallback', async () => {
+    const sc = await loadScenario(config.fixturesDir, 'yone-mid-vs-ap');
+    const { recs } = await play(sc, new MetaService(seed('16.22', 40), () => '16.23'));
+    expect(recs.at(-1)!.meta).toMatchObject({
+      patch: '16.22',
+      fallback: true,
+      currentPatch: '16.23',
+      currentGames: 0,
+    });
   });
 });
