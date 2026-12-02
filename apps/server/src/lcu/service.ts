@@ -43,6 +43,8 @@ export class LcuService {
   private wake: (() => void) | undefined;
   private current: { api: LcuApi; socket: LcuSocket } | undefined;
   private lastChampSelect = '';
+  /** Cola de la partida en curso (se lee del gameflow al entrar al champ select). */
+  private queueId: number | null = null;
   private summoner: SummonerInfo | null = null;
   private readonly backoff: { minMs: number; maxMs: number };
 
@@ -133,7 +135,9 @@ export class LcuService {
       // Estado inicial (los eventos WS solo informan cambios).
       handlers.onPhase(await api.gameflowPhase());
       await this.refreshSummoner(api);
-      this.emitChampSelect(await api.champSelect());
+      const initial = await api.champSelect();
+      if (initial) await this.refreshQueue(api);
+      this.emitChampSelect(initial);
       this.setStatus('connected');
       log.info({ port: creds.port, source: creds.source }, 'LCU conectada');
       await closedPromise;
@@ -166,11 +170,17 @@ export class LcuService {
         // Tras loguearse el invocador aparece recién acá: reintentar si todavía no lo tenemos.
         if (!this.summoner) void this.refreshSummoner(api);
         break;
-      case URI_CHAMP_SELECT:
-        this.emitChampSelect(
-          e.eventType === 'Delete' ? null : (parseChampSelectSession(e.data) ?? null),
-        );
+      case URI_CHAMP_SELECT: {
+        const state = e.eventType === 'Delete' ? null : (parseChampSelectSession(e.data) ?? null);
+        if (state && this.queueId === null) {
+          // La cola no viene en la sesión del champ select: se pide al gameflow y se vuelve a emitir con ella.
+          this.emitChampSelect(state);
+          void this.refreshQueue(api).then(() => {
+            if (this.queueId !== null) this.emitChampSelect(state);
+          });
+        } else this.emitChampSelect(state);
         break;
+      }
       case URI_SUMMONER: {
         this.summoner = e.eventType === 'Delete' ? null : parseSummoner(e.data);
         handlers.onSummoner(this.summoner);
@@ -181,7 +191,19 @@ export class LcuService {
   }
 
   /** El champ select manda muchísimos updates: solo se emite si cambió algo. */
-  private emitChampSelect(state: ChampSelectState | null): void {
+  private async refreshQueue(api: LcuApi): Promise<void> {
+    try {
+      const s = (await api.gameflowSession()) as { gameData?: { queue?: { id?: unknown } } } | null;
+      const id = Number(s?.gameData?.queue?.id);
+      this.queueId = Number.isInteger(id) && id > 0 ? id : null;
+    } catch {
+      this.queueId = null;
+    }
+  }
+
+  private emitChampSelect(raw: ChampSelectState | null): void {
+    if (!raw) this.queueId = null;
+    const state = raw ? { ...raw, queueId: this.queueId } : null;
     const key = JSON.stringify(state);
     if (key === this.lastChampSelect) return;
     this.lastChampSelect = key;

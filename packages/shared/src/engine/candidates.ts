@@ -3,7 +3,7 @@ import type { ThreatProfile } from '../recommendation';
 import type { ItemIndex } from '../items';
 import { ANTI, EXCLUDED_CANDIDATES } from './kits';
 import type { MetaProvider } from './meta';
-import { THRESHOLDS } from './threat';
+import { thresholdsFor } from './threat';
 
 export type ChampionRole = 'ad' | 'ap' | 'tank' | 'support' | 'hybrid';
 export interface ItemFlags {
@@ -124,13 +124,20 @@ export function scoreItem(item: Item, ctx: ScoreContext): ScoredItem {
   if (item.tags.includes('Armor') && phys >= 0.45)
     add({ code: 'vs_physical', value: Math.round(22 * phys), detail: phys });
 
-  if (f.ad && item.tags.includes('ArmorPenetration') && threat.armor >= THRESHOLDS.penetration)
+  if (
+    f.ad &&
+    item.tags.includes('ArmorPenetration') &&
+    threat.armor >= thresholdsFor(threat.mode).penetration
+  )
     add({
       code: 'vs_armor',
       value: Math.round(clamp(4 * threat.armor, 0, 16)),
       detail: threat.armor,
     });
-  if (item.tags.includes('MagicPenetration') && threat.magicResist >= THRESHOLDS.penetration)
+  if (
+    item.tags.includes('MagicPenetration') &&
+    threat.magicResist >= thresholdsFor(threat.mode).penetration
+  )
     add({
       code: 'vs_magic_resist',
       value: Math.round(clamp(4 * threat.magicResist, 0, 16)),
@@ -140,7 +147,7 @@ export function scoreItem(item: Item, ctx: ScoreContext): ScoredItem {
   if (ANTI.heal.has(item.id) && threat.healing >= 1.5)
     add({
       code: 'vs_healing',
-      value: threat.healing >= THRESHOLDS.heavyHealing ? 18 : 12,
+      value: threat.healing >= thresholdsFor(threat.mode).heavyHealing ? 18 : 12,
       detail: threat.healing,
     });
   if (ANTI.shield.has(item.id) && threat.shields >= 3)
@@ -160,7 +167,7 @@ export function scoreItem(item: Item, ctx: ScoreContext): ScoredItem {
         3 * Math.min(3, Math.max(1, Math.round(threat.burstWeight || threat.burstThreats.length))),
       detail: threat.burstThreats.length,
     });
-  if (ANTI.crit.has(item.id) && threat.critUsers.length >= THRESHOLDS.critUsers)
+  if (ANTI.crit.has(item.id) && threat.critUsers.length >= thresholdsFor(threat.mode).critUsers)
     add({ code: 'vs_crit', value: 12, detail: threat.critUsers.length });
 
   const progress = ctx.progress(item);

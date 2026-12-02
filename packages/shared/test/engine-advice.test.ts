@@ -289,21 +289,25 @@ describe('próximo ítem, botas y plan de compra', () => {
   });
 });
 
-describe('modos sin recomendación', () => {
-  it('herramienta de práctica: no recomienda y explica por qué', () => {
+describe('modos de juego', () => {
+  it('herramienta de práctica: recomienda con la build de la Grieta', () => {
     const a = buildAdvice({
       ...base,
       snapshot: snapshot(yone(), apTeam(), { mode: 'PRACTICETOOL' }),
     });
-    expect(a.supported).toBe(false);
-    expect(a.unsupportedReason).toMatch(/práctica/);
-    expect(a.next).toBeNull();
-    expect(toItemRecommendation(a, 100)).toBeNull();
+    expect(a.supported).toBe(true);
+    expect(a.next).not.toBeNull();
   });
 
-  it('ARAM tampoco; sin jugador activo no rompe', () => {
+  it('ARAM recomienda con los umbrales de ARAM; los modos sin soporte y sin jugador activo no rompen', () => {
+    const aram = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone(), apTeam(), { mode: 'ARAM', map: 12 }),
+    });
+    expect(aram.supported).toBe(true);
+    expect(aram.threat.mode).toBe('ARAM');
     expect(
-      buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { mode: 'ARAM', map: 12 }) })
+      buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { mode: 'TUTORIAL' }) })
         .supported,
     ).toBe(false);
     const s = snapshot(yone(), apTeam());

@@ -31,6 +31,20 @@ export const THRESHOLDS = {
   behindForm: 0.75,
 } as const;
 
+/** Umbrales del modo. En ARAM los 5 enemigos pelean siempre en una calle: el control y la curación se acumulan más rápido y un asesino pesa menos. */
+export type Thresholds = { [K in keyof typeof THRESHOLDS]: number };
+export const ARAM_THRESHOLDS: Thresholds = {
+  ...THRESHOLDS,
+  heavyHealing: 2,
+  heavyCc: 4,
+  threatForm: 1.0,
+  aheadForm: 1.35,
+  behindForm: 0.7,
+};
+export function thresholdsFor(mode: string): Thresholds {
+  return mode === 'ARAM' || mode === 'KIWI' ? ARAM_THRESHOLDS : THRESHOLDS;
+}
+
 /** (`AttackSpeed` no cuenta: lo traen también ítems de soporte como el Pebetero Ardiente.) */
 const AD_TAGS = ['Damage', 'CriticalStrike', 'ArmorPenetration'];
 const AP_TAGS = ['SpellDamage', 'MagicPenetration'];
@@ -192,6 +206,7 @@ export const formSummary = (p: LivePlayer, completed: number): string =>
 /** Perfil vacío (sin enemigos conocidos). */
 export function emptyThreatProfile(): ThreatProfile {
   return {
+    mode: 'CLASSIC',
     damage: { ad: 0, ap: 0, true: 0 },
     healing: 0,
     shields: 0,
@@ -216,6 +231,7 @@ export function emptyThreatProfile(): ThreatProfile {
  * Es una estimación: los números son puntajes relativos, no valores exactos del juego.
  */
 export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext): ThreatProfile {
+  const TH = thresholdsFor(snapshot.gameMode);
   const me = snapshot.players.find((p) => p.isActive);
   if (!me) return emptyThreatProfile();
   const allReads = snapshot.players.map((p) => readEnemy(p, ctx));
@@ -247,7 +263,7 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
   const armor = sum((r) => r.armor);
   const magicResist = sum((r) => r.mr);
   const tanks = reads.filter((r) => r.isTank).map((r) => r.player.championName);
-  const burstReads = reads.filter((r) => r.isAssassin && r.strength >= THRESHOLDS.threatForm);
+  const burstReads = reads.filter((r) => r.isAssassin && r.strength >= TH.threatForm);
   const burst = burstReads.map((r) => r.player.championName);
   const burstWeight = round2(burstReads.reduce((a, r) => a + Math.min(1.5, r.strength), 0));
   const burstDetails = burstReads.map((r) => ({
@@ -265,25 +281,23 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
   const lane = me.position ? reads.find((r) => r.player.position === me.position) : undefined;
 
   const tags: ThreatTag[] = [];
-  if (dmg.ad >= THRESHOLDS.dominantDamage) tags.push('ad_heavy');
-  else if (dmg.ap >= THRESHOLDS.dominantDamage) tags.push('ap_heavy');
-  else if (dmg.ad >= THRESHOLDS.mixedMin && dmg.ap >= THRESHOLDS.mixedMin)
-    tags.push('mixed_damage');
-  if (healing >= THRESHOLDS.heavyHealing) tags.push('heavy_healing');
-  if (shields >= THRESHOLDS.heavyShields) tags.push('heavy_shields');
-  if (hardCc >= THRESHOLDS.heavyCc) tags.push('heavy_cc');
-  if (tanks.length >= 2 || armor + magicResist >= THRESHOLDS.tankyScore) tags.push('tanky');
+  if (dmg.ad >= TH.dominantDamage) tags.push('ad_heavy');
+  else if (dmg.ap >= TH.dominantDamage) tags.push('ap_heavy');
+  else if (dmg.ad >= TH.mixedMin && dmg.ap >= TH.mixedMin) tags.push('mixed_damage');
+  if (healing >= TH.heavyHealing) tags.push('heavy_healing');
+  if (shields >= TH.heavyShields) tags.push('heavy_shields');
+  if (hardCc >= TH.heavyCc) tags.push('heavy_cc');
+  if (tanks.length >= 2 || armor + magicResist >= TH.tankyScore) tags.push('tanky');
   if (burst.length >= 1) tags.push('burst_assassins');
-  if (critUsers.length >= THRESHOLDS.critUsers) tags.push('crit_heavy');
+  if (critUsers.length >= TH.critUsers) tags.push('crit_heavy');
 
   const enemies: EnemyThreat[] = reads.map((r) => {
     const labels: EnemyLabel[] = [];
-    if (r === main && reads.length > 1 && r.strength >= THRESHOLDS.aheadForm)
-      labels.push('main_threat');
-    if (r.strength <= THRESHOLDS.behindForm) labels.push('behind');
+    if (r === main && reads.length > 1 && r.strength >= TH.aheadForm) labels.push('main_threat');
+    if (r.strength <= TH.behindForm) labels.push('behind');
     if (r === lane) labels.push('lane');
     if (r.isTank) labels.push('tank');
-    if (r.isAssassin && r.strength >= THRESHOLDS.threatForm) labels.push('assassin');
+    if (r.isAssassin && r.strength >= TH.threatForm) labels.push('assassin');
     if (r.crit >= 1) labels.push('crit');
     if (r.heal >= 1.5) labels.push('healer');
     if (r.cc >= 1.5) labels.push('cc');
@@ -305,6 +319,7 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
   });
 
   return {
+    mode: snapshot.gameMode || 'CLASSIC',
     damage: { ad: round2(dmg.ad), ap: round2(dmg.ap), true: round2(dmg.true) },
     healing: round2(healing),
     shields: round2(shields),
@@ -317,7 +332,7 @@ export function computeThreatProfile(snapshot: LiveSnapshot, ctx: EngineContext)
     critUsers,
     autoAttackers,
     // Solo hay "amenaza principal" si alguien está realmente adelantado.
-    mainThreat: main.strength >= THRESHOLDS.aheadForm ? main.player.championName : null,
+    mainThreat: main.strength >= TH.aheadForm ? main.player.championName : null,
     laneOpponent: lane?.player.championName ?? null,
     tanks,
     enemies,

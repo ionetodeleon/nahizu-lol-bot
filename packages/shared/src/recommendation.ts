@@ -49,6 +49,8 @@ export const EnemyThreat = z.object({
 export type EnemyThreat = z.infer<typeof EnemyThreat>;
 
 export const ThreatProfile = z.object({
+  /** Modo de la partida (`gameMode` de la Live API): ajusta los umbrales (ARAM = 5v5 en una sola calle). */
+  mode: z.string().default('CLASSIC'),
   damage: z.object({ ad: z.number(), ap: z.number(), true: z.number() }),
   healing: z.number(),
   shields: z.number(),
@@ -96,6 +98,10 @@ export const MetaInfo = z.object({
   profile: MetaProfile.default('standard'),
   profileName: z.string().default(''),
   profileLabel: z.string().default(''),
+  /** Modo de la partida cuya meta se usó (`standard` en la Grieta; `aram`, `mayhem`, `urf` con meta propia). */
+  mode: MetaProfile.default('standard'),
+  /** Aviso cuando la build NO es del modo actual ("Build de la Grieta (no hay datos de este modo)"); `null` si es del modo. */
+  modeNotice: z.string().nullable().default(null),
   /** `true` si el perfil pedido no tenía datos de este campeón y se usó el otro. */
   profileFallback: z.boolean().default(false),
   /** El otro perfil: cuántas partidas tiene y si su core es distinto (para el cartel "estándar vs alto elo"). */

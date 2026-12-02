@@ -10,7 +10,7 @@ import {
   type ScoredItem,
 } from './candidates';
 import { ANTI } from './kits';
-import { THRESHOLDS } from './threat';
+import { thresholdsFor } from './threat';
 import { wilsonLower, type MetaProvider } from './meta';
 import { progressOf } from './purchase';
 
@@ -151,13 +151,13 @@ export function conditionMet(
 ): boolean {
   switch (cond) {
     case 'armadura':
-      return t.tanks.length >= 2 || t.armor >= THRESHOLDS.penetration;
+      return t.tanks.length >= 2 || t.armor >= thresholdsFor(t.mode).penetration;
     case 'curacion':
       return t.healing >= 1.5;
     case 'escudos':
       return t.shields >= 3;
     case 'resistencia_magica':
-      return t.tanks.length >= 2 || t.magicResist >= THRESHOLDS.penetration;
+      return t.tanks.length >= 2 || t.magicResist >= thresholdsFor(t.mode).penetration;
   }
 }
 
@@ -207,7 +207,7 @@ export function bootsFor(
   };
   const fires = (id: number): boolean => {
     const c = file.botasSituacionales[String(id)];
-    if (c === 'cc_alto') return t.hardCc >= THRESHOLDS.heavyCc;
+    if (c === 'cc_alto') return t.hardCc >= thresholdsFor(t.mode).heavyCc;
     if (c === 'autoataques_ad')
       return (
         t.damage.ad >= BOOTS_SWAP.adShare && t.autoAttackers.length >= BOOTS_SWAP.autoAttackers

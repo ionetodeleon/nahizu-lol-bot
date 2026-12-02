@@ -65,5 +65,7 @@ export const ChampSelectState = z.object({
   /** Rivales de línea (en la línea inferior: ADC y soporte enemigos), con la confianza de cada uno. */
   laneOpponents: z.array(LaneOpponentView).default([]),
   bans: z.array(z.number().int()),
+  /** Cola de la partida (`gameData.queue.id` del gameflow): 420 ranked solo, 450 ARAM, 1700 Arena… `null` si no se pudo leer. */
+  queueId: z.number().int().nullable().default(null),
 });
 export type ChampSelectState = z.infer<typeof ChampSelectState>;

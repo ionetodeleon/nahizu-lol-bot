@@ -179,8 +179,12 @@ export class GamePipeline {
     this.reportUnknownItems(snapshot, items);
     this.collectNews(events, items, snapshot.gameTime);
     const me = snapshot.players.find((p) => p.isActive);
-    const withMeta = me ? this.meta?.forChampion(me.championId, me.position) : undefined;
-    const metaProgress = me ? this.meta?.progressFor(me.championId, me.position) : undefined;
+    const withMeta = me
+      ? this.meta?.forChampion(me.championId, me.position, snapshot.gameMode)
+      : undefined;
+    const metaProgress = me
+      ? this.meta?.progressFor(me.championId, me.position, snapshot.gameMode)
+      : undefined;
     if (me && withMeta && champions)
       this.logCoreComparison(me.championId, me.position, withMeta, champions);
     const prevNext = this.lastNextId;

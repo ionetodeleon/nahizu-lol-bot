@@ -20,6 +20,9 @@ import {
   type RuneTree,
   PROFILE_NAME,
   type MetaProfile,
+  MODE_ROLE,
+  gameModeForQueue,
+  profileForLiveMode,
 } from '@lolcoach/shared';
 import type { MetaService } from '../meta/provider';
 import type { MetaStore } from '../meta/store';
@@ -46,6 +49,8 @@ export interface PreGameDeps {
 const FLASH = 4;
 const SMITE = 11;
 const IGNITE = 14;
+/** Marca (bola de nieve): en ARAM es el hechizo clásico junto a Destello. */
+const SNOWBALL = 32;
 
 const LETTERS = new Set(['Q', 'W', 'E', 'R']);
 
@@ -109,16 +114,12 @@ export function buildPreGame(
   const patchNow = deps.patch();
   const position = cs.myPosition || '';
   const wanted = deps.meta.requested();
-  const role = position
-    ? position.toUpperCase()
-    : (deps.store.mostPlayedRole(championId, patchNow, wanted) ??
-      deps.store.mostPlayedRole(
-        championId,
-        patchNow,
-        wanted === 'standard' ? 'high_elo' : 'standard',
-      ) ??
-      '');
-  const picked = role ? deps.meta.pick(championId, role) : null;
+  // Modo de la partida (por la cola): ARAM/Caos/URF usan su meta (rol `ALL`); si no hay muestra de este campeón, la de la Grieta con aviso.
+  const gameMode = gameModeForQueue(cs.queueId);
+  const sel = deps.meta.selectFor(championId, position, gameMode);
+  const role = sel?.role ?? (position ? position.toUpperCase() : '');
+  const picked = sel?.picked ?? null;
+  const modeProfile = profileForLiveMode(gameMode);
   const resolved = picked?.resolved ?? null;
   const notes: string[] = [];
   const g =
@@ -133,9 +134,16 @@ export function buildPreGame(
           fallback: resolved.fallback,
           currentPatch: resolved.currentPatch,
           currentGames: resolved.currentGames,
-          ...deps.meta.profileInfo(championId, role, picked.profile, picked.fallback),
+          ...deps.meta.profileInfo(
+            championId,
+            role,
+            picked.profile,
+            picked.fallback,
+            sel?.notice ?? null,
+          ),
         }
       : null;
+  if (sel?.notice) notes.push(sel.notice);
   if (picked?.fallback)
     notes.push(
       `Todavía no hay muestra de «${PROFILE_NAME[wanted]}» para este campeón y rol: te muestro «${PROFILE_NAME[picked.profile]}» como respaldo.`,
@@ -184,7 +192,7 @@ export function buildPreGame(
   const pair: [number, number] =
     parsedPair?.length === 2 && parsedPair.every((n) => Number.isInteger(n) && n > 0)
       ? [parsedPair[0]!, parsedPair[1]!]
-      : [FLASH, role === 'JUNGLE' ? SMITE : IGNITE];
+      : [FLASH, modeProfile ? SNOWBALL : role === 'JUNGLE' ? SMITE : IGNITE];
   const spells = arrangeSpells(pair, input.flashKey);
 
   // ── Iniciales y habilidades
@@ -228,8 +236,8 @@ export function buildPreGame(
   };
   const snapshot: LiveSnapshot = {
     gameTime: 0,
-    gameMode: 'CLASSIC',
-    mapNumber: 11,
+    gameMode,
+    mapNumber: modeProfile === 'aram' || modeProfile === 'mayhem' ? 12 : 11,
     activePlayer: { name: `me${championId}`, level: 1, currentGold: 500, runeIds: [], stats: {} },
     players: [
       toPlayer(championId, 'ORDER', true, position),
@@ -238,7 +246,7 @@ export function buildPreGame(
     events: [],
   };
   const championsMap = new Map(data.champions.map((c) => [c.key, c]));
-  const metaProvider = deps.meta.forChampion(championId, position)?.provider;
+  const metaProvider = deps.meta.forChampion(championId, position, gameMode)?.provider;
   const { steps } = simulateBuild(
     { snapshot, items: data.items, champions: championsMap, meta: metaProvider },
     { steps: 9 },
@@ -264,7 +272,7 @@ export function buildPreGame(
     championId,
     championName: champion.name,
     opponentChampionId: opponent,
-    position: position || role.toLowerCase(),
+    position: position || (role === MODE_ROLE ? '' : role.toLowerCase()),
     runes: repaired.page,
     runeSource,
     summonerSpellIds: pair,
@@ -272,7 +280,13 @@ export function buildPreGame(
     flashKey: input.flashKey,
     startingItemIds,
     skillOrder,
-    itemSet: { title: name, blocks },
+    itemSet: {
+      title:
+        modeProfile && picked?.profile === modeProfile
+          ? `${name} · ${PROFILE_NAME[modeProfile]}`
+          : name,
+      blocks,
+    },
     reason,
     source: input.llmReason ? 'llm' : 'heuristic',
     meta: metaInfo,

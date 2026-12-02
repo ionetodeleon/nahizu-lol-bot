@@ -1,6 +1,9 @@
 import {
   SR_PROFILES,
   PROFILE_NAME,
+  MODE_ROLE,
+  NO_MODE_DATA_NOTICE,
+  modeAdvice,
   type MetaInfo,
   type MetaProfile,
   type MetaItemStat,
@@ -77,11 +80,22 @@ export class MetaService {
     role: string,
     profile: MetaProfile,
     fallback: boolean,
-  ): Pick<MetaInfo, 'profile' | 'profileName' | 'profileLabel' | 'profileFallback' | 'others'> {
+    notice: string | null = null,
+  ): Pick<
+    MetaInfo,
+    | 'profile'
+    | 'profileName'
+    | 'profileLabel'
+    | 'profileFallback'
+    | 'others'
+    | 'mode'
+    | 'modeNotice'
+  > {
     const patch = this.currentPatch();
+    const isMode = !(SR_PROFILES as readonly string[]).includes(profile);
     const mine = this.store.coreSlots({ patch, championId, role, profile });
     const others: MetaInfo['others'] = [];
-    for (const other of SR_PROFILES) {
+    for (const other of isMode ? [] : SR_PROFILES) {
       if (other === profile) continue;
       const r = this.store.resolvePatch(championId, role, patch, other);
       if (!r) continue;
@@ -101,6 +115,8 @@ export class MetaService {
       profileName: PROFILE_NAME[profile],
       profileLabel: this.labelOf(profile),
       profileFallback: fallback,
+      mode: profile,
+      modeNotice: notice,
       others,
     };
   }
@@ -163,13 +179,50 @@ export class MetaService {
     );
   }
 
-  /** Cuántas partidas hay del parche ACTUAL para este campeón/rol contra la muestra mínima (también cuando todavía no alcanza). */
-  progressFor(championId: number | null, position: string): MetaProgress | null {
-    if (championId === null) return null;
+  /**
+   * Qué grupo usar según el modo: en ARAM / Caos / URF, la meta del modo (rol `ALL`); si no hay muestra de este campeón, la de la Grieta con el aviso
+   * "Build de la Grieta (no hay datos de este modo)". Arena y la herramienta de práctica usan la de la Grieta (Arena con su propio aviso).
+   */
+  selectFor(
+    championId: number,
+    position: string,
+    gameMode: string,
+  ): {
+    role: string;
+    picked: { profile: MetaProfile; resolved: ResolvedPatch; fallback: boolean };
+    notice: string | null;
+  } | null {
+    const { own, notice } = modeAdvice(gameMode);
+    if (own) {
+      const resolved = this.store.resolvePatch(championId, MODE_ROLE, this.currentPatch(), own);
+      if (resolved)
+        return {
+          role: MODE_ROLE,
+          picked: { profile: own, resolved, fallback: false },
+          notice: null,
+        };
+    }
     const role = this.roleFor(championId, position);
+    if (!role) return null;
+    const picked = this.pick(championId, role);
+    if (!picked) return null;
+    return { role, picked, notice: own ? NO_MODE_DATA_NOTICE : notice };
+  }
+
+  /** Cuántas partidas hay del parche ACTUAL para este campeón/rol contra la muestra mínima (también cuando todavía no alcanza). */
+  progressFor(
+    championId: number | null,
+    position: string,
+    gameMode = 'CLASSIC',
+  ): MetaProgress | null {
+    if (championId === null) return null;
     const patch = this.currentPatch();
+    const own = modeAdvice(gameMode).own;
+    const modeHas =
+      own && this.store.total({ patch, championId, role: MODE_ROLE, profile: own }).games > 0;
+    const role = modeHas ? MODE_ROLE : this.roleFor(championId, position);
     if (!role) return { patch, games: 0, minSample: this.store.opts.minSample };
-    const profile = this.requestedProfile();
+    const profile = modeHas && own ? own : this.requestedProfile();
     return {
       patch,
       games: this.store.total({ patch, championId, role, profile }).games,
@@ -181,12 +234,12 @@ export class MetaService {
   forChampion(
     championId: number | null,
     position: string,
+    gameMode = 'CLASSIC',
   ): { provider: MetaProvider; info: MetaInfo } | null {
     if (championId === null) return null;
-    const role = this.roleFor(championId, position);
-    if (!role) return null;
-    const picked = this.pick(championId, role);
-    if (!picked) return null;
+    const sel = this.selectFor(championId, position, gameMode);
+    if (!sel) return null;
+    const { role, picked, notice } = sel;
     const data = this.load(championId, role, picked.profile);
     if (!data) return null;
     const minSample = this.store.opts.minSample;
@@ -294,7 +347,7 @@ export class MetaService {
         fallback,
         currentPatch,
         currentGames,
-        ...this.profileInfo(championId, role, picked.profile, picked.fallback),
+        ...this.profileInfo(championId, role, picked.profile, picked.fallback, notice),
       },
     };
   }

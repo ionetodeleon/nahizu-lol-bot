@@ -87,6 +87,7 @@ export function parseChampSelectSession(raw: unknown): ChampSelectState | undefi
     enemyRoles: [],
     laneOpponents: [],
     bans: [...(s.bans.myTeamBans ?? []), ...(s.bans.theirTeamBans ?? [])].filter((id) => id > 0),
+    queueId: null,
   };
 }
 

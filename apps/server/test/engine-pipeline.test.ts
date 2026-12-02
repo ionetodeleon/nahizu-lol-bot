@@ -71,25 +71,27 @@ describe('motor conectado al pipeline', () => {
     expect(ap.recs.at(-1)!.pathIds).not.toEqual(ad.recs.at(-1)!.pathIds);
   });
 
-  it('herramienta de práctica: sin recomendaciones ni perfil de amenaza', async () => {
+  it('herramienta de práctica: recomienda con la build de la Grieta; un modo sin soporte no recomienda', async () => {
     const sc = await loadScenario(config.fixturesDir, 'yone-mid-vs-ap');
-    const practice: Scenario = {
+    const withMode = (mode: string): Scenario => ({
       ...sc,
       live: {
         ...sc.live!,
         frames: sc.live!.frames.map((f) => {
           const raw = JSON.parse(JSON.stringify(f.allgamedata));
-          raw.gameData.gameMode = 'PRACTICETOOL';
+          raw.gameData.gameMode = mode;
           return { ...f, allgamedata: raw };
         }),
       },
-    };
-    const { recs, threats, events } = await play(practice);
-    expect(recs).toHaveLength(0);
-    expect(threats).toHaveLength(0);
+    });
+    const practice = await play(withMode('PRACTICETOOL'));
+    expect(practice.recs.length).toBeGreaterThan(0);
     expect(
-      events.some((e) => e.type === 'snapshot' && e.snapshot?.gameMode === 'PRACTICETOOL'),
+      practice.events.some((e) => e.type === 'snapshot' && e.snapshot?.gameMode === 'PRACTICETOOL'),
     ).toBe(true);
+    const tutorial = await play(withMode('TUTORIAL'));
+    expect(tutorial.recs).toHaveLength(0);
+    expect(tutorial.threats).toHaveLength(0);
   });
 
   it('sin Data Dragon cargado no hay consejo pero la partida sigue funcionando', async () => {
