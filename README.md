@@ -1,4 +1,4 @@
-# LoL Coach
+# Nahizu Sensei
 
 Asistente de runas e ítems en tiempo real para League of Legends (LAS), pensado para un segundo monitor. UI en es_MX.
 
@@ -38,3 +38,8 @@ Graba champ select y partida a `fixtures/` **anonimizados**; Ctrl+C guarda y sal
 
 Cualquier endpoint OpenAI-compatible, configurable en `.env`: `LLM_BASE_URL` (por defecto Groq), `LLM_API_KEY`, `LLM_MODEL`
 (por defecto `openai/gpt-oss-120b`). Sin `LLM_API_KEY` la app usa solo la heurística. Se implementa en la fase 5.
+
+## Aviso legal
+
+Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie involucrado oficialmente en la producción o administración de las
+propiedades de Riot Games. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.

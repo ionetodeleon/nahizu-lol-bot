@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'LoL Coach',
+  title: 'Nahizu Sensei',
   description: 'Asistente de runas e ítems para League of Legends (LAS)',
 };
 

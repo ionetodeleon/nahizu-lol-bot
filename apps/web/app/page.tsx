@@ -30,7 +30,7 @@ export default function HomePage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">
-            LoL <span className="text-accent">Coach</span>
+            Nahizu <span className="text-accent">Sensei</span>
           </h1>
           <p className="text-dim">
             {who ?? 'Sin sesión'}

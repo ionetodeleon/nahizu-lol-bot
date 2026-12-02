@@ -1,4 +1,4 @@
-# Prompts del Backlog v2 — LoL Coach
+# Prompts del Backlog v2 — Nahizu Sensei
 
 Un prompt por feature, para pegar de a uno en Claude Code **después de terminar las fases 1–9**. Todos asumen el repo `nahizu-lol-bot` tal como queda al final de la fase 9.
 

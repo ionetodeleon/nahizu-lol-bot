@@ -139,7 +139,7 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 
 ## Backlog v2 completo, fase 10 y correcciones del motor con datos reales
 
-56. **Los documentos maestros quedan en el repo**: `docs/PROMPT-lol-coach.md` (brief actualizado) y `docs/BACKLOG-v2-prompts.md` (un prompt por feature, orden sugerido
+56. **Los documentos maestros quedan en el repo**: `docs/PROMPT-nahizu-sensei.md` (brief actualizado) y `docs/BACKLOG-v2-prompts.md` (un prompt por feature, orden sugerido
     3 → 5 → 1 → 2 → 4 → 6 → 7 → 9 → 8 → 10). `PLAN.md` los resume y apunta a ellos.
 57. **Feature 10 (timers de hechizos enemigos por voz) y las reglas de Riot**: el brief original prohíbe cooldowns _automáticos_ de hechizos enemigos. El diseño actual
     es **100 % manual** (voz/hotkeys del propio jugador, solo su micrófono, solo lo que ve). Es una interpretación del autor: **antes de distribuirla a terceros conviene
@@ -157,3 +157,14 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 64. **Backlog 7 ampliado** (nueva versión de `BACKLOG-v2-prompts.md`): modo aprendizaje "Por qué", "qué hiciste bien/mal" y progreso entre partidas. Consecuencia para el diseño actual:
     la fase 6 debe **persistir por partida** cada recomendación con sus motivos (`ScoreReason`), el `ThreatProfile` resumido y la procedencia de la meta; si no se guardan en vivo,
     el "por qué" no se puede reconstruir después. Se anotó en `PLAN.md` (fase 6).
+
+## Nombre del producto: Nahizu Sensei (pedido del usuario)
+
+65. **El producto se llama Nahizu Sensei** (UI, README, docs, `package.json` raíz). Ícono: **"NS"**. En la fase 10: `productName` "Nahizu Sensei", identificador `uy.nahizu.sensei`, instalador y `.exe`
+    con ese nombre. El nombre visible no incluye "LoL", "League" ni "Poro". Los repos siguen llamándose `nahizu-lol-bot` y `nahizu-lol-bot-releases`.
+66. **Lo que NO se renombra** (no es nombre visible de producto): el scope interno de los paquetes (`@lolcoach/*`, solo aparece en imports), la variable de entorno `LOL_LOCKFILE_PATH`
+    (renombrarla rompería los `.env` existentes) y las referencias descriptivas al juego ("para League of Legends", `LeagueClientUx.exe`, rutas de Riot). El archivo de SQLite pasó a
+    `data/nahizu-sensei.sqlite` (aún no había datos que migrar).
+67. **Páginas de runas e item sets** de la app se llaman `Nahizu Sensei – <Campeón>`. **A verificar en la fase 7**: el cliente puede limitar la longitud del nombre de la página (~25 caracteres);
+    si lo hace, se usa el prefijo corto `NS – <Campeón>`. El prefijo es una constante única.
+68. **Aviso legal de Riot** en el README (y en "Acerca de" de la fase 10): requisito habitual de las políticas para apps de terceros.

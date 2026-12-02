@@ -1,4 +1,4 @@
-# Plan por fases — LoL Coach
+# Plan por fases — Nahizu Sensei
 
 Asistente local de runas e ítems para League of Legends (LAS / `la2`), pensado para un segundo monitor.
 UI en español latinoamericano (es_MX). Solo recomienda: no automatiza nada dentro de la partida.
@@ -90,12 +90,12 @@ La key es **personal** (aprobada, no vence) con esos mismos límites.
 
 - Runas desde la meta (top N páginas completas → LLM elige), validador estricto + reparación a página por defecto, hechizos,
   ítems iniciales, orden de habilidades. Aviso en la UI si los datos son del parche anterior.
-- **Runas**: `POST /lol-perks/v1/pages` (borra la página de la app `LoL Coach – <Campeón>` o la editable más vieja si no hay lugar) y la deja actual.
+- **Runas**: `POST /lol-perks/v1/pages` (borra la página de la app `Nahizu Sensei – <Campeón>` o la editable más vieja si no hay lugar) y la deja actual.
 - **Hechizos**: `PATCH /lol-champ-select/v1/session/my-selection` con `spell1Id` / `spell2Id`. Setting `flashKey` (`D` | `F`, por defecto `D`,
   editable desde la UI): si el par recomendado incluye Destello, va en la tecla elegida y el otro hechizo en la restante
   (Destello + Prender con Destello en `F` → Prender en `D`, Destello en `F`). Función pura `arrangeSpells` con tests.
 - **Item set**: la build recomendada como item set en `/lol-item-sets/v1/item-sets/{summonerId}/sets` (el endpoint reemplaza el objeto completo:
-  se lee, se agrega/actualiza el set `LoL Coach – <Campeón>` y se vuelve a escribir sin tocar los sets del usuario), para verla en la tienda del juego.
+  se lee, se agrega/actualiza el set `Nahizu Sensei – <Campeón>` y se vuelve a escribir sin tocar los sets del usuario), para verla en la tienda del juego.
 - **Un solo botón "Importar todo"** (runas + hechizos + item set) y un **switch de auto-importar al bloquear campeón**; al activarlo pide
   confirmación y cada importación automática deja un aviso visible ("Importé runas, hechizos e item set de Yone").
 - **Settings persistentes** (store de la fase 5): `flashKey`, `autoImport`, `region`, `hotkeys`.
@@ -126,6 +126,12 @@ Criterio de diseño (acordado con el usuario; la captura de referencia es un _mo
 
 ### Fase 10 — Empaquetado con Tauri y releases (todo gratis)
 
+- **Identidad del producto**: nombre **Nahizu Sensei**, identificador de la app **`uy.nahizu.sensei`**, abreviatura del ícono **"NS"** (ícono base SVG ya en `apps/web/app/icon.svg`;
+  el set de íconos de Tauri se genera desde ahí). En `tauri.conf.json`: `productName: "Nahizu Sensei"`, `identifier: "uy.nahizu.sensei"`, título de ventana "Nahizu Sensei".
+  El `.exe`/instalador se llama **Nahizu Sensei** (p. ej. `Nahizu Sensei_<versión>_x64-setup.exe`), igual que el acceso directo y la entrada de "Aplicaciones".
+  El nombre visible **nunca** lleva "LoL", "League" ni "Poro". Los repos conservan su nombre (`nahizu-lol-bot`, `nahizu-lol-bot-releases`).
+- Pantalla "Acerca de" y README con el **aviso legal de Riot** (la app no está respaldada por Riot Games).
+
 - **Tauri 2**. El server de Node va como **sidecar compilado** (pkg o Node SEA) y la web exportada **estática** dentro del webview: arranque con un click, sin terminal.
 - **Pantalla de configuración** para las keys (Riot, LLM): guardadas localmente (carpeta de datos de la app / credenciales del SO), nunca en el repo ni dentro del `.exe`.
 - **Instalador `.exe`** construido con **GitHub Actions** en el repo privado (no hace falta Rust en la PC del autor: todo se compila en Actions).
@@ -144,7 +150,7 @@ Criterio de diseño (acordado con el usuario; la captura de referencia es un _mo
 ## Backlog v2 (sin implementar)
 
 Se arranca **después de la fase 10 (o de la 9)**. Cada feature tiene un prompt detallado en [`docs/BACKLOG-v2-prompts.md`](BACKLOG-v2-prompts.md)
-(el documento maestro está en [`docs/PROMPT-lol-coach.md`](PROMPT-lol-coach.md)). Orden sugerido: **3 → 5 → 1 → 2 → 4 → 6 → 7 → 9 → 8 → 10**.
+(el documento maestro está en [`docs/PROMPT-nahizu-sensei.md`](PROMPT-nahizu-sensei.md)). Orden sugerido: **3 → 5 → 1 → 2 → 4 → 6 → 7 → 9 → 8 → 10**.
 Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo recomendar; nada de inputs al juego).
 
 1. **Build personal con mis partidas**: mi winrate por runa e ítem con cada campeón (`match-v5` con mi PUUID), combinado con la meta (con muestra mínima; el personal

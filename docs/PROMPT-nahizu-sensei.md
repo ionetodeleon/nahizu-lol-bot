@@ -1,4 +1,4 @@
-# Proyecto: LoL Coach — asistente de runas e ítems en tiempo real (segundo monitor)
+# Proyecto: Nahizu Sensei — asistente de runas e ítems en tiempo real (segundo monitor)
 
 Sos un ingeniero senior full-stack. Vas a construir desde cero, en este repo vacío, una app de escritorio-local para League of Legends que corre en una PC Windows y se ve en un **segundo monitor** (no es overlay). Recomienda **runas, hechizos, ítems iniciales y la build completa, adaptándose en vivo** a lo que compran los enemigos, y muestra el perfil de los rivales. Es para uso personal, región **LAS (la2)**, y todo el texto de la UI va en **español latinoamericano con la terminología oficial de LoL es_MX** (nombres de ítems, runas y habilidades tal cual los muestra el cliente en ese idioma).
 
@@ -74,7 +74,7 @@ A partir del estado de partida calcular un `ThreatProfile` del equipo enemigo:
 
 - Cuando el jugador bloquea campeón (y ya se ve el campeón rival de línea si está disponible), generar: página de runas, hechizos de invocador, ítems iniciales y orden de habilidades.
 - Runas: el LLM elige **solo entre IDs de `runesReforged`**; validar estrictamente: 1 runa clave + 3 runas del árbol principal (una por fila), 2 runas del árbol secundario (filas distintas, árbol distinto al principal), 3 fragmentos de estadística válidos por fila. Si es inválida, reparar o caer a una página por defecto por campeón.
-- Botón **"Importar al cliente"**: si se alcanzó el límite de páginas, borrar la página editable creada por la app (nombrarla `LoL Coach – <Campeón>`) o la más vieja editable; `POST /lol-perks/v1/pages` y dejarla como actual. Opcional: importar también un item set al cliente.
+- Botón **"Importar al cliente"**: si se alcanzó el límite de páginas, borrar la página editable creada por la app (nombrarla `Nahizu Sensei – <Campeón>`) o la más vieja editable; `POST /lol-perks/v1/pages` y dejarla como actual. Opcional: importar también un item set al cliente.
 - Toggle de auto-importar al bloquear campeón.
 
 ## 4. Scouting de rivales
