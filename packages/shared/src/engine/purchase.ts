@@ -83,6 +83,7 @@ export function planPurchase(
   gold: number,
   index: ItemIndex,
   usedSlots = 0,
+  capacity = INVENTORY_SLOTS,
 ): PurchasePlan {
   const pool = new Map<number, number>();
   for (const id of ownedIds) pool.set(id, (pool.get(id) ?? 0) + 1);
@@ -99,7 +100,7 @@ export function planPurchase(
   });
 
   let remaining = gold;
-  let slotsFree = INVENTORY_SLOTS - usedSlots;
+  let slotsFree = capacity - usedSlots;
   let blocked = false;
   const buyNow: Item[] = [];
   for (;;) {

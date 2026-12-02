@@ -27,6 +27,11 @@ export const Item = z.object({
   /** Ítems que se construyen a partir de este (ids). */
   into: z.array(z.number().int()),
   kind: ItemKind,
+  /**
+   * Comprable en la Grieta del Invocador. Los demás (mejoras de misiones de rol, ítems de soporte/jungla que evolucionan, mejoras de Ornn, otros modos)
+   * **existen y tienen nombre e ícono**, pero nunca son candidatos del motor.
+   */
+  purchasable: z.boolean().default(true),
   /** Nombres de las pasivas (`<passive>`). Dos ítems con la misma pasiva no se acumulan: el motor no recomienda ambos. */
   passives: z.array(z.string()).default([]),
   /** Ítem exclusivo de un campeón (id de Data Dragon, p. ej. `Viktor`). */
@@ -35,6 +40,17 @@ export const Item = z.object({
   icon: z.string(),
 });
 export type Item = z.infer<typeof Item>;
+
+/** Versión liviana de un ítem (nombre, ícono, tipo) para la web: el catálogo completo trae cientos de ítems con descripciones largas. */
+export type ItemLite = Pick<Item, 'id' | 'name' | 'icon' | 'kind' | 'goldTotal' | 'purchasable'>;
+export const toItemLite = (i: Item): ItemLite => ({
+  id: i.id,
+  name: i.name,
+  icon: i.icon,
+  kind: i.kind,
+  goldTotal: i.goldTotal,
+  purchasable: i.purchasable,
+});
 
 export const ChampionClass = z.enum(['Fighter', 'Tank', 'Mage', 'Assassin', 'Marksman', 'Support']);
 export type ChampionClass = z.infer<typeof ChampionClass>;

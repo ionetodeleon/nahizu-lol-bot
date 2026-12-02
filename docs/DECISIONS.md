@@ -204,3 +204,28 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
     savepoints, `pragma`) mantiene el resto del código igual, copia las filas a objetos normales y silencia el aviso "experimental". Los tests y el server compilado corren sobre él.
 81. **Tests con tiempo real**: los del limitador miden en una ventana algo menor que la real (tolera el jitter del event loop y aun así detecta una ráfaga doble), y el de reanudación usa `recheckMs` negativo
     para no depender de que pase un milisegundo. Se verificaron 12 corridas seguidas sin fallos.
+
+## Bugs de la primera partida real (Samira / ADC)
+
+82. **Catálogo completo, candidatos aparte**: `normalizeItems` ahora devuelve TODOS los ítems de Data Dragon con `purchasable` (comprable en la Grieta, id < 10000, no oculto). `ItemIndex.byId` los incluye a todos (nombres, íconos,
+    recetas); `ItemIndex.all`, de donde salen los candidatos del motor, solo los comprables. `from`/`into` se conservan completos. La API sirve `?lite=1` (todos, solo nombre/ícono/tipo) para la web; por defecto sigue siendo la
+    lista de comprables. **Causa raíz de varios bugs**: los ítems que da una misión de rol o que evolucionan no son comprables, así que el catálogo viejo no los conocía (sin nombre, sin receta).
+83. **Mejoras automáticas ≠ compras/ventas**: si un ítem desaparece y aparece otro que se arma a partir de él (receta `from`/`into` de Data Dragon) y es gratis (`purchasable: false` o no cuesta más que el que reemplaza),
+    es una **mejora**: eventos `own_item_upgraded` / `enemy_item_upgraded`, sin compra ni venta ni `back_at_base` (no pasó por la tienda). Si el ítem nuevo ni siquiera está en el catálogo (parche nuevo) pero el viejo lo lista
+    en su `into`, también cuenta. Una compra normal (Botas → Botas del Hechicero, componentes → legendario) sigue siendo compra. Se descartó la regla "sin costo de receta" (`goldBase = 0`): hay compras legítimas así.
+    Cubre: botas mejoradas por la misión de ADC, línea de soporte (Mapamundi → Brújula rúnica → Botín de los mundos → ítem final), compañeros de jungla que evolucionan.
+84. **Corrección de la decisión 62**: las botas `3168`–`3175` ("Noxiana") que antes atribuí a un evento del mapa son, según la partida real, las **mejoras de la misión de rol de ADC**. La conclusión práctica no cambia (no se
+    recomiendan: `isFreeUpgrade`), pero ahora además se entienden como mejora al verlas aparecer en el inventario y cuentan como "ya tengo botas".
+85. **Botas = aviso aparte** (`bootsHint` / `boots` en la recomendación, "Te faltan botas: …"): nunca reemplazan al próximo ítem ni frenan la build (antes, sin botas y pasados los 10 min o con un legendario, el motor las
+    ponía SIEMPRE como próximo ítem y quedaba trabado). "Ya tengo botas" = cualquier ítem de tipo botas que no sea la básica (`1001`), incluidas las mejoradas por misión. Solo si no queda ningún legendario válido, las botas
+    pueden ser el próximo ítem.
+86. **Desvíos**: al comprar un legendario o botas distinto del recomendado (y que no sea un componente suyo ni las botas sugeridas), la recomendación trae `note`: "Compraste X en lugar de Y; siguiente: Z." (dura 90 s de
+    partida o hasta la próxima compra). La recomendación se recalcula en cada snapshot contando lo comprado (lo que ya tenés no se vuelve a recomendar).
+87. **Inventario**: los espacios usados son todo lo que no es el amuleto de visión (antes se contaba por número de slot). Si hay más de 6 (un espacio extra que pudiera dar alguna misión), la capacidad se ajusta en vez de
+    marcar "inventario lleno". **No verificado**: si alguna misión da un espacio extra y cómo lo reporta la Live API.
+88. **Nunca un número pelado**: la UI muestra "ítem desconocido (id)" (en eventos, tarjeta y lista de ítems enemigos, con "?" y tooltip) y el server registra el id una sola vez por partida (`Ítem de la partida que no está en Data Dragon`).
+89. **Avance de la meta**: la recomendación lleva `metaProgress {patch, games, minSample}` aunque la muestra no alcance; la UI muestra "Meta: 12/30 partidas del parche 16.23 (hacen falta 30)". Con fallback muestra el avance del parche actual.
+90. **Misiones de rol — qué se sabe y qué no**: confirmado por la partida real: ADC → botas mejoradas (nuevo id, gratis); soporte → la línea de ítem de soporte evoluciona (`3865` → … → `3867` → final); jungla → el compañero evoluciona
+    (`1103`/`1105`). **No pude verificar** con datos oficiales las misiones de top y mid, ni recompensas como slots o stats extra, ni cómo las reporta la Live API; no las voy a inventar. El mecanismo es general (recetas de Data
+    Dragon), así que cualquier mejora gratuita se reconoce sola. Para documentarlas con datos reales: `pnpm ddragon:audit --upgrades` lista TODAS las mejoras automáticas del parche (con su motivo); hay tests contra el
+    `item.json` real que fallan si `3867`/`1105` no están o no se reconocen como mejora.

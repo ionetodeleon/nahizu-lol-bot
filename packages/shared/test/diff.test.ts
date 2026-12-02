@@ -2,20 +2,29 @@ import { describe, expect, it } from 'vitest';
 import type { Item, LivePlayer, LiveSnapshot } from '../src';
 import { appendEvents, createItemIndex, diffSnapshots, normalizeItemId } from '../src';
 
-const item = (id: number, kind: Item['kind'], from: number[] = []): Item => ({
+/** Ítem de prueba con costos realistas por tipo (un ítem armado siempre cuesta más que lo que lo compone). */
+const item = (
+  id: number,
+  kind: Item['kind'],
+  from: number[] = [],
+  extra: Partial<Item> = {},
+): Item => ({
   id,
   name: `i${id}`,
   plaintext: '',
   description: '',
   tags: [],
   goldBase: 0,
-  goldTotal: 0,
+  goldTotal: kind === 'legendary' ? 3000 : from.length > 0 ? 900 : 300,
   goldSell: 0,
   from,
   into: [],
   kind,
+  purchasable: true,
+  passives: [],
   stats: {},
   icon: '',
+  ...extra,
 });
 
 // Recetas de prueba: 3089 = 1058 + 1026 ; 3157 = 2420 + 1026 ; 2420 = 1052 + 1029
@@ -31,6 +40,15 @@ const index = createItemIndex([
   item(3340, 'trinket'),
   item(1001, 'boots'),
   item(3020, 'boots', [1001]),
+  // Mejoras automáticas (no pasan por la tienda):
+  item(3172, 'boots', [3020], { purchasable: false, goldTotal: 1100 }), // misión de rol de ADC: botas mejoradas
+  item(3175, 'boots', [3020], { goldTotal: 900 }), // comprable, pero no cuesta más que sus botas base (mejora gratuita)
+  item(3866, 'starter', [3865], { purchasable: false }), // soporte: Mapamundi → Brújula rúnica → Botín de los mundos
+  item(3867, 'starter', [3866], { purchasable: false }),
+  item(3865, 'starter'),
+  item(1103, 'starter'), // compañero de jungla que evoluciona
+  item(1105, 'starter', [1103], { purchasable: false }),
+  item(4000, 'starter', [], { into: [999_999], goldTotal: 400 }), // evoluciona a un id que el catálogo todavía no conoce
 ]);
 
 const player = (over: Partial<LivePlayer> & { items?: number[] }): LivePlayer => {
@@ -228,5 +246,90 @@ describe('appendEvents (agrupa subidas de nivel seguidas)', () => {
     const next = appendEvents(log, [{ type: 'player_died', at: 310 }]);
     expect(log).toHaveLength(1);
     expect(next[0]?.type).toBe('player_died');
+  });
+});
+
+describe('mejoras automáticas (misiones de rol, ítems de soporte y jungla que evolucionan)', () => {
+  const upg = (fromId: number, toId: number, at: number) => ({
+    type: 'own_item_upgraded' as const,
+    fromId,
+    toId,
+    at,
+  });
+
+  it('botas mejoradas por la misión de ADC: UNA mejora, no "vendiste las botas" ni "compraste botas"', () => {
+    const prev = snap(900, [me({ items: [3031, 3020] }), foe()], { gold: 400 });
+    const next = snap(901, [me({ items: [3031, 3172] }), foe()], { gold: 400 });
+    expect(diffSnapshots(prev, next, { items: index })).toEqual([upg(3020, 3172, 901)]);
+  });
+
+  it('una mejora no es ir a la tienda: no emite back_at_base', () => {
+    const prev = snap(900, [me({ items: [3020] }), foe()]);
+    const next = snap(901, [me({ items: [3172] }), foe()]);
+    expect(diffSnapshots(prev, next, { items: index }).map((e) => e.type)).not.toContain(
+      'back_at_base',
+    );
+  });
+
+  it('también es mejora si el ítem nuevo es comprable pero no cuesta más que el que reemplaza', () => {
+    const prev = snap(900, [me({ items: [3020] }), foe()]);
+    const next = snap(901, [me({ items: [3175] }), foe()]);
+    expect(diffSnapshots(prev, next, { items: index })).toEqual([upg(3020, 3175, 901)]);
+  });
+
+  it('comprar botas de verdad (Botas → Botas del Hechicero) sigue siendo una compra', () => {
+    const prev = snap(900, [me({ items: [1001] }), foe()]);
+    const next = snap(901, [me({ items: [3020] }), foe()]);
+    expect(diffSnapshots(prev, next, { items: index }).map((e) => e.type)).toEqual([
+      'own_item_bought',
+      'back_at_base',
+    ]);
+  });
+
+  it('ítem de soporte que evoluciona (Mapamundi → Brújula → Botín de los mundos): cada paso es una mejora', () => {
+    const a = snap(600, [me({ items: [3865] }), foe()]);
+    const b = snap(601, [me({ items: [3866] }), foe()]);
+    const c = snap(900, [me({ items: [3867] }), foe()]);
+    expect(diffSnapshots(a, b, { items: index })).toEqual([upg(3865, 3866, 601)]);
+    expect(diffSnapshots(b, c, { items: index })).toEqual([upg(3866, 3867, 900)]);
+  });
+
+  it('compañero de jungla que evoluciona: mejora, no venta', () => {
+    const prev = snap(600, [me(), foe({ items: [1103] })]);
+    const next = snap(601, [me(), foe({ items: [1105] })]);
+    expect(diffSnapshots(prev, next, { items: index })).toEqual([
+      {
+        type: 'enemy_item_upgraded',
+        player: 'foe',
+        championName: 'Syndra',
+        fromId: 1103,
+        toId: 1105,
+        at: 601,
+      },
+    ]);
+  });
+
+  it('si el ítem nuevo no está en el catálogo pero el viejo lo lista en su `into`, también es mejora', () => {
+    const prev = snap(600, [me({ items: [4000] }), foe()]);
+    const next = snap(601, [me({ items: [999_999] }), foe()]);
+    expect(diffSnapshots(prev, next, { items: index })).toEqual([upg(4000, 999_999, 601)]);
+  });
+
+  it('un ítem desconocido sin relación con lo que se fue sigue siendo compra + venta (no inventa mejoras)', () => {
+    const prev = snap(600, [me({ items: [3020] }), foe()]);
+    const next = snap(601, [me({ items: [888_888] }), foe()]);
+    expect(diffSnapshots(prev, next, { items: index }).map((e) => e.type)).toEqual([
+      'own_item_bought',
+      'own_item_sold',
+      'back_at_base',
+    ]);
+  });
+
+  it('mejora y compra real en el mismo tick: cada una se cuenta por separado', () => {
+    const prev = snap(900, [me({ items: [3020, 1058, 1026] }), foe()]);
+    const next = snap(901, [me({ items: [3172, 3089] }), foe()]);
+    const types = diffSnapshots(prev, next, { items: index }).map((e) => `${e.type}`);
+    expect(types).toEqual(expect.arrayContaining(['own_item_upgraded', 'own_item_bought']));
+    expect(types).not.toContain('own_item_sold');
   });
 });

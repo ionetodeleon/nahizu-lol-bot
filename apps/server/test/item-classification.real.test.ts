@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { Item, ItemKind } from '@lolcoach/shared';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
-import { auditItems, formatAudit } from '../src/ddragon/audit';
+import { auditItems, autoUpgrades, formatAudit } from '../src/ddragon/audit';
 import { normalizeItems } from '../src/ddragon/normalize';
 import { compareVersions } from '../src/ddragon/store';
 
@@ -26,10 +26,27 @@ function latestRealItems(): { version: string; items: Item[] } | undefined {
   const json = JSON.parse(
     fs.readFileSync(path.join(ddragonDir, version, 'es_MX', 'item.json'), 'utf8'),
   );
-  return { version, items: normalizeItems(json, version) };
+  // La clasificación se valida sobre lo comprable en la Grieta; el catálogo completo (con mejoras de misiones) se revisa aparte.
+  return { version, items: normalizeItems(json, version).filter((i) => i.purchasable) };
+}
+
+/** Catálogo COMPLETO (comprables o no) del último parche cacheado. */
+function latestRealCatalog(): Item[] | undefined {
+  if (!fs.existsSync(ddragonDir)) return undefined;
+  const version = fs
+    .readdirSync(ddragonDir)
+    .filter((v) => fs.existsSync(path.join(ddragonDir, v, 'es_MX', 'item.json')))
+    .sort(compareVersions)
+    .at(-1);
+  if (!version) return undefined;
+  const json = JSON.parse(
+    fs.readFileSync(path.join(ddragonDir, version, 'es_MX', 'item.json'), 'utf8'),
+  );
+  return normalizeItems(json, version);
 }
 
 const real = latestRealItems();
+const catalog = latestRealCatalog();
 
 /** Ids estables y conocidos. Si un id ya no existe en el parche se omite (no falla). */
 const KNOWN: Record<number, ItemKind> = {
@@ -105,4 +122,33 @@ describe.skipIf(!real)('clasificación de ítems contra item.json real', () => {
 
 describe.skipIf(!!real)('clasificación de ítems contra item.json real (sin datos)', () => {
   it.skip('corré `pnpm ddragon:sync` para habilitar estas pruebas', () => {});
+});
+
+/** Ítems de misiones de rol y evoluciones: tienen que tener nombre aunque no se puedan comprar (si no, la UI los mostraba como números). */
+describe.skipIf(!catalog)('catálogo completo contra item.json real', () => {
+  const all = catalog ?? [];
+  const byId = new Map(all.map((i) => [i.id, i]));
+
+  it('incluye ítems no comprables (misiones de rol, evoluciones, mejoras de Ornn), con nombre e ícono', () => {
+    const nonBuyable = all.filter((i) => !i.purchasable);
+    expect(nonBuyable.length).toBeGreaterThan(50);
+    expect(nonBuyable.every((i) => i.name.length > 0 && i.icon.endsWith('.png'))).toBe(true);
+  });
+
+  it('los ítems que aparecieron sin nombre en una partida real (3867 de soporte, 1105 de jungla) están en el catálogo', () => {
+    for (const id of [3867, 1105]) {
+      expect(byId.get(id), `ítem ${id}`).toBeDefined();
+      expect(byId.get(id)?.name).not.toMatch(/^\d+$/);
+    }
+  });
+
+  it('las evoluciones reportadas se reconocen como mejoras automáticas (no como ventas)', () => {
+    const pairs = autoUpgrades(all);
+    const to = new Set(pairs.map((p) => p.to.id));
+    expect(
+      to.has(3867),
+      'Botín de los mundos (3867) debería ser la mejora de un ítem anterior de la línea de soporte',
+    ).toBe(true);
+    expect(pairs.length).toBeGreaterThan(5);
+  });
 });

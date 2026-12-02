@@ -13,8 +13,12 @@ import type { LoggedEvent } from '@/lib/useServerState';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** Nombre del ítem; si Data Dragon no lo conoce, "ítem desconocido (id)": nunca el número pelado. */
+export const itemName = (maps: DdragonMaps, id: number): string =>
+  maps.items.get(normalizeItemId(id))?.name ?? `ítem desconocido (${id})`;
+
 function describe(e: DiffEvent, maps: DdragonMaps): string {
-  const item = (id: number) => maps.items.get(normalizeItemId(id))?.name ?? `ítem ${id}`;
+  const item = (id: number) => itemName(maps, id);
   switch (e.type) {
     case 'enemy_item_bought':
       return `${e.championName} compró ${item(e.itemId)}`;
@@ -24,6 +28,10 @@ function describe(e: DiffEvent, maps: DdragonMaps): string {
       return `Compraste ${item(e.itemId)}`;
     case 'own_item_sold':
       return `Vendiste ${item(e.itemId)}`;
+    case 'own_item_upgraded':
+      return `Tu ${item(e.fromId)} se mejoró a ${item(e.toId)}`;
+    case 'enemy_item_upgraded':
+      return `${e.championName} mejoró ${item(e.fromId)} → ${item(e.toId)}`;
     case 'level_up':
       return e.level - e.from > 1
         ? `Subiste del nivel ${e.from} al ${e.level}`
@@ -37,19 +45,29 @@ function describe(e: DiffEvent, maps: DdragonMaps): string {
   }
 }
 
-/** De dónde salen los datos de la recomendación: meta del parche, parche anterior (aviso) o solo heurística. */
-function MetaLine({ meta }: { meta: ItemRecommendation['meta'] }) {
+/** De dónde salen los datos de la recomendación: meta del parche, parche anterior (aviso) o solo heurística (con el avance "12/30"). */
+function MetaLine({
+  meta,
+  progress,
+}: {
+  meta: ItemRecommendation['meta'];
+  progress: ItemRecommendation['metaProgress'];
+}) {
+  const avance = progress ? `${num(progress.games)}/${num(progress.minSample)}` : null;
   if (!meta)
     return (
       <p className="mt-3 text-sm text-dim" data-testid="meta-line">
-        Sin datos de meta para este campeón: recomendación según la composición enemiga.
+        {progress
+          ? `Meta: ${avance} partidas del parche ${progress.patch} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
+          : 'Sin datos de meta para este campeón: recomendación según la composición enemiga.'}
       </p>
     );
   if (meta.fallback)
     return (
       <p className="mt-3 text-sm text-accent" data-testid="meta-line">
-        ⚠ Todavía hay pocos datos del parche {meta.currentPatch} ({meta.currentGames} partidas): uso
-        el {meta.patch} ({num(meta.games)} partidas).
+        ⚠ Todavía hay pocos datos del parche {meta.currentPatch} (
+        {avance ?? `${meta.currentGames} partidas`}): uso el {meta.patch} ({num(meta.games)}{' '}
+        partidas).
       </p>
     );
   return (
@@ -74,13 +92,18 @@ function NextItemCard({
   const gold = snapshot.activePlayer.currentGold;
   const have = Math.max(0, rec.completionCost - rec.goldMissing);
   const pct = rec.completionCost > 0 ? Math.min(100, (have / rec.completionCost) * 100) : 100;
-  const buyNow = rec.buyNowIds.map((id) => maps.items.get(id)?.name ?? `ítem ${id}`);
+  const buyNow = rec.buyNowIds.map((id) => itemName(maps, id));
   return (
     <section
       className="rounded-2xl border-2 border-accent/60 bg-panel p-6"
       aria-label="Próximo ítem"
     >
       <div className="text-sm font-semibold uppercase tracking-wide text-accent">Próximo ítem</div>
+      {rec.note && (
+        <p className="mt-2 rounded-lg bg-line/60 px-3 py-2 text-base" data-testid="deviation-note">
+          {rec.note}
+        </p>
+      )}
       <div className="mt-3 flex items-center gap-5">
         {item ? (
           <img src={item.icon} alt={item.name} className="size-24 rounded-xl border border-line" />
@@ -88,7 +111,7 @@ function NextItemCard({
           <div className="size-24 rounded-xl border border-dashed border-line" aria-hidden />
         )}
         <div>
-          <div className="text-4xl font-bold">{item?.name ?? `Ítem ${rec.nextItemId}`}</div>
+          <div className="text-4xl font-bold">{itemName(maps, rec.nextItemId)}</div>
           <div className="mt-1 text-lg text-dim">{rec.reason}</div>
         </div>
       </div>
@@ -112,7 +135,16 @@ function NextItemCard({
       ) : (
         <div className="mt-4 text-dim">Todavía no te alcanza para nada de esta build.</div>
       )}
-      <MetaLine meta={rec.meta} />
+      {rec.boots && (
+        <p className="mt-4 text-base text-dim" data-testid="boots-hint">
+          <span className="font-semibold text-accent">Te faltan botas:</span>{' '}
+          {itemName(maps, rec.boots.itemId)}
+          {rec.boots.affordable
+            ? ' (ya te alcanza)'
+            : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
+        </p>
+      )}
+      <MetaLine meta={rec.meta} progress={rec.metaProgress} />
     </section>
   );
 }
@@ -211,9 +243,11 @@ export function InGamePanel({
                         ) : (
                           <span
                             key={`${i.slot}-${i.id}`}
-                            className="grid size-10 place-items-center rounded border border-dashed border-line text-xs text-dim"
+                            className="grid size-10 place-items-center rounded border border-dashed border-line text-sm text-dim"
+                            title={`ítem desconocido (${i.id})`}
+                            aria-label={`ítem desconocido (${i.id})`}
                           >
-                            {i.id}
+                            ?
                           </span>
                         );
                       })}

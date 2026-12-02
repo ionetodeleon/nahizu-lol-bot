@@ -56,6 +56,34 @@ describe('server', () => {
     await app.close();
   });
 
+  it('ítems: por defecto solo los comprables; ?all=1 trae TODOS y ?lite=1 los devuelve livianos (para no mostrar nunca un número pelado)', async () => {
+    const { app } = await setup();
+    const buyable = (
+      await app.inject({ method: 'GET', url: '/api/ddragon/es_MX/items' })
+    ).json() as Array<{ id: number; purchasable: boolean }>;
+    expect(buyable.every((i) => i.purchasable)).toBe(true);
+    expect(buyable.map((i) => i.id)).not.toContain(322065);
+    const all = (
+      await app.inject({ method: 'GET', url: '/api/ddragon/es_MX/items?all=1' })
+    ).json() as Array<{ id: number }>;
+    expect(all.map((i) => i.id)).toEqual(expect.arrayContaining([322065, 663039, 9002]));
+    const lite = (
+      await app.inject({ method: 'GET', url: '/api/ddragon/es_MX/items?lite=1' })
+    ).json() as Array<Record<string, unknown>>;
+    expect(lite.length).toBe(all.length);
+    const ornn = lite.find((i) => i.id === 322065)!;
+    expect(ornn).toEqual({
+      id: 322065,
+      name: 'Canto de Guerra (Ornn)',
+      icon: expect.stringContaining('.png'),
+      kind: expect.any(String),
+      goldTotal: 2600,
+      purchasable: false,
+    });
+    expect(ornn).not.toHaveProperty('description'); // liviano: sin textos largos
+    await app.close();
+  });
+
   it('en modo MOCK las conexiones de LoL quedan deshabilitadas', async () => {
     const { app } = await setup({ MOCK: '1', RIOT_API_KEY: 'abc' });
     const body = (await app.inject({ method: 'GET', url: '/api/health' })).json();

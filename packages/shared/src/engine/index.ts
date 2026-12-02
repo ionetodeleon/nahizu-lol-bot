@@ -5,3 +5,4 @@ export * from './kits';
 export * from './meta';
 export * from './purchase';
 export * from './threat';
+export * from './deviation';

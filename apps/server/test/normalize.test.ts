@@ -15,11 +15,15 @@ const items = normalizeItems(itemJson, V);
 const byId = (id: number) => items.find((i) => i.id === id);
 
 describe('normalizeItems', () => {
-  it('conserva solo los comprables en la Grieta (mapa 11, purchasable, no ocultos, en tienda)', () => {
-    const ids = items.map((i) => i.id);
-    expect(ids).toEqual(expect.arrayContaining([1001, 3006, 3153, 1055, 3340]));
-    for (const excluded of [3070, 9001, 9002, 9003, 322065, 663039])
-      expect(ids).not.toContain(excluded);
+  it('el catálogo incluye TODOS los ítems, marcando cuáles son comprables en la Grieta (mapa 11, purchasable, no ocultos, en tienda, id < 10000)', () => {
+    const buyable = items.filter((i) => i.purchasable).map((i) => i.id);
+    expect(buyable).toEqual(expect.arrayContaining([1001, 3006, 3153, 1055, 3340]));
+    for (const excluded of [3070, 9001, 9002, 9003, 322065, 663039]) {
+      expect(buyable).not.toContain(excluded);
+      expect(byId(excluded), `el ${excluded} tiene que existir (con nombre e ícono)`).toBeDefined();
+      expect(byId(excluded)?.purchasable).toBe(false);
+    }
+    expect(byId(322065)?.name).toBe('Canto de Guerra (Ornn)');
   });
 
   it('clasifica botas, componentes, legendarios, iniciales, consumibles y trinkets', () => {
@@ -42,10 +46,10 @@ describe('normalizeItems', () => {
     expect(byId(3172)?.kind).toBe('boots');
   });
 
-  it('descarta destinos `into` no comprables y reclasifica el ítem que queda sin destino', () => {
+  it('conserva las recetas completas (`from`/`into`, también hacia ítems no comprables) y reclasifica al componente sin destino comprable', () => {
     const rod = byId(1058);
-    expect(rod?.into).toEqual([]);
-    expect(rod?.kind).toBe('legendary'); // ya sin destino y 1400 de oro total ≥ umbral
+    expect(rod?.into).toEqual([9002]); // la receta se conserva: así se detectan las mejoras automáticas
+    expect(rod?.kind).toBe('legendary'); // pero ya no es componente de nada que se pueda comprar (1400 de oro ≥ umbral)
   });
 
   it('guarda el árbol from/into como ids numéricos', () => {

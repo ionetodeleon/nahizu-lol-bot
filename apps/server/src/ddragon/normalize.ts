@@ -16,7 +16,7 @@ export const MIN_LEGENDARY_GOLD = 1300;
 export const MAX_STARTER_GOLD = 1000;
 /**
  * Los ítems "reales" de la Grieta tienen id < 10000. Los de id mayor son mejoras de Ornn (32xxxx),
- * variantes de otros modos (66xxxx) y similares: no son compras normales y se descartan.
+ * variantes de otros modos (66xxxx) y similares: no son compras normales (`purchasable: false`), pero siguen en el catálogo.
  */
 export const MAX_STANDARD_ITEM_ID = 10_000;
 /** Mascotas de jungla (Hatchling, Gustwalker…) y sus upgrades: cuestan poco y llevan el tag `Jungle`. */
@@ -62,7 +62,7 @@ export function classifyItem(id: number, raw: RawItem): ItemKind {
   return 'other';
 }
 
-/** ¿Se puede comprar en la Grieta del Invocador? */
+/** ¿Se puede comprar en la Grieta del Invocador? (Lo demás igual se incluye en el catálogo, pero marcado como no comprable.) */
 export function isSummonersRiftPurchasable(raw: RawItem): boolean {
   return (
     raw.maps[SUMMONERS_RIFT_MAP] === true &&
@@ -77,8 +77,7 @@ export function normalizeItems(json: unknown, version: string): Item[] {
   const items: Item[] = [];
   for (const [idStr, raw] of Object.entries(file.data)) {
     const id = Number(idStr);
-    if (!Number.isInteger(id) || id >= MAX_STANDARD_ITEM_ID) continue;
-    if (!isSummonersRiftPurchasable(raw)) continue;
+    if (!Number.isInteger(id)) continue;
     items.push({
       id,
       name: raw.name,
@@ -91,21 +90,18 @@ export function normalizeItems(json: unknown, version: string): Item[] {
       from: (raw.from ?? []).map(Number),
       into: (raw.into ?? []).map(Number),
       kind: classifyItem(id, raw),
+      purchasable: id < MAX_STANDARD_ITEM_ID && isSummonersRiftPurchasable(raw),
       passives: extractPassives(raw.description),
       ...(raw.requiredChampion ? { requiredChampion: raw.requiredChampion } : {}),
       stats: raw.stats,
       icon: `${DDRAGON_CDN}/${version}/img/item/${raw.image.full}`,
     });
   }
-  // `into` puede apuntar a ítems no comprables en la Grieta (otros modos): se descartan.
-  const ids = new Set(items.map((i) => i.id));
+  // Un componente cuyos únicos destinos NO son comprables en la Grieta (otros modos) ya no es "componente".
+  // (`from`/`into` se conservan completos: las mejoras automáticas se detectan justamente por esas recetas.)
+  const buyable = new Set(items.filter((i) => i.purchasable).map((i) => i.id));
   for (const item of items) {
-    item.into = item.into.filter((x) => ids.has(x));
-    item.from = item.from.filter((x) => ids.has(x));
-  }
-  // Un ítem cuyo único destino fue descartado ya no es "componente".
-  for (const item of items) {
-    if (item.kind === 'component' && item.into.length === 0) {
+    if (item.purchasable && item.kind === 'component' && !item.into.some((x) => buyable.has(x))) {
       item.kind = item.goldTotal >= MIN_LEGENDARY_GOLD ? 'legendary' : 'other';
     }
   }

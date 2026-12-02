@@ -71,6 +71,14 @@ export const MetaInfo = z.object({
 });
 export type MetaInfo = z.infer<typeof MetaInfo>;
 
+/** Cuántas partidas hay del parche actual para este campeón/rol contra la muestra mínima (para mostrar "Meta: 12/30"). */
+export const MetaProgress = z.object({
+  patch: z.string(),
+  games: z.number().int(),
+  minSample: z.number().int(),
+});
+export type MetaProgress = z.infer<typeof MetaProgress>;
+
 export const RecommendationSource = z.enum(['heuristic', 'llm']);
 export type RecommendationSource = z.infer<typeof RecommendationSource>;
 
@@ -89,6 +97,15 @@ export const ItemRecommendation = z.object({
   gameTime: z.number(),
   /** Estadísticas reales que respaldan la recomendación. `null`/ausente = solo heurística. */
   meta: MetaInfo.nullable().optional(),
+  /** Avance de la meta (partidas / muestra mínima), también cuando todavía no alcanza. */
+  metaProgress: MetaProgress.nullable().optional(),
+  /** Aviso aparte "te faltan botas" (no frena la build). `null` si ya tenés botas o todavía es temprano. */
+  boots: z
+    .object({ itemId: z.number().int(), goldMissing: z.number().min(0), affordable: z.boolean() })
+    .nullable()
+    .optional(),
+  /** Aviso de desvío: "Compraste X en lugar de Y; siguiente: Z". */
+  note: z.string().nullable().optional(),
 });
 export type ItemRecommendation = z.infer<typeof ItemRecommendation>;
 

@@ -1,4 +1,4 @@
-import type { Item, ItemKind } from '@lolcoach/shared';
+import { isAutoUpgrade, type Item, type ItemKind } from '@lolcoach/shared';
 import { MIN_LEGENDARY_GOLD } from './normalize';
 
 export interface AuditEntry {
@@ -49,21 +49,22 @@ export function auditItems(items: readonly Item[]): ItemAudit {
     if (i.id >= 10000) flag(i, 'id fuera del rango normal (¿variante de otro modo / Ornn?)');
     if (i.kind === 'legendary') {
       if (i.goldTotal < MIN_LEGENDARY_GOLD) flag(i, 'legendario por debajo del umbral de oro');
-      if (i.into.length > 0) flag(i, 'legendario que todavía se mejora a otro ítem');
+      if (i.into.some((t) => ids.has(t))) flag(i, 'legendario que todavía se mejora a otro ítem');
       if (i.tags.some((t) => ['Boots', 'Consumable', 'Trinket'].includes(t)))
         flag(i, 'legendario con tag de botas/consumible/trinket');
       if (i.tags.includes('Jungle') || i.tags.includes('Lane'))
         flag(i, 'legendario con tag Lane/Jungle (¿ítem inicial o de soporte/jungla?)');
     }
-    if (i.kind === 'component' && i.into.length === 0) flag(i, 'componente sin destino');
+    if (i.kind === 'component' && !i.into.some((t) => ids.has(t)))
+      flag(i, 'componente sin destino');
     if (i.kind === 'other' && i.goldTotal >= MIN_LEGENDARY_GOLD)
       flag(i, 'caro pero clasificado como "other"');
     if (i.kind === 'boots' && i.from.some((f) => !ids.has(f) && f !== 1001))
       flag(i, 'botas con componente desconocido');
     if (
       i.kind === 'component' &&
-      i.into.length > 0 &&
-      i.into.every((t) => items.find((x) => x.id === t)?.kind === 'boots')
+      i.into.some((t) => ids.has(t)) &&
+      i.into.filter((t) => ids.has(t)).every((t) => items.find((x) => x.id === t)?.kind === 'boots')
     )
       flag(i, 'componente que solo lleva a botas (¿debería ser boots?)');
     if (i.kind === 'starter' && i.goldTotal > MIN_LEGENDARY_GOLD) flag(i, 'inicial demasiado caro');
@@ -93,5 +94,44 @@ export function formatAll(items: readonly Item[]): string {
         `[${i.id}] ${i.name} | ${i.goldTotal}g | ${i.tags.join(',') || '-'} | from:${i.from.length} into:${i.into.length}${i.passives.length ? ` | pasivas: ${i.passives.join(' / ')}` : ''}${i.requiredChampion ? ` | solo ${i.requiredChampion}` : ''}`,
       );
   }
+  return lines.join('\n');
+}
+
+export interface UpgradePair {
+  from: Item;
+  to: Item;
+  /** `purchasable: false` en Data Dragon, o comprable pero sin costo extra sobre `from`. */
+  reason: 'no comprable' | 'sin costo extra';
+}
+
+/**
+ * Todas las mejoras automáticas que reconoce el diff (misiones de rol, ítems de soporte y compañeros de jungla que evolucionan, botas mejoradas…),
+ * deducidas de las recetas de Data Dragon sobre el catálogo COMPLETO. Sirve para revisarlas a ojo con `pnpm ddragon:audit --upgrades`.
+ */
+export function autoUpgrades(items: readonly Item[]): UpgradePair[] {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const seen = new Set<string>();
+  const out: UpgradePair[] = [];
+  const consider = (from: Item | undefined, to: Item | undefined) => {
+    if (!from || !to || to.id >= 10_000 || seen.has(`${from.id}>${to.id}`)) return; // Ornn y otros modos: se normalizan aparte
+    if (!isAutoUpgrade(from, to, to.id)) return;
+    seen.add(`${from.id}>${to.id}`);
+    out.push({ from, to, reason: to.purchasable ? 'sin costo extra' : 'no comprable' });
+  };
+  for (const to of items) {
+    for (const parentId of to.from) consider(byId.get(parentId), to); // la receta del nuevo lista al viejo…
+  }
+  for (const from of items) {
+    for (const childId of from.into) consider(from, byId.get(childId)); // …o el viejo lista al nuevo en su `into`
+  }
+  return out.sort((a, b) => a.from.id - b.from.id || a.to.id - b.to.id);
+}
+
+export function formatUpgrades(version: string | null, pairs: readonly UpgradePair[]): string {
+  const lines = [`Mejoras automáticas — parche ${version ?? '?'} (${pairs.length})`, ''];
+  for (const { from, to, reason } of pairs)
+    lines.push(
+      `  [${from.id}] ${from.name} (${from.kind}, ${from.goldTotal}g) → [${to.id}] ${to.name} (${to.kind}, ${to.goldTotal}g, ${reason}${to.tags.length ? `; ${to.tags.join(',')}` : ''})`,
+    );
   return lines.join('\n');
 }

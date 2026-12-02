@@ -1,4 +1,10 @@
-import type { MetaInfo, MetaItemStat, MetaProvider, MetaQuery } from '@lolcoach/shared';
+import type {
+  MetaInfo,
+  MetaItemStat,
+  MetaProgress,
+  MetaProvider,
+  MetaQuery,
+} from '@lolcoach/shared';
 import type { MetaStore, ResolvedPatch } from './store';
 import type { MetaStat } from './stats';
 
@@ -77,6 +83,19 @@ export class MetaService {
   private roleFor(championId: number, position: string): string | null {
     if (position) return roleOf(position);
     return this.store.mostPlayedRole(championId, this.currentPatch());
+  }
+
+  /** Cuántas partidas hay del parche ACTUAL para este campeón/rol contra la muestra mínima (también cuando todavía no alcanza). */
+  progressFor(championId: number | null, position: string): MetaProgress | null {
+    if (championId === null) return null;
+    const role = this.roleFor(championId, position);
+    const patch = this.currentPatch();
+    if (!role) return { patch, games: 0, minSample: this.store.opts.minSample };
+    return {
+      patch,
+      games: this.store.total({ patch, championId, role }).games,
+      minSample: this.store.opts.minSample,
+    };
   }
 
   /** Proveedor + procedencia para el campeón/posición, o `null` si no hay datos suficientes (la app usa solo la heurística). */

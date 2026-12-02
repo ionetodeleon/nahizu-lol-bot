@@ -205,23 +205,66 @@ describe('próximo ítem, botas y plan de compra', () => {
     expect(a.path[0]).toBe(a.next!.item);
   });
 
-  it('pasados los 10 minutos sin botas, las botas pasan a ser lo próximo (Mercurio vs AP, Acero vs AD)', () => {
+  it('las botas son un aviso APARTE: nunca reemplazan al próximo ítem ni frenan la build', () => {
     const ap = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { time: 700 }) });
-    expect(ap.next?.item.kind).toBe('boots');
-    expect(ap.next?.item.id).toBe(3111);
+    expect(ap.next?.item.kind).toBe('legendary');
+    expect(ap.bootsHint?.item.item.id).toBe(3111); // Mercurio vs AP
     const ad = buildAdvice({ ...base, snapshot: snapshot(yone(), adTankTeam(), { time: 700 }) });
-    expect(ad.next?.item.id).toBe(3047);
+    expect(ad.next?.item.kind).toBe('legendary');
+    expect(ad.bootsHint?.item.item.id).toBe(3047); // Acero vs AD
+    const r = toItemRecommendation(ap, 700)!;
+    expect(r.boots).toMatchObject({ itemId: 3111, affordable: false });
+    expect(r.nextItemId).toBe(ap.next!.item.id);
+    expect(r.nextItemId).not.toBe(3111);
   });
 
-  it('con un legendario y sin botas, las botas van primero aunque sea temprano; con botas ya no se sugieren', () => {
-    const a = buildAdvice({ ...base, snapshot: snapshot(yone([3031]), apTeam(), { time: 400 }) });
-    expect(a.next?.item.kind).toBe('boots');
-    const b = buildAdvice({
+  it('el aviso de botas aparece pasados los 10 min o con el primer legendario; antes no molesta', () => {
+    const early = buildAdvice({ ...base, snapshot: snapshot(yone(), apTeam(), { time: 400 }) });
+    expect(early.bootsHint).toBeNull();
+    const withLegendary = buildAdvice({
       ...base,
-      snapshot: snapshot(yone([3031, 3047]), apTeam(), { time: 1200 }),
+      snapshot: snapshot(yone([3031]), apTeam(), { time: 400 }),
     });
-    expect(b.boots).toEqual([]);
-    expect(b.next?.item.kind).toBe('legendary');
+    expect(withLegendary.bootsHint).not.toBeNull();
+    expect(withLegendary.next?.item.kind).toBe('legendary'); // la build sigue avanzando
+  });
+
+  it('con botas (de cualquier nivel, o mejoradas por una misión de rol) ya no se sugieren', () => {
+    for (const boots of [
+      3047, 3006, 3172 /* mejora de misión de rol: existe en el catálogo pero no es comprable */,
+    ]) {
+      const a = buildAdvice({
+        ...base,
+        snapshot: snapshot(yone([3031, boots]), apTeam(), { time: 1200 }),
+      });
+      expect(a.boots, `botas ${boots}`).toEqual([]);
+      expect(a.bootsHint).toBeNull();
+      expect(a.next?.item.kind).toBe('legendary');
+    }
+  });
+
+  it('las botas básicas no cuentan como "ya tengo botas" (se espera la mejora)', () => {
+    const a = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([3031, 1001]), apTeam(), { time: 1200 }),
+    });
+    expect(a.bootsHint).not.toBeNull();
+  });
+
+  it('el amuleto no ocupa espacio y un séptimo ítem (espacio extra) no rompe el plan', () => {
+    // 6 ítems + amuleto en el slot 6
+    const ids = [3031, 3047, 3089, 3157, 3135, 3102];
+    const six = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([...ids, 3340]), apTeam(), { gold: 5000, time: 1500 }),
+    });
+    expect(six.next).not.toBeNull();
+    // 7 ítems sin contar el amuleto (espacio extra de una misión): capacidad ajustada, sigue recomendando
+    const seven = buildAdvice({
+      ...base,
+      snapshot: snapshot(yone([...ids, 3156, 3340]), apTeam(), { gold: 5000, time: 1500 }),
+    });
+    expect(seven.next).not.toBeNull();
   });
 
   it('el progreso de componentes evita cambiar de objetivo: con Picacha + Rubí sigue Cuchilla Oscura', () => {

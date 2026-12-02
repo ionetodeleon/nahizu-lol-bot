@@ -93,6 +93,24 @@ export const DiffEvent = z.discriminatedUnion('type', [
     itemId: z.number().int(),
     at: z.number(),
   }),
+  /**
+   * Mejora automática de un ítem que NO pasó por la tienda: misión de rol (botas mejoradas), ítem de soporte o compañero de jungla que evoluciona.
+   * No es una compra ni una venta.
+   */
+  z.object({
+    type: z.literal('own_item_upgraded'),
+    fromId: z.number().int(),
+    toId: z.number().int(),
+    at: z.number(),
+  }),
+  z.object({
+    type: z.literal('enemy_item_upgraded'),
+    player: z.string(),
+    championName: z.string(),
+    fromId: z.number().int(),
+    toId: z.number().int(),
+    at: z.number(),
+  }),
   z.object({ type: z.literal('own_item_bought'), itemId: z.number().int(), at: z.number() }),
   z.object({ type: z.literal('own_item_sold'), itemId: z.number().int(), at: z.number() }),
   z.object({

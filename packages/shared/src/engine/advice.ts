@@ -1,8 +1,8 @@
 import type { Champion, Item } from '../ddragon';
 import type { LiveSnapshot } from '../game';
 import { supportsRecommendations, unsupportedReason } from '../gamemode';
-import { normalizeItemId } from '../items';
-import type { ItemRecommendation, MetaInfo, ThreatProfile } from '../recommendation';
+import { normalizeItemId, type ItemIndex } from '../items';
+import type { ItemRecommendation, MetaInfo, MetaProgress, ThreatProfile } from '../recommendation';
 import {
   bootsCandidates,
   byScore,
@@ -14,7 +14,7 @@ import {
 } from './candidates';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
-import { planPurchase, progressOf, type PurchasePlan } from './purchase';
+import { INVENTORY_SLOTS, planPurchase, progressOf, type PurchasePlan } from './purchase';
 import { computeThreatProfile, emptyThreatProfile, type EngineContext } from './threat';
 
 export interface EngineInput extends EngineContext {
@@ -36,6 +36,11 @@ export interface BuildAdvice {
   boots: ScoredItem[];
   next: ScoredItem | null;
   plan: PurchasePlan | null;
+  /**
+   * Aviso aparte "te faltan botas": NO reemplaza al próximo ítem ni frena el resto de la build.
+   * `null` si ya tenés botas (incluidas las mejoradas por una misión de rol) o todavía es temprano.
+   */
+  bootsHint: { item: ScoredItem; plan: PurchasePlan } | null;
   /** Orden sugerido: próximo ítem, botas (si faltan) y luego los siguientes legendarios. */
   path: Item[];
   reason: string;
@@ -51,12 +56,20 @@ const unsupported = (reason: string): BuildAdvice => ({
   boots: [],
   next: null,
   plan: null,
+  bootsHint: null,
   path: [],
   reason,
   confidence: 0,
 });
 
 export const BOOTS_TIME_SEC = 600;
+
+/** Botas de nivel 2 en adelante, o mejoradas por una misión de rol (cualquier ítem de tipo botas que no sea la básica). */
+export function isUpgradedBoots(index: ItemIndex, id: number): boolean {
+  const i = index.get(id);
+  return i?.kind === 'boots' && i.id !== BASIC_BOOTS_ID;
+}
+export const BASIC_BOOTS_ID = 1001;
 
 /**
  * Motor determinístico: del snapshot de la partida a un próximo ítem, qué comprar ya con el oro y el resto de la build.
@@ -78,7 +91,11 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     Array<number>(Math.max(1, i.count)).fill(normalizeItemId(i.id)),
   );
   const ownedIds = new Set(ownedList);
-  const usedSlots = me.items.filter((i) => i.slot < 6).length;
+  // Espacios usados: todo lo que no sea el amuleto de visión. Si hay más de 6 (un espacio extra que da alguna misión), la capacidad se ajusta.
+  const usedSlots = me.items.filter(
+    (i) => index.get(normalizeItemId(i.id))?.kind !== 'trinket',
+  ).length;
+  const capacity = Math.max(INVENTORY_SLOTS, usedSlots);
   const ctx = {
     role,
     threat,
@@ -94,10 +111,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     .sort(byScore)
     .slice(0, input.topN ?? 6);
   const ownedLegendaries = ownedList.filter((id) => index.get(id)?.kind === 'legendary').length;
-  const hasBoots = ownedList.some((id) => {
-    const i = index.get(id);
-    return i?.kind === 'boots' && i.goldTotal >= 900;
-  });
+  const hasBoots = ownedList.some((id) => isUpgradedBoots(index, id));
   const boots = hasBoots
     ? []
     : bootsCandidates(filter)
@@ -105,12 +119,21 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
         .sort(byScore)
         .slice(0, 3);
 
-  const wantBoots =
+  // Las botas son un aviso aparte: nunca frenan la build. El próximo ítem es siempre el mejor legendario
+  // (solo si no queda ninguno válido, y faltan botas, se sugieren las botas).
+  const next = candidates[0] ?? boots[0] ?? null;
+  const gold = snapshot.activePlayer.currentGold;
+  const plan = next ? planPurchase(next.item, ownedList, gold, index, usedSlots, capacity) : null;
+  const bootsDue =
     boots.length > 0 && (ownedLegendaries >= 1 || snapshot.gameTime >= BOOTS_TIME_SEC);
-  const next = (wantBoots ? boots[0] : candidates[0]) ?? candidates[0] ?? boots[0] ?? null;
-  const plan = next
-    ? planPurchase(next.item, ownedList, snapshot.activePlayer.currentGold, index, usedSlots)
-    : null;
+  const bootsTop = boots[0];
+  const bootsHint =
+    bootsDue && bootsTop && bootsTop !== next
+      ? {
+          item: bootsTop,
+          plan: planPurchase(bootsTop.item, ownedList, gold, index, usedSlots, capacity),
+        }
+      : null;
 
   const path: Item[] = [];
   if (next) path.push(next.item);
@@ -129,16 +152,46 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     ? Math.round(Math.min(0.7, Math.max(0.25, 0.35 + (next.score - second) / 100)) * 100) / 100
     : 0;
   const reason = next ? explain(next, threat) : 'No encuentro ítems válidos para tu campeón.';
-  return { supported: true, threat, role, candidates, boots, next, plan, path, reason, confidence };
+  return {
+    supported: true,
+    threat,
+    role,
+    candidates,
+    boots,
+    next,
+    plan,
+    bootsHint,
+    path,
+    reason,
+    confidence,
+  };
+}
+
+export interface RecommendationExtras {
+  /** Estadísticas reales usadas (o `null`). */
+  meta?: MetaInfo | null;
+  /** Cuántas partidas hay contra la muestra mínima (para mostrar "Meta: 12/30"). */
+  metaProgress?: MetaProgress | null;
+  /** Aviso de desvío: "Compraste X en lugar de Y; siguiente: Z". */
+  note?: string | null;
 }
 
 /** Convierte el consejo en el formato de la recomendación que viaja a la UI. */
 export function toItemRecommendation(
   advice: BuildAdvice,
   gameTime: number,
-  meta?: MetaInfo | null,
+  extras: RecommendationExtras | MetaInfo | null = {},
 ): ItemRecommendation | null {
   if (!advice.next || !advice.plan) return null;
+  // (Compatibilidad: antes el tercer parámetro era directamente el `MetaInfo`.)
+  const ex: RecommendationExtras = extras && 'patch' in extras ? { meta: extras } : (extras ?? {});
+  const boots = advice.bootsHint
+    ? {
+        itemId: advice.bootsHint.item.item.id,
+        goldMissing: advice.bootsHint.plan.goldMissing,
+        affordable: advice.bootsHint.plan.goldMissing === 0,
+      }
+    : null;
   return {
     nextItemId: advice.next.item.id,
     buyNowIds: advice.plan.buyNow.map((i) => i.id),
@@ -149,6 +202,9 @@ export function toItemRecommendation(
     goldMissing: advice.plan.goldMissing,
     completionCost: advice.plan.completionCost,
     gameTime,
-    meta: meta ?? null,
+    meta: ex.meta ?? null,
+    metaProgress: ex.metaProgress ?? null,
+    boots,
+    note: ex.note ?? null,
   };
 }

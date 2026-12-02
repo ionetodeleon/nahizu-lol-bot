@@ -1,6 +1,6 @@
 import { loadConfig } from '../config';
 import { createLogger } from '../logger';
-import { auditItems, formatAll, formatAudit } from './audit';
+import { auditItems, autoUpgrades, formatAll, formatAudit, formatUpgrades } from './audit';
 import { DdragonService } from './service';
 
 const config = loadConfig();
@@ -17,5 +17,11 @@ if (!data) {
   );
   process.exit(1);
 }
-process.stdout.write(`${formatAudit(status.version, auditItems(data.items))}\n`);
-if (process.argv.includes('--all')) process.stdout.write(`${formatAll(data.items)}\n`);
+process.stdout.write(
+  `${formatAudit(status.version, auditItems(data.items.filter((i) => i.purchasable)))}\n`,
+);
+if (process.argv.includes('--upgrades')) {
+  process.stdout.write(`\n${formatUpgrades(status.version, autoUpgrades(data.items))}\n`);
+}
+if (process.argv.includes('--all'))
+  process.stdout.write(`${formatAll(data.items.filter((i) => i.purchasable))}\n`);

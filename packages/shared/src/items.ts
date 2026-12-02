@@ -2,7 +2,9 @@ import type { Item } from './ddragon';
 
 /** Índice por id con helpers sobre el árbol de componentes (`from` / `into`). */
 export interface ItemIndex {
+  /** TODOS los ítems de Data Dragon (comprables o no): sirve para nombres, íconos y recetas. */
   byId: ReadonlyMap<number, Item>;
+  /** Solo los comprables en la Grieta: de acá salen los candidatos del motor. */
   all: readonly Item[];
   get(id: number): Item | undefined;
   /** Todos los componentes (recursivo, con repetidos) para construir `id`, sin incluirlo. */
@@ -23,7 +25,12 @@ export function createItemIndex(items: readonly Item[]): ItemIndex {
     }
     return out;
   };
-  return { byId, all: items, get: (id) => byId.get(id), allComponents: (id) => allComponents(id) };
+  return {
+    byId,
+    all: items.filter((i) => i.purchasable),
+    get: (id) => byId.get(id),
+    allComponents: (id) => allComponents(id),
+  };
 }
 
 /**

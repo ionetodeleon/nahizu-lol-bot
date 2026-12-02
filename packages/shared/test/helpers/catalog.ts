@@ -26,6 +26,7 @@ function mk(
     from,
     into: [],
     kind,
+    purchasable: true,
     passives: [],
     stats: {},
     icon: `i${id}.png`,
@@ -253,6 +254,10 @@ export const ITEMS: Item[] = [
   mk(3020, 'Botas del Hechicero', 'boots', 1100, ['Boots', 'MagicPenetration'], [1001]),
   mk(3006, 'Grebas del Berserker', 'boots', 1100, ['AttackSpeed', 'Boots'], [1001]),
   // Mejora gratuita de evento: cuesta lo mismo que sus botas base (no se compra)
+  // Mejora de una misión de rol: existe y tiene nombre, pero NO se compra
+  mk(3172, 'Grebas de Armacero', 'boots', 1100, ['AttackSpeed', 'Boots'], [3006], {
+    purchasable: false,
+  }),
   mk(3174, 'Blindadas de Avance', 'boots', 1200, ['Armor', 'Boots'], [3047], {
     passives: ['Resistencia Noxiana'],
   }),

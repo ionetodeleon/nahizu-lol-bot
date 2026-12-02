@@ -39,7 +39,7 @@ const currentPatch = () => {
   return v ? patchOf(v) : '';
 };
 const meta = new MetaService(new MetaStore(db, { minSample: config.meta.minSample }), currentPatch);
-const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale, meta);
+const pipeline = new GamePipeline(state, ddragon, config.ddragonLocale, meta, log);
 const { app } = await buildApp({ config, log, ddragon, state, settings });
 
 // Cliente de Riot (meta y scouting): solo si hay key; se verifica en segundo plano.

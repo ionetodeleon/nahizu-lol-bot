@@ -1,7 +1,7 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import { ClientCommand } from '@lolcoach/shared';
+import { ClientCommand, toItemLite } from '@lolcoach/shared';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { Config } from './config';
@@ -62,15 +62,19 @@ export async function buildApp(
 
   app.get('/api/ddragon/status', async () => ddragon.status());
 
-  app.get<{ Params: { locale: string }; Querystring: { kind?: string } }>(
-    '/api/ddragon/:locale/items',
-    async (req, reply) => {
-      const data = ddragon.get(req.params.locale);
-      if (!data) return reply.code(404).send({ error: 'locale no disponible' });
-      const kind = req.query.kind;
-      return kind ? data.items.filter((i) => i.kind === kind) : data.items;
-    },
-  );
+  // Ítems: por defecto solo los comprables en la Grieta; `?all=1` trae TODOS (comprables o no) y `?lite=1` los devuelve livianos
+  // (nombre, ícono, tipo): es lo que usa la web para no mostrar nunca un número pelado.
+  app.get<{
+    Params: { locale: string };
+    Querystring: { kind?: string; all?: string; lite?: string };
+  }>('/api/ddragon/:locale/items', async (req, reply) => {
+    const data = ddragon.get(req.params.locale);
+    if (!data) return reply.code(404).send({ error: 'locale no disponible' });
+    const { kind, all, lite } = req.query;
+    let list = all === '1' || lite === '1' ? data.items : data.items.filter((i) => i.purchasable);
+    if (kind) list = list.filter((i) => i.kind === kind);
+    return lite === '1' ? list.map(toItemLite) : list;
+  });
 
   for (const resource of ['champions', 'runes', 'spells'] as const) {
     app.get<{ Params: { locale: string } }>(

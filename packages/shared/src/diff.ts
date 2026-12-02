@@ -1,4 +1,5 @@
 import type { DiffEvent, LivePlayer, LiveSnapshot } from './game';
+import type { Item } from './ddragon';
 import { normalizeItemId, type ItemIndex } from './items';
 
 export interface DiffOptions {
@@ -36,25 +37,62 @@ function consumeComponents(itemId: number, pool: Multiset, index: ItemIndex): vo
   }
 }
 
-export function itemChanges(
-  prev: LivePlayer,
-  next: LivePlayer,
-  index?: ItemIndex,
-): { bought: number[]; sold: number[] } {
+export interface ItemChanges {
+  bought: number[];
+  sold: number[];
+  /** Mejoras automáticas (misión de rol, evolución de ítems de soporte/jungla): `from` se convirtió en `to` sin pasar por la tienda. */
+  upgraded: Array<{ from: number; to: number }>;
+}
+
+/**
+ * ¿`to` es la mejora automática de `from`? Se sabe por las recetas de Data Dragon (`from`/`into`) y porque es gratis:
+ * no se puede comprar o no cuesta más que lo que reemplaza. Si `to` ni siquiera está en el catálogo
+ * (parche nuevo) pero `from` lo lista entre sus `into`, también se toma como mejora.
+ */
+export function isAutoUpgrade(from: Item, to: Item | undefined, toId: number): boolean {
+  if (!to) return from.into.includes(toId);
+  const linked = to.from.includes(from.id) || from.into.includes(to.id);
+  return linked && (!to.purchasable || to.goldTotal <= from.goldTotal);
+}
+
+export function itemChanges(prev: LivePlayer, next: LivePlayer, index?: ItemIndex): ItemChanges {
   const tracked = (id: number) => {
     const kind = index?.get(id)?.kind;
     return kind !== 'consumable' && kind !== 'trinket'; // ids desconocidos (parche nuevo) sí se siguen
   };
   const before = toMultiset(prev, tracked);
   const after = toMultiset(next, tracked);
-  const bought = subtract(after, before);
+  let bought = subtract(after, before);
   const removed: Multiset = new Map();
   for (const id of subtract(before, after)) removed.set(id, (removed.get(id) ?? 0) + 1);
-  // Componentes que se fusionaron en un ítem nuevo no son ventas.
+
+  // 1) Mejoras automáticas: un ítem que se fue y otro que aparece y es su mejora gratuita.
+  const upgraded: ItemChanges['upgraded'] = [];
+  if (index) {
+    const rest: number[] = [];
+    for (const to of bought) {
+      let from: number | undefined;
+      for (const [id, n] of removed) {
+        const f = index.get(id);
+        if (n > 0 && f && isAutoUpgrade(f, index.get(to), to)) {
+          from = id;
+          break;
+        }
+      }
+      if (from === undefined) rest.push(to);
+      else {
+        removed.set(from, (removed.get(from) ?? 1) - 1);
+        upgraded.push({ from, to });
+      }
+    }
+    bought = rest;
+  }
+
+  // 2) Componentes que se fusionaron en un ítem comprado no son ventas.
   if (index) for (const id of bought) consumeComponents(id, removed, index);
   const sold: number[] = [];
   for (const [id, n] of removed) for (let i = 0; i < n; i++) sold.push(id);
-  return { bought, sold };
+  return { bought, sold, upgraded };
 }
 
 const keyOf = (p: LivePlayer) => p.name || p.championName;
@@ -93,6 +131,8 @@ export function diffSnapshots(
     const own = itemChanges(myPrev, me, opts.items);
     for (const itemId of own.bought) events.push({ type: 'own_item_bought', itemId, at });
     for (const itemId of own.sold) events.push({ type: 'own_item_sold', itemId, at });
+    for (const u of own.upgraded)
+      events.push({ type: 'own_item_upgraded', fromId: u.from, toId: u.to, at });
     if (respawned || own.bought.length > 0 || own.sold.length > 0)
       events.push({
         type: 'back_at_base',
@@ -106,7 +146,7 @@ export function diffSnapshots(
     if (!me || p.team === me.team) continue;
     const before = prevByKey.get(keyOf(p));
     if (!before) continue;
-    const { bought, sold } = itemChanges(before, p, opts.items);
+    const { bought, sold, upgraded } = itemChanges(before, p, opts.items);
     for (const itemId of bought)
       events.push({
         type: 'enemy_item_bought',
@@ -121,6 +161,15 @@ export function diffSnapshots(
         player: p.name,
         championName: p.championName,
         itemId,
+        at,
+      });
+    for (const u of upgraded)
+      events.push({
+        type: 'enemy_item_upgraded',
+        player: p.name,
+        championName: p.championName,
+        fromId: u.from,
+        toId: u.to,
         at,
       });
   }
