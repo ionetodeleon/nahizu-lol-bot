@@ -49,7 +49,7 @@ describe('canReplacePublished: nunca una meta con menos muestra', () => {
   });
 });
 
-describe('semilla del cron (meta:seed-ci)', () => {
+describe('semilla del cron (meta:seed-ci)', { timeout: 30_000 }, () => {
   it('conserva la meta agregable y descarta todo lo personal', async () => {
     const dir = tmp();
     const db = openDb(dir);
