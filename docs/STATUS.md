@@ -34,6 +34,8 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - `pnpm typecheck` (lo que corre el CI) compila todos los paquetes y además cada proyecto de Vercel (proxy, sitio, admin) **aislado y con tsconfig autocontenido**, para que ningún deploy compile en modo no estricto sin que nos enteremos (DECISIONS 217-218; `scripts/check-vercel-isolated.mjs`).
 - Un deploy del proxy (`f7e1865`) falló por eso; corregido en `877a70e`. Hay que confirmar que el redeploy de Vercel salga verde.
 
+- **Deploys de Vercel (tope de 100/día en Hobby):** cada `vercel.json` (proxy, sitio, admin) tiene `ignoreCommand`: solo se construye `main` y solo si cambiaron las carpetas del proyecto (admin también mira `apps/proxy/src`). Un push que toca solo la app de escritorio, el servidor o los docs no gasta deploys (DECISIONS 220). Un deploy fallido no se reintenta solo si el siguiente commit no toca el proyecto: usar «Redeploy».
+
 ## En pausa
 - **Backlog v4 Parte 2** (v4-4 modo streamer, v4-5 inglés/portugués, v4-6 rendimiento, v4-7 «¿por qué?»/«no me sirvió», v4-8 confianza/borrar datos, v4-9 atajos) y **Parte 3**. No empezadas; decisión del usuario.
 
