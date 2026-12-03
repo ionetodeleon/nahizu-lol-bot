@@ -220,7 +220,10 @@ export function planPurchase(
     const keep = new Set([...(opts.keepIds ?? []), target.id]);
     const cand = ownedIds
       .map((id) => index.get(id))
-      .filter((it): it is Item => !!it && !inTree.has(it.id) && !keep.has(it.id))
+      // El amuleto de visión tiene su propio espacio: nunca ocupa lugar ni se sugiere venderlo.
+      .filter(
+        (it): it is Item => !!it && it.kind !== 'trinket' && !inTree.has(it.id) && !keep.has(it.id),
+      )
       .sort((a, b) => sellScore(b) - sellScore(a))[0];
     sell = cand ?? null;
   }

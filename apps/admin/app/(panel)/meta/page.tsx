@@ -3,6 +3,7 @@ import { ConfirmForm } from '@/components/ConfirmForm';
 import { SubmitButton } from '@/components/SubmitButton';
 import { Badge, Card, CardSkeleton, Empty, fmtDate } from '@/components/ui';
 import { metaRunAction } from '@/lib/actions';
+import { profileLabel } from '@/lib/names';
 import { getCronLast, getMetaStatus, getRuns, kvCtx } from '@/lib/cached';
 
 const published = (p?: string) => p === 'publicado' || p === 'si' || p === 'published';
@@ -98,7 +99,7 @@ async function Status() {
             <tbody>
               {status.profiles.map((p) => (
                 <tr key={p.profile} className="num border-t border-line">
-                  <td className="py-1.5">{p.profile}</td>
+                  <td className="py-1.5">{profileLabel(p.profile)}</td>
                   <td>{p.matches}</td>
                   <td>{p.championsSeen}</td>
                   <td>{p.championsWithSample}</td>
@@ -122,12 +123,7 @@ async function Status() {
   );
 }
 
-const MODE_NAME: Record<string, string> = {
-  aram: 'ARAM',
-  mayhem: 'ARAM Caos',
-  urf: 'URF',
-  arena: 'Arena',
-};
+const MODES = ['aram', 'mayhem', 'urf', 'arena'] as const;
 
 /** Colas que el descubrimiento vio jugar en la última corrida, agrupadas por modo, más las que se sumaron solas y cuándo se vio cada modo. */
 async function Queues() {
@@ -144,10 +140,10 @@ async function Queues() {
       ) : (
         <div className="flex flex-col gap-3 text-sm">
           <div className="grid gap-2 sm:grid-cols-2">
-            {Object.entries(MODE_NAME).map(([m, name]) => (
+            {MODES.map((m) => (
               <div key={m} className="rounded-lg border border-line p-2" data-testid={`queues-${m}`}>
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold">{name}</span>
+                  <span className="font-semibold">{profileLabel(m)}</span>
                   <Badge tone={lastSeen[m] ? 'ok' : 'bad'}>
                     {lastSeen[m] ? `visto ${fmtDate(lastSeen[m])}` : 'sin partidas'}
                   </Badge>
@@ -159,7 +155,7 @@ async function Queues() {
                         .filter(([, v]) => v.profile === m)
                         .map(([q, v]) => `${q} (${v.mode}) ×${v.n}`)
                         .join(' · ')}
-                  {extra[m]?.length ? ` · sumadas solas: ${extra[m]!.join(', ')}` : ''}
+                  {extra[m]?.length ? ` · colas sumadas solas: ${extra[m]!.join(', ')}` : ''}
                 </div>
               </div>
             ))}

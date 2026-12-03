@@ -71,6 +71,8 @@ export interface BuildPlan {
   rest: Item[];
   /** Datos de la meta detrás del core (si el core salió de la meta). */
   metaCore: { games: number; winrate: number } | null;
+  /** Ítems del core (de la meta o de la plantilla): con la build completa no se sugiere venderlos. */
+  coreIds: number[];
   /** Cada paso del core de la meta con su muestra (`preliminary`: por debajo de la muestra mínima). `null` si el core sale de la plantilla. */
   coreSteps: Array<{ itemId: number; games: number; winrate: number; preliminary: boolean }> | null;
   /** Muestra de la meta detrás de la opción recomendada del paso actual (si la hay). */
@@ -584,6 +586,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     exception,
     rest: rest.slice(0, 5),
     metaCore: useMeta && metaCore ? { games: metaCore.games, winrate: metaCore.winrate } : null,
+    coreIds: useMeta && metaCore ? [...metaCore.ids] : tpl.core.flat(),
     coreSteps:
       useMeta && metaCore?.steps
         ? metaCore.steps.map((x) => ({

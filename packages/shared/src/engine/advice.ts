@@ -33,6 +33,7 @@ import { visionPlan, type VisionPlan } from '../vision';
 import { explain } from './explain';
 import type { MetaProvider } from './meta';
 import {
+  CONTROL_WARD_ID,
   HEALTH_POTION_ID,
   INVENTORY_SLOTS,
   planPurchase,
@@ -56,6 +57,28 @@ export interface EngineInput extends EngineContext {
   choice?: ItemChoice | undefined;
 }
 
+/** Intercambio con la build completa: vender `sell` y comprar `buy`. */
+export interface Swap {
+  sell: Item;
+  buy: ScoredItem;
+  /** Cuánto mejora el puntaje contra la partida actual. */
+  delta: number;
+  /** Oro que falta para comprarlo (contando lo que devuelve la venta). */
+  goldMissing: number;
+  /** Costo de la compra y lo que devuelve vender. */
+  cost: number;
+  refund: number;
+  /** Motivo en es_MX ("el 70% del daño rival es mágico"). */
+  reason: string;
+}
+
+/** Mejora mínima de puntaje para sugerir un intercambio (para no cambiar de idea todo el tiempo); con histéresis si ya se sugería. */
+export const SWAP_MIN_DELTA = 15;
+export const SWAP_KEEP_DELTA = 8;
+/** Lo que devuelve la tienda al vender. */
+export const SELL_RATIO = 0.7;
+const ELIXIR_BY_ROLE: Record<string, number> = { ad: 2140, ap: 2139, tank: 2138 };
+
 export interface BuildAdvice {
   supported: boolean;
   /** Si `supported` es false: por qué (para mostrarlo). */
@@ -74,7 +97,13 @@ export interface BuildAdvice {
    * Aviso aparte "te faltan botas": NO reemplaza al próximo ítem ni frena el resto de la build.
    * `null` si ya tenés botas (incluidas las mejoradas por una misión de rol) o todavía es temprano.
    */
-  bootsHint: { item: ScoredItem; plan: PurchasePlan } | null;
+  bootsHint: { item: ScoredItem; plan: PurchasePlan; sell: Item | null } | null;
+  /** Build completa (6 ítems terminados): no hay «próximo ítem», solo un posible intercambio. */
+  complete: boolean;
+  /** Mejor intercambio (vender uno y comprar otro) si mejora CLARAMENTE contra la partida actual; `null` si no vale la pena. */
+  swap: Swap | null;
+  /** Build completa y sin intercambio, con oro de sobra: consumibles que convienen (Guardián de control, elixir). */
+  spare: { gold: number; items: Item[] } | null;
   /** Orden sugerido: próximo ítem, botas (si faltan) y luego los siguientes legendarios. */
   path: Item[];
   reason: string;
@@ -96,6 +125,9 @@ const unsupported = (reason: string): BuildAdvice => ({
   next: null,
   plan: null,
   bootsHint: null,
+  complete: false,
+  swap: null,
+  spare: null,
   build: null,
   path: [],
   reason,
@@ -146,6 +178,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
   };
   const filter = { championId: champion?.id, role, ownedIds, index };
   const score = (item: Item) => scoreItem(item, ctx);
+  const fresh = (item: Item) => scoreItem(item, { ...ctx, progress: () => 0 });
 
   // Candidatas puntuadas contra la composición: de acá salen los SITUACIONALES (ítems 4 a 6) y las botas. El core no depende de la composición.
   // Los condicionales (Dominik: armadura; Recordatorio Mortal: curación…) solo aparecen si la composición lo pide.
@@ -205,15 +238,6 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     boots.length > 0 &&
     (ownedLegendaries >= 1 || snapshot.gameTime >= BOOTS_TIME_SEC) &&
     build.stage !== 'starting';
-  const bootsTop = boots[0];
-  const bootsHint =
-    bootsDue && bootsTop && bootsTop !== next
-      ? {
-          item: bootsTop,
-          plan: planPurchase(bootsTop.item, ownedList, gold, index, usedSlots, capacity),
-        }
-      : null;
-
   // Ruta: el próximo ítem, el orden del LLM (si lo hubo, dentro de lo permitido) y el resto de la estructura.
   const path: Item[] = [];
   const addToPath = (item: Item | undefined) => {
@@ -250,6 +274,70 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
         })
     : null;
 
+  // Botas pendientes (aviso aparte): con el inventario lleno hay que decir qué vender para meterlas, o no pedirlas si no conviene.
+  const bootsTop = boots[0];
+  let bootsHint: BuildAdvice['bootsHint'] = null;
+  if (bootsDue && bootsTop && bootsTop !== next) {
+    const bplan = planPurchase(bootsTop.item, ownedList, gold, index, usedSlots, capacity, {
+      keepIds: path.map((p) => p.id),
+    });
+    const full = usedSlots >= capacity;
+    if (!full || bplan.sell)
+      bootsHint = { item: bootsTop, plan: bplan, sell: full ? bplan.sell : null };
+  }
+
+  // Build completa: 6 ítems terminados (legendarios y botas). No hay «próximo ítem»: solo un intercambio si mejora claramente.
+  const finished = ownedList.filter(
+    (id) => index.get(id)?.kind === 'legendary' || isUpgradedBoots(index, id),
+  );
+  const complete = finished.length >= capacity;
+  let swap: Swap | null = null;
+  let spare: BuildAdvice['spare'] = null;
+  if (complete) {
+    const coreIds = new Set(build.coreIds);
+    const sellable = [...new Set(ownedList)]
+      .map((id) => index.get(id))
+      .filter(
+        (it): it is Item =>
+          !!it && it.kind === 'legendary' && !coreIds.has(it.id) && !isUpgradedBoots(index, it.id),
+      )
+      // Sin «progreso de componentes»: un ítem que ya tenés puntuaría +40 por tenerlo, y eso no dice si conviene conservarlo.
+      .map((it) => ({ item: it, score: fresh(it).score }));
+    const keepBefore = input.previous?.stage === 'situational' ? input.previous.itemId : null;
+    let top: { sell: Item; buy: ScoredItem; delta: number } | null = null;
+    for (const c of scoredLegendaries) {
+      if (ownedIds.has(c.item.id)) continue;
+      const need = c.item.id === keepBefore ? SWAP_KEEP_DELTA : SWAP_MIN_DELTA;
+      for (const o of sellable) {
+        const delta = fresh(c.item).score - o.score;
+        if (delta < need) continue;
+        // No se puede tener dos ítems con la misma pasiva única (salvo que el que se vende sea el que choca).
+        const others = ownedList.filter((id) => id !== o.item.id).map((id) => index.get(id));
+        if (others.some((x) => x?.passives.some((p) => c.item.passives.includes(p)))) continue;
+        if (!top || delta > top.delta) top = { sell: o.item, buy: c, delta };
+      }
+    }
+    if (top) {
+      const refund = Math.floor(top.sell.goldTotal * SELL_RATIO);
+      const cost = top.buy.item.goldTotal;
+      const why = explain(top.buy, threat).replace(/\.$/, '');
+      swap = {
+        ...top,
+        cost,
+        refund,
+        goldMissing: Math.max(0, cost - refund - gold),
+        reason: why.charAt(0).toLowerCase() + why.slice(1),
+      };
+    } else {
+      // Sin cambios que valgan la pena: si sobra oro, un Guardián de control o un elixir.
+      const wanted = [CONTROL_WARD_ID, ELIXIR_BY_ROLE[role]].flatMap((id) => {
+        const it = id ? index.get(id) : undefined;
+        return it && it.goldTotal <= gold ? [it] : [];
+      });
+      spare = wanted.length > 0 ? { gold, items: wanted } : null;
+    }
+  }
+
   const second =
     (next && build.options.find((c) => c !== next))?.score ??
     candidates.find((c) => c !== next)?.score ??
@@ -276,6 +364,9 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
     next,
     plan,
     bootsHint,
+    complete,
+    swap,
+    spare,
     build,
     path,
     reason,
@@ -375,17 +466,34 @@ export function toItemRecommendation(
         itemId: advice.bootsHint.item.item.id,
         goldMissing: advice.bootsHint.plan.goldMissing,
         affordable: advice.bootsHint.plan.goldMissing === 0,
+        sellId: advice.bootsHint.sell?.id ?? null,
+      }
+    : null;
+  const swap = advice.swap
+    ? {
+        sellId: advice.swap.sell.id,
+        buyId: advice.swap.buy.item.id,
+        goldMissing: advice.swap.goldMissing,
+        cost: advice.swap.cost,
+        refund: advice.swap.refund,
+        reason: advice.swap.reason,
       }
     : null;
   return {
-    nextItemId: advice.next.item.id,
-    buyNowIds: advice.plan.buyNow.map((i) => i.id),
-    buyExtraIds: advice.plan.extras.map((i) => i.id),
+    complete: advice.complete,
+    swap,
+    spare: advice.spare
+      ? { gold: advice.spare.gold, itemIds: advice.spare.items.map((i) => i.id) }
+      : null,
+    // Con la build completa no hay «próximo ítem»: nada que comprar ni vender salvo el intercambio.
+    nextItemId: advice.complete && swap ? swap.buyId : advice.next.item.id,
+    buyNowIds: advice.complete ? [] : advice.plan.buyNow.map((i) => i.id),
+    buyExtraIds: advice.complete ? [] : advice.plan.extras.map((i) => i.id),
     vision: advice.vision?.trinket
       ? { trinketId: advice.vision.trinket.id, level: advice.vision.trinket.level }
       : null,
     leftover: Math.round(advice.plan.leftover),
-    sellId: advice.plan.sell?.id ?? null,
+    sellId: advice.complete ? null : (advice.plan.sell?.id ?? null),
     pathIds: advice.path.map((i) => i.id),
     reason: advice.reason.slice(0, 400),
     confidence: advice.confidence,

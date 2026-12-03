@@ -185,7 +185,32 @@ export const ItemRecommendation = z.object({
   skill: SkillHint.nullable().optional(),
   /** Aviso aparte "te faltan botas" (no frena la build). `null` si ya tenés botas o todavía es temprano. */
   boots: z
-    .object({ itemId: z.number().int(), goldMissing: z.number().min(0), affordable: z.boolean() })
+    .object({
+      itemId: z.number().int(),
+      goldMissing: z.number().min(0),
+      affordable: z.boolean(),
+      /** Con el inventario lleno: qué vender para meter las botas. */
+      sellId: z.number().int().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  /** Build completa (6 ítems terminados): la tarjeta pasa a modo intercambio y no hay «próximo ítem». */
+  complete: z.boolean().optional(),
+  /** Mejor intercambio si mejora claramente contra la partida actual (vender `sellId`, comprar `buyId`). */
+  swap: z
+    .object({
+      sellId: z.number().int(),
+      buyId: z.number().int(),
+      goldMissing: z.number().min(0),
+      cost: z.number().min(0),
+      refund: z.number().min(0),
+      reason: z.string().max(300),
+    })
+    .nullable()
+    .optional(),
+  /** Build completa sin intercambio y con oro de sobra: consumibles que convienen (Guardián de control, elixir). */
+  spare: z
+    .object({ gold: z.number().min(0), itemIds: z.array(z.number().int()) })
     .nullable()
     .optional(),
   /** Aviso de desvío: "Compraste X en lugar de Y; siguiente: Z" o del camino de build ("primero terminá X"). */

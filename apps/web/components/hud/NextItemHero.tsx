@@ -131,6 +131,103 @@ function MetaLine({
   );
 }
 
+/** Build completa: no hay «próximo ítem». Muestra «Tu build está completa» y, solo si mejora claramente, un intercambio con su motivo y el oro que falta. */
+function CompleteHero({
+  rec,
+  snapshot,
+  maps,
+  compact,
+}: {
+  rec: ItemRecommendation;
+  snapshot: LiveSnapshot;
+  maps: DdragonMaps;
+  compact: boolean;
+}) {
+  const swap = rec.swap;
+  const sell = swap ? maps.items.get(swap.sellId) : undefined;
+  const buy = swap ? maps.items.get(swap.buyId) : undefined;
+  const gold = snapshot.activePlayer.currentGold;
+  return (
+    <section
+      className={`flex h-full flex-col justify-between rounded-2xl border border-accent/50 bg-panel p-4 ${compact ? 'gap-2' : 'gap-3 sm:p-6'}`}
+      data-compact={compact || undefined}
+      data-testid="build-complete"
+      aria-label="Build completa"
+    >
+      <div className="flex flex-col gap-1">
+        <div className="text-sm font-semibold uppercase tracking-[0.14em] text-accent">
+          Tu build está completa
+        </div>
+        {!swap && (
+          <div
+            className={`font-bold leading-[1.05] tracking-tight ${compact ? 'text-3xl' : 'text-4xl sm:text-5xl'}`}
+            data-testid="build-complete-ok"
+          >
+            Build completa ✓
+          </div>
+        )}
+      </div>
+      {swap ? (
+        <div className="flex flex-col gap-2" data-testid="swap">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {sell && (
+              <GameImage
+                src={sell.icon}
+                alt={sell.name}
+                className={`rounded-2xl border border-line ${compact ? 'size-14' : 'size-16'}`}
+              />
+            )}
+            <span className="text-2xl text-dim" aria-hidden>
+              →
+            </span>
+            {buy && (
+              <GameImage
+                src={buy.icon}
+                alt={buy.name}
+                className={`rounded-2xl border-2 border-accent/60 ${compact ? 'size-14' : 'size-16'}`}
+              />
+            )}
+            <div
+              className={`min-w-0 font-bold leading-tight ${compact ? 'text-xl' : 'text-2xl sm:text-3xl'}`}
+              data-testid="swap-title"
+            >
+              Vendé {itemName(maps, swap.sellId)} → comprá {itemName(maps, swap.buyId)}
+            </div>
+          </div>
+          <p className="text-base text-dim" data-testid="swap-reason">
+            {swap.reason.charAt(0).toUpperCase() + swap.reason.slice(1)}.
+          </p>
+          <div className="num flex flex-wrap items-baseline justify-between gap-x-4 text-lg">
+            <span>
+              <span className="font-bold">{num(gold)}</span>
+              <span className="text-dim">
+                {' '}
+                de oro + {num(swap.refund)} por la venta · cuesta {num(swap.cost)}
+              </span>
+            </span>
+            <span
+              className={swap.goldMissing > 0 ? 'text-dim' : 'font-semibold text-accent'}
+              data-testid="swap-gold"
+            >
+              {swap.goldMissing > 0 ? `te faltan ${num(swap.goldMissing)}` : 'ya te alcanza'}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <p className="text-base text-dim" data-testid="swap-none">
+          No hay un cambio que valga la pena contra el equipo rival: seguí con esta build.
+        </p>
+      )}
+      {!swap && rec.spare && rec.spare.itemIds.length > 0 && (
+        <p className="rounded-xl bg-accent/10 px-4 py-2 text-base" data-testid="spare">
+          Te sobran {num(Math.round(rec.spare.gold))} de oro:{' '}
+          {rec.spare.itemIds.map((id) => itemName(maps, id)).join(' o ')}.
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** El protagonista: ícono grande, nombre, barra de oro y "Comprá ahora" con lo que sobra. */
 export function NextItemHero({
   rec,
@@ -147,6 +244,8 @@ export function NextItemHero({
   /** Ventana chica (1366×768, 1280×720…): ícono y textos más chicos. */
   compact?: boolean;
 }) {
+  if (rec.complete)
+    return <CompleteHero rec={rec} snapshot={snapshot} maps={maps} compact={compact} />;
   const item = maps.items.get(rec.nextItemId);
   const gold = snapshot.activePlayer.currentGold;
   const have = Math.max(0, rec.completionCost - rec.goldMissing);
@@ -334,11 +433,17 @@ export function heroNoticeLines(rec: ItemRecommendation, maps: DdragonMaps): Not
       key: `sell:${rec.sellId}`,
       text: `Inventario lleno: vendé ${itemName(maps, rec.sellId)} para hacer lugar.`,
     });
+  if (rec.complete && rec.swap)
+    out.push({
+      kind: 'buy',
+      key: `swap:${rec.swap.sellId}:${rec.swap.buyId}`,
+      text: `Vendé ${itemName(maps, rec.swap.sellId)} → comprá ${itemName(maps, rec.swap.buyId)}: ${rec.swap.reason}.`,
+    });
   if (rec.boots)
     out.push({
       kind: 'buy',
-      key: `boots:${rec.boots.itemId}`,
-      text: `Te faltan botas: ${itemName(maps, rec.boots.itemId)}`,
+      key: `boots:${rec.boots.itemId}:${rec.boots.sellId ?? ''}`,
+      text: `Te faltan botas: ${itemName(maps, rec.boots.itemId)}${rec.boots.sellId != null ? ` · vendé ${itemName(maps, rec.boots.sellId)} para hacer lugar` : ''}`,
     });
   if (rec.personal)
     out.push({ kind: 'buy', key: `pers:${rec.personal.text}`, text: rec.personal.text });
@@ -362,6 +467,8 @@ export function noticeSignature(rec: ItemRecommendation): string {
     rec.sellId,
     rec.personal?.text,
     rec.boots?.itemId,
+    rec.boots?.sellId,
+    rec.swap ? `${rec.swap.sellId}>${rec.swap.buyId}` : '',
     rec.ai?.state,
   ]
     .map((x) => x ?? '')
@@ -377,6 +484,7 @@ export function HeroNotices({ rec, maps }: { rec: ItemRecommendation; maps: Ddra
     rec.vision ||
     rec.sellId != null ||
     rec.personal ||
+    rec.swap ||
     rec.boots;
   if (!any) return <p className="text-sm text-dim">Sin avisos por ahora.</p>;
   return (
@@ -419,6 +527,12 @@ export function HeroNotices({ rec, maps }: { rec: ItemRecommendation; maps: Ddra
           (gratis).
         </p>
       )}
+      {rec.complete && rec.swap && (
+        <p className="w-full text-base text-accent" data-testid="swap-hint">
+          Vendé {itemName(maps, rec.swap.sellId)} → comprá {itemName(maps, rec.swap.buyId)}:{' '}
+          {rec.swap.reason}.
+        </p>
+      )}
       {rec.sellId != null && (
         <p className="w-full text-base text-accent" data-testid="sell-hint">
           Inventario lleno: vendé {itemName(maps, rec.sellId)} para hacer lugar.
@@ -436,9 +550,11 @@ export function HeroNotices({ rec, maps }: { rec: ItemRecommendation; maps: Ddra
         <p className="text-base text-dim" data-testid="boots-hint">
           <span className="font-semibold text-accent">Te faltan botas:</span>{' '}
           {itemName(maps, rec.boots.itemId)}
-          {rec.boots.affordable
-            ? ' (ya te alcanza)'
-            : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
+          {rec.boots.sellId != null
+            ? ` · vendé ${itemName(maps, rec.boots.sellId)} para hacer lugar`
+            : rec.boots.affordable
+              ? ' (ya te alcanza)'
+              : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
         </p>
       )}
     </div>
