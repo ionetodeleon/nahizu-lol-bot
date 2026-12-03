@@ -577,6 +577,32 @@ describe('MetaCollector — modos de juego', () => {
     expect(store.total({ ...yone, championId: 134 }).games).toBe(2);
   });
 
+  it('los modos sin escalera usan como candidatos a los jugadores vistos en partidas del modo (semillas) y cuentan por modo', async () => {
+    const { fake, store, collector } = await setup({ modes: { aram: 1 } });
+    fake.routes.set(LADDER, ladder);
+    fake.routes.set(IDS('p1'), []);
+    store.addModeSeeds('la2', 'aram', ['s1']);
+    fake.routes.set(IDS('s1'), ['A1']);
+    fake.routes.set(
+      M('A1'),
+      mkMatch({
+        id: 'A1',
+        queue: 450,
+        duration: 900,
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(TL('A1'), tl());
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(collector.stats.modes.aram).toMatchObject({
+      seedPlayers: 1,
+      ladderPlayers: 0,
+      matchesUsed: 1,
+    });
+    expect(store.nextModeSeeds('la2', 'aram', 12 * 3_600_000, 5)).not.toContain('s1'); // ya revisado
+  });
+
   it('con el reparto en 0 todo va a la Grieta; con un modo que no devuelve partidas se apaga un rato', async () => {
     const off = await setup({ modes: {} });
     off.fake.routes.set(LADDER, ladder);

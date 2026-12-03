@@ -96,6 +96,15 @@ export interface CollectorStats {
   matchesSpared: number;
   /** Partidas útiles por perfil (una partida de un Master de Corea cuenta en los dos). */
   byProfile: Record<MetaProfile, number>;
+  /** Por modo: jugadores revisados (de la escalera / semillas vistas en partidas del modo), ids encontrados y partidas usadas. */
+  modes: Record<ModeProfile, ModeStats>;
+}
+
+export interface ModeStats {
+  ladderPlayers: number;
+  seedPlayers: number;
+  idsFound: number;
+  matchesUsed: number;
 }
 
 /** A qué perfiles sirve un jugador (según su liga y plataforma). */
@@ -109,6 +118,8 @@ type MatchOutcome = 'used' | 'skipped' | 'old' | 'aborted';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** Jugadores semilla que se revisan por turno de un modo. */
+const SEEDS_PER_TURN = 3;
 
 /**
  * Recolector de la meta: league-v4 (Challenger/GM/Master) → match-v5 por jugador, solo ranked solo/duo del parche vigente.
@@ -134,6 +145,12 @@ export class MetaCollector {
     playersUseful: 0,
     matchesSpared: 0,
     byProfile: { standard: 0, high_elo: 0, aram: 0, mayhem: 0, urf: 0, arena: 0, personal: 0 },
+    modes: Object.fromEntries(
+      MODE_PROFILES.map((m) => [
+        m,
+        { ladderPlayers: 0, seedPlayers: 0, idsFound: 0, matchesUsed: 0 },
+      ]),
+    ) as Record<ModeProfile, ModeStats>,
   };
   private readonly pending = new Map<string, Group>();
   private readonly modeAcc = new Map<string, number>();
@@ -368,6 +385,13 @@ export class MetaCollector {
         });
     this.queue(touched);
     for (const pr of member.profiles) this.stats.byProfile[pr]++;
+    // Los modos no tienen escalera: los jugadores de esta partida son los próximos a revisar en ese modo.
+    if (modeProfile)
+      store.addModeSeeds(
+        platform,
+        modeProfile,
+        match.info.participants.flatMap((p) => (p.puuid ? [p.puuid] : [])),
+      );
     this.stats.matchesUsed++;
     if (++this.newSinceAggregate >= (this.o.aggregateEvery ?? 25)) this.flush();
     return 'used';
@@ -452,13 +476,54 @@ export class MetaCollector {
     return best;
   }
 
-  /** Partidas de un jugador en un modo (ARAM, Caos, URF). Si el modo no devuelve nada varias veces seguidas, se apaga 6 h. */
+  /**
+   * Un turno de modo (ARAM, Caos, URF, Arena). Los modos no tienen escalera: se revisan primero los jugadores vistos en partidas de ese modo
+   * (`meta_mode_seeds`) y, si no hay ninguno, el jugador de la escalera sirve de arranque. Si el modo no devuelve nada varias veces seguidas
+   * sin semillas, se apaga 6 h.
+   */
   private async collectModePlayer(
+    platform: Platform,
+    ladderPuuid: string,
+    mode: ModeProfile,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const { store } = this.o;
+    const seeds = store.nextModeSeeds(platform, mode, 12 * HOUR, SEEDS_PER_TURN);
+    const ms = this.stats.modes[mode];
+    let used = 0;
+    if (seeds.length > 0) {
+      this.modeMiss.set(mode, 0);
+      for (const puuid of seeds) {
+        if (signal?.aborted) return used;
+        const r = await this.collectModeOne(platform, puuid, mode, signal);
+        used += r.used;
+        ms.seedPlayers++;
+        store.markModeSeed(platform, mode, puuid);
+      }
+      return used;
+    }
+    const r = await this.collectModeOne(platform, ladderPuuid, mode, signal);
+    ms.ladderPlayers++;
+    const miss = r.found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
+    this.modeMiss.set(mode, miss);
+    if (miss >= 15) {
+      this.modeOff.set(mode, this.now() + 6 * HOUR);
+      this.modeMiss.set(mode, 0);
+      this.o.log.info(
+        { mode },
+        'Meta: el modo no devuelve partidas (¿fuera de temporada?); lo salteo 6 h',
+      );
+    }
+    return r.used;
+  }
+
+  /** Partidas de un jugador en las colas de un modo. */
+  private async collectModeOne(
     platform: Platform,
     puuid: string,
     mode: ModeProfile,
     signal?: AbortSignal,
-  ): Promise<number> {
+  ): Promise<{ used: number; found: number }> {
     const member: Member = { profiles: [mode], tier: '' };
     let used = 0;
     let found = 0;
@@ -469,12 +534,16 @@ export class MetaCollector {
         startTime: this.startTimeSec(platform),
       });
       found += ids.length;
+      this.stats.modes[mode].idsFound += ids.length;
       for (const [i, id] of ids.entries()) {
-        if (signal?.aborted) return used;
+        if (signal?.aborted) return { used, found };
         if (this.o.store.hasMatch(id)) continue;
         try {
           const out = await this.collectMatch(platform, id, member, signal);
-          if (out === 'used') used++;
+          if (out === 'used') {
+            used++;
+            this.stats.modes[mode].matchesUsed++;
+          }
           if (out === 'old') {
             this.stats.matchesSpared += ids.length - i - 1;
             break;
@@ -489,17 +558,7 @@ export class MetaCollector {
         }
       }
     }
-    const miss = found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
-    this.modeMiss.set(mode, miss);
-    if (miss >= 15) {
-      this.modeOff.set(mode, this.now() + 6 * HOUR);
-      this.modeMiss.set(mode, 0);
-      this.o.log.info(
-        { mode },
-        'Meta: el modo no devuelve partidas (¿fuera de temporada?); lo salteo 6 h',
-      );
-    }
-    return used;
+    return { used, found };
   }
 
   /** Próximos jugadores. En una plataforma de alto elo, `highEloShare` del lote son Master+ y el resto las demás ligas (muestreo parejo). */

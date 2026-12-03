@@ -124,11 +124,20 @@ if (Number.isFinite(runMinutes) && runMinutes > 0) {
   }, runMinutes * 60_000);
 }
 
+const runModes = (): string =>
+  (['aram', 'mayhem', 'urf', 'arena'] as const)
+    .map((m) => {
+      const x = collector.stats.modes[m];
+      return `${PROFILE_NAME[m]} ${x.matchesUsed} (ids ${x.idsFound}, jug. ${x.ladderPlayers}+${x.seedPlayers})`;
+    })
+    .join(' · ');
+
 const progress = setInterval(() => {
   const s = collector.stats;
   out(
     `[${new Date().toLocaleTimeString('es-MX')}] jugadores ${s.players} · partidas usadas ${s.matchesUsed} / descartadas ${s.matchesSkipped} · timelines ${s.timelines} · estándar ${s.byProfile.standard} / alto elo ${s.byProfile.high_elo} · pedidos ${client.stats.requests} (429: ${client.stats.rateLimited}) · en cola ${client.pending}`,
   );
+  out(`    modos: ${runModes()}`);
 }, 30_000);
 
 let exitCode = 0;
@@ -144,6 +153,7 @@ try {
   rt.store.aggregateAll();
   if (champions)
     out(`Avance de la meta (parche ${rt.patch}): ${formatProgress(collector.progress())}`);
+  out(`Por modo (esta corrida): ${runModes()}`);
   const sum = rt.store.summary();
   out(
     `\nListo. Partidas en la base: ${sum.used} usadas, ${sum.skipped} descartadas, ${sum.participants} participantes.`,

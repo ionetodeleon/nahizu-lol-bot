@@ -302,6 +302,39 @@ export class MetaStore {
     });
   }
 
+  /** Jugadores vistos en partidas de un modo: candidatos para revisar sus partidas de ese modo. */
+  addModeSeeds(platform: string, mode: string, puuids: string[]): void {
+    const ins = this.db.prepare(
+      'INSERT OR IGNORE INTO meta_mode_seeds (platform, mode, puuid) VALUES (?, ?, ?)',
+    );
+    for (const puuid of puuids) ins.run(platform, mode, puuid);
+  }
+
+  /** Los semilla de un modo que hace más de `olderThanMs` que no se revisan (los nunca revisados primero). */
+  nextModeSeeds(platform: string, mode: string, olderThanMs: number, limit: number): string[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT puuid FROM meta_mode_seeds WHERE platform = ? AND mode = ? AND checked_at < ? ORDER BY checked_at ASC, puuid LIMIT ?',
+        )
+        .all(platform, mode, this.now() - olderThanMs, limit) as Array<{ puuid: string }>
+    ).map((r) => r.puuid);
+  }
+
+  markModeSeed(platform: string, mode: string, puuid: string): void {
+    this.db
+      .prepare(
+        'UPDATE meta_mode_seeds SET checked_at = ? WHERE platform = ? AND mode = ? AND puuid = ?',
+      )
+      .run(this.now(), platform, mode, puuid);
+  }
+
+  modeSeedCounts(): Array<{ mode: string; seeds: number }> {
+    return this.db
+      .prepare('SELECT mode, COUNT(*) AS seeds FROM meta_mode_seeds GROUP BY mode')
+      .all() as Array<{ mode: string; seeds: number }>;
+  }
+
   markChecked(platform: string, puuid: string): void {
     this.db
       .prepare('UPDATE meta_players SET last_checked = ? WHERE platform = ? AND puuid = ?')

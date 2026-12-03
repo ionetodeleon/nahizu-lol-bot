@@ -365,6 +365,20 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       ALTER TABLE meta_participants ADD COLUMN augments TEXT;
     `,
   },
+  {
+    id: 14,
+    sql: `
+      -- Jugadores vistos en partidas de un modo (ARAM, Caos, URF, Arena): de ahí salen los próximos a revisar (los modos no tienen escalera).
+      CREATE TABLE IF NOT EXISTS meta_mode_seeds (
+        platform TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        puuid TEXT NOT NULL,
+        checked_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (platform, mode, puuid)
+      );
+      CREATE INDEX IF NOT EXISTS idx_mode_seeds_due ON meta_mode_seeds (platform, mode, checked_at);
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

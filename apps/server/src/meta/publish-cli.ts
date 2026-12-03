@@ -17,6 +17,7 @@ import {
   type Publication,
 } from './share';
 import { openMetaRuntime } from './runtime';
+import { formatProfileReport, profileReport } from './profile-report';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const args = process.argv.slice(2);
@@ -47,7 +48,11 @@ try {
     process.exit(1);
   }
 }
+const report = profileReport(rt.store, patch, config.meta.minSample);
+out(`Muestra por perfil (parche ${patch}):`);
+for (const l of formatProfileReport(report, (p) => PROFILE_NAME[p])) out(l);
 const pubs: Publication[] = [];
+const outcome: Record<string, string> = {};
 for (const profile of META_PROFILES) {
   const file = buildMetaFile(rt.store, patch, profile, {
     minSample: config.meta.minSample,
@@ -61,6 +66,7 @@ for (const profile of META_PROFILES) {
     out(
       `${PROFILE_NAME[profile]}: sin agregados del parche ${patch} con ${config.meta.minSample}+ partidas por campeón/rol; no se publica.`,
     );
+    outcome[profile] = 'sin muestra suficiente';
     continue;
   }
   const pub = packMetaFile(file);
@@ -73,8 +79,10 @@ for (const profile of META_PROFILES) {
     out(
       `${PROFILE_NAME[profile]}: ya hay una publicada con más partidas (${published?.games ?? 0} > ${pub.entry.games}); no se reemplaza (--force para forzar).`,
     );
+    outcome[profile] = 'ya había una con más partidas';
     continue;
   }
+  outcome[profile] = 'publicado';
   pubs.push(pub);
   manifest = mergeManifest(manifest, pub.entry);
 }
@@ -83,6 +91,12 @@ if (pubs.length === 0 || !manifest) {
   rt.db.close();
   process.exit(1);
 }
+out('\nResumen de la publicación:');
+for (const profile of META_PROFILES)
+  out(`  ${PROFILE_NAME[profile].padEnd(14)} ${outcome[profile] ?? '—'}`);
+const statusBytes = Buffer.from(
+  `${JSON.stringify({ patch, at: new Date().toISOString(), minSample: config.meta.minSample, profiles: report.map((r) => ({ ...r, publish: outcome[r.profile] ?? 'no' })) }, null, 2)}\n`,
+);
 const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 
 if (flag('--dry-run')) {
@@ -111,6 +125,7 @@ try {
       contentType: 'application/gzip',
     })),
     { name: 'meta-manifest.json', data: manifestBytes, contentType: 'application/json' },
+    { name: 'meta-status.json', data: statusBytes, contentType: 'application/json' },
   ]);
   out(`Publicado en https://github.com/${owner}/${repo}/releases/tag/meta`);
 } catch (err) {
