@@ -3,9 +3,9 @@
 _Una sola página. Se actualiza cada vez que se termina algo. Última actualización: 2026-12-03 (v0.9.0 en preparación)._
 
 ## Versión y datos
-- **Última versión publicada:** v0.8.1 (v0.9.0 = Parte 1 del Backlog v4 + meta en «Acerca de»; ver `docs/releases/`).
-- **Meta (release `meta`, parche 16.23, a 2026-12-03):** Estándar 43.575 partidas · Alto elo 16.590 · ARAM 276 · **Caos, URF y Arena: 0** (sin muestra). Detalle en `meta-status.json` del release `meta` del repo de releases.
-- **Modos:** ARAM funciona de punta a punta. Caos/URF/Arena no encontraron partidas entre jugadores de la escalera; la corrección (tomar semillas prestadas de ARAM, DECISIONS 208) se verifica en la corrida de prueba pendiente (ver abajo).
+- **Última versión publicada:** **v0.9.0** (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.0). Anterior: v0.8.1. Notas en `docs/releases/`.
+- **Meta (release `meta`, parche 16.23, corrida de prueba de 12 min del 2026-12-03 04:09 UTC):** Estándar 43.977 partidas · Alto elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Detalle en `meta-status.json` del release `meta` del repo de releases.
+- **Modos Caos/URF/Arena:** con semillas prestadas de ARAM (6 y 9 jugadores) siguen en 0 ids, sin errores. Las colas (2400, 900/1900, 1700/1710) coinciden con las de la app, así que lo más probable es que no estén activas en LAS ahora o que no haya partidas recientes. Es un diagnóstico, no un fallo del colector: la tabla de `lastRun.modes` lo deja a la vista. **ARAM sí anda de punta a punta (recolección y publicación).** Se vuelve a probar en la próxima corrida y cuando Riot rote los modos.
 - **Cron de la meta (`23 */6 * * *`):** todavía **no se vio ninguna corrida `schedule`** (solo `workflow_dispatch`). Hace falta la variable de repo `META_CRON_ENABLED=1`; no pude leerla desde acá. Hasta confirmarlo, el colector de tu PC sigue siendo necesario.
 
 ## Hecho
@@ -25,7 +25,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - Línea de meta en «Acerca de» y resumen en `GITHUB_STEP_SUMMARY`.
 
 ## Falta (desarrollo)
-- Confirmar con una corrida que Caos/URF/Arena juntan partidas (ver checklist).
+- Caos/URF/Arena: reintentar en otra corrida/rotación; si siguen en 0, evaluar sembrar con partidas propias de esos modos (quien los juega).
 - Decidir y armar un respaldo del cron (Vercel Cron → `workflow_dispatch`) si `schedule` no dispara.
 - Las winrates de aumentos se siguen calculando en el servidor aunque no se muestren (decisión consciente, DECISIONS 203).
 - Production Key: no hace falta con ≤ 10 personas; todo está listo para pedirla.
