@@ -17,7 +17,7 @@ export function PowerCard({ window: w }: { window: PowerWindow | null }) {
   if (!w)
     return (
       <section
-        className="rounded-xl border border-line bg-panel px-4 py-2.5 text-sm text-dim"
+        className="rounded-xl border border-line bg-panel px-4 py-1.5 text-sm text-dim"
         aria-label="Ventana de poder"
         data-testid="power-card"
       >
@@ -30,7 +30,7 @@ export function PowerCard({ window: w }: { window: PowerWindow | null }) {
   return (
     <section
       key={w.state}
-      className={`swap-in flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border px-4 py-2.5 ${STYLE[w.state]}`}
+      className={`swap-in flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border px-4 py-1.5 ${STYLE[w.state]}`}
       aria-label="Ventana de poder"
       role="status"
       data-testid="power-card"

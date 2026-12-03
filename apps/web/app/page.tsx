@@ -12,6 +12,7 @@ import { usePatchSummary } from '@/lib/usePatch';
 import { ChampionExplorer } from '@/components/ChampionExplorer';
 import { DraftCard } from '@/components/DraftCard';
 import { MatchupCard } from '@/components/MatchupCard';
+import { useCompact } from '@/lib/useHudSize';
 import { InGamePanel } from '@/components/InGamePanel';
 import { PreGameCard } from '@/components/PreGameCard';
 import { PostGameScreen } from '@/components/PostGameScreen';
@@ -44,7 +45,11 @@ export default function HomePage() {
   const state = useServerState();
   const { access, redeem, signOut } = useAccess();
   const maps = useDdragon(state.ddragonVersion);
-  const [sideOpen, setSideOpen] = usePersistentState('sidePanel', true);
+  // null = automático: abierto en pantalla grande y plegado en modo compacto; al tocarlo se recuerda lo que elegiste.
+  const [sidePref, setSidePref] = usePersistentState<boolean | null>('sidePanelPref', null);
+  const compactWindow = useCompact();
+  const sideOpen = sidePref ?? !compactWindow;
+  const setSideOpen = setSidePref;
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
   const [dialog, setDialog] = useState<'settings' | 'about' | null>(null);
   const c = state.connections;
@@ -232,6 +237,7 @@ export default function HomePage() {
               history={state.history}
               events={state.events}
               maps={maps}
+              compact={compactWindow}
             />
           )}
         </div>

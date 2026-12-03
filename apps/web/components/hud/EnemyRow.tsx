@@ -69,7 +69,7 @@ export function TraitChips({ traits }: { traits: Trait[] }) {
       {traits.map((t) => (
         <li
           key={t.text}
-          className={`rounded-full border px-3 py-1 text-sm font-medium ${TONE[t.tone]}`}
+          className={`rounded-full border px-3 py-0.5 text-sm font-medium ${TONE[t.tone]}`}
         >
           {t.text}
         </li>
@@ -83,13 +83,18 @@ export function EnemyRow({
   enemies,
   threat,
   maps,
+  compact = false,
 }: {
   enemies: LivePlayer[];
   threat: ThreatProfile | null;
   maps: DdragonMaps;
+  compact?: boolean;
 }) {
   return (
-    <section aria-label="Equipo enemigo" className="flex flex-col gap-3">
+    <section
+      aria-label="Equipo enemigo"
+      className={`flex flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}
+    >
       {threat && <TraitChips traits={teamTraits(threat)} />}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="enemies">
         {enemies.map((p) => {
@@ -103,18 +108,18 @@ export function EnemyRow({
           return (
             <li
               key={p.name}
-              className={`flex flex-col gap-2 rounded-xl border bg-panel p-3 ${p.isDead ? 'opacity-50' : ''} ${info?.labels.includes('main_threat') ? 'border-bad/50' : 'border-line'}`}
+              className={`flex flex-col rounded-xl border bg-panel ${compact ? 'gap-1 p-2' : 'gap-1.5 p-2.5'} ${p.isDead ? 'opacity-50' : ''} ${info?.labels.includes('main_threat') ? 'border-bad/50' : 'border-line'}`}
             >
               <div className="flex items-center gap-3">
                 {champion ? (
                   <GameImage
                     src={champion.icon}
                     alt={champion.name}
-                    className="size-12 rounded-lg border border-line"
+                    className={`rounded-lg border border-line ${compact ? 'size-9' : 'size-11'}`}
                   />
                 ) : (
                   <div
-                    className="size-12 rounded-lg border border-dashed border-line"
+                    className={`rounded-lg border border-dashed border-line ${compact ? 'size-9' : 'size-11'}`}
                     aria-hidden
                   />
                 )}
@@ -127,7 +132,9 @@ export function EnemyRow({
                   </div>
                 </div>
               </div>
-              <div className="flex min-h-6 flex-wrap gap-1">
+              <div
+                className={`flex gap-1 ${compact ? 'flex-nowrap overflow-hidden' : 'min-h-5 flex-wrap'}`}
+              >
                 {labels.map(([id, text, tone]) => (
                   <span
                     key={id}
@@ -146,12 +153,12 @@ export function EnemyRow({
                       src={it.icon}
                       alt={it.name}
                       title={it.name}
-                      className="size-10 rounded border border-line"
+                      className={`rounded border border-line ${compact ? 'size-5' : 'size-8'}`}
                     />
                   ) : (
                     <span
                       key={`${i.slot}-${i.id}`}
-                      className="grid size-10 place-items-center rounded border border-dashed border-line text-xs text-dim"
+                      className="grid size-8 place-items-center rounded border border-dashed border-line text-xs text-dim"
                       title={`ítem desconocido (${i.id})`}
                       aria-label={`ítem desconocido (${i.id})`}
                     >

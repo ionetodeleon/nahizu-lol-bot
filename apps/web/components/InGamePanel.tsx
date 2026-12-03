@@ -26,7 +26,10 @@ import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
 import { EnemyRow } from './hud/EnemyRow';
-import { NextItemHero } from './hud/NextItemHero';
+import { BuildDetails, HeroNotices, NextItemHero, noticeSignature } from './hud/NextItemHero';
+import { HudDock, type DockTab } from './hud/HudDock';
+import { NoticeOverlay } from './hud/NoticeOverlay';
+import { useCompact } from '@/lib/useHudSize';
 
 /**
  * HUD de partida (pensado para 1920×1080 en el segundo monitor, sin scroll):
@@ -59,6 +62,7 @@ export function InGamePanel({
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
 }) {
+  const compact = useCompact();
   const chime = useChime();
   const power = usePower(snapshot, maps, powerWindows);
   const duo = useDuo();
@@ -77,7 +81,6 @@ export function InGamePanel({
   if (!snapshot) return <p className="p-8 text-lg text-dim">Cargando datos de la partida…</p>;
   const supported = supportsRecommendations(snapshot.gameMode, snapshot.mapNumber);
   const me = snapshot.players.find((p) => p.isActive);
-  // Arena / ARAM Caos: la tarjeta de aumentos es alta, así que el HUD de esos modos puede desplazarse en vez de apretar el resto.
   const withAugments = augmentProfileForMode(snapshot.gameMode) !== null;
   const enemies = snapshot.players.filter((p) => me && p.team !== me.team);
 
@@ -96,37 +99,97 @@ export function InGamePanel({
       </div>
     );
 
+  const noticeSig = recommendation ? noticeSignature(recommendation) : '';
+  const hasNotice = noticeSig.replace(/\|/g, '') !== '';
+  const jungleOpening = me?.position === 'jungle' && snapshot.gameTime < 150;
+  const tabs: DockTab[] = [
+    ...(withAugments
+      ? [
+          {
+            id: 'aug',
+            label: 'Aumentos',
+            node: (
+              <AugmentsCard
+                gameMode={snapshot.gameMode}
+                championId={me?.championId ?? null}
+                maps={maps}
+                snapshot={snapshot}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(recommendation
+      ? [
+          {
+            id: 'avisos',
+            label: 'Avisos',
+            dot: hasNotice,
+            node: <HeroNotices rec={recommendation} maps={maps} />,
+          },
+          {
+            id: 'build',
+            label: 'Detalle de la build',
+            node: <BuildDetails rec={recommendation} maps={maps} />,
+          },
+        ]
+      : []),
+    ...(duo.together && duo.friend ? [{ id: 'duo', label: 'Dúo', node: <DuoCard /> }] : []),
+    ...(powerWindows
+      ? [
+          {
+            id: 'picos',
+            label: 'Picos de poder',
+            node: (
+              <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
+            ),
+          },
+        ]
+      : []),
+    ...(snapshot.gameTime < 600
+      ? [{ id: 'matchup', label: 'Matchup', node: <MatchupCard sheet={matchup ?? null} compact /> }]
+      : []),
+    ...(jungleOpening && me
+      ? [
+          {
+            id: 'jungla',
+            label: 'Ruta de jungla',
+            node: (
+              <JungleRouteCard
+                championId={me.championId}
+                side={me.team === 'ORDER' ? 'blue' : 'red'}
+                active
+                compact
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      id: 'voz',
+      label: 'Voz',
+      node: <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />,
+    },
+  ];
+
+  // Prioridad de arriba hacia abajo: timers de objetivos → próximo ítem + «Comprá ahora» + habilidad → estado de la pelea →
+  // lo secundario en pestañas plegables. En pantalla de escritorio nada se desplaza; en el celular se apila y se desplaza.
   return (
     <div
-      className={`flex flex-1 flex-col gap-4 p-3 sm:p-6 lg:min-h-0 lg:overflow-y-auto`}
+      className={`flex flex-1 flex-col lg:min-h-0 lg:overflow-hidden ${compact ? 'gap-1.5 p-1.5' : 'gap-3 p-3 sm:p-4'}`}
       data-testid="hud"
+      data-compact={compact || undefined}
     >
-      {/* En el celular el próximo ítem va arriba a todo ancho y el resto se apila debajo; en pantalla grande se mantiene el orden de siempre. */}
-      <div className="order-2 flex shrink-0 flex-col gap-4 lg:order-none">
-        <DuoCard />
-        {powerWindows && <PowerCard window={power.window} />}
-        <ObjectivesStrip snapshot={snapshot} />
-        {powerWindows && (
-          <PeaksTimeline events={power.events} fresh={power.fresh} teamPeak={power.teamPeak} />
-        )}
-        <AugmentsCard
-          gameMode={snapshot.gameMode}
-          championId={me?.championId ?? null}
-          maps={maps}
-          snapshot={snapshot}
-        />
-        {snapshot.gameTime < 600 && <MatchupCard sheet={matchup ?? null} compact />}
-        {me?.position === 'jungle' && snapshot.gameTime < 150 && (
-          <JungleRouteCard
-            championId={me.championId}
-            side={me.team === 'ORDER' ? 'blue' : 'red'}
-            active
-            compact
-          />
-        )}
+      {recommendation && (
+        <NoticeOverlay signature={noticeSig}>
+          <HeroNotices rec={recommendation} maps={maps} />
+        </NoticeOverlay>
+      )}
+      <div className="shrink-0">
+        <ObjectivesStrip snapshot={snapshot} compact={compact} />
       </div>
       <div
-        className={`order-1 grid shrink-0 grow grid-cols-1 gap-4 lg:order-none lg:grid-cols-[minmax(0,1fr)_28rem] ${withAugments ? 'lg:min-h-[30rem]' : 'lg:min-h-[24rem]'}`}
+        className={`grid shrink-0 grid-cols-1 ${compact ? 'gap-2' : 'gap-3'} ${compact ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}
       >
         {recommendation ? (
           // La `key` reinicia la animación sutil cuando cambia lo recomendado.
@@ -139,19 +202,28 @@ export function InGamePanel({
               snapshot={snapshot}
               maps={maps}
               onRecalculate={onRecalculate}
+              compact={compact}
             />
           </div>
         ) : (
           <p className="text-lg text-dim">Calculando la recomendación…</p>
         )}
-        <div className="flex flex-col gap-4 lg:min-h-0">
-          {recommendation && <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} />}
+        <div className="flex flex-col gap-3 lg:min-h-0">
+          {recommendation && (
+            <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} compact={compact} />
+          )}
         </div>
       </div>
-      <div className="order-3 flex shrink-0 flex-col gap-4 lg:order-none">
-        <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />
-        <EnemyRow enemies={enemies} threat={threat} maps={maps} />
+      <div className={`flex shrink-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
+        {powerWindows && <PowerCard window={power.window} />}
+        <EnemyRow enemies={enemies} threat={threat} maps={maps} compact={compact} />
       </div>
+      <HudDock
+        tabs={tabs}
+        compact={compact}
+        {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: 'build' })}
+        tall={withAugments}
+      />
     </div>
   );
 }

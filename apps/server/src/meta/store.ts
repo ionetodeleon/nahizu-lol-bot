@@ -321,6 +321,21 @@ export class MetaStore {
     ).map((r) => r.puuid);
   }
 
+  /** Un modo sin semillas propias (Caos, URF, Arena) toma prestadas hasta `n` de otro modo con jugadores (ARAM): suelen jugar los dos. */
+  borrowModeSeeds(platform: string, mode: string, fromMode: string, n: number): number {
+    return Number(
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO meta_mode_seeds (platform, mode, puuid)
+           SELECT platform, ?, puuid FROM meta_mode_seeds
+           WHERE platform = ? AND mode = ?
+             AND puuid NOT IN (SELECT puuid FROM meta_mode_seeds WHERE platform = ? AND mode = ?)
+           ORDER BY RANDOM() LIMIT ?`,
+        )
+        .run(mode, platform, fromMode, platform, mode, n).changes,
+    );
+  }
+
   markModeSeed(platform: string, mode: string, puuid: string): void {
     this.db
       .prepare(

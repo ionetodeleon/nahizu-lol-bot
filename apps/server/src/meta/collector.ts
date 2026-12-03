@@ -126,6 +126,8 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Jugadores semilla que se revisan por turno de un modo. */
 const SEEDS_PER_TURN = 3;
+/** Semillas que un modo sin jugadores toma de ARAM cuando arranca. */
+const BORROWED_SEEDS = 30;
 
 /**
  * Recolector de la meta: league-v4 (Challenger/GM/Master) → match-v5 por jugador, solo ranked solo/duo del parche vigente.
@@ -504,25 +506,38 @@ export class MetaCollector {
     signal?: AbortSignal,
   ): Promise<number> {
     const { store } = this.o;
-    const seeds = store.nextModeSeeds(platform, mode, 12 * HOUR, SEEDS_PER_TURN);
+    let seeds = store.nextModeSeeds(platform, mode, 12 * HOUR, SEEDS_PER_TURN);
+    // Sin semillas propias: se toman prestadas las de ARAM (la cola con más gente) para arrancar los demás modos.
+    if (seeds.length === 0 && mode !== 'aram') {
+      store.borrowModeSeeds(platform, mode, 'aram', BORROWED_SEEDS);
+      seeds = store.nextModeSeeds(platform, mode, 12 * HOUR, SEEDS_PER_TURN);
+    }
     const ms = this.stats.modes[mode];
     let used = 0;
     if (seeds.length > 0) {
-      this.modeMiss.set(mode, 0);
+      let found = 0;
       for (const puuid of seeds) {
         if (signal?.aborted) return used;
         const r = await this.collectModeOne(platform, puuid, mode, signal);
         used += r.used;
+        found += r.found;
         ms.seedPlayers++;
         store.markModeSeed(platform, mode, puuid);
       }
+      this.noteModeTurn(mode, found, 30);
       return used;
     }
     const r = await this.collectModeOne(platform, ladderPuuid, mode, signal);
     ms.ladderPlayers++;
-    const miss = r.found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
+    this.noteModeTurn(mode, r.found, 15);
+    return r.used;
+  }
+
+  /** Turnos seguidos sin ninguna partida: pasado el límite, el modo se apaga 6 h (¿fuera de temporada?). */
+  private noteModeTurn(mode: ModeProfile, found: number, limit: number): void {
+    const miss = found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
     this.modeMiss.set(mode, miss);
-    if (miss >= 15) {
+    if (miss >= limit) {
       this.modeOff.set(mode, this.now() + 6 * HOUR);
       this.modeMiss.set(mode, 0);
       this.o.log.info(
@@ -530,7 +545,6 @@ export class MetaCollector {
         'Meta: el modo no devuelve partidas (¿fuera de temporada?); lo salteo 6 h',
       );
     }
-    return r.used;
   }
 
   /** Partidas de un jugador en las colas de un modo. */

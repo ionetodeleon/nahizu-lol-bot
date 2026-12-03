@@ -45,6 +45,12 @@ async function open(browser, viewport) {
   await page.goto(WEB);
   return { ctx, page, errors };
 }
+// Abre una pestaña del dock del HUD (lo secundario va plegado en pantallas chicas).
+const dock = async (page, tab) => {
+  await page.waitForSelector(`[data-testid="dock-tab-${tab}"]`, { timeout: 10000 });
+  await page.$eval(`[data-testid="dock-tab-${tab}"]`, (e) => e.click());
+  await page.waitForTimeout(250);
+};
 const settle = (page, ms = 1100) => page.waitForTimeout(ms);
 const T = (page, id) => page.locator(`[data-testid="${id}"]`).first();
 const text = async (page, id) =>
@@ -435,6 +441,7 @@ async function layout(page, label, { vertical }) {
     const pa = a.page;
     await goto(pa, 'arena-aumentos-tier-list', 300);
     await settle(pa, 1200);
+    await dock(pa, 'aug');
     const card = pa.locator('[data-testid="augments-card"]');
     ok(
       '10 · Arena: tarjeta de aumentos con datos del campeón',

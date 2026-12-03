@@ -132,12 +132,15 @@ export function NextItemHero({
   snapshot,
   maps,
   onRecalculate,
+  compact = false,
 }: {
   rec: ItemRecommendation;
   snapshot: LiveSnapshot;
   maps: DdragonMaps;
   /** Solo si hay IA configurada. */
   onRecalculate?: (() => void) | undefined;
+  /** Ventana chica (1366×768, 1280×720…): ícono y textos más chicos. */
+  compact?: boolean;
 }) {
   const item = maps.items.get(rec.nextItemId);
   const gold = snapshot.activePlayer.currentGold;
@@ -154,7 +157,8 @@ export function NextItemHero({
 
   return (
     <section
-      className="flex h-full flex-col justify-between gap-5 rounded-2xl border border-accent/50 bg-panel p-4 shadow-[0_0_0_1px_rgba(240,178,50,0.06)] sm:p-8 lg:shadow-[0_0_0_1px_rgba(240,178,50,0.06)]"
+      className={`flex h-full flex-col justify-between rounded-2xl border border-accent/50 bg-panel p-4 shadow-[0_0_0_1px_rgba(240,178,50,0.06)] ${compact ? 'gap-2 sm:p-4' : 'gap-3 sm:p-6'}`}
+      data-compact={compact || undefined}
       aria-label="Próximo ítem"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -175,21 +179,7 @@ export function NextItemHero({
         </div>
       </div>
 
-      {rec.exception && (
-        <p
-          className="rounded-lg border border-accent/50 bg-accent/10 px-4 py-2 text-base"
-          data-testid="exception-note"
-        >
-          {rec.exception}
-        </p>
-      )}
-      {rec.note && (
-        <p className="rounded-lg bg-raised px-4 py-2 text-base" data-testid="deviation-note">
-          {rec.note}
-        </p>
-      )}
-
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6">
         {starting ? (
           <div className="flex gap-3">
             {(rec.startingIds ?? []).map((id) => {
@@ -199,12 +189,12 @@ export function NextItemHero({
                   key={id}
                   src={it.icon}
                   alt={it.name}
-                  className="size-20 rounded-2xl border border-line sm:size-28"
+                  className={`rounded-2xl border border-line ${compact ? 'size-16' : 'size-20 sm:size-24'}`}
                 />
               ) : (
                 <div
                   key={id}
-                  className="size-20 rounded-2xl border border-dashed border-line sm:size-28"
+                  className={`rounded-2xl border border-dashed border-line ${compact ? 'size-16' : 'size-20 sm:size-24'}`}
                   aria-hidden
                 />
               );
@@ -214,44 +204,36 @@ export function NextItemHero({
           <GameImage
             src={item.icon}
             alt={item.name}
-            className="size-28 rounded-2xl border-2 border-accent/60 sm:size-48"
+            className={`rounded-2xl border-2 border-accent/60 ${compact ? 'size-20' : 'size-24 sm:size-32'}`}
           />
         ) : (
           <div
-            className="size-28 rounded-2xl border border-dashed border-line sm:size-48"
+            className={`rounded-2xl border border-dashed border-line ${compact ? 'size-20' : 'size-24 sm:size-32'}`}
             aria-hidden
           />
         )}
         <div className="min-w-0">
           <div
-            className="text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl"
+            className={`font-bold leading-[1.05] tracking-tight ${compact ? 'text-3xl' : 'text-4xl sm:text-5xl'}`}
             data-testid="next-item-name"
           >
             {starting
               ? (rec.startingIds ?? []).map((id) => itemName(maps, id)).join(' + ')
               : itemName(maps, rec.nextItemId)}
           </div>
-          <p className="mt-3 max-w-3xl text-base leading-snug text-dim sm:text-xl">{rec.reason}</p>
-          {rec.ai && (
-            <p
-              className={`mt-2 text-sm ${rec.ai.state === 'used' ? 'text-accent' : rec.ai.state === 'failed' ? 'text-bad' : 'text-dim'}`}
-              data-testid="ai-status"
-              title={
-                rec.ai.tokens
-                  ? `${rec.ai.tokens.prompt} tokens de entrada · ${rec.ai.tokens.completion} de salida`
-                  : undefined
-              }
-            >
-              {rec.ai.state === 'used'
-                ? `✦ Justificación de la IA${rec.ai.latencyMs !== undefined ? ` · ${(rec.ai.latencyMs / 1000).toFixed(1)} s` : ''}`
-                : rec.ai.message}
-            </p>
-          )}
+          <p
+            className={`mt-1 line-clamp-2 max-w-3xl leading-snug text-dim ${compact ? 'line-clamp-1 text-sm' : 'text-base sm:text-lg'}`}
+            title={rec.reason}
+          >
+            {rec.reason}
+          </p>
         </div>
       </div>
 
       <div>
-        <div className="num flex flex-wrap items-baseline justify-between gap-x-4 text-lg sm:text-2xl">
+        <div
+          className={`num flex flex-wrap items-baseline justify-between gap-x-4 ${compact ? 'text-lg' : 'text-lg sm:text-2xl'}`}
+        >
           <span>
             <span className="font-bold">{num(Math.min(gold, rec.completionCost))}</span>
             <span className="text-dim"> / {num(rec.completionCost)} de oro</span>
@@ -261,7 +243,7 @@ export function NextItemHero({
           </span>
         </div>
         <div
-          className="mt-2 h-3.5 overflow-hidden rounded-full bg-line"
+          className="mt-1.5 h-3 overflow-hidden rounded-full bg-line"
           role="progressbar"
           aria-valuenow={Math.round(pct)}
           aria-valuemin={0}
@@ -276,10 +258,12 @@ export function NextItemHero({
 
       {buyNow.length > 0 ? (
         <div
-          className="flex flex-wrap items-center gap-4 rounded-xl bg-accent/10 px-5 py-3.5"
+          className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-accent/10 px-4 ${compact ? 'py-1' : 'py-2'}`}
           data-testid="buy-now"
         >
-          <span className="text-lg font-semibold text-accent">Comprá ahora</span>
+          <span className={`font-semibold text-accent ${compact ? 'text-base' : 'text-lg'}`}>
+            Comprá ahora
+          </span>
           <span className="flex flex-wrap items-center gap-3">
             {buyNow.map((b, i) => (
               <span key={`${b.id}-${i}`} className="flex items-center gap-2 text-lg">
@@ -287,7 +271,7 @@ export function NextItemHero({
                   <GameImage
                     src={b.item.icon}
                     alt=""
-                    className="size-9 rounded border border-line"
+                    className="size-8 rounded border border-line"
                   />
                 )}
                 {itemName(maps, b.id)}
@@ -298,53 +282,21 @@ export function NextItemHero({
           <span className="num ml-auto text-base text-dim" data-testid="leftover">
             te sobran {num(leftover)}
           </span>
-          {rec.vision && (
-            <p className="w-full text-base text-ok" data-testid="vision-trinket">
-              <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
-                Visión
-              </span>
-              Nivel {rec.vision.level}: cambiá el amuleto por {itemName(maps, rec.vision.trinketId)}{' '}
-              (gratis).
-            </p>
-          )}
-          {rec.sellId != null && (
-            <p className="w-full text-base text-accent" data-testid="sell-hint">
-              Inventario lleno: vendé {itemName(maps, rec.sellId)} para hacer lugar.
-            </p>
-          )}
         </div>
       ) : (
         <div className="rounded-xl bg-raised px-5 py-3.5 text-lg text-dim">
           Todavía no te alcanza para nada de esta build.
-          {rec.vision && (
-            <p className="mt-1 text-base text-ok" data-testid="vision-trinket">
-              <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
-                Visión
-              </span>
-              Nivel {rec.vision.level}: cambiá el amuleto por {itemName(maps, rec.vision.trinketId)}{' '}
-              (gratis).
-            </p>
-          )}
         </div>
-      )}
-
-      {rec.personal && (
-        <p className="text-base text-ok" data-testid="personal-item">
-          <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
-            Para vos
-          </span>
-          {rec.personal.text}
-        </p>
       )}
 
       {rec.skill && (
         <p
-          className="swap-in flex items-center gap-3 rounded-xl border border-accent/60 bg-accent/10 px-4 py-2 text-lg font-semibold"
+          className={`swap-in flex items-center gap-3 rounded-xl border border-accent/60 bg-accent/10 px-3 font-semibold ${compact ? 'py-1 text-base' : 'py-1.5 text-lg'}`}
           data-testid="skill-hint"
           role="status"
         >
           <span
-            className="grid size-10 place-items-center rounded-lg bg-accent text-2xl font-black text-bg"
+            className={`grid place-items-center rounded-lg bg-accent font-black text-bg ${compact ? 'size-8 text-xl' : 'size-9 text-2xl'}`}
             aria-hidden="true"
           >
             {rec.skill.skill}
@@ -356,11 +308,95 @@ export function NextItemHero({
                 ({rec.skill.unspent} puntos sin gastar)
               </span>
             )}
-            <span className="block text-sm font-normal text-dim">{rec.skill.reason}</span>
+            <span className={`truncate text-sm font-normal text-dim ${compact ? 'ml-3' : 'block'}`}>
+              {rec.skill.reason}
+            </span>
           </span>
         </p>
       )}
+    </section>
+  );
+}
 
+/** Firma de los avisos temporales de la recomendación (cambia cuando aparece o cambia alguno). */
+export function noticeSignature(rec: ItemRecommendation): string {
+  return [
+    rec.exception,
+    rec.note,
+    rec.vision?.trinketId,
+    rec.sellId,
+    rec.personal?.text,
+    rec.boots?.itemId,
+    rec.ai?.state,
+  ]
+    .map((x) => x ?? '')
+    .join('|');
+}
+
+/** Avisos de la recomendación: se muestran como superposición un rato y quedan en la pestaña «Avisos»; no empujan el layout. */
+export function HeroNotices({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }) {
+  const any =
+    rec.exception ||
+    rec.note ||
+    rec.ai ||
+    rec.vision ||
+    rec.sellId != null ||
+    rec.personal ||
+    rec.boots;
+  if (!any) return <p className="text-sm text-dim">Sin avisos por ahora.</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      {rec.exception && (
+        <p
+          className="rounded-lg border border-accent/50 bg-accent/10 px-4 py-2 text-base"
+          data-testid="exception-note"
+        >
+          {rec.exception}
+        </p>
+      )}
+      {rec.note && (
+        <p className="rounded-lg bg-raised px-4 py-2 text-base" data-testid="deviation-note">
+          {rec.note}
+        </p>
+      )}
+
+      {rec.ai && (
+        <p
+          className={`text-sm ${rec.ai.state === 'used' ? 'text-accent' : rec.ai.state === 'failed' ? 'text-bad' : 'text-dim'}`}
+          data-testid="ai-status"
+          title={
+            rec.ai.tokens
+              ? `${rec.ai.tokens.prompt} tokens de entrada · ${rec.ai.tokens.completion} de salida`
+              : undefined
+          }
+        >
+          {rec.ai.state === 'used'
+            ? `✦ Justificación de la IA${rec.ai.latencyMs !== undefined ? ` · ${(rec.ai.latencyMs / 1000).toFixed(1)} s` : ''}`
+            : rec.ai.message}
+        </p>
+      )}
+      {rec.vision && (
+        <p className="w-full text-base text-ok" data-testid="vision-trinket">
+          <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
+            Visión
+          </span>
+          Nivel {rec.vision.level}: cambiá el amuleto por {itemName(maps, rec.vision.trinketId)}{' '}
+          (gratis).
+        </p>
+      )}
+      {rec.sellId != null && (
+        <p className="w-full text-base text-accent" data-testid="sell-hint">
+          Inventario lleno: vendé {itemName(maps, rec.sellId)} para hacer lugar.
+        </p>
+      )}
+      {rec.personal && (
+        <p className="text-base text-ok" data-testid="personal-item">
+          <span className="mr-2 rounded-full border border-ok/50 bg-ok/10 px-2 py-0.5 text-xs font-semibold">
+            Para vos
+          </span>
+          {rec.personal.text}
+        </p>
+      )}
       {rec.boots && (
         <p className="text-base text-dim" data-testid="boots-hint">
           <span className="font-semibold text-accent">Te faltan botas:</span>{' '}
@@ -370,11 +406,17 @@ export function NextItemHero({
             : ` · te faltan ${num(rec.boots.goldMissing)} de oro`}
         </p>
       )}
-      <div className="flex flex-col gap-1.5">
-        <CoreSteps rec={rec} maps={maps} />
-        <SlotOptions rec={rec} maps={maps} />
-        <MetaLine meta={rec.meta} progress={rec.metaProgress} maps={maps} />
-      </div>
-    </section>
+    </div>
+  );
+}
+
+/** Detalle de la build de la meta: pasos del core, opciones de la ranura y de dónde salen los datos. */
+export function BuildDetails({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <CoreSteps rec={rec} maps={maps} />
+      <SlotOptions rec={rec} maps={maps} />
+      <MetaLine meta={rec.meta} progress={rec.metaProgress} maps={maps} />
+    </div>
   );
 }

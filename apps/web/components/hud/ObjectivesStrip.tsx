@@ -46,7 +46,13 @@ function JungleTimers({ now }: { now: number }) {
 }
 
 /** Franja de objetivos: dragón (tipo y alma), heraldo, barón e inhibidores caídos, con cuenta regresiva y aviso a los 60 s y 30 s. */
-export function ObjectivesStrip({ snapshot }: { snapshot: LiveSnapshot }) {
+export function ObjectivesStrip({
+  snapshot,
+  compact = false,
+}: {
+  snapshot: LiveSnapshot;
+  compact?: boolean;
+}) {
   const { toast } = useToast();
   const { say } = useVoice();
   const board = useMemo(() => objectiveBoard(snapshot), [snapshot]);
@@ -68,11 +74,13 @@ export function ObjectivesStrip({ snapshot }: { snapshot: LiveSnapshot }) {
   const soul = board.dragons.soul;
   return (
     <section
-      className="flex flex-col gap-2 rounded-xl border border-line bg-panel px-4 py-2.5"
+      className={`flex rounded-xl border border-line bg-panel px-3 ${compact ? 'flex-row flex-wrap items-center gap-x-5 gap-y-1 py-1.5' : 'flex-col gap-1 py-2'}`}
       aria-label="Objetivos"
       data-testid="objectives"
     >
-      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-base">
+      <ul
+        className={`flex flex-wrap items-center gap-x-5 gap-y-1 ${compact ? 'text-sm' : 'text-base'}`}
+      >
         {board.rows.map((r) => (
           <li key={r.id} className="flex items-center gap-2" data-testid={`obj-${r.id}`}>
             <span className="font-semibold">{r.label}</span>

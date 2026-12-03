@@ -14,10 +14,12 @@ export function BuildPath({
   rec,
   snapshot,
   maps,
+  compact = false,
 }: {
   rec: ItemRecommendation;
   snapshot: LiveSnapshot;
   maps: DdragonMaps;
+  compact?: boolean;
 }) {
   const me = snapshot.players.find((p) => p.isActive);
   const owned = (me?.items ?? [])
@@ -39,13 +41,13 @@ export function BuildPath({
   return (
     <section
       aria-label="Resto de la build"
-      className="flex flex-1 flex-col rounded-2xl border border-line bg-panel p-4 sm:p-6 lg:min-h-0"
+      className="flex flex-1 flex-col rounded-2xl border border-line bg-panel p-3 sm:p-4 lg:min-h-0"
     >
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-[0.14em] text-dim">
         Resto de la build
       </h3>
       <ul
-        className="grid flex-1 grid-cols-3 content-start gap-x-5 gap-y-4"
+        className={`grid flex-1 content-start gap-x-3 gap-y-3 ${compact ? 'grid-cols-6' : 'grid-cols-3'}`}
         data-testid="build-slots"
       >
         {slots.map((s, i) => {

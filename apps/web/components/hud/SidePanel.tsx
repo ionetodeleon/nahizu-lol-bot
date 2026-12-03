@@ -55,6 +55,7 @@ export function SidePanel({
   history,
   events,
   maps,
+  compact = false,
 }: {
   open: boolean;
   onToggle: () => void;
@@ -63,11 +64,12 @@ export function SidePanel({
   history: HistoryEntry[];
   events: LoggedEvent[];
   maps: DdragonMaps;
+  compact?: boolean;
 }) {
   return (
     <aside
       aria-label="Panel lateral"
-      className={`flex shrink-0 flex-col border-t border-line/70 bg-panel/60 transition-[width] duration-200 lg:min-h-0 lg:border-l lg:border-t-0 ${open ? 'w-full lg:w-[26rem]' : 'w-full lg:w-10'}`}
+      className={`flex shrink-0 flex-col border-t border-line/70 bg-panel/60 transition-[width] duration-200 lg:min-h-0 lg:border-l lg:border-t-0 ${open ? (compact ? 'w-full lg:w-[17rem]' : 'w-full lg:w-[26rem]') : 'w-full lg:w-10'}`}
       data-open={open}
     >
       <button

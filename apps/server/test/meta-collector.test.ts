@@ -603,6 +603,28 @@ describe('MetaCollector — modos de juego', () => {
     expect(store.nextModeSeeds('la2', 'aram', 12 * 3_600_000, 5)).not.toContain('s1'); // ya revisado
   });
 
+  it('un modo sin jugadores propios (Caos) toma prestados los de ARAM para arrancar', async () => {
+    const { fake, store, collector } = await setup({ modes: { mayhem: 1 } });
+    fake.routes.set(LADDER, ladder);
+    fake.routes.set(IDS('p1'), []);
+    store.addModeSeeds('la2', 'aram', ['s1']);
+    fake.routes.set(IDS('s1'), ['C1']);
+    fake.routes.set(
+      M('C1'),
+      mkMatch({
+        id: 'C1',
+        queue: 2400,
+        duration: 900,
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(TL('C1'), tl());
+    await collector.refreshLadders();
+    await collector.runOnce();
+    expect(collector.stats.modes.mayhem).toMatchObject({ seedPlayers: 1, matchesUsed: 1 });
+    expect(collector.stats.byProfile.mayhem).toBe(1);
+  });
+
   it('con el reparto en 0 todo va a la Grieta; con un modo que no devuelve partidas se apaga un rato', async () => {
     const off = await setup({ modes: {} });
     off.fake.routes.set(LADDER, ladder);
