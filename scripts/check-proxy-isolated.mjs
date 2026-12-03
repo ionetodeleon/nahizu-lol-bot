@@ -4,6 +4,10 @@ import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import process from 'node:process';
+import { Console } from 'node:console';
+
+const console = new Console(process.stdout, process.stderr);
 
 const root = resolve(import.meta.dirname, '..');
 const src = join(root, 'apps/proxy');
