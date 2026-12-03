@@ -139,7 +139,7 @@ describe('agregación, publicación y servicio', () => {
     [9001, { id: 9001, name: 'Mente de colmena', description: '', rarity: 'gold' }],
   ]);
 
-  it('agrega winrate y n por aumento y campeón', () => {
+  it('agrega solo uso (n) por aumento y campeón: el winrate no se calcula', () => {
     const s = store();
     seed(s, 'arena', 360, 20);
     const rows = s.stats(
@@ -147,7 +147,31 @@ describe('agregación, publicación y servicio', () => {
       'augment',
     );
     expect(rows.map((r) => r.key).sort()).toEqual(['9001', '9002']);
-    expect(rows[0]).toMatchObject({ games: 20, wins: 16 });
+    expect(rows[0]).toMatchObject({ games: 20, wins: 0 });
+  });
+
+  it('partidas exactas: cuenta matchId únicos (no filas ÷ 10) y no baja al podar', () => {
+    const s = store();
+    seed(s, 'mayhem', 360, 20); // 20 partidas con 1 participante cada una
+    expect(s.matchCount('16.23', 'mayhem')).toBe(20);
+    s.database().prepare('DELETE FROM meta_participants').run(); // poda de parches viejos
+    expect(s.matchCount('16.23', 'mayhem')).toBe(20); // se recuerda el máximo
+    const file = buildMetaFile(s, '16.23', 'mayhem', { minSample: 5 });
+    expect(file.matches).toBe(20);
+  });
+
+  it('Arena: el archivo publicado no lleva victorias de ítems ni dúos', () => {
+    const s = store();
+    seed(s, 'arena', 360, 20);
+    s.database()
+      .prepare("UPDATE meta_agg SET wins = games WHERE category IN ('item','synergy')")
+      .run();
+    const rows = buildMetaFile(s, '16.23', 'arena', { minSample: 5 }).groups[0]!.rows;
+    expect(rows.some((r) => r[0] === 'item')).toBe(true);
+    expect(rows.filter((r) => r[0] === 'item' || r[0] === 'synergy').every((r) => r[4] === 0)).toBe(
+      true,
+    );
+    expect(rows.find((r) => r[0] === 'total')![4]).toBeGreaterThan(0); // el campeón sí
   });
 
   it('el archivo publicado lleva los aumentos (esquema 3) y se importa igual', () => {
@@ -157,6 +181,12 @@ describe('agregación, publicación y servicio', () => {
     expect(file.schema).toBe(3);
     const rows = file.groups[0]!.rows.filter((r) => r[0] === 'augment');
     expect(rows.length).toBe(2);
+    // Archivo público: ni una victoria en aumentos (aunque la base local vieja las tuviera).
+    s.database().prepare("UPDATE meta_agg SET wins = games WHERE category = 'augment'").run();
+    const again = buildMetaFile(s, '16.23', 'mayhem', { minSample: 5 });
+    expect(again.groups[0]!.rows.filter((r) => r[0] === 'augment').every((r) => r[4] === 0)).toBe(
+      true,
+    );
     const pub = packMetaFile(file);
     const back = unpackMetaFile(pub.gz, pub.entry.sha256);
     const other = store();

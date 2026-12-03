@@ -68,6 +68,7 @@ export interface MetaStatusFile {
   lastRun?: {
     queuesSeen?: Record<string, { mode: string; n: number; profile: string | null }>;
     extraQueues?: Record<string, number[]>;
+    huntSkipped?: string[];
     lastSeen?: Record<string, number>;
   } | null;
 }

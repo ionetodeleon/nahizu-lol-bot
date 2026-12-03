@@ -6,7 +6,14 @@ import { profileTable, writeStepSummary } from '../src/meta/step-summary';
 import type { ProfileReport } from '../src/meta/profile-report';
 
 const rep: ProfileReport[] = [
-  { profile: 'standard', matches: 640, championsSeen: 60, groupsWithSample: 80, championsWithSample: 50, seeds: 0 },
+  {
+    profile: 'standard',
+    matches: 640,
+    championsSeen: 60,
+    groupsWithSample: 80,
+    championsWithSample: 50,
+    seeds: 0,
+  },
 ];
 describe('resumen de la corrida (GITHUB_STEP_SUMMARY)', () => {
   it('arma la tabla con y sin publicación', () => {

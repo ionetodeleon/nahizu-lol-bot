@@ -442,6 +442,25 @@ export class MetaStore {
     return this.roleShare(championId, patch, role, profile) < MIN_ROLE_SHARE;
   }
 
+  /**
+   * Partidas ÚNICAS (por `matchId`) de un (parche, perfil): no filas ÷ 10, que fallaba en Arena (16 jugadores), en partidas con bots o a medias.
+   * Se recuerda el máximo visto (kv) porque los participantes de parches viejos se podan; con un archivo importado vale el que trae.
+   */
+  matchCount(patch: string, profile: MetaProfile): number {
+    const live = (
+      this.db
+        .prepare(
+          'SELECT COUNT(DISTINCT match_id) AS n FROM meta_participants WHERE patch = ? AND profile = ?',
+        )
+        .get(patch, profile) as { n: number }
+    ).n;
+    const key = `matches_n:${patch}:${profile}`;
+    const saved = Number(this.kvGet(key) ?? 0) || 0;
+    const best = Math.max(live, saved);
+    if (best !== saved) this.kvSet(key, String(best));
+    return best;
+  }
+
   /** Recalcula todos los agregados de un (parche, campeón, rol) desde las filas de participantes. */
   aggregateGroup(g: Group): void {
     const rows = this.db
@@ -463,7 +482,12 @@ export class MetaStore {
       string,
       { category: string; key: string; ctx: string; games: number; wins: number }
     >();
+    // Aumentos e ítems/dúos de Arena: solo uso (`games`); el winrate no se calcula (política de Riot, y el archivo de meta es público).
+    const noWins = (category: MetaCategory) =>
+      category === 'augment' ||
+      (prof(g) === 'arena' && (category === 'item' || category === 'synergy'));
     const add = (category: MetaCategory, key: string, win: number, ctx = '') => {
+      if (noWins(category)) win = 0;
       const id = `${category}\u0000${key}\u0000${ctx}`;
       const e = acc.get(id) ?? { category, key, ctx, games: 0, wins: 0 };
       e.games++;
@@ -1076,9 +1100,14 @@ export class MetaStore {
         .all() as Array<{ patch: string; matches: number }>,
       byProfile: this.db
         .prepare(
-          "SELECT patch, profile, SUM(games) / 10 AS games FROM meta_agg WHERE category = 'total' GROUP BY patch, profile ORDER BY patch DESC, profile",
+          "SELECT patch, profile, SUM(games) AS games FROM meta_agg WHERE category = 'total' GROUP BY patch, profile ORDER BY patch DESC, profile",
         )
-        .all() as Array<{ patch: string; profile: string; games: number }>,
+        .all()
+        .map((r) => {
+          const row = r as { patch: string; profile: string; games: number };
+          const exact = this.matchCount(row.patch, row.profile as MetaProfile);
+          return { ...row, games: exact > 0 ? exact : Math.round(row.games / 10) };
+        }) as Array<{ patch: string; profile: string; games: number }>,
       topChampions: this.db
         .prepare(
           "SELECT patch, profile, champion_id AS championId, role, games FROM meta_agg WHERE category = 'total' ORDER BY games DESC LIMIT 15",

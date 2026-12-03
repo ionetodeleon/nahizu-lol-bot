@@ -21,6 +21,15 @@ const cargo = readFileSync(path('apps/desktop/src-tauri/Cargo.toml'), 'utf8').re
   `version = "${v}"`,
 );
 writeFileSync(path('apps/desktop/src-tauri/Cargo.toml'), cargo);
+// Cargo.lock también lleva la versión del paquete: si queda vieja, `cargo build --locked` y el release fallan.
+const lockPath = path('apps/desktop/src-tauri/Cargo.lock');
+const lock = readFileSync(lockPath, 'utf8');
+const pkg = /(\[\[package\]\]\r?\nname = "nahizu-sensei"\r?\nversion = ")[^"]+(")/;
+if (!pkg.test(lock)) {
+  process.stderr.write('No encontré el paquete nahizu-sensei en Cargo.lock.\n');
+  process.exit(1);
+}
+writeFileSync(lockPath, lock.replace(pkg, `$1${v}$2`));
 process.stdout.write(
   `Versión ${v} aplicada. Commiteá y creá el tag: git tag v${v} && git push origin v${v}\n`,
 );

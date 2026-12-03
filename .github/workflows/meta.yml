@@ -3,13 +3,10 @@ name: Meta (recolectar y publicar)
 # Recolecta partidas con la key de Riot guardada como secret, agrega y publica la meta (los dos perfiles) en el release `meta`
 # del repo de releases. Las instalaciones la descargan solas: el parche nuevo se levanta sin tocar nada.
 #
-# OJO con los minutos: en un repo PRIVADO Actions da ~2000 min/mes gratis; en uno PÚBLICO no hay límite. Por eso el cron está APAGADO
-# hasta que definas la variable de repo META_CRON_ENABLED=1 (Settings → Secrets and variables → Actions → Variables).
-# A mano se puede correr siempre ("Run workflow").
+# SIN `schedule`: la corrida la dispara el cron externo (cron-job.org → GET /api/cron/meta del proxy → workflow_dispatch). A mano también
+# se puede ("Run workflow" o el panel de admin). Ver docs/PROXY.md.
 
 on:
-  schedule:
-    - cron: '23 */6 * * *'
   workflow_dispatch:
     inputs:
       minutes:
@@ -28,24 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Diagnóstico: corre SIEMPRE (aunque el cron esté apagado) y deja en el log qué evento lo disparó y qué valor ve de la variable.
-  diagnostico:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: Qué evento y qué valor de META_CRON_ENABLED veo
-        run: |
-          echo "evento=${{ github.event_name }}"
-          echo "rama=${{ github.ref_name }} (por defecto: ${{ github.event.repository.default_branch }})"
-          echo "META_CRON_ENABLED='${{ vars.META_CRON_ENABLED }}' (el cron corre solo si vale exactamente 1)"
-          echo "META_RUN_MINUTES='${{ vars.META_RUN_MINUTES }}'"
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ vars.META_CRON_ENABLED }}" != "1" ]; then
-            echo "::warning::Corrida programada con la variable apagada: el job meta se saltea."
-          fi
-
   meta:
-    # El cron solo corre si está habilitado; a mano, siempre.
-    if: github.event_name == 'workflow_dispatch' || vars.META_CRON_ENABLED == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:

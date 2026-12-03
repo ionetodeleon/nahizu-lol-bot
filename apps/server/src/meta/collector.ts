@@ -425,6 +425,11 @@ export class MetaCollector {
     return 'used';
   }
 
+  /** Modos con partidas recientes vistas por el descubrimiento de esta corrida, por plataforma (`null` = no corrió o falló: no se asume nada). */
+  private readonly discovered = new Map<string, Set<ModeProfile>>();
+  /** Búsquedas de jugadores que se salteó la última corrida porque el modo no tiene partidas recientes. */
+  readonly huntSkipped: string[] = [];
+
   /** Colas de un modo: las conocidas (`MODE_QUEUES`) más las que se descubrieron jugando (`discoverQueues`). */
   queuesOf(mode: ModeProfile): number[] {
     const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
@@ -476,6 +481,7 @@ export class MetaCollector {
         'queues_seen',
       ) ?? {};
     const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
+    const found = new Set<ModeProfile>();
     const startTime = Math.floor((this.now() - 3 * DAY) / 1000);
     for (const puuid of [...new Set(pool)].slice(0, players)) {
       if (signal?.aborted || budget.left <= 0) break;
@@ -498,6 +504,7 @@ export class MetaCollector {
           const profile = MODE_BY_GAME_MODE[gm] ?? null;
           const cur = seen[String(q)] ?? { mode: gm || '?', n: 0, profile };
           seen[String(q)] = { ...cur, mode: gm || cur.mode, n: cur.n + 1, profile };
+          if (profile) found.add(profile);
           if (profile && !EXCLUDED_QUEUES.includes(q) && !this.queuesOf(profile).includes(q)) {
             extra[profile] = [...new Set([...(extra[profile] ?? []), q])];
             this.o.log.info(
@@ -512,6 +519,7 @@ export class MetaCollector {
     }
     store.kvSet('queues_seen', JSON.stringify(seen));
     store.kvSet('mode_queues_extra', JSON.stringify(extra));
+    this.discovered.set(platform, found);
     return seen;
   }
 
@@ -875,6 +883,16 @@ export class MetaCollector {
       for (const p of this.o.platforms)
         for (const m of MODE_PROFILES) {
           if ((this.o.modes?.[m] ?? 0) <= 0) continue;
+          // El descubrimiento corrió y no vio NI UNA partida reciente de este modo (hoy URF): no se gastan pedidos buscando jugadores.
+          const d = this.discovered.get(p);
+          if (d && !d.has(m)) {
+            this.huntSkipped.push(`${p}:${m}`);
+            this.o.log.info(
+              { platform: p, mode: m },
+              'Meta: sin partidas recientes de este modo en el descubrimiento; salteo la búsqueda de jugadores',
+            );
+            continue;
+          }
           await this.huntMode(p, m, signal).catch((err) => {
             if (err instanceof RiotAuthError) throw err;
             this.o.log.warn(

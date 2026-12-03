@@ -33,7 +33,7 @@ export interface AugmentStat {
 /**
  * Política de Riot para LoL (Developer API Policy → "Unapproved Use Cases"): los productos no pueden mostrar winrates de aumentos
  * ni de ítems del modo Arena. Por eso la app NO los muestra (ni el tier ni el «Recomendado», que salen de ese winrate): solo
- * el nombre, la rareza, la descripción y cuánto se elige. Los datos siguen calculándose en el servidor.
+ * el nombre, la rareza, la descripción y cuánto se elige. Tampoco se calculan ni se publican: los archivos de meta traen solo uso y `n` (los `wins` de aumentos y de ítems/dúos de Arena van en 0).
  */
 export const SHOW_AUGMENT_WINRATES = false;
 
@@ -72,9 +72,6 @@ export function augmentTier(wins: number, games: number, baseline: number): Augm
   return 'C';
 }
 
-/** Con muestra chica nunca se llega a S ni A: como mucho B. */
-const capTier = (t: AugmentTier): AugmentTier => (t === 'S' || t === 'A' ? 'B' : t);
-
 export interface BuildRowsOptions {
   /** Partidas del campeón en el modo (denominador del pickrate y base del winrate). */
   total: number;
@@ -91,7 +88,7 @@ const unknownAugment = (id: number): AugmentInfo => ({
   rarity: 'silver',
 });
 
-/** Filas de aumentos ordenadas de mejor a peor (winrate suavizado; los de muestra chica al final). */
+/** Filas de aumentos ordenadas por uso (los de muestra chica al final); sin winrate. */
 export function buildAugmentRows(
   stats: readonly AugmentStat[],
   catalog: ReadonlyMap<number, AugmentInfo>,
@@ -106,24 +103,17 @@ export function buildAugmentRows(
       description: info.description,
       ...(info.icon ? { icon: info.icon } : {}),
       games: s.games,
-      wins: s.wins,
-      winrate: s.games > 0 ? s.wins / s.games : 0,
+      // Sin winrate: ni se calcula ni se publica (política de Riot). Solo uso (`games`) y `pickrate`.
+      wins: 0,
+      winrate: 0,
       pickrate: o.total > 0 ? s.games / o.total : 0,
-      tier:
-        s.games < o.minSample
-          ? capTier(augmentTier(s.wins, s.games, o.baseline))
-          : augmentTier(s.wins, s.games, o.baseline),
+      tier: 'B',
       preliminary: s.games < o.minSample,
       recommended: false,
     };
   });
-  const adj = (r: AugmentRow) => (r.wins + o.baseline * SHRINK) / (r.games + SHRINK);
   rows.sort(
-    (a, b) =>
-      Number(a.preliminary) - Number(b.preliminary) ||
-      adj(b) - adj(a) ||
-      b.games - a.games ||
-      a.id - b.id,
+    (a, b) => Number(a.preliminary) - Number(b.preliminary) || b.games - a.games || a.id - b.id,
   );
   return rows;
 }

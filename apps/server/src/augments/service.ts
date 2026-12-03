@@ -107,20 +107,20 @@ export class AugmentService {
       ).map((r) => ({
         id: Number(r.key),
         games: r.games,
-        wins: r.wins,
-        winrate: r.games > 0 ? r.wins / r.games : 0,
+        wins: 0,
+        winrate: 0,
       }));
       base.partners = (
         db
           .prepare(
-            "SELECT key, SUM(games) AS games, SUM(wins) AS wins FROM meta_agg WHERE patch = ? AND profile = 'arena' AND champion_id = ? AND category = 'synergy' AND ctx = '' GROUP BY key HAVING games >= 5 ORDER BY (wins * 1.0 / games) DESC, games DESC LIMIT 6",
+            "SELECT key, SUM(games) AS games, SUM(wins) AS wins FROM meta_agg WHERE patch = ? AND profile = 'arena' AND champion_id = ? AND category = 'synergy' AND ctx = '' GROUP BY key HAVING games >= 5 ORDER BY games DESC LIMIT 6",
           )
           .all(patch, championId) as Array<{ key: string; games: number; wins: number }>
       ).map((r) => ({
         championId: Number(r.key),
         games: r.games,
-        wins: r.wins,
-        winrate: r.games > 0 ? r.wins / r.games : 0,
+        wins: 0,
+        winrate: 0,
       }));
     }
     return base;

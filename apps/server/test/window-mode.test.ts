@@ -8,7 +8,14 @@ describe('parseWindowMode', () => {
     expect(parseWindowMode({ General: { WindowMode: 2 } })).toBe('borderless');
   });
   it('cualquier otra forma no se inventa', () => {
-    for (const raw of [null, {}, { General: {} }, { General: { WindowMode: 7 } }, { General: { WindowMode: '2' } }, 'x'])
+    for (const raw of [
+      null,
+      {},
+      { General: {} },
+      { General: { WindowMode: 7 } },
+      { General: { WindowMode: '2' } },
+      'x',
+    ])
       expect(parseWindowMode(raw)).toBeNull();
   });
 });

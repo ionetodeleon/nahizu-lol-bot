@@ -50,6 +50,8 @@ export const MetaFile = z.object({
   patch: z.string().regex(/^\d+\.\d+$/),
   generatedAt: z.string(),
   minSample: z.number().int().min(1),
+  /** Partidas únicas (por matchId) detrás del archivo; 0 = el archivo no lo traía (se estima). */
+  matches: z.number().int().min(0).default(0),
   groups: z
     .array(z.object({ c: z.number().int(), r: z.string().max(20), rows: z.array(Row).max(20_000) }))
     .max(20_000),
@@ -91,6 +93,13 @@ export interface PublishOptions {
   maxStartItems?: number;
   now?: () => Date;
 }
+
+/** ¿Se publican las victorias de esta categoría? No las de aumentos ni las de ítems/dúos de Arena. */
+export const publishesWins = (profile: MetaProfile, category: string): boolean =>
+  !(
+    category === 'augment' ||
+    (profile === 'arena' && (category === 'item' || category === 'synergy'))
+  );
 
 /** Arma el archivo de la meta de UN parche a partir de los agregados locales. */
 export function buildMetaFile(
@@ -182,7 +191,8 @@ export function buildMetaFile(
               r.key,
               r.ctx,
               r.games,
-              r.wins,
+              // El archivo es público: nunca lleva winrate de aumentos ni de ítems/dúos de Arena (aunque la base local viejo lo tenga).
+              publishesWins(profile, r.category) ? r.wins : 0,
             ] as MetaFile['groups'][number]['rows'][number],
         ),
     });
@@ -195,6 +205,7 @@ export function buildMetaFile(
     patch,
     generatedAt: (o.now?.() ?? new Date()).toISOString(),
     minSample: o.minSample,
+    matches: store.matchCount(patch, profile),
     groups: out,
     bench: profile === 'standard' ? store.benchRows() : [],
   };
@@ -329,7 +340,7 @@ export function importMetaFile(db: Db, file: MetaFile): { groups: number; rows: 
           key,
           ctx,
           games,
-          Math.min(wins, games),
+          publishesWins(file.profile, category) ? Math.min(wins, games) : 0, // archivos viejos traían winrates de aumentos: se descartan
         );
         rows++;
       }

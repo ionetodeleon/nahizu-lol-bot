@@ -163,6 +163,7 @@ try {
       lastSeen: collector.modeLastSeen(),
       queuesSeen: JSON.parse(rt.store.kvGet('queues_seen') ?? '{}'),
       extraQueues: JSON.parse(rt.store.kvGet('mode_queues_extra') ?? '{}'),
+      huntSkipped: collector.huntSkipped,
     }),
   );
   const sum = rt.store.summary();

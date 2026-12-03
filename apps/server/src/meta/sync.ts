@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { META_PROFILES } from '@lolcoach/shared';
+import { META_PROFILES, type MetaProfile } from '@lolcoach/shared';
 import {
   META_SCHEMA,
   MetaManifest,
@@ -81,7 +81,7 @@ export class MetaSync {
 
   /**
    * Qué meta tiene la app en este momento (para «Acerca de»): el parche más nuevo (sin pasar el vigente) con datos del perfil,
-   * las partidas aproximadas (cada partida suma 10 filas `total` de campeón+rol) y cuándo se generó el archivo importado.
+   * las partidas ÚNICAS por matchId (si el archivo es viejo y no las trae, se estiman como filas ÷ 10) y cuándo se generó el archivo importado.
    * `null` si todavía no hay datos del perfil.
    */
   summary(profile: string): MetaSummary | null {
@@ -98,7 +98,8 @@ export class MetaSync {
     if (!best) return null;
     return {
       patch: best.patch,
-      matches: Math.round(best.g / 10),
+      matches:
+        this.o.store.matchCount(best.patch, profile as MetaProfile) || Math.round(best.g / 10),
       generatedAt: this.seen(best.patch, profile)?.generatedAt ?? null,
     };
   }
@@ -269,6 +270,8 @@ export class MetaSync {
           throw new Error('el archivo es de otro parche');
         importMetaFile(this.o.store.database(), file);
         if (file.label) this.o.store.kvSet(`meta_label:${file.profile}`, file.label);
+        if (file.matches > 0)
+          this.o.store.kvSet(`matches_n:${file.patch}:${file.profile}`, String(file.matches));
         this.o.store.kvSet(
           `meta_import:${entry.profile}:${entry.patch}`,
           JSON.stringify({ sha256: entry.sha256, generatedAt: file.generatedAt }),

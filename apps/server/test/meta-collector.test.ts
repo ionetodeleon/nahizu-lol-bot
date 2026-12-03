@@ -719,4 +719,23 @@ describe('MetaCollector — modos de juego', () => {
     expect(collector.queuesOf('aram')).toEqual([450]);
     expect(collector.queuesOf('urf')).toEqual([900, 1900, 1010]);
   });
+
+  it('run(): si el descubrimiento no vio partidas recientes del modo (URF), no gasta pedidos buscando jugadores', async () => {
+    const ctl = new AbortController();
+    let sleeps = 0;
+    const { fake, store, collector, hits } = await setup({
+      modes: { urf: 1 },
+      sleep: async () => {
+        if (++sleeps >= 1) ctl.abort();
+      },
+    });
+    const seeds = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    store.addModeSeeds('la2', 'aram', seeds);
+    for (const sd of seeds) fake.routes.set(IDS(sd), []);
+    fake.routes.set(LADDER, { tier: 'CHALLENGER', queue: 'RANKED_SOLO_5x5', entries: [] });
+    await collector.run(ctl.signal, 1);
+    expect(collector.huntSkipped).toContain('la2:urf');
+    // Solo miró los 5 del descubrimiento; la búsqueda (hasta 80 jugadores prestados de ARAM) no corrió.
+    expect(seeds.reduce((a, sd) => a + hits(IDS(sd)), 0)).toBeLessThanOrEqual(5);
+  });
 });

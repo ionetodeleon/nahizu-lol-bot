@@ -30,12 +30,12 @@ describe('aumentos', () => {
     expect(augmentTier(15, 50, 0.5)).toBe('C');
   });
 
-  it('ordena por winrate suavizado y deja la muestra chica al final con su n', () => {
+  it('ordena por uso (no por winrate), deja la muestra chica al final y no trae winrate', () => {
     const rows = buildAugmentRows(
       [
-        { id: 2, games: 60, wins: 36 },
-        { id: 1, games: 80, wins: 56 },
-        { id: 3, games: 4, wins: 4 },
+        { id: 2, games: 60, wins: 0 },
+        { id: 1, games: 80, wins: 0 },
+        { id: 3, games: 4, wins: 0 },
       ],
       cat,
       o,
@@ -45,10 +45,10 @@ describe('aumentos', () => {
       name: 'Mente de Colmena',
       games: 80,
       pickrate: 0.4,
-      tier: 'S',
+      wins: 0,
+      winrate: 0,
     });
     expect(rows[2]?.preliminary).toBe(true);
-    expect(rows[2]?.tier).toBe('B'); // 4 de 4: con muestra chica nunca pasa de B
   });
 
   it('un id fuera del catálogo no rompe: «Aumento 99»', () => {
@@ -56,29 +56,19 @@ describe('aumentos', () => {
     expect(rows[0]?.name).toBe('Aumento 99');
   });
 
-  it('rankOffered marca UNA recomendada (la mejor con muestra y tier A/S) y nunca inventa', () => {
+  it('rankOffered ordena las opciones por uso y no recomienda ninguna (no hay winrate)', () => {
     const rows = buildAugmentRows(
       [
-        { id: 1, games: 80, wins: 56 },
-        { id: 2, games: 60, wins: 36 },
-        { id: 4, games: 50, wins: 20 },
+        { id: 1, games: 80, wins: 0 },
+        { id: 2, games: 60, wins: 0 },
+        { id: 4, games: 50, wins: 0 },
       ],
       cat,
       o,
     );
     const r = rankOffered([4, 2, 1], rows);
     expect(r.options.map((x) => x.id)).toEqual([1, 2, 4]);
-    expect(r.options.filter((x) => x.recommended).map((x) => x.id)).toEqual([1]);
-    // Ninguna destaca → ninguna recomendada.
-    const flat = buildAugmentRows(
-      [
-        { id: 2, games: 60, wins: 30 },
-        { id: 4, games: 60, wins: 29 },
-      ],
-      cat,
-      o,
-    );
-    expect(rankOffered([2, 4], flat).options.some((x) => x.recommended)).toBe(false);
+    expect(r.options.some((x) => x.recommended)).toBe(false);
     // Opción sin datos del campeón: aparte.
     expect(rankOffered([1, 77], rows).unknown).toEqual([77]);
   });

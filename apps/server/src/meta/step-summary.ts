@@ -18,7 +18,10 @@ export function profileTable(
   return `### Meta · parche ${patch}\n\n${head}\n${rows.join('\n')}\n`;
 }
 
-export function writeStepSummary(markdown: string, file = process.env.GITHUB_STEP_SUMMARY): boolean {
+export function writeStepSummary(
+  markdown: string,
+  file = process.env.GITHUB_STEP_SUMMARY,
+): boolean {
   if (!file) return false;
   try {
     fs.appendFileSync(file, `${markdown}\n`);

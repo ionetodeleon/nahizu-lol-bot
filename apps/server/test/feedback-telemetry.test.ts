@@ -164,7 +164,11 @@ describe('POST /api/feedback', () => {
     const { access } = await signedIn();
     access.signOut();
     const { app: a } = await app(access, []);
-    const res = await a.inject({ method: 'POST', url: '/api/feedback', payload: { text: 'hola hola' } });
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/feedback',
+      payload: { text: 'hola hola' },
+    });
     expect(res.statusCode).toBe(400);
   });
 });
