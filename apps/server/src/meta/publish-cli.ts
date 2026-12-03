@@ -18,6 +18,7 @@ import {
 } from './share';
 import { openMetaRuntime } from './runtime';
 import { formatProfileReport, profileReport } from './profile-report';
+import { profileTable, writeStepSummary } from './step-summary';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const args = process.argv.slice(2);
@@ -94,6 +95,7 @@ if (pubs.length === 0 || !manifest) {
 out('\nResumen de la publicación:');
 for (const profile of META_PROFILES)
   out(`  ${PROFILE_NAME[profile].padEnd(14)} ${outcome[profile] ?? '—'}`);
+writeStepSummary(profileTable(patch, report, outcome));
 const statusBytes = Buffer.from(
   `${JSON.stringify({ patch, at: new Date().toISOString(), minSample: config.meta.minSample, lastRun: JSON.parse(rt.store.kvGet('run_modes') ?? 'null'), profiles: report.map((r) => ({ ...r, publish: outcome[r.profile] ?? 'no' })) }, null, 2)}\n`,
 );

@@ -22,6 +22,13 @@ export type SyncStatus =
   | 'incompatible'
   | 'error';
 
+export interface MetaSummary {
+  patch: string;
+  matches: number;
+  /** ISO del archivo importado (null si la meta es solo local). */
+  generatedAt: string | null;
+}
+
 export interface SyncResult {
   status: SyncStatus;
   /** Parches importados en esta corrida. */
@@ -70,6 +77,30 @@ export class MetaSync {
 
   get status(): SyncResult {
     return this.last;
+  }
+
+  /**
+   * Qué meta tiene la app en este momento (para «Acerca de»): el parche más nuevo (sin pasar el vigente) con datos del perfil,
+   * las partidas aproximadas (cada partida suma 10 filas `total` de campeón+rol) y cuándo se generó el archivo importado.
+   * `null` si todavía no hay datos del perfil.
+   */
+  summary(profile: string): MetaSummary | null {
+    const current = this.o.currentPatch();
+    const rows = this.o.store
+      .database()
+      .prepare(
+        "SELECT patch, SUM(games) AS g FROM meta_agg WHERE profile = ? AND category = 'total' GROUP BY patch",
+      )
+      .all(profile) as Array<{ patch: string; g: number }>;
+    const best = rows
+      .filter((r) => r.g > 0 && (!current || cmp(r.patch, current) <= 0))
+      .sort((x, y) => cmp(y.patch, x.patch))[0];
+    if (!best) return null;
+    return {
+      patch: best.patch,
+      matches: Math.round(best.g / 10),
+      generatedAt: this.seen(best.patch, profile)?.generatedAt ?? null,
+    };
   }
 
   /** Evita corridas simultáneas (el arranque y el botón de la UI). */

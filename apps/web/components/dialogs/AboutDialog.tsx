@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { metaLine, type MetaSummaryInfo } from '@lolcoach/shared';
+import { SERVER_URL } from '@/lib/config';
 import { appVersion, checkForUpdate, isTauri, type AvailableUpdate } from '@/lib/tauri';
 import { CONTACT_EMAIL, DISCORD_USER, SITE_URL } from '@/lib/links';
 import { Dialog } from './Dialog';
@@ -14,7 +16,14 @@ export function AboutDialog({ onClose, onReport }: { onClose: () => void; onRepo
   const [update, setUpdate] = useState<AvailableUpdate | null | 'none'>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [meta, setMeta] = useState<MetaSummaryInfo | null | undefined>(undefined);
   useEffect(() => void appVersion().then(setVersion), []);
+  useEffect(() => {
+    fetch(`${SERVER_URL}/api/meta/summary`)
+      .then((r) => r.json() as Promise<{ summary: MetaSummaryInfo | null }>)
+      .then((r) => setMeta(r.summary))
+      .catch(() => setMeta(null));
+  }, []);
 
   const search = async () => {
     setBusy(true);
@@ -34,6 +43,11 @@ export function AboutDialog({ onClose, onReport }: { onClose: () => void; onRepo
         <p className="num text-dim" data-testid="version">
           Versión {version ?? 'de desarrollo'}
         </p>
+        {meta !== undefined && (
+          <p className="num text-dim" data-testid="meta-line">
+            {metaLine(meta)}
+          </p>
+        )}
         {isTauri() && (
           <div className="flex flex-wrap items-center gap-3">
             <button

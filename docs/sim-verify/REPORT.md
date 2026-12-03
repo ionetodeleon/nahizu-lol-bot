@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T03:35:01.099Z
+Corrida: 2026-12-03T03:56:04.517Z
 
-**115/115 comprobaciones OK**
+**116/116 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -112,6 +112,7 @@ n=13 · uso 10,8 % |
 | ✅ | 14 · La burbuja se cierra y no vuelve |  |
 | ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
 | ✅ | 14 · Introducción: sin errores de consola |  |
+| ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 119 partidas · datos de esta PC |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

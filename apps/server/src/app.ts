@@ -136,6 +136,11 @@ export async function buildApp(
     const metaSync = deps.metaSync;
     app.get('/api/meta/status', async () => metaSync.status);
     app.post('/api/meta/sync', async () => metaSync.sync());
+    // Qué meta se está usando (parche, partidas, cuándo se generó) para «Acerca de».
+    app.get('/api/meta/summary', async () => ({
+      profile: deps.settings?.get().metaProfile ?? 'standard',
+      summary: metaSync.summary(deps.settings?.get().metaProfile ?? 'standard'),
+    }));
   }
 
   if (deps.secrets) {

@@ -7,6 +7,7 @@ import { coverage, formatChampion, formatCoverage } from './coverage';
 import { openMetaRuntime } from './runtime';
 import { PROFILE_NAME } from '@lolcoach/shared';
 import { formatProfileReport, profileReport } from './profile-report';
+import { profileTable, writeStepSummary } from './step-summary';
 
 const out = (s = '') => process.stdout.write(`${s}\n`);
 const argv = process.argv.slice(2);
@@ -43,6 +44,7 @@ out(
     '  Retención: filas por participante solo del parche vigente y el anterior; los agregados de parches viejos se mantienen. Nunca se guarda el JSON de partidas ni timelines.',
   );
 }
+writeStepSummary(profileTable(rt.patch, profileReport(rt.store, rt.patch, config.meta.minSample)));
 out(`\nPor perfil (parche ${rt.patch}, muestra mínima ${config.meta.minSample}):`);
 for (const l of formatProfileReport(
   profileReport(rt.store, rt.patch, config.meta.minSample),

@@ -779,6 +779,19 @@ async function layout(page, label, { vertical }) {
     await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], flashKey: 'D' });
   }
 
+  // 15 · «Acerca de»: la meta en uso
+  {
+    const r = await open(browser, { width: 1280, height: 800 });
+    await r.page.getByRole('button', { name: /Acerca de|Sobre/ }).first().click().catch(async () => {
+      await r.page.locator('[data-testid="open-about"]').first().click();
+    });
+    await T(r.page, 'about-dialog').waitFor({ timeout: 8000 });
+    await r.page.waitForSelector('[data-testid="meta-line"]', { timeout: 6000 }).catch(() => {});
+    const line = await text(r.page, 'meta-line');
+    ok('15 · Acerca de: «Meta: parche X · N partidas · …»', /^Meta: parche [\d.]+ · [\d.,]+ partidas · /.test(line ?? ''), line ?? 'sin línea');
+    await r.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

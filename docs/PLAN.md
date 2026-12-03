@@ -217,9 +217,9 @@ Puntos 1–9 como siempre (ver `docs/sim-verify/REPORT.md`). **Punto 10 · Aumen
 - [x] v4-2 HUD personalizable: presets Simple/Completo/Personalizado, migración de instalaciones viejas (DECISIONS 212).
 - [x] v4-3 Presupuesto de avisos: un aviso visible, una voz cada 8 s, modo pelea, modo por tipo (DECISIONS 213).
 
-**Parte 2 — pendiente (no empezada)**
+**Parte 2 — en pausa** (decisión del usuario; no empezada): v4-4 modo streamer, v4-5 inglés y portugués, v4-6 rendimiento, v4-7 «¿por qué?» + «no me sirvió», v4-8 confianza y borrar datos, v4-9 atajos.
 
-**Parte 3 — pendiente (no empezada)**
+**Parte 3 — en pausa** (decisión del usuario; no empezada).
 
 ## Reglas de Riot (transversales)
 
