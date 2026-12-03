@@ -181,6 +181,7 @@ async function layout(page, label, { vertical }) {
   for (let i = 0; i < st0.game.frames; i++) {
     await post({ action: 'step', delta: i === 0 ? -9 : 1 });
     await settle(p, 450);
+    await dock(p, 'avisos').catch(() => {}); // los avisos de la build viven en la pestaña «Avisos» (y salen un rato como aviso único)
     seq.push(await text(p, 'next-item-name'));
   }
   let flips = 0;
@@ -226,7 +227,16 @@ async function layout(page, label, { vertical }) {
   ok('5 · Sin ids pelados en lo que se muestra', !/\b\d{4,5}\b/.test(joined), joined.slice(0, 200));
   ok('5 · Sin "vendió" por fundir componentes ni consumibles', !/vendi/i.test(joined), '');
   const side = await p.innerText('body');
-  ok('5 · Sin "ítem desconocido"', !/desconocido/i.test(side), '');
+  ok(
+    '5 · Sin "ítem desconocido"',
+    !/desconocido/i.test(side),
+    side
+      .replace(/\s+/g, ' ')
+      .slice(
+        Math.max(0, side.replace(/\s+/g, ' ').search(/desconocido/i) - 120),
+        side.replace(/\s+/g, ' ').search(/desconocido/i) + 60,
+      ),
+  );
   await shot('05-eventos');
 
   // 6 · Champ select: roles + Importar todo (D y F)
@@ -276,6 +286,7 @@ async function layout(page, label, { vertical }) {
   // 7 · IA: usada cuando hay varias opciones; "no hace falta" con una sola
   await goto(p, 'samira-ranuras-meta', 1500);
   await settle(p, 2500);
+  await dock(p, 'avisos');
   const ai = await text(p, 'ai-status');
   ok(
     '7 · Con varias opciones la IA se usa y la tarjeta lo dice',
@@ -285,6 +296,7 @@ async function layout(page, label, { vertical }) {
   await shot('07a-ia-usada');
   await goto(p, 'eventos-sin-ruido', 420);
   await settle(p, 1500);
+  await dock(p, 'avisos');
   const ai1 = await text(p, 'ai-status');
   ok(
     '7 · Con una sola opción dice "no hace falta"',
@@ -294,6 +306,7 @@ async function layout(page, label, { vertical }) {
 
   // Meta: perfil visible y conmutable
   await goto(p, 'samira-ranuras-meta', 1500);
+  await dock(p, 'build');
   ok(
     'Meta · muestra "Builds (estándar) · Esmeralda+ · n="',
     /Builds \(estándar\) · Esmeralda\+ · n=\d/.test((await text(p, 'meta-profile-label')) ?? ''),
@@ -629,6 +642,65 @@ async function layout(page, label, { vertical }) {
     );
     await put({ hudPreset: 'full', hudCustom: {} });
     ok('12 · HUD: sin errores de consola', r.errors.length === 0, r.errors.slice(0, 3).join(' | '));
+    await r.ctx.close();
+  }
+
+  // 13 · Presupuesto de avisos (v4-3): un solo aviso visible, modo pelea y modos por tipo
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    await r.page.evaluate(() =>
+      localStorage.setItem(
+        'nahizu:voice',
+        JSON.stringify({
+          enabled: false,
+          modes: { item: 'visual', afford: 'visual', skill: 'visual' },
+        }),
+      ),
+    );
+    await r.page.reload();
+    await goto(r.page, 'pelea-trafico-de-avisos', 430);
+    let maxVisible = 0;
+    for (let i = 0; i < 12; i++) {
+      maxVisible = Math.max(maxVisible, await r.page.locator('[data-testid="hud-notice"]').count());
+      await r.page.waitForTimeout(400);
+    }
+    ok('13 · Avisos: nunca más de uno visible a la vez', maxVisible <= 1, `máximo ${maxVisible}`);
+    await post({ action: 'advance', t: 510 });
+    await r.page.waitForSelector('[data-testid="fight-mode"]', { timeout: 6000 }).catch(() => {});
+    ok(
+      '13 · Pelea (5 muertes en 8 s): aparece «solo avisos críticos»',
+      (await r.page.locator('[data-testid="fight-mode"]').count()) === 1,
+    );
+    await r.page.screenshot({ path: path.join(OUT, '18-modo-pelea.png') });
+    await r.page.waitForTimeout(10_500);
+    ok(
+      '13 · Termina la pelea: se apaga el modo',
+      (await r.page.locator('[data-testid="fight-mode"]').count()) === 0,
+    );
+    // Configuración: modo por tipo de aviso y intervalo de voz.
+    await r.page
+      .getByRole('button', { name: /Configuración|Ajustes/ })
+      .first()
+      .click();
+    await T(r.page, 'notices-section').waitFor();
+    ok(
+      '13 · Configuración: hay un modo por cada tipo de aviso',
+      (await r.page.locator('[data-testid^="notice-mode-"]').count()) >= 10,
+    );
+    await r.page.selectOption('[data-testid="notice-mode-buy"]', 'off');
+    await r.page.fill('[data-testid="notice-gap"]', '12').catch(() => {});
+    const saved = await r.page.evaluate(() =>
+      JSON.parse(localStorage.getItem('nahizu:voice') || '{}'),
+    );
+    ok(
+      '13 · Configuración: «Apagado» se guarda para ese tipo',
+      saved.modes && saved.modes.buy === 'off',
+    );
+    ok(
+      '13 · Avisos: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
     await r.ctx.close();
   }
 

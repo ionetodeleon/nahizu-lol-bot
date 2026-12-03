@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T03:10:45.806Z
+Corrida: 2026-12-03T03:24:42.957Z
 
-**98/98 comprobaciones OK**
+**104/104 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -20,7 +20,7 @@ Corrida: 2026-12-03T03:10:45.806Z
 | ✅ | 5 · El panel muestra la mejora por misión como mejora (no compra/venta) |  |
 | ✅ | 5 · Sin ids pelados en lo que se muestra | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
 | ✅ | 5 · Sin "vendió" por fundir componentes ni consumibles |  |
-| ✅ | 5 · Sin "ítem desconocido" |  |
+| ✅ | 5 · Sin "ítem desconocido" | Samira · nivel 5 · min 18:00 Simulador#LAS · MODO MOCK 🔇 ⚙ |
 | ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99% seguro |
 | ✅ | 6 · Champ select: tarjeta de recomendación |  |
 | ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
@@ -95,6 +95,12 @@ n=13 · uso 10,8 % |
 | ✅ | 12 · Personalizado: arrastrar «Voz» antes de «Avisos» cambia el orden | ["voz","avisos","build","duo","picos","matchup","jungla"] |
 | ✅ | 12 · Restablecer: vuelve a Simple y borra lo personalizado |  |
 | ✅ | 12 · HUD: sin errores de consola |  |
+| ✅ | 13 · Avisos: nunca más de uno visible a la vez | máximo 1 |
+| ✅ | 13 · Pelea (5 muertes en 8 s): aparece «solo avisos críticos» |  |
+| ✅ | 13 · Termina la pelea: se apaga el modo |  |
+| ✅ | 13 · Configuración: hay un modo por cada tipo de aviso |  |
+| ✅ | 13 · Configuración: «Apagado» se guarda para ese tipo |  |
+| ✅ | 13 · Avisos: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

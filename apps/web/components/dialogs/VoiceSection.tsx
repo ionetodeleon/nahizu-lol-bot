@@ -1,9 +1,8 @@
 'use client';
 
-import { VOICE_EVENTS, VOICE_EVENT_LABEL } from '@lolcoach/shared';
 import { useVoice } from '@/components/ui/VoiceProvider';
 
-/** Avisos por voz: activar, elegir la voz, volumen, velocidad, qué eventos hablan y probar. */
+/** Avisos por voz: activar, elegir la voz, volumen, velocidad y probar. Qué avisos hablan o se ven: `NoticesSection`. */
 export function VoiceSection() {
   const { settings, set, voices, supported, test } = useVoice();
   if (!supported)
@@ -83,19 +82,6 @@ export function VoiceSection() {
               />
             </label>
           </div>
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1 text-xs text-dim">Qué avisos hablan</legend>
-            {VOICE_EVENTS.map((e) => (
-              <label key={e} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={settings.events[e] !== false}
-                  onChange={(ev) => set({ events: { ...settings.events, [e]: ev.target.checked } })}
-                />
-                {VOICE_EVENT_LABEL[e]}
-              </label>
-            ))}
-          </fieldset>
           <button
             type="button"
             onClick={test}

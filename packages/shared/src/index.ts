@@ -38,3 +38,4 @@ export * from './profile-extras';
 export * from './update-policy';
 export * from './images';
 export * from './hud';
+export * from './notices';

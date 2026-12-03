@@ -11,6 +11,7 @@ import { LanSection } from './LanSection';
 import { DuoSection } from './DuoSection';
 import { HotkeysSection } from './HotkeysSection';
 import { VoiceSection } from './VoiceSection';
+import { NoticesSection } from './NoticesSection';
 import { HudSection } from './HudSection';
 
 type Status = Record<
@@ -324,6 +325,7 @@ export function SettingsDialog({
         </fieldset>
 
         <VoiceSection />
+        <NoticesSection />
 
         <HotkeysSection />
 

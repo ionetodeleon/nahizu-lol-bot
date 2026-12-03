@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NoticeModes } from './notices';
 
 /** Qué eventos hablan (cada uno se puede activar o desactivar). */
 export const VOICE_EVENTS = [
@@ -41,6 +42,10 @@ export const VoiceSettings = z.object({
     timers: true,
     assistant: false,
   }),
+  /** Cómo se avisa cada tipo (pantalla, voz, ambos, apagado). Lo que falta usa el valor por defecto del tipo (v4-3). */
+  modes: NoticeModes.default({}),
+  /** Mínimo entre dos avisos de voz (segundos). */
+  gapSec: z.number().min(3).max(30).default(8),
 });
 export type VoiceSettings = z.infer<typeof VoiceSettings>;
 export const DEFAULT_VOICE: VoiceSettings = VoiceSettings.parse({});

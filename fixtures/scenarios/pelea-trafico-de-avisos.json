@@ -1,0 +1,280 @@
+{
+  "name": "pelea-trafico-de-avisos",
+  "title": "Pelea con mucho tráfico de avisos",
+  "description": "Una pelea de equipo (5 muertes en 8 segundos) con avisos de la build, de visión y objetivos a la vez. Con el presupuesto de avisos: un solo aviso visible, el modo «pelea» solo deja pasar lo crítico y el resto espera o se descarta.",
+  "bug": "v4-3: demasiados avisos juntos en plena pelea",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    },
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Warwick"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 240,
+        "gold": 400,
+        "me": {
+          "level": 3,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 3,
+            "items": [
+              1055,
+              2003
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056,
+              2003
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1054
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1055
+            ]
+          }
+        ],
+        "note": "Línea inicial"
+      },
+      {
+        "t": 420,
+        "gold": 900,
+        "me": {
+          "level": 5,
+          "items": [
+            1055,
+            2003,
+            1036
+          ]
+        },
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052
+            ]
+          },
+          {
+            "items": [
+              1054,
+              1001
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1001
+            ]
+          },
+          {
+            "items": [
+              1055,
+              1001
+            ]
+          }
+        ],
+        "note": "Zed compra Espada larga; los otros compran Botas básicas"
+      },
+      {
+        "t": 600,
+        "gold": 500,
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036,
+              1037
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052,
+              3020
+            ]
+          },
+          {
+            "items": [
+              1054,
+              3047
+            ]
+          },
+          {
+            "items": [
+              1056,
+              3020
+            ]
+          },
+          {
+            "items": [
+              1055,
+              3006
+            ]
+          }
+        ],
+        "note": "Las Botas básicas se mejoran PAGANDO (son compras)"
+      },
+      {
+        "t": 780,
+        "gold": 800,
+        "enemies": [
+          {
+            "items": [
+              1055,
+              3142
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052,
+              3020,
+              1026
+            ]
+          },
+          null,
+          null,
+          null
+        ],
+        "note": "Zed completa Youmuu: Espada larga + Picacha se funden en el legendario (NO son ventas)"
+      },
+      {
+        "t": 900,
+        "gold": 300,
+        "enemies": [
+          null,
+          null,
+          null,
+          {
+            "items": [
+              3020
+            ]
+          },
+          null
+        ],
+        "note": "Veigar VENDE la Sortija de Doran (esta sí es una venta real)"
+      },
+      {
+        "t": 1080,
+        "gold": 1500,
+        "enemies": [
+          null,
+          null,
+          null,
+          null,
+          {
+            "items": [
+              1055,
+              3172
+            ]
+          }
+        ],
+        "note": "Warwick: sus Grebas del Berserker se mejoran por misión (mejora automática, no es compra ni venta)"
+      }
+    ],
+    "events": [
+      {
+        "t": 500,
+        "name": "ChampionKill",
+        "data": {
+          "KillerName": "Zed",
+          "VictimName": "Leona"
+        }
+      },
+      {
+        "t": 502,
+        "name": "ChampionKill",
+        "data": {
+          "KillerName": "Samira",
+          "VictimName": "Zed"
+        }
+      },
+      {
+        "t": 504,
+        "name": "ChampionKill",
+        "data": {
+          "KillerName": "Syndra",
+          "VictimName": "Ahri"
+        }
+      },
+      {
+        "t": 506,
+        "name": "ChampionKill",
+        "data": {
+          "KillerName": "Samira",
+          "VictimName": "Syndra"
+        }
+      },
+      {
+        "t": 508,
+        "name": "ChampionKill",
+        "data": {
+          "KillerName": "Darius",
+          "VictimName": "Ornn"
+        }
+      }
+    ]
+  },
+  "maxFlipFlops": 9,
+  "expect": []
+}

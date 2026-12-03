@@ -1,6 +1,11 @@
 import { RecalcButton } from '@/components/ui/RecalcButton';
 import { MetaProfileSwitch } from './MetaProfileSwitch';
-import { patchLabel, type ItemRecommendation, type LiveSnapshot } from '@lolcoach/shared';
+import {
+  patchLabel,
+  type ItemRecommendation,
+  type LiveSnapshot,
+  type Notice,
+} from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
 import { GameImage } from '@/components/ui/GameImage';
@@ -316,6 +321,36 @@ export function NextItemHero({
       )}
     </section>
   );
+}
+
+/** Los avisos de la recomendación como texto corto para el presupuesto de avisos (cada uno con su clave: no se repite lo mismo). */
+export function heroNoticeLines(rec: ItemRecommendation, maps: DdragonMaps): Notice[] {
+  const out: Notice[] = [];
+  if (rec.exception) out.push({ kind: 'buy', key: `exc:${rec.exception}`, text: rec.exception });
+  if (rec.note) out.push({ kind: 'buy', key: `note:${rec.note}`, text: rec.note });
+  if (rec.sellId != null)
+    out.push({
+      kind: 'buy',
+      key: `sell:${rec.sellId}`,
+      text: `Inventario lleno: vendé ${itemName(maps, rec.sellId)} para hacer lugar.`,
+    });
+  if (rec.boots)
+    out.push({
+      kind: 'buy',
+      key: `boots:${rec.boots.itemId}`,
+      text: `Te faltan botas: ${itemName(maps, rec.boots.itemId)}`,
+    });
+  if (rec.personal)
+    out.push({ kind: 'buy', key: `pers:${rec.personal.text}`, text: rec.personal.text });
+  if (rec.vision)
+    out.push({
+      kind: 'vision',
+      key: `vis:${rec.vision.trinketId}`,
+      text: `Nivel ${rec.vision.level}: cambiá el amuleto por ${itemName(maps, rec.vision.trinketId)} (gratis).`,
+    });
+  if (rec.ai && rec.ai.state !== 'used')
+    out.push({ kind: 'ai', key: `ai:${rec.ai.state}`, text: rec.ai.message });
+  return out;
 }
 
 /** Firma de los avisos temporales de la recomendación (cambia cuando aparece o cambia alguno). */

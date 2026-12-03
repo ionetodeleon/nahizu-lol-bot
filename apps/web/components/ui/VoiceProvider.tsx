@@ -11,8 +11,11 @@ import {
 } from 'react';
 import {
   DEFAULT_VOICE,
-  VoiceQueue,
+  NoticeBudget,
   VoiceSettings,
+  type Notice,
+  type NoticeModes,
+  type Visible,
   pickVoice,
   speakable,
   type VoiceMessage,
@@ -23,8 +26,17 @@ const KEY = 'nahizu:voice';
 interface VoiceApi {
   settings: VoiceSettings;
   set: (patch: Partial<VoiceSettings>) => void;
-  /** Encola un aviso (respeta el ajuste general y el del evento, y el anti-spam). */
+  /** Encola un aviso de voz (pasa por el presupuesto de avisos: prioridad, 1 cada N segundos y modo pelea). */
   say: (m: VoiceMessage) => void;
+  /** Aviso con texto para la pantalla (y la voz, según cómo esté configurado ese tipo). */
+  notify: (n: Notice) => void;
+  /** El aviso que hay que mostrar ahora (uno solo). */
+  visible: Visible | null;
+  dismiss: () => void;
+  /** Muertes de campeones de la Live API (hora de juego en segundos) para detectar peleas. */
+  noteKills: (killTimes: readonly number[], gameTime: number) => void;
+  /** Hay una pelea en curso: solo pasa lo crítico. */
+  fight: boolean;
   test: () => void;
   /** Voces en español disponibles en este navegador. */
   voices: SpeechSynthesisVoice[];
@@ -38,6 +50,11 @@ const NOOP: VoiceApi = {
   settings: DEFAULT_VOICE,
   set: () => {},
   say: () => {},
+  notify: () => {},
+  visible: null,
+  dismiss: () => {},
+  noteKills: () => {},
+  fight: false,
   test: () => {},
   voices: [],
   supported: false,
@@ -64,7 +81,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<VoiceSettings>(DEFAULT_VOICE);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [blocked, setBlocked] = useState(false);
-  const queue = useRef(new VoiceQueue());
+  const budget = useRef(new NoticeBudget());
+  const [visible, setVisible] = useState<Visible | null>(null);
+  const [fight, setFight] = useState(false);
+  const lastKill = useRef(-1);
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const ref = useRef(settings);
   ref.current = settings;
@@ -88,7 +108,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         /* sin almacenamiento: queda en memoria */
       }
       if (patch.enabled === false) {
-        queue.current.clear();
+        budget.current.clear();
         window.speechSynthesis?.cancel();
       }
       return next;
@@ -117,27 +137,56 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     [supported],
   );
 
-  const say = useCallback((m: VoiceMessage) => {
-    const s = ref.current;
-    if (!s.enabled || s.events[m.event] === false) return;
-    queue.current.push(m, Date.now());
+  const notify = useCallback((n: Notice) => {
+    budget.current.push(n, Date.now());
+  }, []);
+  const say = useCallback(
+    (m: VoiceMessage) =>
+      notify({ kind: m.event, key: m.key, text: m.text, voice: m.text, priority: m.priority }),
+    [notify],
+  );
+  const noteKills = useCallback((times: readonly number[], gameTime: number) => {
+    const now = Date.now();
+    for (const t of times) {
+      if (t <= lastKill.current) continue;
+      lastKill.current = t;
+      // Hora de juego → reloj real: una muerte de hace 3 s de juego cuenta como de hace 3 s.
+      budget.current.noteKill(now - Math.max(0, gameTime - t) * 1000);
+    }
   }, []);
 
-  // Cada segundo se mira si toca decir algo (nunca más de uno cada 8 s).
+  // Los modos por tipo y el intervalo de voz vienen de los ajustes (lo viejo `events: false` equivale a «apagado»).
   useEffect(() => {
-    if (!supported || !settings.enabled) return;
+    const legacy: NoticeModes = {};
+    for (const [k, on] of Object.entries(settings.events)) if (on === false) legacy[k] = 'off';
+    budget.current.setModes({ ...legacy, ...settings.modes }, settings.enabled);
+    budget.current.setVoiceGapMs(settings.gapSec * 1000);
+  }, [settings]);
+
+  // Cada medio segundo el presupuesto decide qué se ve y qué se dice (como mucho 1 visible y 1 de voz cada N segundos).
+  useEffect(() => {
     const t = setInterval(() => {
-      const n = queue.current.next(Date.now());
-      if (n) speak(n.text);
-    }, 1000);
+      const r = budget.current.tick(Date.now());
+      setVisible((v) => (v?.key === r.visible?.key && v?.text === r.visible?.text ? v : r.visible));
+      setFight((f) => (f === budget.current.inFight ? f : budget.current.inFight));
+      if (r.speak && supported) speak(r.speak.text);
+    }, 500);
     return () => clearInterval(t);
-  }, [supported, settings.enabled, speak]);
+  }, [supported, speak]);
 
   const api = useMemo<VoiceApi>(
     () => ({
       settings,
       set,
       say,
+      notify,
+      visible,
+      dismiss: () => {
+        budget.current.dismiss();
+        setVisible(null);
+      },
+      noteKills,
+      fight,
       test: () => speak('Voz de prueba de Nahizu Sensei. Así te voy a avisar.'),
       voices,
       supported,
@@ -148,7 +197,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         setBlocked(false);
       },
     }),
-    [settings, set, say, speak, voices, supported, blocked],
+    [settings, set, say, notify, visible, noteKills, fight, speak, voices, supported, blocked],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

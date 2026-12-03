@@ -26,7 +26,15 @@ import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
 import { EnemyRow } from './hud/EnemyRow';
-import { BuildDetails, HeroNotices, NextItemHero, noticeSignature } from './hud/NextItemHero';
+import {
+  BuildDetails,
+  HeroNotices,
+  NextItemHero,
+  heroNoticeLines,
+  noticeSignature,
+} from './hud/NextItemHero';
+import { useVoice } from '@/components/ui/VoiceProvider';
+import { killTimes } from '@lolcoach/shared';
 import { HudDock, type DockTab } from './hud/HudDock';
 import { NoticeOverlay } from './hud/NoticeOverlay';
 import { useCompact } from '@/lib/useHudSize';
@@ -65,6 +73,7 @@ export function InGamePanel({
 }) {
   const compact = useCompact();
   const hud = useHud('game', snapshot?.gameMode);
+  const { notify, noteKills } = useVoice();
   const chime = useChime();
   const showPower = powerWindows && hud.has('power');
   const power = usePower(snapshot, maps, powerWindows);
@@ -80,6 +89,21 @@ export function InGamePanel({
     if (key && lastKey.current !== null && lastKey.current !== key && soundOn) chime();
     lastKey.current = key;
   }, [key, soundOn, chime]);
+
+  // Peleas: las muertes de la Live API activan el modo «pelea» del presupuesto de avisos.
+  const kills = snapshot ? killTimes(snapshot.events) : [];
+  const killCount = kills.length;
+  const gameTime = snapshot?.gameTime ?? 0;
+  useEffect(() => {
+    if (killCount > 0) noteKills(kills, gameTime);
+  }, [killCount, noteKills]);
+  // Los avisos de la build (venta, botas, visión, «Para vos», IA…) entran al presupuesto cuando cambian.
+  const lines = recommendation ? noticeSignature(recommendation) : '';
+  const mapsReady = maps.items.size > 0; // sin los nombres cargados no se avisa (saldría «ítem desconocido»)
+  useEffect(() => {
+    if (recommendation && mapsReady)
+      for (const n of heroNoticeLines(recommendation, maps)) notify(n);
+  }, [lines, notify, mapsReady]);
 
   if (!snapshot) return <p className="p-8 text-lg text-dim">Cargando datos de la partida…</p>;
   const supported = supportsRecommendations(snapshot.gameMode, snapshot.mapNumber);
@@ -200,11 +224,7 @@ export function InGamePanel({
       data-testid="hud"
       data-compact={compact || undefined}
     >
-      {recommendation && (
-        <NoticeOverlay signature={noticeSig}>
-          <HeroNotices rec={recommendation} maps={maps} />
-        </NoticeOverlay>
-      )}
+      <NoticeOverlay />
       {hud.has('objectives') && (
         <div className="shrink-0">
           <ObjectivesStrip snapshot={snapshot} compact={compact} />
