@@ -6,6 +6,10 @@ import { chargeQuota, dayIndex, type QuotaResult } from './quota.js';
 import { riotWindowOk } from './riot-limit.js';
 import { resolveRiot, routingOf } from './riot-routes.js';
 import { bearer, redeem, verifyToken, type Verified } from './sessions.js';
+import { applyControl, readControl } from './control.js';
+import { recordError } from './audit.js';
+import { FeedbackBody, createTicket } from './feedback.js';
+import { MetricsBody, recordMetrics } from './telemetry.js';
 import { belowMin } from './version.js';
 
 export interface Deps {
@@ -23,6 +27,12 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 
 export const UPGRADE_MESSAGE = 'Actualizá para seguir usando Nahizu Sensei';
 
+/** La configuración efectiva: las variables de entorno con los controles en caliente del panel de admin encima. */
+async function withControl(deps: Deps): Promise<Deps> {
+  const c = await readControl(deps.kv, deps.now?.());
+  return { ...deps, cfg: applyControl(deps.cfg, c) };
+}
+
 /** 426 si la app que pregunta es más vieja que `MIN_APP_VERSION` (la app manda su versión en `X-Nahizu-Version`). */
 function upgradeRequired(req: Request, deps: Deps): Response | null {
   const min = deps.cfg.minAppVersion;
@@ -31,7 +41,8 @@ function upgradeRequired(req: Request, deps: Deps): Response | null {
 }
 
 /** El kill switch, la versión mínima y la sesión: todo pedido (menos el canje del código) pasa por acá. */
-async function gate(req: Request, deps: Deps): Promise<Verified | Response> {
+async function gate(req: Request, deps0: Deps): Promise<Verified | Response> {
+  const deps = await withControl(deps0);
   if (deps.cfg.disabled)
     return json(503, {
       error: 'disabled',
@@ -61,7 +72,8 @@ const quotaResponse = (q: Extract<QuotaResult, { ok: false }>, openAiShape = fal
 const RedeemBody = z.object({ code: z.string().max(40), installId: z.string().max(80) }).strict();
 
 /** `POST /api/auth/redeem` — con un tope de intentos fallidos por IP por hora (el espacio de códigos es enorme, pero igual). */
-export async function handleRedeem(req: Request, deps: Deps): Promise<Response> {
+export async function handleRedeem(req: Request, deps0: Deps): Promise<Response> {
+  const deps = await withControl(deps0);
   if (deps.cfg.disabled)
     return json(503, {
       error: 'disabled',
@@ -93,6 +105,7 @@ export async function handleMe(req: Request, deps: Deps): Promise<Response> {
   const v = await gate(req, deps);
   if (v instanceof Response) return v;
   const day = dayIndex(deps.now?.() ?? Date.now(), deps.cfg.tzOffsetMin);
+  await recordVersion(req, deps, v.session.installId);
   const used = Number((await deps.kv.get(`ud:${v.invite.code}:${day}:llm`)) ?? 0);
   return json(200, {
     name: v.invite.name,
@@ -160,9 +173,13 @@ export async function handleRiot(req: Request, deps: Deps): Promise<Response> {
       signal: AbortSignal.timeout(8000),
     },
   ).catch(() => null);
-  if (!res)
+  if (!res) {
+    await recordError(deps.kv, 'riot', 'No pude hablar con Riot', now);
     return json(502, { error: 'upstream_unreachable', message: 'No pude hablar con Riot.' });
+  }
+  if (res.status >= 500) await recordError(deps.kv, 'riot', `Riot contestó ${res.status}`, now);
   if (res.status === 429) {
+    await recordError(deps.kv, 'riot', 'Riot contestó 429 (límite)', now);
     const ra = res.headers.get('retry-after') ?? '5';
     return json(
       429,
@@ -267,6 +284,9 @@ export async function handleChat(req: Request, deps: Deps): Promise<Response> {
     );
   if (res.status === 401 || res.status === 403)
     return llmError(502, 'upstream_auth', 'La key de IA del proxy no sirve.');
+  if (!res.ok) {
+    await recordError(deps.kv, 'llm', `La IA contestó ${res.status}`, deps.now?.());
+  }
   if (!res.ok)
     return llmError(
       res.status >= 500 ? 502 : 400,
@@ -323,6 +343,9 @@ export async function handleTranscribe(req: Request, deps: Deps): Promise<Respon
   }).catch(() => null);
   if (!res) return llmError(502, 'upstream_unreachable', 'No pude hablar con la IA.');
   const text = await res.text();
+  if (!res.ok) {
+    await recordError(deps.kv, 'llm', `La IA contestó ${res.status}`, deps.now?.());
+  }
   if (!res.ok)
     return llmError(
       res.status >= 500 ? 502 : 400,
@@ -339,4 +362,54 @@ export async function handleTranscribe(req: Request, deps: Deps): Promise<Respon
     status: 200,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
+}
+
+// ───────── Versión instalada, métricas anónimas y feedback
+
+/** Anota qué versión tiene cada instalación (el panel de admin muestra «instalaciones por versión»). */
+async function recordVersion(req: Request, deps: Deps, installId: string): Promise<void> {
+  const ver = req.headers.get('x-nahizu-version');
+  if (!ver || !/^\d+\.\d+\.\d+$/.test(ver)) return;
+  const prev = await deps.kv.get(`install:${installId}:ver`);
+  if (prev && prev !== ver) await deps.kv.srem(`ver:${prev}`, installId);
+  await deps.kv.set(`install:${installId}:ver`, ver, 400 * 86_400);
+  await deps.kv.sadd(`ver:${ver}`, installId);
+  await deps.kv.sadd('vers', ver);
+}
+
+/** `POST /api/metrics` — contadores anónimos agregados (partidas, modos, campeones, funciones). */
+export async function handleMetrics(req: Request, deps: Deps): Promise<Response> {
+  const v = await gate(req, deps);
+  if (v instanceof Response) return v;
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  const body = MetricsBody.safeParse(await req.json().catch(() => null));
+  if (!body.success) return json(400, { error: 'bad_request', message: 'Pedido inválido.' });
+  const now = deps.now?.() ?? Date.now();
+  await recordVersion(req, deps, v.session.installId);
+  await recordMetrics(deps.kv, v.session.installId, body.data, dayIndex(now, deps.cfg.tzOffsetMin));
+  return json(200, { ok: true });
+}
+
+/** `POST /api/feedback` — «Reportar problema» de la app (como mucho 5 por día por código). */
+export async function handleFeedback(req: Request, deps: Deps): Promise<Response> {
+  const v = await gate(req, deps);
+  if (v instanceof Response) return v;
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' });
+  if (Number(req.headers.get('content-length') ?? 0) > 600_000)
+    return json(413, { error: 'too_large', message: 'El reporte es demasiado grande.' });
+  const now = deps.now?.() ?? Date.now();
+  const day = dayIndex(now, deps.cfg.tzOffsetMin);
+  if ((await deps.kv.incr(`fbq:${v.invite.code}:${day}`, 2 * 86_400)) > 5)
+    return json(429, {
+      error: 'too_many',
+      message: 'Ya mandaste varios reportes hoy. Probá mañana.',
+    });
+  const body = FeedbackBody.safeParse(await req.json().catch(() => null));
+  if (!body.success)
+    return json(400, {
+      error: 'bad_request',
+      message: 'Contanos qué pasó (mínimo unas palabras).',
+    });
+  const t = await createTicket(deps.kv, body.data, v.invite.name, now);
+  return json(200, { ok: true, id: t.id });
 }

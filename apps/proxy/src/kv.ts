@@ -11,6 +11,8 @@ export interface KV {
   del(...keys: string[]): Promise<void>;
   /** Suma 1 y devuelve el valor nuevo. Si la clave es nueva, le pone vencimiento. */
   incr(key: string, exSeconds: number): Promise<number>;
+  /** Suma `n` y devuelve el valor nuevo (con vencimiento si la clave es nueva). */
+  incrBy(key: string, n: number, exSeconds: number): Promise<number>;
   sadd(key: string, member: string): Promise<void>;
   srem(key: string, member: string): Promise<void>;
   smembers(key: string): Promise<string[]>;
@@ -34,6 +36,11 @@ export function upstash(url: string, token: string): KV {
       const n = await r.incr(key);
       if (n === 1) await r.expire(key, exSeconds);
       return n;
+    },
+    async incrBy(key, n, exSeconds) {
+      const v = await r.incrby(key, n);
+      if (v === n) await r.expire(key, exSeconds);
+      return v;
     },
     async sadd(key, member) {
       await r.sadd(key, member);
@@ -78,6 +85,12 @@ export function memoryKV(now: () => number = Date.now): KV & { size(): number } 
       const n = (e ? Number(e.v) : 0) + 1;
       data.set(key, { v: String(n), exp: e ? e.exp : now() + exSeconds * 1000 });
       return n;
+    },
+    async incrBy(key, n, exSeconds) {
+      const e = live(key);
+      const v = (e ? Number(e.v) : 0) + n;
+      data.set(key, { v: String(v), exp: e ? e.exp : now() + exSeconds * 1000 });
+      return v;
     },
     async sadd(key, member) {
       sets.set(key, (sets.get(key) ?? new Set()).add(member));

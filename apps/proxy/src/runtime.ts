@@ -1,4 +1,5 @@
 import { loadConfig } from './config.js';
+import { recordError } from './audit.js';
 import * as h from './handlers.js';
 import { upstash } from './kv.js';
 
@@ -23,6 +24,11 @@ export const route =
       return await fn(req, deps());
     } catch (err) {
       console.error('proxy:', err instanceof Error ? err.message : String(err));
+      await recordError(
+        deps().kv,
+        'interno',
+        err instanceof Error ? err.message : String(err),
+      ).catch(() => {});
       return new Response(
         JSON.stringify({ error: 'internal', message: 'Error interno del proxy.' }),
         {

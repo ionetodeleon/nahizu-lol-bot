@@ -1,4 +1,5 @@
 import { loadConfig, type ProxyConfig } from './config.js';
+import { applyControl, readControl } from './control.js';
 import { upstash, type KV } from './kv.js';
 
 export const PROXY_VERSION = '0.2.1';
@@ -27,7 +28,7 @@ export async function healthCheck(
   env: Record<string, string | undefined> = process.env,
   makeKv: (url: string, token: string) => KV = upstash,
 ): Promise<Health> {
-  const cfg: ProxyConfig = loadConfig(env);
+  let cfg: ProxyConfig = loadConfig(env);
   const url = env.UPSTASH_REDIS_REST_URL;
   const token = env.UPSTASH_REDIS_REST_TOKEN;
   let redis: Health['redis'] = 'missing';
@@ -36,6 +37,7 @@ export async function healthCheck(
       const kv = makeKv(url, token);
       await kv.set('health:ping', '1', 30);
       redis = (await kv.get('health:ping')) === '1' ? 'ok' : 'error';
+      if (redis === 'ok') cfg = applyControl(cfg, await readControl(kv)); // kill switch y mínimo puestos desde el panel
     } catch {
       redis = 'error';
     }

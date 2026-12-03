@@ -32,6 +32,10 @@ export async function chargeQuota(
   now = Date.now(),
 ): Promise<QuotaResult> {
   const day = dayIndex(now, cfg.tzOffsetMin);
+  const denied = async (r: Extract<QuotaResult, { ok: false }>) => {
+    await kv.incr(`qd:${day}:${r.scope}`, 3 * 86_400); // topes alcanzados hoy (panel de admin)
+    return r;
+  };
   if (kind === 'riot') {
     const minute = Math.floor(now / 60_000);
     const limit = invite.riotPerMin ?? cfg.defaultRiotPerMin;
@@ -39,19 +43,19 @@ export async function chargeQuota(
     const glob = await kv.incr(`qrg:${minute}`, 120);
     const retry = Math.max(1, 60 - Math.floor((now % 60_000) / 1000));
     if (glob > cfg.globalRiotPerMin)
-      return {
+      return denied({
         ok: false,
         scope: 'riot_global',
         retryAfterSec: retry,
         message: 'El proxy está atendiendo a mucha gente: reintento en unos segundos.',
-      };
+      });
     if (mine > limit)
-      return {
+      return denied({
         ok: false,
         scope: 'riot_minute',
         retryAfterSec: retry,
         message: `Llegaste al límite de pedidos a Riot por minuto (${limit}): reintento en unos segundos.`,
-      };
+      });
   } else {
     const limit = invite.llmPerDay ?? cfg.defaultLlmPerDay;
     const mine = await kv.incr(`ql:${invite.code}:${day}`, 3 * 86_400);
@@ -61,19 +65,19 @@ export async function chargeQuota(
       Math.floor(86_400 - ((now + cfg.tzOffsetMin * 60_000) % 86_400_000) / 1000),
     );
     if (glob > cfg.globalLlmPerDay)
-      return {
+      return denied({
         ok: false,
         scope: 'llm_global',
         retryAfterSec: retry,
         message: 'La IA compartida llegó a su tope de hoy.',
-      };
+      });
     if (mine > limit)
-      return {
+      return denied({
         ok: false,
         scope: 'llm_day',
         retryAfterSec: retry,
         message: 'Llegaste al límite de IA de hoy, seguís con recomendaciones del motor.',
-      };
+      });
   }
   // Estadísticas para `proxy:invite listar` (consumo del día y total).
   await kv.incr(`ut:${invite.code}:${kind}`, 400 * 86_400);
