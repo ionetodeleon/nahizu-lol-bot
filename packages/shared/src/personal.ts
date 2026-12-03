@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { count } from './plural';
 
 /** Parámetros de la build personal (a un solo lugar para ajustarlos). */
 export const PERSONAL = {
@@ -72,7 +73,7 @@ export function personalBadge(o: {
   return {
     kind: o.kind,
     key: o.key,
-    text: `A vos con ${o.champion} te va ${pts} % mejor con ${o.label} (${o.mine.games} partidas)`,
+    text: `A vos con ${o.champion} te va ${pts} % mejor con ${o.label} (${count(o.mine.games, 'partida', 'partidas')})`,
     mine: Math.round(o.mine.winrate * 1000) / 1000,
     meta: Math.round(o.meta.winrate * 1000) / 1000,
     diff: Math.round(diff * 1000) / 1000,

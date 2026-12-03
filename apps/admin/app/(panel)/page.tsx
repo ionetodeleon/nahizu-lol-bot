@@ -9,6 +9,7 @@ import {
   getTickets,
   kvCtx,
 } from '@/lib/cached';
+import { count } from '@/lib/plural';
 
 /** Cada tarjeta carga por su cuenta (streaming): el título y el resto aparecen apenas llega su dato. */
 export default function Inicio() {
@@ -49,9 +50,7 @@ async function ActiveToday() {
 }
 async function GamesToday() {
   const m = await getMetrics(7);
-  return (
-    <Stat label="Partidas analizadas hoy" value={m.today.counters['game:analyzed'] ?? 0} />
-  );
+  return <Stat label="Partidas analizadas hoy" value={m.today.counters['game:analyzed'] ?? 0} />;
 }
 async function ProxyState() {
   const [control, health] = await Promise.all([getControl(), getHealth()]);
@@ -71,7 +70,11 @@ async function LastMeta() {
     <Stat
       label="Última meta publicada"
       value={meta ? `Parche ${meta.patch}` : '—'}
-      hint={meta ? `${total} partidas · ${fmtDate(Date.parse(meta.at))}` : 'Sin datos'}
+      hint={
+        meta
+          ? `${count(total, 'partida', 'partidas')} · ${fmtDate(Date.parse(meta.at))}`
+          : 'Sin datos'
+      }
     />
   );
 }

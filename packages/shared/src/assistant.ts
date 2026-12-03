@@ -3,6 +3,7 @@ import { objectiveBoard } from './objectives';
 import type { LiveSnapshot } from './game';
 import type { ItemRecommendation, PreGameRecommendation, ThreatProfile } from './recommendation';
 import type { MatchupSheet } from './matchup';
+import { count } from './plural';
 
 /** Lo ÚNICO que el asistente puede usar para responder (el LLM recibe esto y nada más). */
 export interface AssistantContext {
@@ -141,7 +142,7 @@ export function answerFromRules(question: string, c: AssistantContext): string |
     if (!c.proximoItem) return 'Todavía no tengo una recomendación de ítem.';
     const base = `Lo próximo es ${c.proximoItem.nombre}: ${c.proximoItem.motivo}`;
     return enemy
-      ? `${base} (${enemy.campeon} va ${enemy.kda} con ${enemy.items.length} ítems).`
+      ? `${base} (${enemy.campeon} va ${enemy.kda} con ${count(enemy.items.length, 'ítem', 'ítems')}).`
       : base;
   }
   // Con «contra X» solo si X es el rival de línea de la ficha; sin «contra», la ficha de la línea.

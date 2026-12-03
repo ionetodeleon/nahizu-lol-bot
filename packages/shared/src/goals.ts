@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { count } from './plural';
 
 /** Lo que se mide de cada partida analizada para los objetivos. */
 export interface GoalGame {
@@ -48,7 +49,8 @@ export const GOAL_DEFS: Record<GoalType, Def> = {
     },
   },
   deaths_per_game: {
-    label: (t) => `Menos de ${t.toLocaleString('es-MX')} muertes por partida`,
+    label: (t) =>
+      `Morir menos de ${count(t, 'vez', 'veces', t.toLocaleString('es-MX'))} por partida`,
     direction: 'max',
     unit: 'muertes/partida',
     step: 0.5,
@@ -58,7 +60,8 @@ export const GOAL_DEFS: Record<GoalType, Def> = {
     },
   },
   early_deaths: {
-    label: (t) => `Como mucho ${t.toLocaleString('es-MX')} muertes antes del minuto 15 por partida`,
+    label: (t) =>
+      `Morir como máximo ${count(t, 'vez', 'veces', t.toLocaleString('es-MX'))} antes del minuto 15 por partida`,
     direction: 'max',
     unit: 'muertes/partida',
     step: 0.5,
@@ -69,7 +72,7 @@ export const GOAL_DEFS: Record<GoalType, Def> = {
   },
   gold_deaths: {
     label: (t) =>
-      `No más de ${t} ${t === 1 ? 'muerte' : 'muertes'} con +1,500 de oro sin gastar en la semana`,
+      `Morir con +1,500 de oro sin gastar como máximo ${count(t, 'vez', 'veces')} en la semana`,
     direction: 'max',
     unit: 'muertes',
     step: 1,
@@ -175,7 +178,7 @@ export function proposeGoals(
       type: 'deaths_per_game',
       target,
       gap: (deaths - target) / deaths,
-      why: `Venís con ${deaths.toLocaleString('es-MX')} muertes por partida`,
+      why: `Venís muriendo ${count(deaths, 'vez', 'veces', deaths.toLocaleString('es-MX'))} por partida`,
     });
   }
   const early = m('early_deaths');
@@ -184,7 +187,7 @@ export function proposeGoals(
       type: 'early_deaths',
       target: 1,
       gap: early / 4,
-      why: `Venís con ${early.toLocaleString('es-MX')} muertes antes del minuto 15`,
+      why: `Venís muriendo ${count(early, 'vez', 'veces', early.toLocaleString('es-MX'))} antes del minuto 15`,
     });
   const gd = last.reduce((a, g) => a + g.deathsWithGold, 0);
   if (last.length >= GOAL_MIN_GAMES && gd >= 2)
@@ -192,7 +195,7 @@ export function proposeGoals(
       type: 'gold_deaths',
       target: Math.max(1, Math.floor(gd / 2)),
       gap: gd / 6,
-      why: `${gd} muertes con +1,500 de oro en tus últimas ${last.length} partidas`,
+      why: `${count(gd, 'muerte', 'muertes')} con +1,500 de oro en tus últimas ${count(last.length, 'partida', 'partidas')}`,
     });
   const ad = m('build_adherence');
   if (ad !== null && ad < 70)

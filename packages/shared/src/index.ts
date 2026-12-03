@@ -40,3 +40,4 @@ export * from './images';
 export * from './hud';
 export * from './notices';
 export * from './meta-line';
+export * from './plural';

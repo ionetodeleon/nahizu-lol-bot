@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Champion } from './ddragon';
 import { championRole } from './engine/candidates';
+import { count } from './plural';
 
 /** Sugerencia de ban o pick con su motivo medible. Nunca se hace hover, ban ni pick automático: solo se sugiere. */
 export const DraftSuggestion = z.object({
@@ -127,7 +128,7 @@ export function scorePick(id: number, input: DraftInput, base: Rate) {
   if (p && p.games >= 3) poolV = p.wins / p.games >= 0.5 ? 4 : 2;
   else if (p && p.mastery >= 20_000) poolV = 2;
   add('Tu pool', poolV);
-  if (!lineText && p) lineText = `Lo jugás: ${p.wins}/${p.games} victorias`;
+  if (!lineText && p) lineText = `Lo jugás: ${p.wins}/${count(p.games, 'victoria', 'victorias')}`;
   if (!lineText) lineText = `${pct(wr(base))} de victorias en la meta (n=${base.games})`;
 
   return { score: parts.reduce((a, x) => a + x.value, 0), parts, line: lineText };
@@ -173,7 +174,7 @@ export function draftAdvice(input: DraftInput): DraftAdvice {
         championId: id,
         championName: name(id),
         score: p.wins / p.games >= 0.5 ? 4 : 2,
-        line: `Lo jugás: ${p.wins}/${p.games} victorias (sin datos de meta suficientes)`,
+        line: `Lo jugás: ${p.wins}/${count(p.games, 'victoria', 'victorias')} (sin datos de meta suficientes)`,
         parts: [{ label: 'Tu pool', value: p.wins / p.games >= 0.5 ? 4 : 2 }],
         inPool: true,
         winrate: null,

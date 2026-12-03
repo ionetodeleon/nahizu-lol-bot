@@ -23,6 +23,7 @@ const TIER_STYLE: Record<AugmentTier, string> = {
 };
 const RARITY_DOT = { silver: 'bg-dim', gold: 'bg-accent', prismatic: 'bg-fuchsia-400' } as const;
 import { GameImage } from '@/components/ui/GameImage';
+import { count } from '@lolcoach/shared';
 
 const pct = (x: number) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 
@@ -108,8 +109,8 @@ export function AugmentsCard({
         <h3 className="text-lg font-bold">{title}</h3>
         {data && data.source !== 'none' && (
           <span className="text-xs text-dim">
-            {data.source === 'champion' ? 'Tu campeón' : 'General del modo'} · {data.games} partidas
-            · parche {data.patch}
+            {data.source === 'champion' ? 'Tu campeón' : 'General del modo'} ·{' '}
+            {count(data.games, 'partida', 'partidas')}· parche {data.patch}
             {SHOW_AUGMENT_WINRATES && profile === 'arena' ? ' · WR = top 4' : ''}
           </span>
         )}

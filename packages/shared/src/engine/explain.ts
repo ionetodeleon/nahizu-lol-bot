@@ -1,5 +1,6 @@
 import type { ThreatProfile } from '../recommendation';
 import type { ScoredItem, ScoreReason } from './candidates';
+import { count } from '../plural';
 
 const pct = (x: number | undefined) => `${Math.round((x ?? 0) * 100)}%`;
 
@@ -40,7 +41,7 @@ export function reasonText(r: ScoreReason, threat: ThreatProfile): string | unde
     case 'progress':
       return 'ya tenés parte de los componentes';
     case 'meta':
-      return `${pct(r.detail)} de victorias en ${r.detail2 ?? 0} partidas del parche`;
+      return `${pct(r.detail)} de victorias en ${count(r.detail2 ?? 0, 'partida', 'partidas')} del parche`;
     case 'fit':
       return undefined;
   }

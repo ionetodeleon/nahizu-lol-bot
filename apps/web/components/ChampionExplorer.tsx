@@ -13,6 +13,7 @@ import { useChampionDetail, useTierList, type ExplorerRow, type TierRow } from '
 import { usePersonal, type PersonalTable } from '@/lib/usePersonal';
 import { useEffect } from 'react';
 import { GameImage } from '@/components/ui/GameImage';
+import { count } from '@lolcoach/shared';
 
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
@@ -149,7 +150,7 @@ function Detail({
           {mine && mine.games > 0 && (
             <Block title="Tu build personal">
               <p className="num text-sm" data-testid="exp-mine">
-                Jugaste {mine.games} partidas con este campeón.
+                Jugaste {count(mine.games, 'partida', 'partidas')} con este campeón.
                 {mine.keystone[0] &&
                   ` Tu runa clave más usada: ${rune(Number(mine.keystone[0].key))?.name ?? mine.keystone[0].key} (${Math.round((mine.keystone[0].winrate ?? 0) * 100)} % en ${mine.keystone[0].games}${mine.keystone[0].diff !== null ? `, ${mine.keystone[0].diff > 0 ? '+' : ''}${Math.round(mine.keystone[0].diff * 100)} contra la meta` : ''}).`}
               </p>

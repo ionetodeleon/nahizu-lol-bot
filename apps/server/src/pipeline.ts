@@ -433,7 +433,10 @@ export class GamePipeline {
         },
       });
       this.postgame.save(analysis);
-      this.onAnalyzed?.({ mode: this.lastSnapshot?.gameMode ?? null, championId: record.championId });
+      this.onAnalyzed?.({
+        mode: this.lastSnapshot?.gameMode ?? null,
+        championId: record.championId,
+      });
     } catch (err) {
       this.log?.warn({ err: String(err) }, 'No pude armar el análisis de la partida');
     }

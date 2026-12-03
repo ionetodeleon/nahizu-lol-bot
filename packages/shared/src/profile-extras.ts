@@ -9,10 +9,7 @@ import {
   type Reference,
   type RoleStats,
 } from './profile';
-
-/** "1 victoria", "2 victorias": singular y plural en todos los textos con cantidades. */
-export const plural = (n: number, one: string, many: string): string =>
-  `${n} ${n === 1 ? one : many}`;
+import { count } from './plural';
 
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : d);
@@ -354,7 +351,7 @@ export function focusTips(matches: readonly ProfileMatchT[], ref: Reference): Fo
       tip: {
         id: 'deaths',
         title: 'Morir menos',
-        detail: `Morís ${s.deaths.toFixed(1)} veces por partida (${dpm.toFixed(2)} por minuto) y ${where} ${refDpm.toFixed(2)}. Antes de pelear, mirá si tenés visión y a dónde está el jungla enemigo; no cambies vida por un solo súbdito.`,
+        detail: `Morís ${count(Math.round(s.deaths * 10) / 10, 'vez', 'veces', s.deaths.toFixed(1))} por partida (${dpm.toFixed(2)} por minuto) y ${where} ${refDpm.toFixed(2)}. Antes de pelear, mirá si tenés visión y a dónde está el jungla enemigo; no cambies vida por un solo súbdito.`,
       },
     });
   const role =
@@ -415,7 +412,7 @@ export function focusTips(matches: readonly ProfileMatchT[], ref: Reference): Fo
       tip: {
         id: 'streak',
         title: 'Cortar la racha',
-        detail: `Llevás ${plural(Math.abs(s.streak), 'derrota', 'derrotas')} seguidas: un descanso corto o jugar un rol que domines ayuda a cortarla.`,
+        detail: `Llevás ${count(Math.abs(s.streak), 'derrota seguida', 'derrotas seguidas')}: un descanso corto o jugar un rol que domines ayuda a cortarla.`,
       },
     });
   const tips = gaps
@@ -428,7 +425,7 @@ export function focusTips(matches: readonly ProfileMatchT[], ref: Reference): Fo
         {
           id: 'ok',
           title: 'Mantené el nivel',
-          detail: `En las últimas ${matches.length} partidas estás al nivel de ${where} o mejor: seguí con lo que venís haciendo y fijate en los campeones con peor winrate.`,
+          detail: `En las últimas ${count(matches.length, 'partida', 'partidas')} estás al nivel de ${where} o mejor: seguí con lo que venís haciendo y fijate en los campeones con peor winrate.`,
         },
       ];
 }

@@ -5,7 +5,7 @@ import {
   PROFILE_MATCH_LIMIT,
   RADAR_AXES,
   focusTips,
-  plural,
+  count,
   radarAgainst,
   type Mastery,
   type Reference,
@@ -29,6 +29,7 @@ import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 import { GameImage } from '@/components/ui/GameImage';
+import { count } from '@lolcoach/shared';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',
@@ -164,7 +165,7 @@ function LpChart({ data }: { data: ProfileData }) {
         <span>{first.label}</span>
         <span className={diff >= 0 ? 'text-ok' : 'text-bad'}>
           {diff >= 0 ? '+' : '−'}
-          {Math.abs(diff)} PL en {plural(series.length, 'registro', 'registros')}
+          {Math.abs(diff)} PL en {count(series.length, 'registro', 'registros')}
         </span>
         <span>{last.label}</span>
       </div>
@@ -233,7 +234,7 @@ function RadarChart({
       <p className="mt-1 text-xs text-dim">
         <span className="text-accent">■</span> Vos (últimas {matches.length}) · <span>▭</span>{' '}
         {reference?.source === 'liga'
-          ? `tu liga (${reference.label}, ${plural(reference.n, 'partida', 'partidas')} de la meta)`
+          ? `tu liga (${reference.label}, ${count(reference.n, 'partida', 'partidas')} de la meta)`
           : 'referencia aproximada por rol (todavía no hay muestra de tu liga)'}
         .
       </p>
@@ -494,7 +495,7 @@ function DuosCard() {
             >
               <span className="min-w-0 break-words font-semibold">{d.name}</span>
               <span className="num shrink-0 text-dim">
-                {plural(d.games, 'partida', 'partidas')} · {pct(d.winrate)}
+                {count(d.games, 'partida', 'partidas')} · {pct(d.winrate)}
               </span>
             </li>
           ))}
@@ -618,10 +619,10 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
         <Card
           title={
             s.games >= PROFILE_MATCH_LIMIT
-              ? `Últimas ${PROFILE_MATCH_LIMIT} partidas`
+              ? `Últimas ${count(PROFILE_MATCH_LIMIT, 'partida', 'partidas')}`
               : s.games === 1
                 ? 'Última partida'
-                : `Últimas ${s.games} partidas`
+                : `Últimas ${count(s.games, 'partida', 'partidas')}`
           }
           testId="profile-summary"
         >
@@ -640,8 +641,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
                 [
                   'Racha',
                   s.streak > 0
-                    ? plural(s.streak, 'victoria', 'victorias')
-                    : plural(Math.abs(s.streak), 'derrota', 'derrotas'),
+                    ? count(s.streak, 'victoria', 'victorias')
+                    : count(Math.abs(s.streak), 'derrota', 'derrotas'),
                 ],
               ].map(([k, v]) => (
                 <div key={k}>

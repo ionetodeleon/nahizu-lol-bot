@@ -9,6 +9,7 @@ import {
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
 import { GameImage } from '@/components/ui/GameImage';
+import { count } from '@lolcoach/shared';
 
 const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
 
@@ -40,7 +41,7 @@ function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
       {sample.preliminary && (
         <span
           className="rounded bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent"
-          title={`Menos de ${num(sample.minSample)} partidas: puede cambiar con más datos`}
+          title={`Menos de ${count(sample.minSample, 'partida', 'partidas', num(sample.minSample))}: puede cambiar con más datos`}
           data-testid="preliminary"
         >
           dato preliminar
@@ -108,7 +109,7 @@ function MetaLine({
     return (
       <p className="text-sm text-dim" data-testid="meta-line">
         {progress
-          ? `Meta: ${avance} partidas del parche ${patchLabel(progress.patch)} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
+          ? `Meta: ${count(avance, 'partida', 'partidas')} del parche ${patchLabel(progress.patch)} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
           : 'Sin datos de meta para este campeón: recomendación según la composición enemiga.'}
       </p>
     );
@@ -117,8 +118,8 @@ function MetaLine({
       <div className="flex flex-col gap-1" data-testid="meta-line">
         <p className="text-sm text-accent">
           ⚠ Pocos datos del parche {patchLabel(meta.currentPatch)} (
-          {avance ?? `${meta.currentGames} partidas`}): uso el {patchLabel(meta.patch)} (
-          {num(meta.games)} partidas).
+          {avance ?? `${count(meta.currentGames, 'partida', 'partidas')}`}): uso el{' '}
+          {patchLabel(meta.patch)} ({count(meta.games, 'partida', 'partidas', num(meta.games))}).
         </p>
         <MetaProfileSwitch meta={meta} maps={maps} />
       </div>
@@ -409,7 +410,7 @@ export function NextItemHero({
             Subí la {rec.skill.skill}
             {rec.skill.unspent > 1 && (
               <span className="ml-2 text-base font-normal text-dim">
-                ({rec.skill.unspent} puntos sin gastar)
+                ({count(rec.skill.unspent, 'punto', 'puntos')} sin gastar)
               </span>
             )}
             <span className={`truncate text-sm font-normal text-dim ${compact ? 'ml-3' : 'block'}`}>

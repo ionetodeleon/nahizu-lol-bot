@@ -8,10 +8,26 @@ import { SERVER_URL } from '@/lib/config';
 import { putSettings } from '@/lib/putSettings';
 
 const SLIDES = [
-  { img: '/intro/champ-select.webp', title: 'Selección de campeón', text: 'Tocá «Importar todo» y las runas, los hechizos y la build quedan listos en el cliente. Vos elegís; yo recomiendo.' },
-  { img: '/intro/en-partida.webp', title: 'Minuto 0', text: 'Lo primero que ves es qué comprar y qué habilidad subir. Los timers de dragón y barón van arriba.' },
-  { img: '/intro/en-partida.webp', title: 'Volvés a base', text: '«Comprá ahora» te dice qué ítems entran con tu oro. Si el rival cambia, la recomendación también.' },
-  { img: '/intro/post-partida.webp', title: 'Fin de la partida', text: 'Tres puntos concretos para la próxima y una tarjeta para compartir.' },
+  {
+    img: '/intro/champ-select.webp',
+    title: 'Selección de campeón',
+    text: 'Tocá «Importar todo» y las runas, los hechizos y la build quedan listos en el cliente. Vos elegís; yo recomiendo.',
+  },
+  {
+    img: '/intro/en-partida.webp',
+    title: 'Minuto 0',
+    text: 'Lo primero que ves es qué comprar y qué habilidad subir. Los timers de dragón y barón van arriba.',
+  },
+  {
+    img: '/intro/en-partida.webp',
+    title: 'Volvés a base',
+    text: '«Comprá ahora» te dice qué ítems entran con tu oro. Si el rival cambia, la recomendación también.',
+  },
+  {
+    img: '/intro/post-partida.webp',
+    title: 'Fin de la partida',
+    text: 'Tres puntos concretos para la próxima y una tarjeta para compartir.',
+  },
 ] as const;
 
 type Step = 'demo' | 'setup';
@@ -81,7 +97,11 @@ export function Onboarding({
             onSkip={() => setStep('setup')}
           />
         ) : (
-          <Setup settings={settings} onFinish={() => void finish()} onBack={() => setStep('demo')} />
+          <Setup
+            settings={settings}
+            onFinish={() => void finish()}
+            onBack={() => setStep('demo')}
+          />
         )}
       </div>
     </div>
@@ -113,12 +133,22 @@ function Demo({
         <p className="text-dim">Un minuto. Podés saltearlo cuando quieras.</p>
       </div>
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
-        <img src={s.img} alt={s.title} className="aspect-video w-full object-cover" data-testid="intro-slide-img" />
+        <img
+          src={s.img}
+          alt={s.title}
+          className="aspect-video w-full object-cover"
+          data-testid="intro-slide-img"
+        />
         <div className="p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-accent" data-testid="intro-slide-title">
+          <div
+            className="text-xs font-semibold uppercase tracking-wide text-accent"
+            data-testid="intro-slide-title"
+          >
             {slide + 1} de {SLIDES.length} · {s.title}
           </div>
-          <p className="mt-1 text-lg" data-testid="intro-slide-text">{s.text}</p>
+          <p className="mt-1 text-lg" data-testid="intro-slide-text">
+            {s.text}
+          </p>
         </div>
         <div className="h-1 bg-raised" aria-hidden>
           {/* `key` reinicia la barra en cada pantalla. */}
@@ -130,10 +160,38 @@ function Demo({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onPrev} disabled={slide === 0} className="rounded-lg border border-line px-3 py-1.5 disabled:opacity-40">← Anterior</button>
-        <button type="button" onClick={onPause} className="rounded-lg border border-line px-3 py-1.5" data-testid="intro-pause">{paused ? '▶ Seguir' : '❚❚ Pausar'}</button>
-        <button type="button" onClick={onNext} className="rounded-lg border border-line px-3 py-1.5" data-testid="intro-next">Siguiente →</button>
-        <button type="button" onClick={onSkip} className="ml-auto rounded-lg bg-accent px-4 py-1.5 font-semibold text-bg" data-testid="intro-skip">Saltar</button>
+        <button
+          type="button"
+          onClick={onPrev}
+          disabled={slide === 0}
+          className="rounded-lg border border-line px-3 py-1.5 disabled:opacity-40"
+        >
+          ← Anterior
+        </button>
+        <button
+          type="button"
+          onClick={onPause}
+          className="rounded-lg border border-line px-3 py-1.5"
+          data-testid="intro-pause"
+        >
+          {paused ? '▶ Seguir' : '❚❚ Pausar'}
+        </button>
+        <button
+          type="button"
+          onClick={onNext}
+          className="rounded-lg border border-line px-3 py-1.5"
+          data-testid="intro-next"
+        >
+          Siguiente →
+        </button>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="ml-auto rounded-lg bg-accent px-4 py-1.5 font-semibold text-bg"
+          data-testid="intro-skip"
+        >
+          Saltar
+        </button>
       </div>
       <style>{`@keyframes intro-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>
     </section>
@@ -166,7 +224,9 @@ function Setup({
     let alive = true;
     const read = async () => {
       try {
-        const r = (await (await fetch(`${SERVER_URL}/api/setup/window-mode`)).json()) as { mode: WindowMode };
+        const r = (await (await fetch(`${SERVER_URL}/api/setup/window-mode`)).json()) as {
+          mode: WindowMode;
+        };
         if (alive) setMode(r.mode);
       } catch {
         if (alive) setMode(null);
@@ -187,16 +247,26 @@ function Setup({
     <section className="flex flex-col gap-4" data-testid="intro-setup">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dejalo a tu gusto</h1>
-        <p className="text-dim">Cinco cosas rápidas. Todo se puede cambiar después en Configuración.</p>
+        <p className="text-dim">
+          Cinco cosas rápidas. Todo se puede cambiar después en Configuración.
+        </p>
       </div>
 
       <Row id="window" done={windowState === 'ok'} title="LoL en modo sin bordes">
-        <p data-testid="intro-window-text" data-state={windowState}>{WINDOW_TEXT[windowState]}</p>
+        <p data-testid="intro-window-text" data-state={windowState}>
+          {WINDOW_TEXT[windowState]}
+        </p>
       </Row>
 
       <Row id="where" done={where !== null} title="¿Dónde vas a mirar la app?">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Dónde ver la app">
-          {([['monitor', 'En un segundo monitor'], ['side', 'En una ventana al costado'], ['phone', 'En el celular']] as const).map(([id, label]) => (
+          {(
+            [
+              ['monitor', 'En un segundo monitor'],
+              ['side', 'En una ventana al costado'],
+              ['phone', 'En el celular'],
+            ] as const
+          ).map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -210,8 +280,16 @@ function Setup({
             </button>
           ))}
         </div>
-        {where === 'monitor' && <p className="mt-2 text-dim">Arrastrá esta ventana al otro monitor y dejala maximizada.</p>}
-        {where === 'side' && <p className="mt-2 text-dim">Con LoL en «Sin bordes» (arriba), acomodá esta ventana a un costado de la pantalla.</p>}
+        {where === 'monitor' && (
+          <p className="mt-2 text-dim">
+            Arrastrá esta ventana al otro monitor y dejala maximizada.
+          </p>
+        )}
+        {where === 'side' && (
+          <p className="mt-2 text-dim">
+            Con LoL en «Sin bordes» (arriba), acomodá esta ventana a un costado de la pantalla.
+          </p>
+        )}
         {where === 'phone' && (
           <div className="mt-2">
             <LanSection enabled={settings?.lanAccess ?? false} />
@@ -248,7 +326,12 @@ function Setup({
 
       <Row id="hud" done title="Cuánta información querés en partida">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Preset del HUD">
-          {([['simple', 'Simple', 'Qué comprar, habilidad y objetivos'], ['full', 'Completo', 'Todo a la vista']] as const).map(([id, label, help]) => (
+          {(
+            [
+              ['simple', 'Simple', 'Qué comprar, habilidad y objetivos'],
+              ['full', 'Completo', 'Todo a la vista'],
+            ] as const
+          ).map(([id, label, help]) => (
             <button
               key={id}
               type="button"
@@ -274,7 +357,8 @@ function Setup({
               onChange={(e) => voice.set({ enabled: e.target.checked })}
               data-testid="intro-voice"
             />
-            Que la app me hable cuando pasa algo importante (uno cada pocos segundos, nunca en medio de una pelea)
+            Que la app me hable cuando pasa algo importante (uno cada pocos segundos, nunca en medio
+            de una pelea)
           </label>
         ) : (
           <p className="text-dim">Este dispositivo no tiene voz: los avisos van en pantalla.</p>
@@ -282,7 +366,9 @@ function Setup({
       </Row>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={onBack} className="rounded-lg border border-line px-3 py-2">← Ver la demo</button>
+        <button type="button" onClick={onBack} className="rounded-lg border border-line px-3 py-2">
+          ← Ver la demo
+        </button>
         <button
           type="button"
           onClick={onFinish}
@@ -296,9 +382,23 @@ function Setup({
   );
 }
 
-function Row({ id, done, title, children }: { id: string; done: boolean; title: string; children: React.ReactNode }) {
+function Row({
+  id,
+  done,
+  title,
+  children,
+}: {
+  id: string;
+  done: boolean;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex gap-3 rounded-xl border border-line bg-panel p-4 text-sm" data-testid={`intro-row-${id}`} data-done={done}>
+    <div
+      className="flex gap-3 rounded-xl border border-line bg-panel p-4 text-sm"
+      data-testid={`intro-row-${id}`}
+      data-done={done}
+    >
       <span
         aria-hidden
         className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-xs ${done ? 'border-ok bg-ok/20 text-ok' : 'border-line text-dim'}`}

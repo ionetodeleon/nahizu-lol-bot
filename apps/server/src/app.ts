@@ -227,11 +227,16 @@ export async function buildApp(
     };
     const text = typeof b.text === 'string' ? b.text.trim() : '';
     if (text.length < 3)
-      return reply.code(400).send({ ok: false, message: 'Contanos qué pasó (mínimo unas palabras).' });
+      return reply
+        .code(400)
+        .send({ ok: false, message: 'Contanos qué pasó (mínimo unas palabras).' });
     if (!deps.access || deps.access.mode !== 'proxy' || !deps.access.status().signedIn)
       return reply
         .code(400)
-        .send({ ok: false, message: 'Para mandar reportes tenés que haber ingresado con tu código.' });
+        .send({
+          ok: false,
+          message: 'Para mandar reportes tenés que haber ingresado con tu código.',
+        });
     const snap = deps.state?.snapshot ?? null;
     const state = scrub(
       JSON.stringify({
@@ -244,11 +249,16 @@ export async function buildApp(
           : null,
       }),
     );
-    const log = b.includeLog === false ? undefined : scrub((deps.logTail?.() ?? []).join('\n')).slice(-19_000);
+    const log =
+      b.includeLog === false
+        ? undefined
+        : scrub((deps.logTail?.() ?? []).join('\n')).slice(-19_000);
     const payload = {
       text: text.slice(0, 2000),
       category: b.category === 'idea' || b.category === 'otro' ? b.category : 'bug',
-      ...(typeof b.screenshot === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.screenshot) && b.screenshot.length <= 390_000
+      ...(typeof b.screenshot === 'string' &&
+      /^data:image\/(jpeg|png|webp);base64,/.test(b.screenshot) &&
+      b.screenshot.length <= 390_000
         ? { screenshot: b.screenshot }
         : {}),
       state,
@@ -258,7 +268,9 @@ export async function buildApp(
     const ok = await deps.access.post('/api/feedback', payload);
     return ok
       ? { ok: true }
-      : reply.code(502).send({ ok: false, message: 'No pude mandar el reporte. Probá de nuevo en un rato.' });
+      : reply
+          .code(502)
+          .send({ ok: false, message: 'No pude mandar el reporte. Probá de nuevo en un rato.' });
   });
   app.post('/api/access/logout', async () => {
     deps.access?.signOut();
@@ -272,7 +284,13 @@ export async function buildApp(
     const d = (await deps.profile?.detail(id)) ?? null;
     return d ? d : reply.code(404).send({ error: 'No pude leer esa partida del cliente.' });
   });
-  app.get('/api/profile/duos', async () => (deps.telemetry?.note('feature', 'duo'), { duos: (await deps.profile?.duos()) ?? [] }));
+  app.get(
+    '/api/profile/duos',
+    async () => (
+      deps.telemetry?.note('feature', 'duo'),
+      { duos: (await deps.profile?.duos()) ?? [] }
+    ),
+  );
 
   // Perfil: rango, últimas 20 partidas e historial de LP (de la LCU: sin key de Riot). `?force=1` ignora lo guardado.
   app.get<{ Querystring: { force?: string } }>('/api/profile', async (req) => {

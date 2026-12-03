@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { count } from './plural';
 
 /** Etiquetas de scouting: lo que se dice de un jugador visible a partir de datos públicos de la API de Riot. */
 export const ScoutTagId = z.enum(['otp', 'first_time', 'win_streak', 'loss_streak', 'smurf']);
@@ -136,7 +137,7 @@ export function scoutTags(f: ScoutFacts): ScoutTag[] {
     tags.push({
       id: 'otp',
       label: 'OTP',
-      detail: `${f.recent.onChampion} de sus últimas ${f.recent.games} partidas fueron con ${champ}`,
+      detail: `${f.recent.onChampion} de sus últimas ${count(f.recent.games, 'partida', 'partidas')} fueron con ${champ}`,
     });
   } else if (
     f.mastery?.topRank === 1 &&
@@ -160,7 +161,7 @@ export function scoutTags(f: ScoutFacts): ScoutTag[] {
     tags.push({
       id: 'first_time',
       label: 'Primera vez',
-      detail: `${f.mastery ? `${Math.round(f.mastery.points)} puntos` : 'sin maestría'} con ${champ}`,
+      detail: `${f.mastery ? count(Math.round(f.mastery.points), 'punto', 'puntos') : 'sin maestría'} con ${champ}`,
     });
   }
 
@@ -171,13 +172,15 @@ export function scoutTags(f: ScoutFacts): ScoutTag[] {
       id: 'win_streak',
       label: 'En racha',
       detail:
-        streak >= T.winStreak ? `${streak} victorias seguidas` : 'racha de victorias en su liga',
+        streak >= T.winStreak
+          ? count(streak, 'victoria seguida', 'victorias seguidas')
+          : 'racha de victorias en su liga',
     });
   } else if (-streak >= T.lossStreak) {
     tags.push({
       id: 'loss_streak',
       label: 'Racha de derrotas',
-      detail: `${-streak} derrotas seguidas`,
+      detail: count(-streak, 'derrota seguida', 'derrotas seguidas'),
     });
   }
 
@@ -189,7 +192,7 @@ export function scoutTags(f: ScoutFacts): ScoutTag[] {
       tags.push({
         id: 'smurf',
         label: 'Smurf probable',
-        detail: `${Math.round(wr * 100)}% de victorias en solo ${games} partidas clasificatorias`,
+        detail: `${Math.round(wr * 100)}% de victorias en solo ${count(games, 'partida', 'partidas')} clasificatorias`,
       });
   }
   return tags;

@@ -4,6 +4,7 @@ import { SubmitButton } from '@/components/SubmitButton';
 import { Badge, Card, CardSkeleton, Empty, fmtDate, Meter, Notice } from '@/components/ui';
 import { killSwitchAction } from '@/lib/actions';
 import { getControl, getHealth, getProxy, kvCtx } from '@/lib/cached';
+import { count } from '@/lib/plural';
 
 export default function ProxyPage() {
   const r = kvCtx();
@@ -99,7 +100,7 @@ async function Windows() {
                 {w.used}/{w.limit} ({w.pct}%)
               </span>
             </div>
-            <Meter pct={w.pct} label={`${w.region} ${w.seconds} segundos`} />
+            <Meter pct={w.pct} label={`${w.region} ${count(w.seconds, 'segundo', 'segundos')}`} />
           </div>
         ))}
       </div>
@@ -113,7 +114,7 @@ async function Llm() {
   return (
     <Card title="IA (Groq) hoy">
       <div className="num mb-1 flex justify-between text-xs">
-        <span>{p.llmToday} pedidos</span>
+        <span>{count(p.llmToday, 'pedido', 'pedidos')}</span>
         <span className="text-dim">
           límite gratis ≈ {p.llmFreeLimit} · tope del proxy {p.llmGlobalLimit}
         </span>

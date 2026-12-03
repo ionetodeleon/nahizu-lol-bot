@@ -8,6 +8,7 @@ import {
   type ProgressLine,
 } from '@lolcoach/shared';
 import type { Db } from '../db';
+import { count } from '@lolcoach/shared';
 
 export interface PostGameRow {
   id: number;
@@ -139,7 +140,7 @@ export class PostGameService {
     if (key && games >= 300 && mins > 0)
       return {
         csPerMin: rows.reduce((a, b) => a + b.cs, 0) / mins,
-        label: `meta de la comunidad, ${games.toLocaleString('es-MX')} partidas`,
+        label: `meta de la comunidad, ${count(games, 'partida', 'partidas', games.toLocaleString('es-MX')).replace(/^/, '')}`,
       };
     return {
       csPerMin: (ROLE_BENCHMARK[role.toLowerCase()] ?? ROLE_BENCHMARK['']!).csPerMin,

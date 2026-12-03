@@ -10,7 +10,7 @@ import {
   parseMastery,
   parseMatchDetail,
   parseMatchHistory,
-  plural,
+  count,
   radarAgainst,
   ROLE_BENCHMARK,
   type BenchRow,
@@ -35,9 +35,9 @@ const m = (o: Partial<ProfileMatch> = {}): ProfileMatch => ({
 
 describe('singular y plural', () => {
   it('1 victoria / 2 victorias', () => {
-    expect(plural(1, 'victoria', 'victorias')).toBe('1 victoria');
-    expect(plural(2, 'victoria', 'victorias')).toBe('2 victorias');
-    expect(plural(0, 'derrota', 'derrotas')).toBe('0 derrotas');
+    expect(count(1, 'victoria', 'victorias')).toBe('1 victoria');
+    expect(count(2, 'victoria', 'victorias')).toBe('2 victorias');
+    expect(count(0, 'derrota', 'derrotas')).toBe('0 derrotas');
   });
 });
 

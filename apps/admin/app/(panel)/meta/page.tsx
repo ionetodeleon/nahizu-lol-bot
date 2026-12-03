@@ -141,7 +141,11 @@ async function Queues() {
         <div className="flex flex-col gap-3 text-sm">
           <div className="grid gap-2 sm:grid-cols-2">
             {MODES.map((m) => (
-              <div key={m} className="rounded-lg border border-line p-2" data-testid={`queues-${m}`}>
+              <div
+                key={m}
+                className="rounded-lg border border-line p-2"
+                data-testid={`queues-${m}`}
+              >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold">{profileLabel(m)}</span>
                   <Badge tone={lastSeen[m] ? 'ok' : 'bad'}>

@@ -1,4 +1,5 @@
 import { absoluteLp, type LpPoint, type ProfileMatch } from './profile';
+import { count } from './plural';
 
 /** Reglas del anti-tilt (configurables en Configuración). */
 export interface TiltRules {
@@ -105,7 +106,7 @@ export function tiltAdvice(
   const hours = Math.floor(sessionHours * 10) / 10;
   const suggestion =
     reason === 'streak'
-      ? `Ya van ${streak} derrotas seguidas. ¿Cortás 20 minutos?`
+      ? `${streak === 1 ? 'Ya va' : 'Ya van'} ${count(streak, 'derrota seguida', 'derrotas seguidas')}. ¿Cortás 20 minutos?`
       : reason === 'four_of_five'
         ? 'Perdiste 4 de las últimas 5. ¿Tomás un descanso corto?'
         : reason === 'long'

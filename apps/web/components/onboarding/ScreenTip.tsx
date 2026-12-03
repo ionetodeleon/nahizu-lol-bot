@@ -4,8 +4,10 @@ import type { Settings } from '@lolcoach/shared';
 import { putSettings } from '@/lib/putSettings';
 
 const TIPS: Record<string, string> = {
-  lobby: 'Acá ves tu perfil y tus últimas partidas. Cuando entres a la selección de campeón, las runas aparecen listas.',
-  champ_select: 'Tocá «Importar todo» para pasar runas, hechizos y build al cliente. Vos decidís qué elegir.',
+  lobby:
+    'Acá ves tu perfil y tus últimas partidas. Cuando entres a la selección de campeón, las runas aparecen listas.',
+  champ_select:
+    'Tocá «Importar todo» para pasar runas, hechizos y build al cliente. Vos decidís qué elegir.',
   in_game: 'Lo primero que ves es qué comprar. Todo lo demás está en las pestañas de abajo.',
   post_game: 'Mirá los 3 puntos para la próxima partida. Si querés, compartí la tarjeta.',
 };
@@ -24,7 +26,9 @@ export function ScreenTip({ view, settings }: { view: string; settings: Settings
       data-view={view}
       aria-label="Entendido, cerrar la ayuda"
     >
-      <span aria-hidden className="text-accent">💡</span>
+      <span aria-hidden className="text-accent">
+        💡
+      </span>
       <span>
         {text}
         <span className="mt-1 block text-xs text-dim">Tocá para cerrar</span>

@@ -2,6 +2,7 @@
 
 import { NOTICE_KINDS, PRIORITY_LABEL } from '@lolcoach/shared';
 import { useVoice } from '@/components/ui/VoiceProvider';
+import { count } from '@lolcoach/shared';
 
 /**
  * El ÚNICO aviso visible de la partida (presupuesto de avisos, v4-3): el orquestador decide cuál, por prioridad, y se va solo.
@@ -43,7 +44,7 @@ export function NoticeOverlay() {
           </button>
           <div className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-dim">
             {visible.kind === 'group'
-              ? `${visible.count} avisos`
+              ? `${count(visible.count, 'aviso', 'avisos')}`
               : NOTICE_KINDS[visible.kind].label.split(' (')[0]}
           </div>
           {visible.text}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { currentStreak, type ScoutedPlayer } from './scouting';
+import { count } from './plural';
 
 /** Umbrales de los insights (a un solo lugar para ajustarlos). */
 export const INSIGHT_THRESHOLDS = {
@@ -79,17 +80,21 @@ export function lobbyInsights(players: readonly ScoutedPlayer[]): Insight[] {
       push(
         'autofill',
         enemy ? 'good' : 'watch',
-        `${subject} está fuera de su posición habitual (${mine} de sus últimas ${total} partidas ahí): probable autofill.`,
+        `${subject} está fuera de su posición habitual (${mine} de sus últimas ${count(total, 'partida', 'partidas')} ahí): probable autofill.`,
       );
     const streak = p.recent ? currentStreak(p.recent.results) : 0;
     if (-streak >= T.lossStreak)
       push(
         'loss_streak',
         enemy ? 'good' : 'info',
-        `${subject} viene con ${-streak} derrotas seguidas.`,
+        `${subject} viene con ${count(-streak, 'derrota seguida', 'derrotas seguidas')}.`,
       );
     if (enemy && streak >= T.winStreak)
-      push('win_streak', 'watch', `${subject} viene con ${streak} victorias seguidas.`);
+      push(
+        'win_streak',
+        'watch',
+        `${subject} viene con ${count(streak, 'victoria seguida', 'victorias seguidas')}.`,
+      );
     if (tags.has('first_time'))
       push(
         'first_time',

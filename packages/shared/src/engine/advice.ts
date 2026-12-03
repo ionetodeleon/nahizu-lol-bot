@@ -41,6 +41,7 @@ import {
   type PurchasePlan,
 } from './purchase';
 import { computeThreatProfile, emptyThreatProfile, type EngineContext } from './threat';
+import { count } from '../plural';
 
 export interface EngineInput extends EngineContext {
   snapshot: LiveSnapshot;
@@ -395,7 +396,7 @@ export function stageReason(
     case 'core': {
       const ord = ORDINAL[(build.coreIndex ?? 1) - 1] ?? 'siguiente';
       const origin = build.metaCore
-        ? `lo que más gana${championName ? ` con ${championName}` : ''} en el parche (${pct(build.metaCore.winrate)} en ${build.metaCore.games} partidas)`
+        ? `lo que más gana${championName ? ` con ${championName}` : ''} en el parche (${pct(build.metaCore.winrate)} en ${count(build.metaCore.games, 'partida', 'partidas')})`
         : `típico de ${build.archetype.label} (plantilla)`;
       return `${ord.charAt(0).toUpperCase()}${ord.slice(1)} ítem core, ${origin}.${note}`;
     }

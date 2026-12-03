@@ -5,6 +5,7 @@ import { GOAL_DEFS, GOAL_MIN_GAMES, type GoalType } from '@lolcoach/shared';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useToast } from '@/components/ui/Toast';
 import { useGoals, type GoalView } from '@/lib/useGoals';
+import { count } from '@lolcoach/shared';
 
 const STATUS = {
   ok: { text: 'Vas cumpliendo', cls: 'text-ok', bar: 'bg-ok' },
@@ -51,7 +52,7 @@ function Goal({
           ? 'Todavía sin partidas analizadas esta semana'
           : `Esta semana: ${g.current.toLocaleString('es-MX')} ${g.unit} en ${g.games} ${g.games === 1 ? 'partida' : 'partidas'}`}
         {g.games > 0 && g.games < GOAL_MIN_GAMES
-          ? ` (con ${GOAL_MIN_GAMES} partidas se confirma)`
+          ? ` (con ${count(GOAL_MIN_GAMES, 'partida', 'partidas')} se confirma)`
           : ''}
         {' · '}
         {g.why}

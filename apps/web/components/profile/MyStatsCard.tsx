@@ -11,6 +11,7 @@ import {
   type PersonalRow,
   type PersonalTable,
 } from '@/lib/usePersonal';
+import { count } from '@lolcoach/shared';
 
 const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)} %`);
 
@@ -124,7 +125,7 @@ export function MyStatsCard({ maps }: { maps: DdragonMaps }) {
               toast(
                 'ok',
                 r.added > 0
-                  ? `Listo: sumé ${r.added} partidas nuevas.`
+                  ? `Listo: sumé ${count(r.added, 'partida', 'partidas')} nuevas.`
                   : 'Tus partidas ya estaban al día.',
               );
           }}
@@ -172,7 +173,7 @@ export function MyStatsCard({ maps }: { maps: DdragonMaps }) {
               </select>
             </label>
             <span className="num text-sm text-dim">
-              {list.total} partidas tuyas guardadas
+              {count(list.total, 'partida', 'partidas')} tuyas guardadas
               {sel &&
                 ` · ${Math.round((sel.wins / Math.max(1, sel.games)) * 100)} % con ${champName(sel.championId)}`}
             </span>
@@ -201,7 +202,8 @@ export function MyStatsCard({ maps }: { maps: DdragonMaps }) {
             <div className="skeleton h-32 w-full" aria-busy="true" />
           )}
           <p className="text-xs text-dim">
-            Tu winrate pesa más los parches recientes. «*» = menos de {PERSONAL.minGames} partidas
+            Tu winrate pesa más los parches recientes. «*» = menos de{' '}
+            {count(PERSONAL.minGames, 'partida', 'partidas')}
             (dato preliminar): nunca se compara con la meta.
           </p>
         </div>

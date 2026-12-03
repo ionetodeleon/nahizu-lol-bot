@@ -1,6 +1,7 @@
 import { normalizeItemId } from './items';
 import type { LivePlayer, LiveSnapshot } from './game';
 import { peaksOf } from './matchup';
+import { count } from './plural';
 
 /** Lo que el modelo de poder necesita de un ítem (de Data Dragon). */
 export interface ItemInfo {
@@ -220,7 +221,7 @@ export function peakEvents(
           champion: v.championName,
           side: v.side,
           kind: 'items',
-          text: `${v.championName} completó ${n === 1 ? 'su primer ítem' : `${n} ítems`}`,
+          text: `${v.championName} completó ${n === 1 ? 'su primer ítem' : `${count(n, 'ítem', 'ítems')}`}`,
           tone,
         });
   }

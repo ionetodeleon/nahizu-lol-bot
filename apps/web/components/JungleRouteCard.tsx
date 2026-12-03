@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { JUNGLE_CAMPS, toMap, type MapSide, type RouteStat } from '@lolcoach/shared';
 import { num } from '@/lib/format';
 import { useJungleRoutes } from '@/lib/useJungle';
+import { count } from '@lolcoach/shared';
 
 const SIZE = 220;
 const px = (x: number, y: number) => {
@@ -124,8 +125,8 @@ export function JungleRouteCard({
             </div>
           )}
           <p className="text-xs text-dim">
-            Posiciones de los campamentos aproximadas. Sacado de {num(data.games)} partidas del
-            parche {data.patch}.
+            Posiciones de los campamentos aproximadas. Sacado de{' '}
+            {count(data.games, 'partida', 'partidas', num(data.games))} del parche {data.patch}.
           </p>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { count } from './plural';
 
 /** Lo que la app vio de la partida mientras se jugaba (todo sale de la Live API y del registro de recomendaciones; nada oculto). */
 export const GameSample = z.object({
@@ -189,7 +190,7 @@ export function analyzeGame(g: GameRecord, o: AnalyzeOptions): PostGameAnalysis 
       kind: 'bad',
       type: 'early_deaths',
       minute: minute(g.deaths[2]!.t),
-      text: `Moriste ${deathsBefore15} veces antes del minuto 15: una ventaja temprana del rival se hace difícil de remontar.`,
+      text: `Moriste ${count(deathsBefore15, 'vez', 'veces')} antes del minuto 15: una ventaja temprana del rival se hace difícil de remontar.`,
     });
   else if (deathsBefore15 === 0 && durMin >= 15)
     add({
@@ -376,7 +377,7 @@ export function progressLines(
       label: ERROR_LABEL[type],
       before,
       after,
-      text: `${ERROR_LABEL[type]}: ${before} → ${after} en las últimas ${w.length} partidas (${verb})`,
+      text: `${ERROR_LABEL[type]}: ${before} → ${after} en las últimas ${count(w.length, 'partida', 'partidas')} (${verb})`,
     });
   }
   return out;

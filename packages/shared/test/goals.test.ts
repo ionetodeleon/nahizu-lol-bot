@@ -87,8 +87,8 @@ describe('objetivos semanales', () => {
   });
 
   it('las etiquetas hablan en español con singular y plural', () => {
-    expect(GOAL_DEFS.gold_deaths.label(1)).toMatch(/1 muerte con/);
-    expect(GOAL_DEFS.gold_deaths.label(2)).toMatch(/2 muertes con/);
+    expect(GOAL_DEFS.gold_deaths.label(1)).toMatch(/como máximo 1 vez en la semana/);
+    expect(GOAL_DEFS.gold_deaths.label(2)).toMatch(/como máximo 2 veces en la semana/);
     expect(GOAL_DEFS.control_ward_rate.label(70)).toBe(
       'Guardián de control en el 70 % de las partidas',
     );

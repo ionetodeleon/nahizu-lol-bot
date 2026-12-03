@@ -9,7 +9,9 @@ const out = (s: string) => process.stdout.write(`${s}\n`);
 const config = loadConfig();
 const creds = await resolveCredentials({ lockfilePath: config.lockfilePath });
 if (!creds) {
-  out('✗ No encontré el cliente. Abrí League of Legends e iniciá sesión (o revisá LOL_LOCKFILE_PATH en tu .env).');
+  out(
+    '✗ No encontré el cliente. Abrí League of Legends e iniciá sesión (o revisá LOL_LOCKFILE_PATH en tu .env).',
+  );
   process.exit(1);
 }
 let code = 0;

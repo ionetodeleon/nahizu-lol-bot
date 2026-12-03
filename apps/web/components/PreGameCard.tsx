@@ -13,6 +13,7 @@ import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
 import { GameImage } from '@/components/ui/GameImage';
+import { count } from '@lolcoach/shared';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -228,7 +229,7 @@ export function PreGameCard({
           </div>
           <p className="mt-2 text-sm text-dim">
             {rec.runeSource.kind === 'meta'
-              ? `${pct(rec.runeSource.winrate ?? 0)} de victorias · ${rec.runeSource.games} partidas`
+              ? `${pct(rec.runeSource.winrate ?? 0)} de victorias · ${count(rec.runeSource.games, 'partida', 'partidas')}`
               : 'Sin datos de la meta'}
           </p>
         </div>
