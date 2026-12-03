@@ -3,6 +3,7 @@ import { MetaProfileSwitch } from './MetaProfileSwitch';
 import { patchLabel, type ItemRecommendation, type LiveSnapshot } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
+import { GameImage } from '@/components/ui/GameImage';
 
 const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
 
@@ -76,7 +77,7 @@ function SlotOptions({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps
             key={o.itemId}
             className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${chosen ? 'border-accent/60 bg-accent/10 text-ink' : 'border-line text-dim'}`}
           >
-            {it && <img src={it.icon} alt="" className="size-6 rounded" />}
+            {it && <GameImage src={it.icon} alt="" className="size-6 rounded" />}
             <span>{itemName(maps, o.itemId)}</span>
             <span className="font-semibold">{Math.round(o.winrate * 100)}%</span>
             <span className="text-xs">n={num(o.games)}</span>
@@ -194,7 +195,7 @@ export function NextItemHero({
             {(rec.startingIds ?? []).map((id) => {
               const it = maps.items.get(id);
               return it ? (
-                <img
+                <GameImage
                   key={id}
                   src={it.icon}
                   alt={it.name}
@@ -210,7 +211,7 @@ export function NextItemHero({
             })}
           </div>
         ) : item ? (
-          <img
+          <GameImage
             src={item.icon}
             alt={item.name}
             className="size-28 rounded-2xl border-2 border-accent/60 sm:size-48"
@@ -283,7 +284,11 @@ export function NextItemHero({
             {buyNow.map((b, i) => (
               <span key={`${b.id}-${i}`} className="flex items-center gap-2 text-lg">
                 {b.item && (
-                  <img src={b.item.icon} alt="" className="size-9 rounded border border-line" />
+                  <GameImage
+                    src={b.item.icon}
+                    alt=""
+                    className="size-9 rounded border border-line"
+                  />
                 )}
                 {itemName(maps, b.id)}
                 {i < buyNow.length - 1 && <span className="text-dim">+</span>}

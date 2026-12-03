@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { STAT_SHARDS } from '@lolcoach/shared';
 import type {
   ClientCommand,
   ImportResult,
@@ -11,6 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
+import { GameImage } from '@/components/ui/GameImage';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -24,7 +26,12 @@ function Icon({
   size?: string;
 }) {
   return src ? (
-    <img src={src} alt={alt} title={alt} className={`${size} rounded-lg border border-line`} />
+    <GameImage
+      src={src}
+      alt={alt}
+      title={alt}
+      className={`${size} rounded-lg border border-line`}
+    />
   ) : (
     <div
       className={`${size} rounded-lg border border-dashed border-line`}
@@ -206,6 +213,16 @@ export function PreGameCard({
                 src={rune(id)?.icon}
                 alt={rune(id)?.name ?? `Runa ${id}`}
                 size="size-8"
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex items-center gap-2" data-testid="shards">
+            {rec.runes.statShardIds.map((id, i) => (
+              <GameImage
+                key={`${id}-${i}`}
+                src={STAT_SHARDS[id]?.icon}
+                alt={STAT_SHARDS[id]?.name ?? `Fragmento ${id}`}
+                className="size-6 rounded-full"
               />
             ))}
           </div>

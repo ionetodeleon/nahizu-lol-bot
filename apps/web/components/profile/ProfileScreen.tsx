@@ -28,6 +28,7 @@ import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
+import { GameImage } from '@/components/ui/GameImage';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',
@@ -100,7 +101,7 @@ function Icon({
   size?: string;
 }) {
   return src ? (
-    <img
+    <GameImage
       src={src}
       alt={alt}
       title={alt}

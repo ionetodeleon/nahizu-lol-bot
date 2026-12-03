@@ -1,4 +1,5 @@
 import type { Champion, DraftAdvice, DraftSuggestion } from '@lolcoach/shared';
+import { GameImage } from '@/components/ui/GameImage';
 
 function Row({
   s,
@@ -18,7 +19,7 @@ function Row({
       data-tip={tip || undefined}
     >
       {c ? (
-        <img src={c.icon} alt="" className="size-10 rounded-lg border border-line" />
+        <GameImage src={c.icon} alt="" className="size-10 rounded-lg border border-line" />
       ) : (
         <span className="size-10 rounded-lg border border-dashed border-line" aria-hidden="true" />
       )}

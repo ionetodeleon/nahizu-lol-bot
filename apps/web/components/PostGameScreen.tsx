@@ -6,6 +6,7 @@ import { num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { ShareCard } from './ShareCard';
 import { usePostGame, type PostGameListItem } from '@/lib/usePostGame';
+import { GameImage } from '@/components/ui/GameImage';
 
 const mmss = (s: number) => clock(s);
 
@@ -102,7 +103,7 @@ function Items({ ids, maps, label }: { ids: readonly number[]; maps: DdragonMaps
         {ids.map((id) => {
           const it = maps.items.get(id);
           return it ? (
-            <img
+            <GameImage
               key={id}
               src={it.icon}
               alt={it.name}

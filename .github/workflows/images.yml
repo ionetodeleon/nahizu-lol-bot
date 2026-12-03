@@ -1,0 +1,32 @@
+name: Imágenes
+
+# Verifica que cada imagen del parche vigente (campeones, splash, ítems, runas, fragmentos, hechizos, aumentos) responda 200.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 7 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/shared/src/images.ts'
+      - 'apps/server/src/ddragon/**'
+      - 'apps/server/src/augments/**'
+      - 'apps/server/test/image-urls.test.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  urls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lolcoach/server exec vitest run test/image-urls.test.ts
+        env:
+          CHECK_IMAGES: '1'

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { PatchChange, PatchSummary } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { GameImage } from '@/components/ui/GameImage';
 
 const KIND: Record<PatchChange['kind'], string> = {
   champion: 'Campeones',
@@ -18,7 +19,7 @@ function Icon({ c, maps }: { c: PatchChange; maps: DdragonMaps }) {
         ? maps.items.get(c.id)?.icon
         : maps.runes.get(c.id)?.icon;
   return src ? (
-    <img src={src} alt="" className="size-9 rounded-lg border border-line" />
+    <GameImage src={src} alt="" className="size-9 rounded-lg border border-line" />
   ) : (
     <span className="size-9 rounded-lg border border-dashed border-line" aria-hidden="true" />
   );

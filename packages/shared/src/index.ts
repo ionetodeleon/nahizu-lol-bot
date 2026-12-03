@@ -36,3 +36,4 @@ export * from './meta-profile';
 export * from './profile';
 export * from './profile-extras';
 export * from './update-policy';
+export * from './images';

@@ -44,6 +44,8 @@ export interface AugmentRow {
   name: string;
   rarity: AugmentRarity;
   description: string;
+  /** Ícono de Community Dragon (si el catálogo lo trae). */
+  icon?: string | undefined;
   games: number;
   wins: number;
   /** Winrate (en Arena: partidas en el top 4). */
@@ -102,6 +104,7 @@ export function buildAugmentRows(
       name: info.name,
       rarity: info.rarity,
       description: info.description,
+      ...(info.icon ? { icon: info.icon } : {}),
       games: s.games,
       wins: s.wins,
       winrate: s.games > 0 ? s.wins / s.games : 0,

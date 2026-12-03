@@ -8,6 +8,7 @@ import {
   type ScoutTag,
 } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { GameImage } from '@/components/ui/GameImage';
 
 /** Rojo = amenaza (un rival en racha o smurf), verde = ventaja (primera vez, racha de derrotas), dorado = OTP (dato a tener en cuenta). */
 const TAG_STYLE: Record<ScoutTag['id'], string> = {
@@ -28,7 +29,7 @@ function Row({ p, maps }: { p: ScoutedPlayer; maps: DdragonMaps }) {
     >
       <div className="flex items-center gap-2.5">
         {champion ? (
-          <img
+          <GameImage
             src={champion.icon}
             alt={champion.name}
             className="size-8 rounded-md border border-line"

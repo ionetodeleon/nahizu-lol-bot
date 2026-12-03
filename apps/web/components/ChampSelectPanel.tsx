@@ -9,6 +9,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
 import { POSITION_LABEL, splashUrl } from '@/lib/format';
 import { JungleRouteCard } from './JungleRouteCard';
 import { AugmentsCard } from './hud/AugmentsCard';
+import { GameImage } from '@/components/ui/GameImage';
 
 type Champions = ReadonlyMap<number, Champion>;
 
@@ -20,7 +21,7 @@ function Portrait({
   size?: string;
 }) {
   return champion ? (
-    <img
+    <GameImage
       src={champion.icon}
       alt={champion.name}
       className={`${size} rounded-xl border border-line`}
@@ -113,7 +114,11 @@ export function ChampSelectPanel({
       {/* Splash art del campeón de fondo, con capa oscura para mantener el contraste. */}
       {mine && (
         <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden data-testid="splash">
-          <img src={splashUrl(mine.id)} alt="" className="size-full object-cover object-top" />
+          <GameImage
+            src={splashUrl(mine.id)}
+            alt=""
+            className="size-full object-cover object-top"
+          />
           <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/65 to-bg" />
           <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent" />
         </div>

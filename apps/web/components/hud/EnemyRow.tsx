@@ -5,6 +5,7 @@ import {
   type ThreatProfile,
 } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { GameImage } from '@/components/ui/GameImage';
 
 /** Etiqueta de cada enemigo y su tono: rojo = amenaza, neutro = dato. */
 const LABEL: Array<[EnemyThreat['labels'][number], string, 'bad' | 'ok' | 'neutral']> = [
@@ -106,7 +107,7 @@ export function EnemyRow({
             >
               <div className="flex items-center gap-3">
                 {champion ? (
-                  <img
+                  <GameImage
                     src={champion.icon}
                     alt={champion.name}
                     className="size-12 rounded-lg border border-line"
@@ -140,7 +141,7 @@ export function EnemyRow({
                 {items.map((i) => {
                   const it = maps.items.get(normalizeItemId(i.id));
                   return it ? (
-                    <img
+                    <GameImage
                       key={`${i.slot}-${i.id}`}
                       src={it.icon}
                       alt={it.name}

@@ -2,6 +2,7 @@ import type { ItemRecommendation, LiveSnapshot } from '@lolcoach/shared';
 import { normalizeItemId } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName } from '@/lib/format';
+import { GameImage } from '@/components/ui/GameImage';
 
 const SLOTS = 6;
 
@@ -62,7 +63,7 @@ export function BuildPath({
                   aria-hidden
                 />
               ) : it ? (
-                <img
+                <GameImage
                   src={it.icon}
                   alt={it.name}
                   title={it.name}

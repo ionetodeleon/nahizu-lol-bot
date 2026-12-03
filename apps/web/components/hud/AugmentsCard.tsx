@@ -22,6 +22,8 @@ const TIER_STYLE: Record<AugmentTier, string> = {
   C: 'bg-bad/70 text-bg',
 };
 const RARITY_DOT = { silver: 'bg-dim', gold: 'bg-accent', prismatic: 'bg-fuchsia-400' } as const;
+import { GameImage } from '@/components/ui/GameImage';
+
 const pct = (x: number) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 
 function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
@@ -39,6 +41,7 @@ function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
           {r.tier}
         </span>
       )}
+      <GameImage src={r.icon} alt={r.name} className="size-8 shrink-0 rounded-md" />
       <span
         className={`size-2.5 shrink-0 rounded-full ${RARITY_DOT[r.rarity]}`}
         title={RARITY_NAME[r.rarity]}

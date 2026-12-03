@@ -12,6 +12,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
 import { useChampionDetail, useTierList, type ExplorerRow, type TierRow } from '@/lib/useExplorer';
 import { usePersonal, type PersonalTable } from '@/lib/usePersonal';
 import { useEffect } from 'react';
+import { GameImage } from '@/components/ui/GameImage';
 
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
@@ -50,7 +51,7 @@ function Icons({ ids, maps }: { ids: number[]; maps: DdragonMaps }) {
       {ids.map((id, i) => {
         const it = maps.items.get(id);
         return it ? (
-          <img
+          <GameImage
             key={`${id}-${i}`}
             src={it.icon}
             alt={it.name}
@@ -106,7 +107,9 @@ function Detail({
         >
           ← Volver
         </button>
-        {champ && <img src={champ.icon} alt="" className="size-14 rounded-xl border border-line" />}
+        {champ && (
+          <GameImage src={champ.icon} alt="" className="size-14 rounded-xl border border-line" />
+        )}
         <div>
           <h2 className="text-2xl font-bold">
             {champ?.name ?? `#${sel.championId}`}{' '}
@@ -164,7 +167,7 @@ function Detail({
                         {ids.map((id) => {
                           const r = rune(id);
                           return r ? (
-                            <img
+                            <GameImage
                               key={id}
                               src={r.icon}
                               alt={r.name}
@@ -428,7 +431,11 @@ export function ChampionExplorer({
                       data-testid="exp-champ"
                     >
                       {c && (
-                        <img src={c.icon} alt="" className="size-8 rounded-md border border-line" />
+                        <GameImage
+                          src={c.icon}
+                          alt=""
+                          className="size-8 rounded-md border border-line"
+                        />
                       )}
                       <span className="font-semibold">{c?.name ?? `#${r.championId}`}</span>
                     </button>

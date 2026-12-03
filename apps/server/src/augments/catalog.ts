@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AugmentInfo, type AugmentRarity } from '@lolcoach/shared';
+import { AugmentInfo, augmentIconUrl, type AugmentRarity } from '@lolcoach/shared';
 
 /**
  * Catálogo de aumentos (nombre, rareza, descripción) para mostrar nombres en español en vez de ids.
@@ -49,6 +49,15 @@ export function parseCatalog(raw: unknown): AugmentInfo[] {
       name: stripTags(name),
       description: typeof desc === 'string' ? stripTags(desc).slice(0, 400) : '',
       rarity: rarityOf(o.rarity),
+      ...(augmentIconUrl(
+        typeof o.iconSmall === 'string' ? o.iconSmall : (o.iconLarge as string | undefined),
+      )
+        ? {
+            icon: augmentIconUrl(
+              typeof o.iconSmall === 'string' ? o.iconSmall : (o.iconLarge as string | undefined),
+            )!,
+          }
+        : {}),
     });
     if (parsed.success) out.push(parsed.data);
   }

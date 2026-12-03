@@ -31,9 +31,13 @@ const SVG =
 async function open(browser, viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   // Sin internet en este entorno: los íconos de Riot se reemplazan por un cuadrado (no cuentan como error de la app).
-  await ctx.route('https://ddragon.leagueoflegends.com/**', (r) =>
-    r.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG }),
-  );
+  for (const host of [
+    'https://ddragon.leagueoflegends.com/**',
+    'https://raw.communitydragon.org/**',
+  ])
+    await ctx.route(host, (r) =>
+      r.fulfill({ status: 200, contentType: 'image/svg+xml', body: SVG }),
+    );
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -65,7 +69,11 @@ async function layout(page, label, { vertical }) {
         );
       })
       .map((e) => e.textContent.trim().slice(0, 40));
+    const imgs = [...document.querySelectorAll('img')];
     return {
+      broken: imgs.filter((i) => i.complete && i.naturalWidth === 0 && i.src.startsWith('http'))
+        .length,
+      fallbacks: document.querySelectorAll('[data-img-fallback]').length,
       sw: el.scrollWidth,
       cw: el.clientWidth,
       sh: el.scrollHeight,
@@ -75,6 +83,11 @@ async function layout(page, label, { vertical }) {
   });
   ok(`${label}: sin scroll horizontal`, m.sw <= m.cw + 1, `${m.sw}/${m.cw}`);
   if (vertical) ok(`${label}: sin scroll vertical`, m.sh <= m.ch + 1, `${m.sh}/${m.ch}`);
+  ok(
+    `${label}: 0 imágenes rotas ni de reemplazo`,
+    m.broken === 0 && m.fallbacks === 0,
+    `rotas ${m.broken} · reemplazo ${m.fallbacks}`,
+  );
   ok(`${label}: sin texto cortado`, m.cut.length === 0, m.cut.join(' | '));
 }
 
