@@ -1,9 +1,9 @@
 # Estado de Nahizu Sensei
 
-_Una sola página. Se actualiza cada vez que se termina algo. Última actualización: 2026-12-03 (v0.9.1 en preparación)._
+_Una sola página. Se actualiza cada vez que se termina algo. Última actualización: 2026-12-03 (v0.9.2 publicada)._
 
 ## Versión y datos
-- **Última versión publicada:** **v0.9.0** (v0.9.1 en preparación: ver `docs/releases/v0.9.1.md`) (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.0). Anterior: v0.8.1. Notas en `docs/releases/`.
+- **Última versión publicada:** **v0.9.2** (la v0.9.1 se saltó: nunca se publicó; la 0.9.2 trae todo lo suyo, ver `docs/releases/v0.9.2.md`) (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.2). Anterior: v0.8.1. Notas en `docs/releases/`.
 - **Meta (release `meta`, parche 16.23, última corrida publicada: 2026-12-03 04:09 UTC, 12 min):** Estándar 43.977 partidas · High elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Esa corrida es **anterior** a los arreglos de modos. Corridas en curso/en cola al cerrar: `47048648295` (lanzada por vos sobre `4b2c8ee`, sin la cola 1740 ni la búsqueda de jugadores) y `47049477585` (sobre `5bcb8ae`, **la que sí confirma Caos y Arena**; espera su turno por la `concurrency`). Detalle en `meta-status.json` del release `meta` (`lastRun.modes`, `queuesSeen`, `extraQueues`, `lastSeen`).
 - **Modos (según `pnpm queues:list` real):** Arena → la cola activa es la **1740** (la meta buscaba 1700/1710): corregido. Caos → la 2400 está activa, pero las semillas no la juegan: ahora hay búsqueda de jugadores (`huntMode`). URF → solo 740/741 (Clash, no se recolecta): en espera hasta que vuelva. Swiftplay (480) = Grieta; **Jade (4320)** = modo nuevo sin datos (por confirmar su `gameMode`). Detalle en DECISIONS 219. Resultado de la corrida de prueba: ver abajo.
 - **Cron de la meta:** el `schedule` de GitHub nunca corrió (aun con `META_CRON_ENABLED=1`). Reemplazado por `/api/cron/meta` en el proxy, que lanza `workflow_dispatch`: **cron-job.org cada 6 h** (principal) + Vercel Cron diario `23 3 * * *` (respaldo, porque Hobby no admite más; DECISIONS 216, `docs/PROXY.md`). **Falta cargar `CRON_SECRET` y `META_DISPATCH_TOKEN` en Vercel y crear el job en cron-job.org**. El colector de tu PC ya está cortado.
@@ -26,7 +26,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 
 ## 1. A medias o sin terminar
 - [ ] **Conteos de Caos y Arena sin confirmar:** la corrida `47049477585` todavía no corrió (ver arriba). Hasta que termine no puedo decir si Arena (cola 1740) y Caos (búsqueda de jugadores) ya juntan partidas.
-- [ ] **v0.9.1 (cola 1740, Swiftplay, Jade sin datos, build completa en intercambios, tecla global, plurales, High elo, admin rápido) lista para despachar** una vez verde el CI; recién ahí la app instalada la recibe.
+- [x] **v0.9.2 publicada** (incluye todo lo de la 0.9.1, que se saltó). `latest.json` en 0.9.2.
 - [ ] **Tabla de `GITHUB_STEP_SUMMARY` nunca vista en una corrida real** (solo probada en un test); la corrida `47048648295` ya incluye el código y debería mostrarla en su pestaña Summary.
 - [ ] **Jade (4320):** no se confirmó su `gameMode` ni si es de la Grieta; hoy la app avisa «sin datos». Falta la fila de `queues:list` (columna de modo).
 - [x] Panel de admin: último disparo del cron y colas vistas por modo (en Meta). Hecho en v0.9.1 (sale con el próximo deploy del admin).
@@ -66,7 +66,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - [ ] **Mirar la pestaña Summary** de la corrida `47048648295` (tabla por perfil) y, cuando termine `47049477585`, pasarme o dejarme leer `meta-status.json` para ver Caos y Arena.
 - [ ] **`pnpm queues:list` otra vez** si querés confirmar Jade (4320): pasame la fila con su modo.
 - [ ] **Con el juego abierto:** onboarding con LoL en ventana / pantalla completa / sin bordes; una pelea real con la voz activada (un aviso a la vez, modo pelea); Arena y ARAM Caos para ver si la Live API da los aumentos; ruta de jungla.
-- [ ] **Instalar v0.9.0 sobre la v0.8.1** y confirmar actualización automática e ícono.
+- [ ] **Instalar v0.9.2 sobre la v0.8.1** y confirmar actualización automática e ícono.
 - [ ] **Desplegar el panel de admin** en Vercel (variables y pasos en `docs/ADMIN.md`) y probar el login, un código de invitación y un reporte de problema reales.
 - [ ] Cuando el cron externo ande: confirmar que corre cada 6 h (esto reemplaza al colector de tu PC, que ya está cortado).
 
