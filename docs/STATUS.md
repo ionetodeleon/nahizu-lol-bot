@@ -4,7 +4,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 
 ## Versión y datos
 - **Última versión publicada:** **v0.9.0** (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.0). Anterior: v0.8.1. Notas en `docs/releases/`.
-- **Meta (release `meta`, parche 16.23, corrida de prueba de 12 min del 2026-12-03 04:09 UTC):** Estándar 43.977 partidas · Alto elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Detalle en `meta-status.json` del release `meta` del repo de releases.
+- **Meta (release `meta`, parche 16.23, última corrida publicada: 2026-12-03 04:09 UTC, 12 min):** Estándar 43.977 partidas · Alto elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Esa corrida es **anterior** a los arreglos de modos. Corridas en curso/en cola al cerrar: `47048648295` (lanzada por vos sobre `4b2c8ee`, sin la cola 1740 ni la búsqueda de jugadores) y `47049477585` (sobre `5bcb8ae`, **la que sí confirma Caos y Arena**; espera su turno por la `concurrency`). Detalle en `meta-status.json` del release `meta` (`lastRun.modes`, `queuesSeen`, `extraQueues`, `lastSeen`).
 - **Modos (según `pnpm queues:list` real):** Arena → la cola activa es la **1740** (la meta buscaba 1700/1710): corregido. Caos → la 2400 está activa, pero las semillas no la juegan: ahora hay búsqueda de jugadores (`huntMode`). URF → solo 740/741 (Clash, no se recolecta): en espera hasta que vuelva. Swiftplay (480) = Grieta; **Jade (4320)** = modo nuevo sin datos (por confirmar su `gameMode`). Detalle en DECISIONS 219. Resultado de la corrida de prueba: ver abajo.
 - **Cron de la meta:** el `schedule` de GitHub nunca corrió (aun con `META_CRON_ENABLED=1`). Reemplazado por `/api/cron/meta` en el proxy, que lanza `workflow_dispatch`: **cron-job.org cada 6 h** (principal) + Vercel Cron diario `23 3 * * *` (respaldo, porque Hobby no admite más; DECISIONS 216, `docs/PROXY.md`). **Falta cargar `CRON_SECRET` y `META_DISPATCH_TOKEN` en Vercel y crear el job en cron-job.org**. El colector de tu PC ya está cortado.
 
@@ -24,29 +24,51 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - v4-1 onboarding · v4-2 HUD con presets · v4-3 presupuesto de avisos.
 - Línea de meta en «Acerca de» y resumen en `GITHUB_STEP_SUMMARY`.
 
-## Falta (desarrollo)
-- Caos/URF/Arena: el colector ya descubre colas nuevas y reintenta solo en cada corrida; falta confirmar con `pnpm queues:list` y con la próxima corrida.
-- Decidir y armar un respaldo del cron (Vercel Cron → `workflow_dispatch`) si `schedule` no dispara.
-- Las winrates de aumentos se siguen calculando en el servidor aunque no se muestren (decisión consciente, DECISIONS 203).
-- Production Key: no hace falta con ≤ 10 personas; todo está listo para pedirla.
+## 1. A medias o sin terminar
+- [ ] **Conteos de Caos y Arena sin confirmar:** la corrida `47049477585` todavía no corrió (ver arriba). Hasta que termine no puedo decir si Arena (cola 1740) y Caos (búsqueda de jugadores) ya juntan partidas.
+- [ ] **La app instalada (v0.9.0) no sabe de la cola 1740 ni de Jade/Swiftplay:** esos cambios (`gameModeForQueue`, aviso de «modo sin datos») están en `main` pero no en ningún release. En el champ select de Arena de Valentía, v0.9.0 la trata como la Grieta. Hace falta una **v0.9.1** (decisión tuya; no la saqué).
+- [ ] **Tabla de `GITHUB_STEP_SUMMARY` nunca vista en una corrida real** (solo probada en un test); la corrida `47048648295` ya incluye el código y debería mostrarla en su pestaña Summary.
+- [ ] **Jade (4320):** no se confirmó su `gameMode` ni si es de la Grieta; hoy la app avisa «sin datos». Falta la fila de `queues:list` (columna de modo).
+- [ ] **El panel de admin no muestra** `cron:meta:last` (último disparo del cron) ni `queues_seen`; hoy solo están en Redis y en `meta-status.json`.
+- [ ] **El `schedule` del workflow `meta.yml`** sigue declarado aunque nunca corrió (causa desconocida). Es inofensivo; se puede borrar cuando el cron externo ande.
+- [ ] Lista de tareas interna con entradas viejas (#10, #12–#14); no afectan al producto.
 
 ## Infraestructura y CI
 - `pnpm typecheck` (lo que corre el CI) compila todos los paquetes y además cada proyecto de Vercel (proxy, sitio, admin) **aislado y con tsconfig autocontenido**, para que ningún deploy compile en modo no estricto sin que nos enteremos (DECISIONS 217-218; `scripts/check-vercel-isolated.mjs`).
-- Un deploy del proxy (`f7e1865`) falló por eso; corregido en `877a70e`. Hay que confirmar que el redeploy de Vercel salga verde.
-
+- Un deploy del proxy (`f7e1865`) falló por eso; corregido en `877a70e` (ver «Lo que tenés que hacer»).
 - **Deploys de Vercel (tope de 100/día en Hobby):** cada `vercel.json` (proxy, sitio, admin) tiene `ignoreCommand`: solo se construye `main` y solo si cambiaron las carpetas del proyecto (admin también mira `apps/proxy/src`). Un push que toca solo la app de escritorio, el servidor o los docs no gasta deploys (DECISIONS 220). Un deploy fallido no se reintenta solo si el siguiente commit no toca el proyecto: usar «Redeploy».
 
 ## En pausa
 - **Backlog v4 Parte 2** (v4-4 modo streamer, v4-5 inglés/portugués, v4-6 rendimiento, v4-7 «¿por qué?»/«no me sirvió», v4-8 confianza/borrar datos, v4-9 atajos) y **Parte 3**. No empezadas; decisión del usuario.
 
-## Lo que tenés que probar o hacer vos
-- [ ] Desplegar el panel de admin en Vercel (variables y pasos en `docs/ADMIN.md`); nunca se probó contra Upstash/GitHub reales.
-- [ ] Cargar en Vercel (proxy) `CRON_SECRET` y `META_DISPATCH_TOKEN`, redeployar y crear el job de cron-job.org cada 6 h con el header `Authorization: Bearer …` (pasos en `docs/PROXY.md`); confirmar que aparece una corrida de `meta.yml`.
-- [ ] Con el cliente de LoL abierto: `pnpm queues:list` y pasarme la salida (para confirmar los ids y si Caos/URF/Arena están activos).
-- [ ] Con el juego abierto: modo de ventana del onboarding (ventana / pantalla completa / sin bordes) y que los avisos no se pisen en una pelea real.
-- [ ] Con el juego abierto: aumentos de Arena/Caos en la Live API (no confirmado), coordenadas de jungla, Arena «ganar = top 4» (supuesto).
-- [ ] Instalar v0.9.0 desde la v0.8.1 y confirmar la actualización automática y el ícono.
-- [ ] Las capturas del simulador son representativas, no del juego real.
+## 2. Hecho pero NO probado contra lo real
+- **Vercel:** `/api/cron/meta` (con `CRON_SECRET`), el cron diario de respaldo, el `ignoreCommand` de los tres proyectos y los `tsconfig` autocontenidos. Todo se simuló localmente (tests con fetch falso, copia aislada con `tsc`, repo temporal para el `git diff`); el único build real fue el que falló y ya se corrigió.
+- **GitHub:** `workflow_dispatch` desde el proxy y desde el admin con token fine-grained; el login OAuth del admin; la tabla de `GITHUB_STEP_SUMMARY`; el descubrimiento de colas contra datos reales de Match-v5 (los `gameMode` `KIWI`/`CHERRY`/`URF` están asumidos; el de Jade y los de las colas nuevas se desconocen).
+- **Upstash:** todo el panel de admin (métricas, feedback, auditoría, controles), el registro `cron:meta:last` y los endpoints `/api/metrics` y `/api/feedback` con Redis real (solo se probaron con Redis en memoria).
+- **Cliente de LoL:** `queues:list` (lo corriste y sus conclusiones ya están aplicadas); **sin probar** el modo de ventana del onboarding (`/lol-game-settings/v1/game-settings` → `General.WindowMode` 0/1/2), los avisos con voz real en una pelea real, y las coordenadas de jungla.
+- **App de escritorio:** actualización automática 0.8.1 → 0.9.0, ícono nuevo y el onboarding dentro de la ventana de Tauri (solo se probó en el navegador del simulador).
+- **Riot en vivo:** aumentos de Arena/Caos por la Live API (no confirmado) y «ganar = top 4» en Arena (supuesto).
+
+## 3. Bugs y deudas técnicas conocidas
+- Las **winrates de aumentos** se calculan en el servidor aunque no se muestren (DECISIONS 203): si Riot lo objeta, hay que dejar de recolectarlas.
+- **«N partidas» en Acerca de es aproximado**: se estima como filas `total` ÷ 10. En Arena (16 jugadores por partida) se sobreestima.
+- **`huntMode`** gasta hasta ~80 pedidos por modo y por corrida aunque el modo esté inactivo (URF hoy); aceptable con 4 corridas por día, pero es desperdicio de cuota.
+- **`ignoreCommand`:** un deploy fallido no se reintenta solo si el siguiente commit no toca el proyecto; el panel depende de `apps/proxy/src` (si usa `packages/shared`, hay que sumarlo al comando).
+- Las **opciones de `tsconfig.base.json` están duplicadas** en proxy/sitio/admin (el CI verifica que no se desalineen).
+- Las **capturas del simulador son representativas**, no del juego real, y se regeneran en cada `sim-verify` (ruido en los diffs).
+- **Subir la versión** exige editar `Cargo.lock` a mano además de `pnpm release:version`.
+- La **voz y los modos de aviso son por dispositivo** (`localStorage`), no se sincronizan.
+
+## 4. Lo que tenés que hacer o probar vos
+- [ ] **Cargar en Vercel (proxy)** `CRON_SECRET` y `META_DISPATCH_TOKEN` (fine-grained, solo Actions R/W sobre `nahizu-lol-bot`), redeployar y **crear el job de cron-job.org** cada 6 h con `Authorization: Bearer …` (pasos en `docs/PROXY.md`). Confirmar que aparece una corrida de `meta.yml`.
+- [ ] **Confirmar que el redeploy del proxy salió verde** tras los arreglos de tipos, y revisar `/api/health`.
+- [ ] **Decidir si saco la v0.9.1** (Arena 1740, Swiftplay, Jade sin datos) y, si sí, avisarme para despachar el release tras el CI verde.
+- [ ] **Mirar la pestaña Summary** de la corrida `47048648295` (tabla por perfil) y, cuando termine `47049477585`, pasarme o dejarme leer `meta-status.json` para ver Caos y Arena.
+- [ ] **`pnpm queues:list` otra vez** si querés confirmar Jade (4320): pasame la fila con su modo.
+- [ ] **Con el juego abierto:** onboarding con LoL en ventana / pantalla completa / sin bordes; una pelea real con la voz activada (un aviso a la vez, modo pelea); Arena y ARAM Caos para ver si la Live API da los aumentos; ruta de jungla.
+- [ ] **Instalar v0.9.0 sobre la v0.8.1** y confirmar actualización automática e ícono.
+- [ ] **Desplegar el panel de admin** en Vercel (variables y pasos en `docs/ADMIN.md`) y probar el login, un código de invitación y un reporte de problema reales.
+- [ ] Cuando el cron externo ande: confirmar que corre cada 6 h (esto reemplaza al colector de tu PC, que ya está cortado).
 
 ## Documentos
 [PLAN](PLAN.md) · [DECISIONS](DECISIONS.md) · [PROMPTS-v4](PROMPTS-v4.md) · [ADMIN](ADMIN.md) · [PROXY](PROXY.md) · [DUO](DUO.md) · [UX-AUDIT](UX-AUDIT.md) · [RIOT-PRODUCTION-KEY](RIOT-PRODUCTION-KEY.md) · [releases](releases/)
