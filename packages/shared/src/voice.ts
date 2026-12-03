@@ -46,6 +46,8 @@ export const VoiceSettings = z.object({
   modes: NoticeModes.default({}),
   /** Mínimo entre dos avisos de voz (segundos). */
   gapSec: z.number().min(3).max(30).default(8),
+  /** Cuánto dura un aviso temporal en pantalla (segundos). Pasar el mouse encima lo pausa. */
+  noticeSec: z.number().min(1).max(15).default(3),
 });
 export type VoiceSettings = z.infer<typeof VoiceSettings>;
 export const DEFAULT_VOICE: VoiceSettings = VoiceSettings.parse({});

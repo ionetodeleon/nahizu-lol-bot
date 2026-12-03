@@ -1,5 +1,6 @@
 'use client';
 
+import { setNoticeMs } from '@/lib/noticeTiming';
 import {
   createContext,
   useCallback,
@@ -33,6 +34,9 @@ interface VoiceApi {
   /** El aviso que hay que mostrar ahora (uno solo). */
   visible: Visible | null;
   dismiss: () => void;
+  /** El mouse está sobre el aviso visible: no se va hasta que lo saque. */
+  holdNotice: () => void;
+  releaseNotice: () => void;
   /** Muertes de campeones de la Live API (hora de juego en segundos) para detectar peleas. */
   noteKills: (killTimes: readonly number[], gameTime: number) => void;
   /** Hay una pelea en curso: solo pasa lo crítico. */
@@ -53,6 +57,8 @@ const NOOP: VoiceApi = {
   notify: () => {},
   visible: null,
   dismiss: () => {},
+  holdNotice: () => {},
+  releaseNotice: () => {},
   noteKills: () => {},
   fight: false,
   test: () => {},
@@ -161,6 +167,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     for (const [k, on] of Object.entries(settings.events)) if (on === false) legacy[k] = 'off';
     budget.current.setModes({ ...legacy, ...settings.modes }, settings.enabled);
     budget.current.setVoiceGapMs(settings.gapSec * 1000);
+    budget.current.setShowMs(settings.noticeSec * 1000);
+    setNoticeMs(settings.noticeSec * 1000);
   }, [settings]);
 
   // Cada medio segundo el presupuesto decide qué se ve y qué se dice (como mucho 1 visible y 1 de voz cada N segundos).
@@ -186,6 +194,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         setVisible(null);
       },
       noteKills,
+      holdNotice: () => budget.current.pause(Date.now()),
+      releaseNotice: () => budget.current.resume(Date.now()),
       fight,
       test: () => speak('Voz de prueba de Nahizu Sensei. Así te voy a avisar.'),
       voices,

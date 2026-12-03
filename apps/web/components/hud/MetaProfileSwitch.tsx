@@ -1,5 +1,7 @@
 'use client';
 
+import { useExpiring } from '@/lib/noticeTiming';
+
 import { useState } from 'react';
 import {
   SR_PROFILES,
@@ -17,7 +19,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
  * y, si la del otro perfil es distinta, cómo (por ejemplo "High elo arma distinto: A → B → C").
  */
 export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: DdragonMaps }) {
-  const [error, setError] = useState<string | null>(null);
+  const { value: error, set: setError, hover: errHover } = useExpiring<string>();
   const modeBuild = isModeProfile(meta.profile); // ARAM / Caos / URF: meta propia, sin interruptor de perfil
   const diff = meta.others.find((o) => o.coreDiffers);
   const choose = async (profile: SrProfile) => {
@@ -71,7 +73,7 @@ export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: Ddrago
         </p>
       )}
       {error && (
-        <p className="text-sm text-bad" role="alert">
+        <p className="text-sm text-bad" role="alert" {...errHover}>
           ✕ {error}
         </p>
       )}

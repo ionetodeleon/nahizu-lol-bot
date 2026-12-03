@@ -1,5 +1,7 @@
 'use client';
 
+import { useExpiring } from '@/lib/noticeTiming';
+
 import { useEffect, useState } from 'react';
 import { accelFromEvent, isGlobalSafe, prettyAccel } from '@/lib/hotkeys';
 import { isTauri } from '@/lib/tauri';
@@ -22,7 +24,7 @@ const LABEL: Record<keyof Hotkeys, string> = {
 export function HotkeysSection() {
   const [keys, setKeys] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
-  const [warn, setWarn] = useState<string | null>(null);
+  const { value: warn, set: setWarn, hover: warnHover } = useExpiring<string>();
   const [sound, setSound] = useState(true);
   useEffect(() => {
     setKeys(readHotkeys());
@@ -89,7 +91,7 @@ export function HotkeysSection() {
         Sonido corto al empezar y al terminar de escuchar
       </label>
       {warn && (
-        <p className="text-xs text-bad" role="alert" data-testid="hotkey-warn">
+        <p className="text-xs text-bad" role="alert" data-testid="hotkey-warn" {...warnHover}>
           {warn}
         </p>
       )}

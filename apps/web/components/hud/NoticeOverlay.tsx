@@ -9,7 +9,7 @@ import { count } from '@lolcoach/shared';
  * Superpuesto: no mueve el layout. Lo mismo de la build queda siempre en la pestaña «Avisos» del dock.
  */
 export function NoticeOverlay() {
-  const { visible, dismiss, fight } = useVoice();
+  const { visible, dismiss, fight, holdNotice, releaseNotice } = useVoice();
   if (!visible && !fight) return null;
   const critical = visible?.priority === 2;
   return (
@@ -32,6 +32,9 @@ export function NoticeOverlay() {
           data-testid="hud-notice"
           data-priority={PRIORITY_LABEL[visible.priority]}
           data-kind={visible.kind}
+          onMouseEnter={holdNotice}
+          onMouseLeave={releaseNotice}
+          onClick={dismiss}
           className={`toast-in pointer-events-auto relative w-full rounded-xl border bg-raised p-3 pr-8 text-base shadow-2xl ${critical ? 'border-bad/60' : 'border-accent/40'}`}
         >
           <button

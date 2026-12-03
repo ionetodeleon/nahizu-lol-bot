@@ -1,5 +1,7 @@
 'use client';
 
+import { useExpiring } from '@/lib/noticeTiming';
+
 import { useRef, useState } from 'react';
 import { SERVER_URL } from '@/lib/config';
 import { Dialog } from './Dialog';
@@ -32,7 +34,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
   const [shot, setShot] = useState<string | null>(null);
   const [includeLog, setIncludeLog] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const { value: msg, set: setMsg, hover: msgHover } = useExpiring<{ ok: boolean; text: string }>();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const send = async () => {
@@ -116,7 +118,12 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
           </span>
         </label>
         {msg && (
-          <p className={msg.ok ? 'text-ok' : 'text-danger'} role="status" data-testid="report-msg">
+          <p
+            className={msg.ok ? 'text-ok' : 'text-danger'}
+            role="status"
+            data-testid="report-msg"
+            {...msgHover}
+          >
             {msg.text}
           </p>
         )}

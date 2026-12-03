@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useExpiring } from '@/lib/noticeTiming';
 import { GOAL_DEFS, GOAL_MIN_GAMES, type GoalType } from '@lolcoach/shared';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useToast } from '@/components/ui/Toast';
@@ -117,6 +118,10 @@ function Goal({
 export function GoalsCard() {
   const { toast } = useToast();
   const { data, error, add, edit, dismiss } = useGoals();
+  const { value: shownErr, set: setShownErr, hover: errHover } = useExpiring<string>();
+  useEffect(() => {
+    if (error) setShownErr(error);
+  }, [error, setShownErr]);
   const [pick, setPick] = useState<GoalType | ''>('');
   if (!data)
     return (
@@ -130,9 +135,9 @@ export function GoalsCard() {
       <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">
         Objetivos de la semana
       </h3>
-      {error && (
-        <p className="mb-2 text-sm text-bad" role="alert">
-          ✕ {error}
+      {shownErr && (
+        <p className="mb-2 text-sm text-bad" role="alert" {...errHover}>
+          ✕ {shownErr}
         </p>
       )}
       {data.goals.length === 0 ? (

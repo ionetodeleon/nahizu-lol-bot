@@ -1,5 +1,7 @@
 'use client';
 
+import { useExpiring } from '@/lib/noticeTiming';
+
 import { useEffect, useRef, useState } from 'react';
 import { CALLOUT_SPELLS, chatLine, clock, type LiveSnapshot } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
@@ -30,7 +32,11 @@ export function VoiceCommands({
   const { say } = useVoice();
   const co = useCallouts(snapshot, maps);
   const [text, setText] = useState('');
-  const [reply, setReply] = useState<{ text: string; source: string } | null>(null);
+  const {
+    value: reply,
+    set: setReply,
+    hover: replyHover,
+  } = useExpiring<{ text: string; source: string }>();
   const [busy, setBusy] = useState(false);
   const timeRef = useRef(0);
   timeRef.current = snapshot.gameTime;
@@ -152,7 +158,7 @@ export function VoiceCommands({
         </button>
       </form>
       {reply && (
-        <p className="text-base" role="status" data-testid="assistant-reply">
+        <p className="text-base" role="status" data-testid="assistant-reply" {...replyHover}>
           {reply.text}
           <span className="ml-2 text-xs text-dim">
             {reply.source === 'ia'

@@ -109,6 +109,7 @@ export class NoticeBudget {
   private readonly seen = new Map<string, number>();
   private kills: number[] = [];
   private fight = false;
+  private pausedAt: number | null = null;
   private lastKillAt = -Infinity;
   readonly stats: BudgetStats = {
     shown: 0,
@@ -135,6 +136,20 @@ export class NoticeBudget {
   setModes(modes: NoticeModes, voiceOn = true): void {
     this.modes = modes;
     this.voiceOn = voiceOn;
+  }
+  /** Cuánto se queda un aviso en pantalla (todas las prioridades) antes de cederle el lugar o irse. */
+  setShowMs(ms: number): void {
+    const v = Math.max(1000, ms);
+    this.o.minShowMs = [v, v, v];
+    this.o.maxShowMs = [v, v, v];
+  }
+  /** El mouse está encima del aviso: no envejece ni se cambia hasta `resume`. */
+  pause(now: number): void {
+    if (this.pausedAt === null) this.pausedAt = now;
+  }
+  resume(now: number): void {
+    if (this.pausedAt !== null && this.cur) this.cur.since += now - this.pausedAt;
+    this.pausedAt = null;
   }
   setVoiceGapMs(ms: number): void {
     this.o.voiceGapMs = Math.max(2000, ms);
@@ -228,7 +243,7 @@ export class NoticeBudget {
     const allowed = (it: Item) => !this.fight || it.prio === 2;
 
     // Pantalla: 1 aviso a la vez.
-    if (this.cur) {
+    if (this.cur && this.pausedAt === null) {
       const age = now - this.cur.since;
       const ceded = age >= this.o.maxShowMs[this.cur.priority];
       const top = this.visQ.find(allowed);

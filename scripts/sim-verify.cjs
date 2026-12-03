@@ -922,6 +922,68 @@ async function layout(page, label, { vertical }) {
     await r.ctx.close();
   }
 
+  // 16 · Avisos temporales (v0.9.3): se cierran solos a los 3 s, el mouse encima los pausa, click los cierra, nunca se apilan
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    const q = r.page;
+    await post({ action: 'load', name: 'samira-champ-select' });
+    await post({ action: 'phase', phase: 'ChampSelect' });
+    await post({ action: 'csStep', step: 3 });
+    await settle(q, 1500);
+    const toasts = () => q.locator('[data-testid^="toast-"]').count();
+    await post({ action: 'lcuReset' });
+    await T(q, 'import-all').click();
+    await q.waitForSelector('[data-testid^="toast-"]', { timeout: 5000 }).catch(() => {});
+    ok('16 · Aviso de «Importé…» aparece', (await toasts()) === 1, `${await toasts()}`);
+    // Otro aviso enseguida: reemplaza al anterior (nunca dos a la vez).
+    await T(q, 'import-all').click();
+    await q.waitForTimeout(500);
+    ok('16 · Avisos seguidos: nunca se apilan', (await toasts()) <= 1, `${await toasts()}`);
+    const t0 = Date.now();
+    await q
+      .waitForSelector('[data-testid^="toast-"]', { state: 'detached', timeout: 6000 })
+      .catch(() => {});
+    const dt = Date.now() - t0;
+    ok(
+      '16 · Se cierra solo a los ~3 s',
+      (await toasts()) === 0 && dt < 3600,
+      `${dt} ms tras el último click`,
+    );
+    // Mouse encima: se queda; al salir, se va.
+    await T(q, 'import-all').click();
+    await q.waitForSelector('[data-testid^="toast-"]', { timeout: 5000 });
+    await q.locator('[data-testid^="toast-"]').first().hover();
+    await q.waitForTimeout(4200);
+    ok('16 · Con el mouse encima no se cierra', (await toasts()) === 1);
+    await q.mouse.move(5, 5);
+    await q
+      .waitForSelector('[data-testid^="toast-"]', { state: 'detached', timeout: 5000 })
+      .catch(() => {});
+    ok('16 · Al sacar el mouse se cierra solo', (await toasts()) === 0);
+    // Click: cierra antes.
+    await T(q, 'import-all').click();
+    await q.waitForSelector('[data-testid^="toast-"]', { timeout: 5000 });
+    await q.locator('[data-testid^="toast-"]').first().click();
+    await q.waitForTimeout(200);
+    ok('16 · Un click lo cierra antes', (await toasts()) === 0);
+    // El mensaje pegado al botón («Importé…») también se va solo.
+    await T(q, 'import-all').click();
+    await q.waitForSelector('[data-testid="import-result"]', { timeout: 5000 });
+    await q
+      .waitForSelector('[data-testid="import-result"]', { state: 'detached', timeout: 5500 })
+      .catch(() => {});
+    ok(
+      '16 · El resultado junto al botón se va solo',
+      (await q.locator('[data-testid="import-result"]').count()) === 0,
+    );
+    ok(
+      '16 · Avisos: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
+    await r.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

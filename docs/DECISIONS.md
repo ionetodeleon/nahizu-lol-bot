@@ -505,3 +505,9 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 - Cierre: Rust llama `POST /api/shutdown` con un secreto por arranque (`NAHIZU_SHUTDOWN_TOKEN`; bloqueado desde la red local) y espera 3–4 s; el server sale con **código 0**. Solo si no responde se lo mata. El log distingue «cierre normal», «cerrado por la app», «terminó solo», «caída (puerto ocupado, código 3)» y «caída inesperada».
 - Si el server no arranca o se cae seguido, Rust guarda el motivo (`server_status`) y la web muestra «No pude arrancar el servidor local» con «Abrir carpeta de logs» (comando `open_log_dir`, anda aunque el server no corra).
 - Fastify: `disableRequestLogging` (deprecado) → `logController: new LogController({ disableRequestLogging })`.
+
+## 230 · Avisos temporales: 3 s, pausa con el mouse, nunca apilados (v0.9.3)
+
+- Ajuste `noticeSec` (Configuración → Avisos, 1–15 s, por defecto 3). Lo usan: el aviso visible del presupuesto (`NoticeBudget.setShowMs`, con `pause/resume`), los toasts (uno solo: el nuevo reemplaza al anterior), «Copiado» y los mensajes pegados a un botón (`useExpiring`: guardar, importar, objetivos, perfil de meta, asistente, teclas, reporte).
+- Mouse encima pausa la cuenta; click o ✕ lo cierra antes. `toast(kind, text, { sticky: true })` es la excepción para lo que pide una decisión (confirmar algo destructivo, actualización obligatoria, código inválido: estos tienen su propia pantalla/diálogo y no son toasts).
+- Verificado en el simulador (sim-verify sección 16) y con tests de `PausableTimer` y del presupuesto.

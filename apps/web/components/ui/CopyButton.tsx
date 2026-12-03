@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getNoticeMs } from '@/lib/noticeTiming';
 
 /** Copia un texto al portapapeles y muestra «Copiado» un momento. */
 export function CopyButton({ text, label = 'Copiar' }: { text: string; label?: string }) {
@@ -21,7 +22,7 @@ export function CopyButton({ text, label = 'Copiar' }: { text: string; label?: s
       t.remove();
     }
     setDone(true);
-    setTimeout(() => setDone(false), 1800);
+    setTimeout(() => setDone(false), getNoticeMs());
   };
   return (
     <button

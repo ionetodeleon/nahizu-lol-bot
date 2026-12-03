@@ -40,6 +40,19 @@ export function NoticesSection() {
           data-testid="notice-gap"
         />
       </label>
+      <label className="flex flex-col gap-1 text-xs text-dim">
+        Cuánto dura un aviso en pantalla ({settings.noticeSec} s)
+        <input
+          type="range"
+          min={1}
+          max={15}
+          step={1}
+          value={settings.noticeSec}
+          onChange={(e) => set({ noticeSec: Number(e.target.value) })}
+          data-testid="notice-duration"
+        />
+        <span>Pasá el mouse por encima para frenarlo; tocá el aviso o la ✕ para cerrarlo.</span>
+      </label>
       <ul className="flex flex-col gap-1.5">
         {NOTICE_KIND_LIST.map((k) => (
           <li key={k} className="flex flex-wrap items-center justify-between gap-2">

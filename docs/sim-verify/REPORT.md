@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T23:29:16.755Z
+Corrida: 2026-12-03T23:52:39.075Z
 
-**124/124 comprobaciones OK**
+**132/132 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -20,9 +20,7 @@ Corrida: 2026-12-03T23:29:16.755Z
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Te faltan botas: Grebas del Berserker E
-Subí la E
-orden de  |
+Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -125,6 +123,14 @@ n=13 · uso 10,8 % |
 | ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
 | ✅ | 14 · Introducción: sin errores de consola |  |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
+| ✅ | 16 · Aviso de «Importé…» aparece | 1 |
+| ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2805 ms tras el último click |
+| ✅ | 16 · Con el mouse encima no se cierra |  |
+| ✅ | 16 · Al sacar el mouse se cierra solo |  |
+| ✅ | 16 · Un click lo cierra antes |  |
+| ✅ | 16 · El resultado junto al botón se va solo |  |
+| ✅ | 16 · Avisos: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

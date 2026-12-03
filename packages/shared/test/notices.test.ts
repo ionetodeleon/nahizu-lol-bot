@@ -237,3 +237,37 @@ describe('muertes en la Live API', () => {
     ).toEqual([100.5, 103]);
   });
 });
+
+describe('duración configurable (3 s por defecto) y pausa con el mouse', () => {
+  it('el aviso se va solo a los 3 s y no se apila: el siguiente entra recién ahí', () => {
+    const b = new NoticeBudget();
+    b.setModes(ALL_BOTH);
+    b.setShowMs(3000);
+    b.push(n('item', 'a'), 0);
+    b.push(n('afford', 'b'), 0);
+    expect(b.tick(0).visible?.key).toBe('a');
+    expect(b.tick(2900).visible?.key).toBe('a');
+    expect(b.tick(3000).visible?.key).toBe('b');
+    expect(b.tick(6000).visible).toBeNull(); // y se va solo
+  });
+  it('con el mouse encima se frena la cuenta y sigue con lo que quedaba', () => {
+    const b = new NoticeBudget();
+    b.setModes(ALL_BOTH);
+    b.setShowMs(3000);
+    b.push(n('item', 'a'), 0);
+    expect(b.tick(0).visible?.key).toBe('a');
+    b.pause(2000);
+    expect(b.tick(30_000).visible?.key).toBe('a'); // pausado: no se va
+    b.resume(30_000); // le quedaba 1 s
+    expect(b.tick(30_900).visible?.key).toBe('a');
+    expect(b.tick(31_000).visible).toBeNull();
+  });
+  it('cerrarlo con un click lo saca de inmediato', () => {
+    const b = new NoticeBudget();
+    b.setModes(ALL_BOTH);
+    b.push(n('item', 'a'), 0);
+    b.tick(0);
+    b.dismiss();
+    expect(b.tick(100).visible).toBeNull();
+  });
+});

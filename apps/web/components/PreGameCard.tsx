@@ -1,5 +1,7 @@
 'use client';
 
+import { useExpiring } from '@/lib/noticeTiming';
+
 import { useEffect, useRef, useState } from 'react';
 import { STAT_SHARDS } from '@lolcoach/shared';
 import type {
@@ -55,7 +57,12 @@ export function PreGameCard({
   importResult: ImportResult | null;
   send: (cmd: ClientCommand) => void;
 }) {
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { value: saveError, set: setSaveError, hover: saveHover } = useExpiring<string>();
+  const {
+    value: shownImport,
+    set: setShownImport,
+    hover: importHover,
+  } = useExpiring<NonNullable<typeof importResult>>();
   const { toast } = useToast();
   // Feedback inmediato: "Importando…" desde el click hasta que llega el resultado (o 10 s), y un aviso con el resultado.
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,10 +70,11 @@ export function PreGameCard({
   useEffect(() => {
     if (importResult && importResult !== lastResult.current) {
       lastResult.current = importResult;
+      setShownImport(importResult);
       setBusy(null);
       if (!importResult.auto) toast(importResult.ok ? 'ok' : 'error', importResult.message);
     }
-  }, [importResult, toast]);
+  }, [importResult, toast, setShownImport]);
   useEffect(() => {
     if (!busy) return;
     const t = setTimeout(() => {
@@ -143,7 +151,7 @@ export function PreGameCard({
       </div>
 
       {saveError && (
-        <p className="mt-2 text-sm text-bad" data-testid="save-error" role="alert">
+        <p className="mt-2 text-sm text-bad" data-testid="save-error" role="alert" {...saveHover}>
           ✕ {saveError}
         </p>
       )}
@@ -329,15 +337,16 @@ export function PreGameCard({
           />
           Importar solo al bloquear campeón
         </label>
-        {importResult && (
+        {shownImport && (
           <p
-            className={`text-base ${importResult.ok ? 'text-ok' : 'text-bad'}`}
+            {...importHover}
+            className={`text-base ${shownImport.ok ? 'text-ok' : 'text-bad'}`}
             data-testid="import-result"
             role="status"
           >
-            {importResult.ok ? '✓ ' : '✕ '}
-            {importResult.auto ? '(automático) ' : ''}
-            {importResult.message}
+            {shownImport.ok ? '✓ ' : '✕ '}
+            {shownImport.auto ? '(automático) ' : ''}
+            {shownImport.message}
           </p>
         )}
       </div>
