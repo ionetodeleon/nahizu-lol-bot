@@ -17,6 +17,7 @@
     "engine:demo": "tsx --env-file-if-exists=../../.env src/engine-demo-cli.ts",
     "meta:collect": "tsx --env-file-if-exists=../../.env src/meta/collect-cli.ts",
     "me:collect": "tsx --env-file-if-exists=../../.env src/personal/collect-cli.ts",
+    "queues:list": "tsx --env-file-if-exists=../../.env src/lcu/queues-cli.ts",
     "meta:status": "tsx --env-file-if-exists=../../.env src/meta/status-cli.ts",
     "meta:aggregate": "tsx --env-file-if-exists=../../.env src/meta/aggregate-cli.ts",
     "bundle": "node scripts/bundle.mjs",

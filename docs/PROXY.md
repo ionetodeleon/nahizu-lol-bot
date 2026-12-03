@@ -66,3 +66,17 @@ pnpm proxy:invite revocar Juan
 - Registro del proxy para el panel: `ver:<versión>` / `install:<id>:ver` (instalaciones por versión), `err:*` (errores 7 días), `qd:<día>:<tope>` (topes alcanzados).
 - Quién los lee y cómo desplegarlo: `docs/ADMIN.md`.
 
+
+## Disparo de la corrida de meta (Vercel Cron)
+
+El `schedule` del workflow de GitHub nunca llegó a correr, así que el proxy lo dispara desde afuera: `vercel.json` llama a `GET /api/cron/meta` cada 6 h (`23 */6 * * *`) y la función lanza `meta.yml` por `workflow_dispatch` con `minutes=120` y `publish=true` en `main`. Si ya hay una corrida en curso o en cola no lanza otra (además el workflow serializa con `concurrency`). El último resultado queda en Redis (`cron:meta:last`, 30 días).
+
+Variables en Vercel (proyecto del proxy, entornos Production):
+
+| Variable | Valor |
+|---|---|
+| `CRON_SECRET` | una cadena larga al azar (por ejemplo `openssl rand -hex 32`). Vercel la manda sola como `Authorization: Bearer …` a sus crons; sin ella el endpoint responde 503. |
+| `META_DISPATCH_TOKEN` | token **fine-grained** de GitHub: solo el repo `ionetodeleon/nahizu-lol-bot`, permiso **Actions: Read and write** (y nada más; Metadata de solo lectura se agrega solo). |
+| `META_DISPATCH_REPO`, `META_DISPATCH_WORKFLOW`, `META_DISPATCH_MINUTES` | opcionales (por defecto `ionetodeleon/nahizu-lol-bot`, `meta.yml`, `120`). |
+
+Ojo con el plan de Vercel: en **Hobby** un cron solo puede correr **una vez por día** (si la expresión es más frecuente, el deploy falla). Con Hobby cambiá la expresión de `vercel.json` a diaria (`23 3 * * *`); con Pro sirve la de 6 h. Para probarlo a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://<proxy>/api/cron/meta`.

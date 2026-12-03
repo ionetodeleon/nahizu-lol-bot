@@ -59,6 +59,7 @@ export function mkMatch(o: {
   id: string;
   version?: string;
   queue?: number;
+  gameMode?: string;
   duration?: number;
   /** gameCreation (ms). */
   created?: number;
@@ -70,6 +71,7 @@ export function mkMatch(o: {
       gameVersion: o.version ?? '16.23.614.1',
       ...(o.created ? { gameCreation: o.created } : {}),
       queueId: o.queue ?? 420,
+      ...(o.gameMode ? { gameMode: o.gameMode } : {}),
       gameDuration: o.duration ?? 1800,
       participants: o.participants,
     },

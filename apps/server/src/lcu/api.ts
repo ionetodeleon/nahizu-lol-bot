@@ -46,6 +46,11 @@ export class LcuApi {
     }
   }
 
+  /** Colas del cliente (id, nombre, modo y disponibilidad). */
+  queues(): Promise<unknown> {
+    return this.http.get('/lol-game-queues/v1/queues');
+  }
+
   /** Rango del jugador (liga, división, LP, victorias y derrotas por cola). */
   rankedStats(): Promise<unknown> {
     return this.http.get('/lol-ranked/v1/current-ranked-stats');

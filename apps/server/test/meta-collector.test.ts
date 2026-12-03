@@ -636,4 +636,18 @@ describe('MetaCollector — modos de juego', () => {
     expect(off.store.total({ ...G, profile: 'standard' }).games).toBe(1);
     expect(off.collector.stats.byProfile.aram).toBe(0);
   });
+  it('descubre colas nuevas de un modo (por gameMode) y las suma sin tocar nada', async () => {
+    const { fake, store, collector } = await setup({ modes: { arena: 1 } });
+    store.addModeSeeds('la2', 'aram', ['s1']);
+    fake.routes.set(IDS('s1'), ['X1', 'X2']);
+    fake.routes.set(M('X1'), mkMatch({ id: 'X1', queue: 1713, gameMode: 'CHERRY', participants: apMatch('x').info.participants }));
+    fake.routes.set(M('X2'), mkMatch({ id: 'X2', queue: 450, gameMode: 'ARAM', participants: apMatch('x').info.participants }));
+    expect(collector.queuesOf('arena')).toEqual([1700, 1710]);
+    const seen = await collector.discoverQueues('la2');
+    expect(seen['1713']).toMatchObject({ mode: 'CHERRY', profile: 'arena', n: 1 });
+    expect(seen['450']).toMatchObject({ profile: 'aram' });
+    expect(collector.queuesOf('arena')).toEqual([1700, 1710, 1713]); // ahora también se recolecta
+    expect(collector.queuesOf('aram')).toEqual([450]); // la 450 ya era conocida
+    expect(store.hasMatch('X1')).toBe(false); // descubrir no guarda la partida
+  });
 });

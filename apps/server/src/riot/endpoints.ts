@@ -136,6 +136,8 @@ export const Match = z.object({
     /** Inicio de la partida (ms). Sirve para aprender dónde empezó el parche. */
     gameCreation: z.number().optional(),
     queueId: z.number().int(),
+    /** `ARAM`, `KIWI` (ARAM Caos), `CHERRY` (Arena), `URF`… Sirve para descubrir colas nuevas de un modo. */
+    gameMode: z.string().optional(),
     gameDuration: z.number(),
     participants: z.array(MatchParticipant),
   }),

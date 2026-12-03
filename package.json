@@ -36,6 +36,7 @@
     "engine:demo": "pnpm --filter @lolcoach/server engine:demo",
     "meta:collect": "pnpm --filter @lolcoach/server meta:collect",
     "me:collect": "pnpm --filter @lolcoach/server me:collect",
+    "queues:list": "pnpm --filter @lolcoach/server queues:list",
     "meta:status": "pnpm --filter @lolcoach/server meta:status",
     "meta:aggregate": "pnpm --filter @lolcoach/server meta:aggregate",
     "desktop:dev": "pnpm --filter @lolcoach/desktop dev",

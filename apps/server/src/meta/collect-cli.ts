@@ -160,6 +160,9 @@ try {
       at: new Date().toISOString(),
       errors: collector.stats.errors,
       modes: collector.stats.modes,
+      lastSeen: collector.modeLastSeen(),
+      queuesSeen: JSON.parse(rt.store.kvGet('queues_seen') ?? '{}'),
+      extraQueues: JSON.parse(rt.store.kvGet('mode_queues_extra') ?? '{}'),
     }),
   );
   const sum = rt.store.summary();

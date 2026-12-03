@@ -125,6 +125,15 @@ type MatchOutcome = 'used' | 'skipped' | 'old' | 'aborted';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Jugadores semilla que se revisan por turno de un modo. */
+/** `gameMode` de la partida (Match-v5) → perfil del modo. */
+const MODE_BY_GAME_MODE: Record<string, ModeProfile> = {
+  ARAM: 'aram',
+  KIWI: 'mayhem',
+  URF: 'urf',
+  ARURF: 'urf',
+  CHERRY: 'arena',
+};
+
 const SEEDS_PER_TURN = 3;
 /** Semillas que un modo sin jugadores toma de ARAM cuando arranca. */
 const BORROWED_SEEDS = 30;
@@ -349,7 +358,7 @@ export class MetaCollector {
     const mode = member.profiles.length === 1 ? member.profiles[0]! : null;
     const modeProfile = mode && isModeProfile(mode) ? mode : null;
     const queueOk = modeProfile
-      ? MODE_QUEUES[modeProfile].includes(match.info.queueId)
+      ? this.queuesOf(modeProfile).includes(match.info.queueId)
       : match.info.queueId === RANKED_SOLO_QUEUE_ID;
     if (!queueOk) return skip('cola');
     if (match.info.gameDuration < (this.o.minDurationSec ?? 300)) return skip('remake');
@@ -413,6 +422,88 @@ export class MetaCollector {
     this.stats.matchesUsed++;
     if (++this.newSinceAggregate >= (this.o.aggregateEvery ?? 25)) this.flush();
     return 'used';
+  }
+
+  /** Colas de un modo: las conocidas (`MODE_QUEUES`) más las que se descubrieron jugando (`discoverQueues`). */
+  queuesOf(mode: ModeProfile): number[] {
+    const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
+    return [...new Set([...MODE_QUEUES[mode], ...(extra[mode] ?? [])])];
+  }
+
+  private readJson<T>(key: string): T | null {
+    try {
+      const raw = this.o.store.kvGet(key);
+      return raw ? (JSON.parse(raw) as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Cuándo se vio por última vez una partida de cada modo (para decir «activo» o «sin partidas desde…»). */
+  private markModeSeen(mode: ModeProfile): void {
+    const st = this.readJson<Record<string, number>>('mode_last_seen') ?? {};
+    st[mode] = this.now();
+    this.o.store.kvSet('mode_last_seen', JSON.stringify(st));
+  }
+
+  modeLastSeen(): Record<string, number> {
+    return this.readJson<Record<string, number>>('mode_last_seen') ?? {};
+  }
+
+  /**
+   * Descubre qué se está jugando de verdad: mira las partidas más nuevas de unos pocos jugadores (SIN filtrar por cola) y cuenta
+   * `queueId` + `gameMode`. Si aparece una cola de un modo que todavía no teníamos (Caos, URF o Arena con otro id, o una rotación nueva),
+   * se agrega sola a ese modo. El resultado queda en `queues_seen` y sale en `meta-status.json`. Cuesta ≈ 1 pedido de ids por jugador
+   * más una partida por id nuevo (tope `maxMatches`); nada de esto se guarda como partida de la meta.
+   */
+  async discoverQueues(
+    platform: Platform,
+    signal?: AbortSignal,
+    opts: { players?: number; perPlayer?: number; maxMatches?: number } = {},
+  ): Promise<Record<string, { mode: string; n: number; profile: ModeProfile | null }>> {
+    const { store, api } = this.o;
+    const players = opts.players ?? 5;
+    const budget = { left: opts.maxMatches ?? 20 };
+    const pool = [
+      ...store.nextModeSeeds(platform, 'aram', -1, players), // -1: sin importar cuándo se revisaron
+      ...MODE_PROFILES.filter((m) => m !== 'aram').flatMap((m) => store.nextModeSeeds(platform, m, -1, 2)),
+    ];
+    const seen = this.readJson<Record<string, { mode: string; n: number; profile: ModeProfile | null }>>('queues_seen') ?? {};
+    const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
+    const startTime = Math.floor((this.now() - 3 * DAY) / 1000);
+    for (const puuid of [...new Set(pool)].slice(0, players)) {
+      if (signal?.aborted || budget.left <= 0) break;
+      let ids: string[];
+      try {
+        ids = await api.matchIds(platform, puuid, { count: opts.perPlayer ?? 10, startTime });
+      } catch (err) {
+        if (err instanceof RiotAuthError) throw err;
+        continue;
+      }
+      for (const id of ids) {
+        if (signal?.aborted || budget.left <= 0) break;
+        if (store.hasMatch(id)) continue;
+        budget.left--;
+        try {
+          const match = await api.match(platform, id);
+          if (!match) continue;
+          const q = match.info.queueId;
+          const gm = (match.info.gameMode ?? '').toUpperCase();
+          const profile = MODE_BY_GAME_MODE[gm] ?? null;
+          const cur = seen[String(q)] ?? { mode: gm || '?', n: 0, profile };
+          seen[String(q)] = { ...cur, mode: gm || cur.mode, n: cur.n + 1, profile };
+          if (profile && !this.queuesOf(profile).includes(q)) {
+            extra[profile] = [...new Set([...(extra[profile] ?? []), q])];
+            this.o.log.info({ queue: q, gameMode: gm, profile }, 'Meta: cola nueva descubierta para un modo');
+          }
+        } catch (err) {
+          if (err instanceof RiotAuthError) throw err;
+        }
+      }
+    }
+    store.kvSet('queues_seen', JSON.stringify(seen));
+    store.kvSet('mode_queues_extra', JSON.stringify(extra));
+    return seen;
   }
 
   /** Desde cuándo pedir ids: lo más nuevo entre el límite por antigüedad y el final del parche anterior (si ya se aprendió). */
@@ -557,7 +648,7 @@ export class MetaCollector {
     const member: Member = { profiles: [mode], tier: '' };
     let used = 0;
     let found = 0;
-    for (const queue of MODE_QUEUES[mode]) {
+    for (const queue of this.queuesOf(mode)) {
       const ids = await this.o.api.matchIds(platform, puuid, {
         queue,
         count: this.o.modeMatchesPerPlayer ?? this.matchesPerPlayer,
@@ -565,6 +656,7 @@ export class MetaCollector {
       });
       found += ids.length;
       this.stats.modes[mode].idsFound += ids.length;
+      if (ids.length > 0) this.markModeSeen(mode);
       for (const [i, id] of ids.entries()) {
         if (signal?.aborted) return { used, found };
         if (this.o.store.hasMatch(id)) {
@@ -731,6 +823,12 @@ export class MetaCollector {
       }
     };
     try {
+      // Antes de recolectar: ver qué colas se están jugando de verdad y sumar las que no conocíamos.
+      for (const p of this.o.platforms)
+        await this.discoverQueues(p, signal).catch((err) => {
+          if (err instanceof RiotAuthError) throw err;
+          this.o.log.warn({ err: String(err) }, 'Meta: no pude descubrir colas (sigo igual)');
+        });
       await Promise.all(this.o.platforms.map(worker));
     } finally {
       this.flush();
