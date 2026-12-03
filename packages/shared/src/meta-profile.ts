@@ -45,8 +45,11 @@ export const MODE_QUEUES: Readonly<Record<ModeProfile, readonly number[]>> = {
   aram: [450],
   mayhem: [2400],
   urf: [900, 1900, 1010],
-  arena: [1700, 1710],
+  arena: [1700, 1710, 1740],
 };
+
+/** Colas que NO se recolectan aunque su `gameMode` sea de un modo con meta (Clash: 700, 720 y 740/741). */
+export const EXCLUDED_QUEUES: readonly number[] = [700, 720, 740, 741];
 
 /** Modos con aumentos: ARAM Caos y Arena (`gameMode` de la Live API → perfil donde se guardan sus aumentos). */
 export const AUGMENT_PROFILES = ['mayhem', 'arena'] as const;

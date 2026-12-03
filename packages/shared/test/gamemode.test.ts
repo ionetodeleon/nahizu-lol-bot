@@ -38,6 +38,11 @@ describe('modos de juego', () => {
     expect(gameModeForQueue(2400)).toBe('KIWI');
     expect(gameModeForQueue(1900)).toBe('URF');
     expect(gameModeForQueue(1700)).toBe('CHERRY');
+    expect(gameModeForQueue(1740)).toBe('CHERRY');
+    expect(gameModeForQueue(480)).toBe('CLASSIC'); // Swiftplay = Grieta
+    expect(gameModeForQueue(4320)).toBe('JADE');
+    expect(modeAdvice('JADE').notice).toMatch(/Jade.*no hay recomendaciones/);
+    expect(modeAdvice('CLASSIC').notice).toBeNull();
     expect(gameModeForQueue(420)).toBe('CLASSIC');
     expect(gameModeForQueue(null)).toBe('CLASSIC');
   });

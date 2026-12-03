@@ -18,6 +18,7 @@ const LABELS: Readonly<Record<string, string>> = {
   ULTBOOK: 'Libro de hechizos definitivo',
   DOOMBOTSTEEMO: 'Bots del destino',
   KIWI: 'ARAM: Caos',
+  JADE: 'Jade',
 };
 
 export function gameModeLabel(mode: string): string {
@@ -45,7 +46,9 @@ export function modeAdvice(mode: string): { own: ModeProfile | null; notice: str
     };
   if (isPracticeTool(mode))
     return { own: null, notice: 'Herramienta de práctica: build de la Grieta.' };
-  return { own: null, notice: null };
+  // La Grieta (y Swiftplay, que es la Grieta) usan la meta estándar sin aviso; cualquier otro modo sin meta avisa que no hay datos.
+  if (mode === 'CLASSIC' || mode === '') return { own: null, notice: null };
+  return { own: null, notice: unsupportedReason(mode) };
 }
 
 /** Modos con recomendaciones: la Grieta, ARAM/Caos/URF (meta propia o la de la Grieta como respaldo), Arena y la herramienta de práctica (build de la Grieta). */
@@ -71,11 +74,19 @@ export function gameModeForQueue(queueId: number | null | undefined): string {
     case 1900:
     case 1010:
       return 'URF';
+    // Arena: 1700/1710 (apagadas ahora) y 1740 «Arena de Valentía» (la activa).
     case 1700:
     case 1710:
+    case 1740:
       return 'CHERRY';
     case 3140:
       return 'PRACTICETOOL';
+    // Swiftplay («Partida casual», 480) se juega en la Grieta: usa la meta estándar.
+    case 480:
+      return 'CLASSIC';
+    // Jade (4320): modo nuevo sin meta propia ni confirmación de que sea la Grieta: se avisa que no hay datos.
+    case 4320:
+      return 'JADE';
     default:
       return 'CLASSIC';
   }

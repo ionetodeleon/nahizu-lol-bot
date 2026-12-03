@@ -1,5 +1,6 @@
 import {
   DIVISIONS,
+  EXCLUDED_QUEUES,
   MODE_PROFILES,
   MODE_QUEUES,
   MODE_ROLE,
@@ -466,9 +467,14 @@ export class MetaCollector {
     const budget = { left: opts.maxMatches ?? 20 };
     const pool = [
       ...store.nextModeSeeds(platform, 'aram', -1, players), // -1: sin importar cuándo se revisaron
-      ...MODE_PROFILES.filter((m) => m !== 'aram').flatMap((m) => store.nextModeSeeds(platform, m, -1, 2)),
+      ...MODE_PROFILES.filter((m) => m !== 'aram').flatMap((m) =>
+        store.nextModeSeeds(platform, m, -1, 2),
+      ),
     ];
-    const seen = this.readJson<Record<string, { mode: string; n: number; profile: ModeProfile | null }>>('queues_seen') ?? {};
+    const seen =
+      this.readJson<Record<string, { mode: string; n: number; profile: ModeProfile | null }>>(
+        'queues_seen',
+      ) ?? {};
     const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
     const startTime = Math.floor((this.now() - 3 * DAY) / 1000);
     for (const puuid of [...new Set(pool)].slice(0, players)) {
@@ -492,9 +498,12 @@ export class MetaCollector {
           const profile = MODE_BY_GAME_MODE[gm] ?? null;
           const cur = seen[String(q)] ?? { mode: gm || '?', n: 0, profile };
           seen[String(q)] = { ...cur, mode: gm || cur.mode, n: cur.n + 1, profile };
-          if (profile && !this.queuesOf(profile).includes(q)) {
+          if (profile && !EXCLUDED_QUEUES.includes(q) && !this.queuesOf(profile).includes(q)) {
             extra[profile] = [...new Set([...(extra[profile] ?? []), q])];
-            this.o.log.info({ queue: q, gameMode: gm, profile }, 'Meta: cola nueva descubierta para un modo');
+            this.o.log.info(
+              { queue: q, gameMode: gm, profile },
+              'Meta: cola nueva descubierta para un modo',
+            );
           }
         } catch (err) {
           if (err instanceof RiotAuthError) throw err;
@@ -504,6 +513,39 @@ export class MetaCollector {
     store.kvSet('queues_seen', JSON.stringify(seen));
     store.kvSet('mode_queues_extra', JSON.stringify(extra));
     return seen;
+  }
+
+  /**
+   * Búsqueda de jugadores de un modo que todavía no dio ninguna partida (por ejemplo ARAM Caos con la cola activa pero semillas que no la juegan):
+   * revisa jugadores de ARAM en tandas, con la cola del modo, hasta encontrar partidas o llegar al tope (`max` jugadores). Cada partida
+   * encontrada siembra a sus 10 jugadores, así que de ahí en más la bola de nieve sigue sola en el flujo normal.
+   */
+  async huntMode(
+    platform: Platform,
+    mode: ModeProfile,
+    signal?: AbortSignal,
+    max = 80,
+  ): Promise<number> {
+    const { store } = this.o;
+    if (mode === 'aram' || (store.countMatches(mode) > 0 && this.modeLastSeen()[mode])) return 0;
+    store.borrowModeSeeds(platform, mode, 'aram', max);
+    let used = 0;
+    let checked = 0;
+    while (checked < max && !signal?.aborted) {
+      const batch = store.nextModeSeeds(platform, mode, 0, 5);
+      if (batch.length === 0) break;
+      for (const puuid of batch) {
+        if (signal?.aborted) return used;
+        const r = await this.collectModeOne(platform, puuid, mode, signal);
+        used += r.used;
+        this.stats.modes[mode].seedPlayers++;
+        store.markModeSeed(platform, mode, puuid);
+        checked++;
+      }
+      if (used > 0) break; // ya hay partidas: sus jugadores quedaron sembrados
+    }
+    this.o.log.info({ mode, checked, used }, 'Meta: búsqueda de jugadores del modo');
+    return used;
   }
 
   /** Desde cuándo pedir ids: lo más nuevo entre el límite por antigüedad y el final del parche anterior (si ya se aprendió). */
@@ -829,6 +871,18 @@ export class MetaCollector {
           if (err instanceof RiotAuthError) throw err;
           this.o.log.warn({ err: String(err) }, 'Meta: no pude descubrir colas (sigo igual)');
         });
+      // Modos con la cola activa pero sin una sola partida todavía: buscar jugadores que sí la jueguen antes del flujo normal.
+      for (const p of this.o.platforms)
+        for (const m of MODE_PROFILES) {
+          if ((this.o.modes?.[m] ?? 0) <= 0) continue;
+          await this.huntMode(p, m, signal).catch((err) => {
+            if (err instanceof RiotAuthError) throw err;
+            this.o.log.warn(
+              { err: String(err), mode: m },
+              'Meta: falló la búsqueda de jugadores del modo',
+            );
+          });
+        }
       await Promise.all(this.o.platforms.map(worker));
     } finally {
       this.flush();

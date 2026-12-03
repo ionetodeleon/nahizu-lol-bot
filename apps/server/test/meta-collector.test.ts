@@ -640,14 +640,83 @@ describe('MetaCollector — modos de juego', () => {
     const { fake, store, collector } = await setup({ modes: { arena: 1 } });
     store.addModeSeeds('la2', 'aram', ['s1']);
     fake.routes.set(IDS('s1'), ['X1', 'X2']);
-    fake.routes.set(M('X1'), mkMatch({ id: 'X1', queue: 1713, gameMode: 'CHERRY', participants: apMatch('x').info.participants }));
-    fake.routes.set(M('X2'), mkMatch({ id: 'X2', queue: 450, gameMode: 'ARAM', participants: apMatch('x').info.participants }));
-    expect(collector.queuesOf('arena')).toEqual([1700, 1710]);
+    fake.routes.set(
+      M('X1'),
+      mkMatch({
+        id: 'X1',
+        queue: 1713,
+        gameMode: 'CHERRY',
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(
+      M('X2'),
+      mkMatch({
+        id: 'X2',
+        queue: 450,
+        gameMode: 'ARAM',
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    expect(collector.queuesOf('arena')).toEqual([1700, 1710, 1740]);
     const seen = await collector.discoverQueues('la2');
     expect(seen['1713']).toMatchObject({ mode: 'CHERRY', profile: 'arena', n: 1 });
     expect(seen['450']).toMatchObject({ profile: 'aram' });
-    expect(collector.queuesOf('arena')).toEqual([1700, 1710, 1713]); // ahora también se recolecta
+    expect(collector.queuesOf('arena')).toEqual([1700, 1710, 1740, 1713]); // ahora también se recolecta
     expect(collector.queuesOf('aram')).toEqual([450]); // la 450 ya era conocida
     expect(store.hasMatch('X1')).toBe(false); // descubrir no guarda la partida
+  });
+  it('busca jugadores de un modo sin partidas entre las semillas de ARAM hasta encontrar quién lo juega', async () => {
+    const { fake, store, collector } = await setup({ modes: { mayhem: 1 } });
+    const seeds = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    store.addModeSeeds('la2', 'aram', seeds);
+    for (const s of seeds) fake.routes.set(IDS(s), []); // ninguno juega Caos…
+    fake.routes.set(IDS('a9'), ['K1']); // …salvo el décimo
+    fake.routes.set(
+      M('K1'),
+      mkMatch({
+        id: 'K1',
+        queue: 2400,
+        gameMode: 'KIWI',
+        duration: 900,
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(TL('K1'), tl());
+    const used = await collector.huntMode('la2', 'mayhem');
+    expect(used).toBe(1);
+    expect(collector.stats.modes.mayhem.matchesUsed).toBe(1);
+    expect(collector.stats.modes.mayhem.seedPlayers).toBeGreaterThanOrEqual(10);
+    expect(collector.modeLastSeen().mayhem).toBeGreaterThan(0);
+    // Un modo que ya tiene partidas no se vuelve a buscar.
+    expect(await collector.huntMode('la2', 'mayhem')).toBe(0);
+  });
+
+  it('Arena toma la cola 1740 y no suma colas de Clash descubiertas por gameMode', async () => {
+    const { fake, store, collector } = await setup({ modes: { arena: 1 } });
+    expect(collector.queuesOf('arena')).toContain(1740);
+    store.addModeSeeds('la2', 'aram', ['s1']);
+    fake.routes.set(IDS('s1'), ['C1', 'C2']);
+    fake.routes.set(
+      M('C1'),
+      mkMatch({
+        id: 'C1',
+        queue: 720,
+        gameMode: 'ARAM',
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(
+      M('C2'),
+      mkMatch({
+        id: 'C2',
+        queue: 741,
+        gameMode: 'URF',
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    await collector.discoverQueues('la2');
+    expect(collector.queuesOf('aram')).toEqual([450]);
+    expect(collector.queuesOf('urf')).toEqual([900, 1900, 1010]);
   });
 });

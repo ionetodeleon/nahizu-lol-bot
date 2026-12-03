@@ -1,5 +1,11 @@
 /** Colas del cliente (`/lol-game-queues/v1/queues`): id, nombre y si están disponibles ahora. Solo lectura. */
-import { MODE_PROFILES, MODE_QUEUES, PROFILE_NAME, type ModeProfile } from '@lolcoach/shared';
+import {
+  EXCLUDED_QUEUES,
+  MODE_PROFILES,
+  MODE_QUEUES,
+  PROFILE_NAME,
+  type ModeProfile,
+} from '@lolcoach/shared';
 
 export interface QueueInfo {
   id: number;
@@ -13,6 +19,8 @@ export interface QueueInfo {
   profile: ModeProfile | null;
   /** El id está en `MODE_QUEUES` (lo que recolecta la meta). */
   known: boolean;
+  /** Clash u otra cola que la meta NO recolecta aunque su modo coincida. */
+  excluded: boolean;
 }
 
 const GAME_MODE_PROFILE: Record<string, ModeProfile> = {
@@ -35,7 +43,8 @@ export function parseQueues(raw: unknown): QueueInfo[] {
     if (!Number.isInteger(id)) continue;
     const gameMode = asStr(r.gameMode);
     const availability = asStr(r.queueAvailability) || (r.isEnabled === false ? 'Disabled' : '?');
-    const byId = MODE_PROFILES.find((m) => MODE_QUEUES[m].includes(id)) ?? null;
+    const excluded = EXCLUDED_QUEUES.includes(id);
+    const byId = excluded ? null : (MODE_PROFILES.find((m) => MODE_QUEUES[m].includes(id)) ?? null);
     out.push({
       id,
       name: asStr(r.name) || asStr(r.shortName) || asStr(r.description) || `Cola ${id}`,
@@ -43,8 +52,9 @@ export function parseQueues(raw: unknown): QueueInfo[] {
       availability,
       active: availability === 'Available',
       isCustom: r.isCustom === true,
-      profile: byId ?? GAME_MODE_PROFILE[gameMode.toUpperCase()] ?? null,
+      profile: excluded ? null : (byId ?? GAME_MODE_PROFILE[gameMode.toUpperCase()] ?? null),
       known: byId !== null,
+      excluded,
     });
   }
   return out.sort((a, b) => a.id - b.id);
@@ -57,9 +67,19 @@ export function formatQueues(queues: QueueInfo[]): string[] {
   lines.push('Modos que recolecta la meta:');
   for (const m of MODE_PROFILES) {
     const own = queues.filter((q) => q.profile === m);
+    const clashOnly =
+      own.length === 0 &&
+      queues.some(
+        (q) =>
+          q.excluded &&
+          q.gameMode.toUpperCase() in GAME_MODE_PROFILE &&
+          GAME_MODE_PROFILE[q.gameMode.toUpperCase()] === m &&
+          q.active,
+      );
     const active = own.filter((q) => q.active);
-    const verdict =
-      own.length === 0
+    const verdict = clashOnly
+      ? 'solo hay colas de Clash activas (no se recolectan): en espera'
+      : own.length === 0
         ? 'el cliente NO lista ninguna cola de este modo (¿fuera de rotación?)'
         : active.length > 0
           ? `activo ahora (${active.map((q) => q.id).join(', ')})`
@@ -69,7 +89,9 @@ export function formatQueues(queues: QueueInfo[]): string[] {
       if (!queues.some((q) => q.id === id))
         lines.push(`      · la cola ${id} que usa la meta no existe en tu cliente`);
     for (const q of own.filter((x) => !x.known))
-      lines.push(`      · cola ${q.id} («${q.name}») no está en MODE_QUEUES: la meta la descubre sola o hay que sumarla`);
+      lines.push(
+        `      · cola ${q.id} («${q.name}») no está en MODE_QUEUES: la meta la descubre sola o hay que sumarla`,
+      );
   }
   lines.push('', 'Todas las colas del cliente (id · estado · modo · nombre):');
   for (const q of queues.filter((x) => !x.isCustom))
