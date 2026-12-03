@@ -1,6 +1,8 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
+import { scrub } from './telemetry/scrub';
+import type { Telemetry } from './telemetry/telemetry';
 import { ClientCommand, GoalTypeSchema, augmentProfileForMode, toItemLite } from '@lolcoach/shared';
 import { z } from 'zod';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
@@ -41,6 +43,10 @@ export interface AppDeps {
   onRestart?: () => void;
   /** Acceso al proxy compartido (código de invitación). Sin esto los endpoints `/api/access` no existen. */
   access?: AccessStore;
+  /** Métricas anónimas (opcional). */
+  telemetry?: Telemetry;
+  /** Últimas líneas del log (para los reportes de problema). */
+  logTail?: () => string[];
   /** Perfil del jugador (pantalla de lobby). */
   profile?: ProfileService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
@@ -199,6 +205,49 @@ export async function buildApp(
     const r = await deps.access.redeem(code);
     return reply.code(r.ok ? 200 : 401).send(r);
   });
+  // Reportar un problema: texto + captura opcional + estado de la app + log depurado → ticket en el panel de admin.
+  app.post('/api/feedback', { bodyLimit: 1_000_000 }, async (req, reply) => {
+    const b = (req.body ?? {}) as {
+      text?: unknown;
+      category?: unknown;
+      screenshot?: unknown;
+      includeLog?: unknown;
+    };
+    const text = typeof b.text === 'string' ? b.text.trim() : '';
+    if (text.length < 3)
+      return reply.code(400).send({ ok: false, message: 'Contanos qué pasó (mínimo unas palabras).' });
+    if (!deps.access || deps.access.mode !== 'proxy' || !deps.access.status().signedIn)
+      return reply
+        .code(400)
+        .send({ ok: false, message: 'Para mandar reportes tenés que haber ingresado con tu código.' });
+    const snap = deps.state?.snapshot ?? null;
+    const state = scrub(
+      JSON.stringify({
+        version: deps.access.appVersion,
+        os: process.platform,
+        phase: deps.state?.toJSON().phase ?? null,
+        mode: snap?.gameMode ?? null,
+        settings: deps.settings
+          ? { region: deps.settings.get().region, metaProfile: deps.settings.get().metaProfile }
+          : null,
+      }),
+    );
+    const log = b.includeLog === false ? undefined : scrub((deps.logTail?.() ?? []).join('\n')).slice(-19_000);
+    const payload = {
+      text: text.slice(0, 2000),
+      category: b.category === 'idea' || b.category === 'otro' ? b.category : 'bug',
+      ...(typeof b.screenshot === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(b.screenshot) && b.screenshot.length <= 390_000
+        ? { screenshot: b.screenshot }
+        : {}),
+      state,
+      ...(log ? { log } : {}),
+      ...(deps.access.appVersion ? { appVersion: deps.access.appVersion.slice(0, 20) } : {}),
+    };
+    const ok = await deps.access.post('/api/feedback', payload);
+    return ok
+      ? { ok: true }
+      : reply.code(502).send({ ok: false, message: 'No pude mandar el reporte. Probá de nuevo en un rato.' });
+  });
   app.post('/api/access/logout', async () => {
     deps.access?.signOut();
     return deps.access?.status();
@@ -211,7 +260,7 @@ export async function buildApp(
     const d = (await deps.profile?.detail(id)) ?? null;
     return d ? d : reply.code(404).send({ error: 'No pude leer esa partida del cliente.' });
   });
-  app.get('/api/profile/duos', async () => ({ duos: (await deps.profile?.duos()) ?? [] }));
+  app.get('/api/profile/duos', async () => (deps.telemetry?.note('feature', 'duo'), { duos: (await deps.profile?.duos()) ?? [] }));
 
   // Perfil: rango, últimas 20 partidas e historial de LP (de la LCU: sin key de Riot). `?force=1` ignora lo guardado.
   app.get<{ Querystring: { force?: string } }>('/api/profile', async (req) => {
@@ -255,6 +304,7 @@ export async function buildApp(
   // ¿Hay IA para pasar la voz a texto? (la web decide si graba el audio o usa el reconocimiento del navegador)
   app.get('/api/voice', async () => ({ stt: !!deps.stt }));
   app.post('/api/stt', async (req, reply) => {
+    deps.telemetry?.note('feature', 'voice');
     if (!deps.stt)
       return reply.code(503).send({ error: 'No hay IA configurada para pasar tu voz a texto.' });
     const audio = req.body as Buffer;
@@ -271,6 +321,7 @@ export async function buildApp(
     }
   });
   app.post('/api/assistant', async (req, reply) => {
+    deps.telemetry?.note('feature', 'assistant');
     const q = z.object({ question: z.string().min(2).max(300) }).safeParse(req.body);
     if (!q.success || !deps.assistant)
       return reply.code(400).send({ error: 'Escribí una pregunta.' });

@@ -19,6 +19,7 @@ import { PostGameScreen } from '@/components/PostGameScreen';
 import { ProfileScreen } from '@/components/profile/ProfileScreen';
 import { SidePanel } from '@/components/hud/SidePanel';
 import { AboutDialog } from '@/components/dialogs/AboutDialog';
+import { ReportDialog } from '@/components/dialogs/ReportDialog';
 import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
 import { TopBar } from '@/components/TopBar';
 import { useState } from 'react';
@@ -51,7 +52,7 @@ export default function HomePage() {
   const sideOpen = sidePref ?? !compactWindow;
   const setSideOpen = setSidePref;
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
-  const [dialog, setDialog] = useState<'settings' | 'about' | null>(null);
+  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | null>(null);
   const c = state.connections;
   const view = deriveViewState(c?.lcu, state.phase);
   // Versión nueva: se revisa al abrir y cada 2 h, nunca en medio de una partida.
@@ -110,7 +111,10 @@ export default function HomePage() {
             onClose={() => setDialog(null)}
           />
         )}
-        {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+        {dialog === 'about' && (
+          <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
+        )}
+        {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
         <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
           <main
             className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"

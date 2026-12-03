@@ -181,6 +181,29 @@ export class AccessStore {
     };
   }
 
+  /** POST autenticado al proxy (métricas, feedback). Devuelve si salió bien; nunca lanza. */
+  async post(route: string, body: unknown): Promise<boolean> {
+    const token = this.data.token;
+    if (this.mode !== 'proxy' || !token) return false;
+    try {
+      const res = await this.doFetch(`${this.proxyUrl}${route}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${token}`,
+          ...this.versionHeaders(),
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.status === 401) this.invalidate();
+      if (res.status === 426) this.requireUpgrade(null);
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   signOut(): void {
     const { installId } = this.data;
     this.set({ installId });

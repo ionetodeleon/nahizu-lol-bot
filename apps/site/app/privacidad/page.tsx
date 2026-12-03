@@ -79,6 +79,17 @@ export default function Privacidad() {
             los contadores de consumo (pedidos por minuto y por día).
           </li>
           <li>
+            <strong>Métricas anónimas</strong> (se pueden apagar en Configuración): contadores por
+            día («se analizó una partida», modo, campeón, funciones usadas) y la versión de la app.
+            No incluyen tu Riot ID, tu código ni ningún dato personal; para contar usuarios activos
+            se guarda un hash corto del identificador aleatorio de la instalación.
+          </li>
+          <li>
+            <strong>Reportes de problemas</strong>, solo si vos los mandás: el texto, la captura
+            que adjuntes y el estado de la app y el registro reciente con tu Riot ID y rutas
+            personales ya quitados. Se conservan hasta 180 días.
+          </li>
+          <li>
             Registros técnicos del hosting (fecha, ruta y dirección IP del pedido) por el tiempo que
             el proveedor los conserva; los usamos solo para detectar abusos y errores.
           </li>

@@ -38,6 +38,7 @@ const fields = {
   visionReminders: z.boolean(),
   antiTilt: z.boolean(),
   powerWindows: z.boolean(),
+  telemetry: z.boolean(),
   tiltLosses: z.number().int().min(2).max(10),
   tiltHours: z.number().min(1).max(12),
   tiltIgnoredDay: z.string().nullable(),
@@ -66,6 +67,8 @@ export const Settings = z.object({
   visionReminders: fields.visionReminders.default(true),
   /** Ventanas de poder («Tradeá» / «Jugá seguro») y picos de poder de todos: experimental y APAGADO por defecto (las políticas de Riot no permiten avisos de «power spike»). */
   powerWindows: fields.powerWindows.default(false),
+  /** Métricas anónimas (solo contadores, sin Riot ID ni datos personales) para mejorar la app. Se pueden apagar. */
+  telemetry: fields.telemetry.default(true),
   /** Anti-tilt: sugerir una pausa tras varias derrotas o mucho tiempo jugando (nunca en partida). */
   antiTilt: fields.antiTilt.default(true),
   /** Derrotas seguidas que disparan el aviso. */

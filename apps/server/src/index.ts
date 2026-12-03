@@ -16,6 +16,8 @@ import { withInferredRoles } from './lcu/champ-select';
 import { LcuService } from './lcu/service';
 import { LiveClientService } from './liveclient/service';
 import { createLogger } from './logger';
+import { LogRing } from './telemetry/logbuf';
+import { Telemetry } from './telemetry/telemetry';
 import { openDb } from './db';
 import { LlmItemAdvisor } from './llm/advisor';
 import { LlmClient } from './llm/client';
@@ -69,7 +71,8 @@ const secrets = new SecretsStore(path.join(baseConfig.dataDir, 'secrets.json'), 
   console.warn(m),
 );
 const config = applySecrets(baseConfig, secrets.values());
-const log = createLogger(config);
+const logRing = new LogRing();
+const log = createLogger(config, logRing);
 
 // Acceso: en la app instalada, Riot y la IA salen por el proxy compartido con un código de invitación (sin keys en la PC);
 // en desarrollo (o con ACCESS_MODE=local) se usan las keys propias.
@@ -227,6 +230,14 @@ const pipeline = new GamePipeline(
   },
 );
 ref.pipeline = pipeline;
+const telemetry = new Telemetry(access, () => settings.get().telemetry);
+telemetry.note('feature', 'app_open');
+setInterval(() => void telemetry.flush(), 6 * 3600_000).unref();
+pipeline.onAnalyzed = (i) => {
+  telemetry.note('game', 'analyzed');
+  if (i.mode) telemetry.note('mode', i.mode);
+  if (i.championId) telemetry.note('champion', String(i.championId));
+};
 let lcu: LcuService | undefined;
 const fakeLcu = config.sim ? new FakeLcu() : undefined;
 let sim: SimService | undefined;
@@ -347,6 +358,8 @@ const { app } = await buildApp({
   secrets,
   metaSync,
   access,
+  telemetry,
+  logTail: () => logRing.tail(80),
   profile,
   postgame,
   personal,
@@ -434,6 +447,7 @@ const { app } = await buildApp({
     return sim;
   },
   onCommand: (cmd) => {
+    if (cmd.type === 'import') telemetry.note('feature', `import_${cmd.what}`);
     if (cmd.type === 'recalculate') pipeline.recalculate();
     else pregame.command(cmd);
   },

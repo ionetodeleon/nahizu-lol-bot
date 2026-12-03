@@ -251,6 +251,23 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <label className="flex items-start gap-3 rounded-lg border border-line bg-raised p-3 text-sm">
+          <input
+            type="checkbox"
+            defaultChecked={settings?.telemetry ?? true}
+            onChange={(e) => void putSetting({ telemetry: e.target.checked })}
+            className="mt-0.5"
+            data-testid="telemetry"
+          />
+          <span>
+            <span className="font-semibold">Métricas anónimas</span>
+            <span className="block text-xs text-dim">
+              Cuenta cuántas partidas se analizan y qué funciones se usan, para mejorar la app. Nunca
+              incluye tu Riot ID ni datos personales. Podés apagarlo cuando quieras.
+            </span>
+          </span>
+        </label>
+
         <fieldset
           className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-sm"
           data-testid="tilt-settings"

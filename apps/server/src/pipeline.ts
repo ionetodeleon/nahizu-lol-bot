@@ -72,6 +72,9 @@ export class GamePipeline {
     },
   ) {}
 
+  /** Métricas anónimas: se llama al guardar el análisis de una partida. */
+  onAnalyzed?: (info: { mode: string | null; championId: number | null }) => void;
+
   private readonly recorder = new GameRecorder();
 
   private lastSnapshot: LiveSnapshot | null = null;
@@ -430,6 +433,7 @@ export class GamePipeline {
         },
       });
       this.postgame.save(analysis);
+      this.onAnalyzed?.({ mode: this.lastSnapshot?.gameMode ?? null, championId: record.championId });
     } catch (err) {
       this.log?.warn({ err: String(err) }, 'No pude armar el análisis de la partida');
     }

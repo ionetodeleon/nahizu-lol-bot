@@ -9,7 +9,13 @@ import { Dialog } from './Dialog';
 export const RIOT_LEGAL =
   'Nahizu Sensei no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie que esté oficialmente involucrado en la producción o la administración de League of Legends. League of Legends y Riot Games son marcas comerciales o marcas registradas de Riot Games, Inc.';
 
-export function AboutDialog({ onClose }: { onClose: () => void }) {
+export function AboutDialog({
+  onClose,
+  onReport,
+}: {
+  onClose: () => void;
+  onReport?: () => void;
+}) {
   const [version, setVersion] = useState<string | null>(null);
   const [update, setUpdate] = useState<AvailableUpdate | null | 'none'>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -85,6 +91,16 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
             Sitio web
           </a>
         </p>
+        {onReport && (
+          <button
+            type="button"
+            onClick={onReport}
+            className="self-start rounded-lg border border-line px-4 py-2 hover:border-accent"
+            data-testid="open-report"
+          >
+            Reportar un problema
+          </button>
+        )}
         <p className="text-xs text-dim">
           Contacto: Discord {DISCORD_USER} · {CONTACT_EMAIL}
         </p>
