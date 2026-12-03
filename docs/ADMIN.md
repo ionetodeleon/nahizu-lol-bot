@@ -66,3 +66,9 @@ pnpm exec vitest run apps/admin apps/proxy apps/server/test/feedback-telemetry.t
 ## Cómo se conecta con el proxy
 
 El panel y el proxy comparten Redis. El panel escribe `admin:control` (kill switch y versión mínima, que el proxy lee en caliente cada 5 s: sin redeploy), los tickets (`feedback:*`) y la auditoría (`audit:*`); el proxy escribe las métricas (`m:*`), las versiones (`ver:*`, `install:*:ver`), los errores (`err:*`) y los topes alcanzados (`qd:*`). Ver `docs/PROXY.md`.
+
+## Velocidad (v0.9.1)
+- Cada sección tiene `loading.tsx` y cada tarjeta su `Suspense`: el menú y el título aparecen enseguida y los datos van llegando. El menú marca la sección activa y muestra un spinner mientras navega; los botones de acción se deshabilitan con spinner mientras corren.
+- Redis en lote (`mget` / `smembersMany`): de decenas o cientos de viajes por pantalla a 2–7. GitHub (corridas, releases) se cachea 90–120 s (etiqueta `gh`; las acciones del panel la invalidan), `meta-status.json` 90 s y la salud del proxy 30 s.
+- `node scripts/admin-verify.cjs` mide cada sección (menú <300 ms, completa <1,5 s con datos de mentira). Con Upstash real el tiempo depende de la latencia: la región del admin tiene que ser la misma que la de Upstash (`gru1`).
+- Meta muestra el último disparo del cron (hora, resultado, quién) y las colas vistas por modo.
