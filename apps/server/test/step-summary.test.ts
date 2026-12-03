@@ -20,6 +20,6 @@ describe('resumen de la corrida (GITHUB_STEP_SUMMARY)', () => {
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ss-')), 'sum.md');
     expect(writeStepSummary('hola', f)).toBe(true);
     expect(fs.readFileSync(f, 'utf8')).toContain('hola');
-    expect(writeStepSummary('x', undefined)).toBe(false);
+    expect(writeStepSummary('x', '')).toBe(false);
   });
 });
