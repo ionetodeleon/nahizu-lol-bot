@@ -1,7 +1,7 @@
 {
   // Autocontenido a propósito: Vercel despliega solo `apps/proxy` (la carpeta raíz del proyecto), así que un `extends` hacia
   // `../../tsconfig.base.json` no se encuentra en el build y TypeScript cae a modo NO estricto (sin narrowing por `ok`, etc.).
-  // Mantener estas opciones iguales a las de `tsconfig.base.json`; `scripts/check-proxy-isolated.mjs` lo verifica en CI.
+  // Mantener estas opciones iguales a las de `tsconfig.base.json`; `scripts/check-vercel-isolated.mjs` lo verifica en CI.
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023", "DOM"],

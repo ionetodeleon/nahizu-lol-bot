@@ -30,6 +30,10 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - Las winrates de aumentos se siguen calculando en el servidor aunque no se muestren (decisión consciente, DECISIONS 203).
 - Production Key: no hace falta con ≤ 10 personas; todo está listo para pedirla.
 
+## Infraestructura y CI
+- `pnpm typecheck` (lo que corre el CI) compila todos los paquetes y además cada proyecto de Vercel (proxy, sitio, admin) **aislado y con tsconfig autocontenido**, para que ningún deploy compile en modo no estricto sin que nos enteremos (DECISIONS 217-218; `scripts/check-vercel-isolated.mjs`).
+- Un deploy del proxy (`f7e1865`) falló por eso; corregido en `877a70e`. Hay que confirmar que el redeploy de Vercel salga verde.
+
 ## En pausa
 - **Backlog v4 Parte 2** (v4-4 modo streamer, v4-5 inglés/portugués, v4-6 rendimiento, v4-7 «¿por qué?»/«no me sirvió», v4-8 confianza/borrar datos, v4-9 atajos) y **Parte 3**. No empezadas; decisión del usuario.
 

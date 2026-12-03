@@ -12,7 +12,7 @@
     "dev": "concurrently -n server,web -c blue,magenta \"pnpm --filter @lolcoach/server dev\" \"pnpm --filter @lolcoach/web dev\"",
     "build": "pnpm --filter @lolcoach/server build && pnpm --filter @lolcoach/web build",
     "start": "concurrently -n server,web -c blue,magenta \"pnpm --filter @lolcoach/server start\" \"pnpm --filter @lolcoach/web start\"",
-    "typecheck": "pnpm -r typecheck && node scripts/check-proxy-isolated.mjs",
+    "typecheck": "pnpm -r typecheck && node scripts/check-vercel-isolated.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
