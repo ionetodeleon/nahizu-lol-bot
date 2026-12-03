@@ -6,7 +6,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - **Última versión publicada:** **v0.9.0** (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.0). Anterior: v0.8.1. Notas en `docs/releases/`.
 - **Meta (release `meta`, parche 16.23, corrida de prueba de 12 min del 2026-12-03 04:09 UTC):** Estándar 43.977 partidas · Alto elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Detalle en `meta-status.json` del release `meta` del repo de releases.
 - **Modos Caos/URF/Arena:** con semillas prestadas de ARAM (6 y 9 jugadores) siguen en 0 ids, sin errores. Las colas (2400, 900/1900, 1700/1710) coinciden con las de la app, así que lo más probable es que no estén activas en LAS ahora o que no haya partidas recientes. Es un diagnóstico, no un fallo del colector: la tabla de `lastRun.modes` lo deja a la vista. **ARAM sí anda de punta a punta (recolección y publicación).** Se vuelve a probar en la próxima corrida y cuando Riot rote los modos.
-- **Cron de la meta:** el `schedule` de GitHub nunca corrió (aun con `META_CRON_ENABLED=1`). Reemplazado por un **Vercel Cron en el proxy** cada 6 h que llama a `workflow_dispatch` (DECISIONS 216, `docs/PROXY.md`); **falta cargar `CRON_SECRET` y `META_DISPATCH_TOKEN` en Vercel**. El colector de tu PC ya está cortado.
+- **Cron de la meta:** el `schedule` de GitHub nunca corrió (aun con `META_CRON_ENABLED=1`). Reemplazado por `/api/cron/meta` en el proxy, que lanza `workflow_dispatch`: **cron-job.org cada 6 h** (principal) + Vercel Cron diario `23 3 * * *` (respaldo, porque Hobby no admite más; DECISIONS 216, `docs/PROXY.md`). **Falta cargar `CRON_SECRET` y `META_DISPATCH_TOKEN` en Vercel y crear el job en cron-job.org**. El colector de tu PC ya está cortado.
 
 ## Hecho
 **Fases (`docs/PLAN.md`)**
@@ -35,7 +35,7 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 
 ## Lo que tenés que probar o hacer vos
 - [ ] Desplegar el panel de admin en Vercel (variables y pasos en `docs/ADMIN.md`); nunca se probó contra Upstash/GitHub reales.
-- [ ] Cargar en Vercel (proxy) `CRON_SECRET` y `META_DISPATCH_TOKEN`, redeployar y confirmar que aparece una corrida de `meta.yml` cada 6 h (en plan Hobby el cron solo puede ser diario: ver `docs/PROXY.md`).
+- [ ] Cargar en Vercel (proxy) `CRON_SECRET` y `META_DISPATCH_TOKEN`, redeployar y crear el job de cron-job.org cada 6 h con el header `Authorization: Bearer …` (pasos en `docs/PROXY.md`); confirmar que aparece una corrida de `meta.yml`.
 - [ ] Con el cliente de LoL abierto: `pnpm queues:list` y pasarme la salida (para confirmar los ids y si Caos/URF/Arena están activos).
 - [ ] Con el juego abierto: modo de ventana del onboarding (ventana / pantalla completa / sin bordes) y que los avisos no se pisen en una pelea real.
 - [ ] Con el juego abierto: aumentos de Arena/Caos en la Live API (no confirmado), coordenadas de jungla, Arena «ganar = top 4» (supuesto).

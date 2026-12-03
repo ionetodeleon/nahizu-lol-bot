@@ -67,16 +67,43 @@ pnpm proxy:invite revocar Juan
 - Quién los lee y cómo desplegarlo: `docs/ADMIN.md`.
 
 
-## Disparo de la corrida de meta (Vercel Cron)
+## Disparo de la corrida de meta (cron-job.org + Vercel Cron de respaldo)
 
-El `schedule` del workflow de GitHub nunca llegó a correr, así que el proxy lo dispara desde afuera: `vercel.json` llama a `GET /api/cron/meta` cada 6 h (`23 */6 * * *`) y la función lanza `meta.yml` por `workflow_dispatch` con `minutes=120` y `publish=true` en `main`. Si ya hay una corrida en curso o en cola no lanza otra (además el workflow serializa con `concurrency`). El último resultado queda en Redis (`cron:meta:last`, 30 días).
+El `schedule` del workflow de GitHub nunca llegó a correr, así que la corrida se dispara desde afuera con `GET /api/cron/meta`: la función lanza `meta.yml` por `workflow_dispatch` con `minutes=120` y `publish=true` en `main`. Si ya hay una corrida en curso o en cola no lanza otra (además el workflow serializa con `concurrency`). El último resultado queda en Redis (`cron:meta:last`, 30 días).
 
-Variables en Vercel (proyecto del proxy, entornos Production):
+El proxy está en **Vercel Hobby**, donde un cron propio solo puede correr **una vez por día**. Por eso:
+
+- **Respaldo diario:** `vercel.json` llama al endpoint una vez al día (`23 3 * * *`, UTC). Con eso la meta se actualiza aunque nada más funcione.
+- **Principal cada 6 h:** [cron-job.org](https://cron-job.org) (gratis) llama al mismo endpoint cada 6 horas.
+
+Las dos vías pueden convivir: si una corrida sigue en curso, la segunda llamada no lanza otra.
+
+### Variables en Vercel (proyecto del proxy, Production)
 
 | Variable | Valor |
 |---|---|
-| `CRON_SECRET` | una cadena larga al azar (por ejemplo `openssl rand -hex 32`). Vercel la manda sola como `Authorization: Bearer …` a sus crons; sin ella el endpoint responde 503. |
+| `CRON_SECRET` | una cadena larga al azar (por ejemplo `openssl rand -hex 32`). Vercel la manda sola como `Authorization: Bearer …` a su cron; cron-job.org la manda con el header que configures abajo. Sin ella el endpoint responde 503. |
 | `META_DISPATCH_TOKEN` | token **fine-grained** de GitHub: solo el repo `ionetodeleon/nahizu-lol-bot`, permiso **Actions: Read and write** (y nada más; Metadata de solo lectura se agrega solo). |
 | `META_DISPATCH_REPO`, `META_DISPATCH_WORKFLOW`, `META_DISPATCH_MINUTES` | opcionales (por defecto `ionetodeleon/nahizu-lol-bot`, `meta.yml`, `120`). |
 
-Ojo con el plan de Vercel: en **Hobby** un cron solo puede correr **una vez por día** (si la expresión es más frecuente, el deploy falla). Con Hobby cambiá la expresión de `vercel.json` a diaria (`23 3 * * *`); con Pro sirve la de 6 h. Para probarlo a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://<proxy>/api/cron/meta`.
+Después de cargarlas hay que **redeployar** el proxy.
+
+### Configurar cron-job.org (cada 6 horas)
+
+1. Creá una cuenta gratis en cron-job.org y entrá a **Cronjobs → Create cronjob**.
+2. **Title:** `Nahizu meta`. **URL:** `https://<tu-proxy>.vercel.app/api/cron/meta`.
+3. **Execution schedule → User-defined:** minutos `23`, horas `0, 6, 12, 18`, todos los días, todos los meses. (O «Every 6 hours».) Zona horaria: la que quieras; es solo la hora de disparo.
+4. Pestaña **Advanced:**
+   - **Request method:** `GET`.
+   - **Headers → Add:** nombre `Authorization`, valor `Bearer <el mismo CRON_SECRET>`.
+   - **Timeout:** 30 s (la función responde rápido; solo consulta y lanza el workflow).
+5. **Notifications:** activá el aviso por mail «on failure» para enterarte si el proxy contesta distinto de 200.
+6. Guardá y usá **Test run**. La respuesta esperada es `{"ok":true,"action":"dispatched"}` (o `"skipped-running"` si ya había una corrida). Un 401 es el secreto mal copiado; un 503, que falta `CRON_SECRET` o `META_DISPATCH_TOKEN` en Vercel; un 502, que GitHub rechazó el token o el permiso.
+
+Prueba a mano desde una terminal:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://<tu-proxy>.vercel.app/api/cron/meta
+```
+
+El secreto va solo en el header (nunca en la URL, para que no quede en logs) y no hace falta guardarlo en ningún archivo del repo.

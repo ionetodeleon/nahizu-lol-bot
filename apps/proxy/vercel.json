@@ -19,7 +19,7 @@
   "crons": [
     {
       "path": "/api/cron/meta",
-      "schedule": "23 */6 * * *"
+      "schedule": "23 3 * * *"
     }
   ]
 }
