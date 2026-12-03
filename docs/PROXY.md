@@ -57,3 +57,12 @@ pnpm proxy:invite revocar Juan
 ## Desarrollo y pruebas
 
 - La lógica está en `apps/proxy/src` y no depende de Vercel: los tests (`pnpm test`) usan Redis en memoria y servidores falsos de Riot y de IA, y `apps/server/test/access-proxy.test.ts` prueba la app y el proxy juntos por HTTP.
+
+## Controles del panel de admin, métricas y feedback
+
+- `admin:control` (Redis): kill switch y versión mínima en caliente (pisan `PROXY_DISABLED` y `MIN_APP_VERSION`; el proxy los relee cada 5 s).
+- `POST /api/metrics` (sesión): contadores anónimos `{ events: [{ type: game|mode|champion|feature, key, n }] }`.
+- `POST /api/feedback` (sesión, 5 por día y código): `{ text, category, screenshot?, state?, log?, appVersion? }` → ticket.
+- Registro del proxy para el panel: `ver:<versión>` / `install:<id>:ver` (instalaciones por versión), `err:*` (errores 7 días), `qd:<día>:<tope>` (topes alcanzados).
+- Quién los lee y cómo desplegarlo: `docs/ADMIN.md`.
+

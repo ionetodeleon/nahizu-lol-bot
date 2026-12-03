@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T01:21:16.049Z
+Corrida: 2026-12-03T03:03:16.526Z
 
-**79/79 comprobaciones OK**
+**91/91 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -36,15 +36,19 @@ Corrida: 2026-12-03T01:21:16.049Z
 | ✅ | Meta · el interruptor cambia a Alto elo | Alto elo · Maestro+ (la2, na1, kr) · n=210 |
 | ✅ | 8 · 1920×1080 En juego: sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 En juego: sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 En juego: sin texto cortado |  |
 | ✅ | 8 · 1920×1080 En juego (temprano): sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 En juego (temprano): sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego (temprano): 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 En juego (temprano): sin texto cortado |  |
 | ✅ | 8 · 1920×1080 En juego (Pyke): sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 En juego (Pyke): sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 En juego (Pyke): 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 En juego (Pyke): sin texto cortado |  |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
+| ✅ | 8 · 1920×1080 Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
 | ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53% de victorias 🔥 En racha · Mejor rango: Platin |
 | ✅ | 9 · Lobby: gráfico de LP |  |
@@ -65,6 +69,7 @@ Corrida: 2026-12-03T01:21:16.049Z
 | ✅ | 9 · Lobby: participación en los asesinatos | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). |
 | ✅ | 9 · Lobby: paginado (página 2 de 2, 10 filas) | Página 2 de 2 |
 | ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
+| ✅ | 9 · 1920×1080 Lobby: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
 | ✅ | 8 · 1920×1080: sin errores de consola |  |
 | ✅ | 10 · Arena: tarjeta de aumentos con datos del campeón | champion |
@@ -79,10 +84,17 @@ n=13 · uso 10,8 % |
 | ✅ | 10 · Sin muestra del campeón: tier list general con aviso |  |
 | ✅ | 11 · Ventanas y picos de poder apagados por defecto (política de Riot) |  |
 | ✅ | 10 · Aumentos: sin errores de consola |  |
+| ✅ | 11 · Reportar un problema: se abre desde «Acerca de» |  |
+| ✅ | 11 · Reportar: «Enviar» está apagado sin texto |  |
+| ✅ | 11 · Reportar: con texto se puede enviar |  |
+| ✅ | 11 · Métricas anónimas: encendidas por defecto y se pueden apagar |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
+| ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |
 | ✅ | 8 · 390×844 Champ select: sin scroll horizontal | 390/390 |
+| ✅ | 8 · 390×844 Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 Champ select: sin texto cortado |  |
 | ✅ | 9 · 390×844 Lobby (perfil): sin scroll horizontal | 390/390 |
+| ✅ | 9 · 390×844 Lobby (perfil): 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 9 · 390×844 Lobby (perfil): sin texto cortado |  |
 | ✅ | 8 · 390×844: sin errores de consola |  |

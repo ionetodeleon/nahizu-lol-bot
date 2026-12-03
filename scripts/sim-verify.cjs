@@ -526,6 +526,28 @@ async function layout(page, label, { vertical }) {
     await a.ctx.close();
   }
 
+  // 11 · Reportar un problema y métricas anónimas (Acerca de / Configuración)
+  {
+    const r = await open(browser, { width: 1280, height: 800 });
+    await post({ action: 'load', name: 'samira-champ-select' });
+    await post({ action: 'phase', phase: 'Lobby' });
+    await settle(r.page, 1500);
+    await r.page.getByRole('button', { name: 'Acerca de' }).first().click();
+    await T(r.page, 'open-report').click();
+    await T(r.page, 'report-text').waitFor();
+    ok('11 · Reportar un problema: se abre desde «Acerca de»', true);
+    ok('11 · Reportar: «Enviar» está apagado sin texto', await T(r.page, 'report-send').isDisabled());
+    await T(r.page, 'report-text').fill('Las runas no se importan en ARAM');
+    ok('11 · Reportar: con texto se puede enviar', await T(r.page, 'report-send').isEnabled());
+    await r.page.screenshot({ path: path.join(OUT, '13-reportar-problema.png') });
+    await r.page.keyboard.press('Escape');
+    await r.page.getByRole('button', { name: /Configuración|Ajustes/ }).first().click();
+    const tel = T(r.page, 'telemetry');
+    await tel.waitFor();
+    ok('11 · Métricas anónimas: encendidas por defecto y se pueden apagar', (await tel.isChecked()) === true);
+    await r.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

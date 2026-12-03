@@ -55,6 +55,27 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node scripts/hud-fit.cjs
 
+  # El panel de admin compila y su escenario (login, secciones, confirmaciones y auditoría) pasa con datos de mentira.
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @lolcoach/admin build
+      - name: Navegador para el test
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Escenario del panel
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node scripts/admin-verify.cjs
+
   # El instalador de Windows: el gancho NSIS que mata el sidecar de Node tiene que compilar y funcionar de verdad.
   installer-hook:
     runs-on: windows-latest

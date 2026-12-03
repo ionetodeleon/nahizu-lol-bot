@@ -25,6 +25,7 @@
     "updates:verify": "node scripts/updates-verify.cjs",
     "sim:verify": "node scripts/sim-verify.cjs",
     "proxy:invite": "pnpm --filter @lolcoach/proxy invite",
+    "admin:verify": "node scripts/admin-verify.cjs",
     "dev:mock": "node scripts/dev-mock.mjs",
     "site:dev": "pnpm --filter @lolcoach/site dev",
     "site:build": "pnpm --filter @lolcoach/site build",
