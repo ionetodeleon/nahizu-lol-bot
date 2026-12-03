@@ -61,7 +61,14 @@ export function evaluate(
     const f = at(frames, ex.at);
     const tag = `[${sc.name} @${ex.at}s${ex.note ? ` — ${ex.note}` : ''}]`;
     if (!f?.rec) {
-      if (ex.next || ex.notNext || ex.stage || ex.bootsHint !== undefined)
+      if (
+        ex.next ||
+        ex.notNext ||
+        ex.stage ||
+        ex.bootsHint !== undefined ||
+        ex.complete !== undefined ||
+        ex.swap !== undefined
+      )
         fails.push(`${tag} no hay recomendación`);
     } else {
       const rec = f.rec;
@@ -79,6 +86,30 @@ export function evaluate(
             ? `${tag} tendría que avisar que faltan botas`
             : `${tag} avisa que faltan botas pero ya las tenés (${name(rec.boots?.itemId ?? 0)})`,
         );
+    }
+    if (f?.rec) {
+      const rec = f.rec;
+      if (ex.complete !== undefined && !!rec.complete !== ex.complete)
+        fails.push(
+          `${tag} build ${rec.complete ? 'completa' : 'incompleta'}; esperaba ${ex.complete ? 'completa' : 'incompleta'}`,
+        );
+      if (ex.swap !== undefined && !!rec.swap !== ex.swap)
+        fails.push(
+          ex.swap
+            ? `${tag} tendría que sugerir un intercambio`
+            : `${tag} sugiere vender ${name(rec.swap?.sellId ?? 0)} por ${name(rec.swap?.buyId ?? 0)}, que no mejora lo suficiente`,
+        );
+      if (ex.swapSell && !(rec.swap && ex.swapSell.includes(rec.swap.sellId)))
+        fails.push(
+          `${tag} vende ${rec.swap ? name(rec.swap.sellId) : 'nada'}; esperaba ${ex.swapSell.map(name).join(' / ')}`,
+        );
+      if (ex.swapBuy && !(rec.swap && ex.swapBuy.includes(rec.swap.buyId)))
+        fails.push(
+          `${tag} compra ${rec.swap ? name(rec.swap.buyId) : 'nada'}; esperaba ${ex.swapBuy.map(name).join(' / ')}`,
+        );
+      for (const id of ex.neverSell ?? [])
+        if (rec.sellId === id || rec.swap?.sellId === id || rec.boots?.sellId === id)
+          fails.push(`${tag} pide vender ${name(id)}, que no ocupa lugar`);
     }
     if (ex.eventCount) {
       const counts: Record<string, number> = {};

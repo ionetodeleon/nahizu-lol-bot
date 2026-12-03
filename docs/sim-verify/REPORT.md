@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T06:23:46.445Z
+Corrida: 2026-12-03T07:36:55.551Z
 
-**116/116 comprobaciones OK**
+**123/123 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -13,6 +13,17 @@ Corrida: 2026-12-03T06:23:46.445Z
 | ✅ | 2 · Botas del Berserker: no recomienda botas de nuevo | Filo del Infinito |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no avisa "faltan botas" |  |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no recomienda botas de nuevo | Filo del Infinito |
+| ✅ | 2b · build completa: la tarjeta dice «Tu build está completa» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 400 de oro + 2,310 por la venta · cuesta  |
+| ✅ | 2b · build completa: sugiere «Vendé X → comprá Y» con motivo y oro | Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial |
+| ✅ | 2b · build completa: sin «te faltan…», «Próximo ítem» ni «Todavía no te alcanza» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 4 |
+| ✅ | 2b · sin cambios que valgan la pena: «Build completa ✓» | TU BUILD ESTÁ COMPLETA Build completa ✓ No hay un cambio que valga la pena contra el equipo rival: seguí con esta build. |
+| ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
+| ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
+AVISOS DE LA BUILD
+Te faltan botas: Grebas del Berserker E
+Subí la E
+orden de  |
+| ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
 | ✅ | 4 · La recomendación no vuelve atrás (A→B→A) | Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → Filo del Infinito → El Coleccionista → Arco de Escudo Inmort |
@@ -33,7 +44,7 @@ Corrida: 2026-12-03T06:23:46.445Z
 | ✅ | 7 · Con varias opciones la IA se usa y la tarjeta lo dice | ✦ Justificación de la IA · 0.0 s |
 | ✅ | 7 · Con una sola opción dice "no hace falta" | IA: una sola opción en este paso, no hace falta consultarla. |
 | ✅ | Meta · muestra "Builds (estándar) · Esmeralda+ · n=" | Builds (estándar) · Esmeralda+ · n=640 |
-| ✅ | Meta · el interruptor cambia a Alto elo | Alto elo · Maestro+ (la2, na1, kr) · n=210 |
+| ✅ | Meta · el interruptor cambia a High elo | High elo · Maestro+ (la2, na1, kr) · n=210 |
 | ✅ | 8 · 1920×1080 En juego: sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 En juego: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
@@ -112,7 +123,7 @@ n=13 · uso 10,8 % |
 | ✅ | 14 · La burbuja se cierra y no vuelve |  |
 | ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
 | ✅ | 14 · Introducción: sin errores de consola |  |
-| ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 119 partidas · datos de esta PC |
+| ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

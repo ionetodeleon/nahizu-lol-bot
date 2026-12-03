@@ -1,24 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_HOTKEYS, accelFromEvent, effectiveHotkeys, type Hotkeys } from './hotkeys';
+import { registerGlobalHotkeys } from './globalHotkeys';
+import { isTauri } from './tauri';
 
-export interface Hotkeys {
-  /** Mantené apretada para hablar. */
-  ptt: string;
-  /** Confirma el hechizo pendiente (pregunta). */
-  confirm: string;
-  /** Descarta el pendiente. */
-  discard: string;
-}
-export const DEFAULT_HOTKEYS: Hotkeys = { ptt: 'KeyV', confirm: 'KeyY', discard: 'KeyN' };
+export type { Hotkeys };
+export { DEFAULT_HOTKEYS };
 const KEY = 'nahizu:hotkeys';
+const SOUND_KEY = 'nahizu:ptt-sound';
 
+/** Los atajos guardados ya saneados para el entorno (en la app de escritorio, sin letras sueltas). */
 export function readHotkeys(): Hotkeys {
   try {
-    return {
-      ...DEFAULT_HOTKEYS,
-      ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Hotkeys>),
-    };
+    return effectiveHotkeys(
+      JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Hotkeys>,
+      isTauri(),
+    );
   } catch {
     return DEFAULT_HOTKEYS;
   }
@@ -32,28 +30,88 @@ export function saveHotkeys(h: Hotkeys): void {
   }
 }
 
+/** ¿Suenan los tonos al empezar y terminar de escuchar? (por defecto sí) */
+export function readPttSound(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+export function savePttSound(on: boolean): void {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+let cueCtx: AudioContext | null = null;
+/** Tono corto (WebAudio, sin archivos): sube al empezar a escuchar, baja al terminar. */
+export function playPttCue(kind: 'start' | 'stop'): void {
+  if (!readPttSound()) return;
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    cueCtx ??= new Ctor();
+    const c = cueCtx;
+    void c.resume();
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    const [from, to] = kind === 'start' ? [520, 780] : [780, 460];
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(from, c.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(to, c.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.0001, c.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.1, c.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.14);
+    osc.connect(gain).connect(c.destination);
+    osc.start();
+    osc.stop(c.currentTime + 0.16);
+  } catch {
+    /* sin audio: no pasa nada */
+  }
+}
+
 /**
- * Fuente de teclas. En el navegador (y en la app, mientras la ventana tiene el foco) son eventos de la ventana. La tecla GLOBAL real (con el
- * juego en primer plano) llega con el plugin de atajos globales de Tauri: solo hay que implementar esta misma interfaz y cambiar la fuente.
+ * Fuente de teclas. En la app de escritorio son atajos GLOBALES del sistema (valen con el juego en primer plano; ver `registerGlobalHotkeys`).
+ * En el navegador (y en el simulador) son eventos de la ventana, mientras tiene el foco. Los dos hablan en «aceleradores» (`F9`, `Ctrl+KeyV`).
  */
 export interface HotkeySource {
-  subscribe(onDown: (code: string) => void, onUp: (code: string) => void): () => void;
+  /** `accels`: los atajos a escuchar (la fuente global los registra en el sistema). `onFail`: una tecla que no se pudo registrar. */
+  subscribe(
+    onDown: (accel: string) => void,
+    onUp: (accel: string) => void,
+    accels?: readonly string[],
+    onFail?: (accel: string, error: string) => void,
+  ): () => void;
 }
+
+const typingTarget = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return (
+    !!t &&
+    (t.tagName === 'INPUT' ||
+      t.tagName === 'TEXTAREA' ||
+      t.tagName === 'SELECT' ||
+      t.isContentEditable)
+  );
+};
+
 export const windowHotkeys: HotkeySource = {
   subscribe(onDown, onUp) {
-    const typing = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      return (
-        !!t &&
-        (t.tagName === 'INPUT' ||
-          t.tagName === 'TEXTAREA' ||
-          t.tagName === 'SELECT' ||
-          t.isContentEditable)
-      );
+    const down = (e: KeyboardEvent) => {
+      const accel = accelFromEvent(e);
+      if (accel && !e.repeat && !typingTarget(e) && !e.metaKey) onDown(accel);
     };
-    const down = (e: KeyboardEvent) =>
-      !e.repeat && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && onDown(e.code);
-    const up = (e: KeyboardEvent) => onUp(e.code);
+    const up = (e: KeyboardEvent) => {
+      const accel = accelFromEvent(e);
+      if (accel) onUp(accel);
+      // Soltar un modificador antes que la tecla: se da por soltada igual.
+      else onUp('*');
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
@@ -62,6 +120,25 @@ export const windowHotkeys: HotkeySource = {
     };
   },
 };
+
+/** Atajos globales del sistema (solo en la app de escritorio). */
+export const globalHotkeys: HotkeySource = {
+  subscribe(onDown, onUp, accels = [], onFail = () => {}) {
+    let handle: { dispose: () => void } | null = null;
+    let cancelled = false;
+    void registerGlobalHotkeys(accels, onDown, onUp, onFail).then((h) => {
+      if (cancelled) h.dispose();
+      else handle = h;
+    });
+    return () => {
+      cancelled = true;
+      handle?.dispose();
+    };
+  },
+};
+
+/** La fuente que corresponde: global en la app de escritorio, de la ventana en el navegador. */
+export const defaultHotkeySource = (): HotkeySource => (isTauri() ? globalHotkeys : windowHotkeys);
 
 /** Reconocimiento de voz del navegador (no está en los tipos DOM de TypeScript). */
 interface SpeechRec {
@@ -90,7 +167,7 @@ export function usePushToTalk(o: {
   serverStt: boolean;
   source?: HotkeySource;
 }) {
-  const { source = windowHotkeys } = o;
+  const source = o.source ?? defaultHotkeySource();
   const [state, setState] = useState<SttState>('idle');
   const [hotkeys, setHotkeys] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const rec = useRef<{ mr: MediaRecorder; chunks: Blob[]; at: number; stream: MediaStream } | null>(
@@ -155,6 +232,7 @@ export function usePushToTalk(o: {
       };
       ocr.current = { stop: () => r.stop(), at };
       setState('recording');
+      playPttCue('start');
       r.start();
       return;
     }
@@ -174,6 +252,7 @@ export function usePushToTalk(o: {
       rec.current = { mr, chunks, at, stream };
       mr.start();
       setState('recording');
+      playPttCue('start');
     } catch {
       cb.current.onError(
         'No pude usar el micrófono. Revisá el permiso del navegador (solo se usa mientras mantenés apretada la tecla).',
@@ -182,15 +261,26 @@ export function usePushToTalk(o: {
   }, [send]);
 
   const stop = useCallback(() => {
-    if (rec.current?.mr.state === 'recording') rec.current.mr.stop();
-    if (ocr.current) ocr.current.stop();
+    if (rec.current?.mr.state === 'recording') {
+      rec.current.mr.stop();
+      playPttCue('stop');
+    }
+    if (ocr.current) {
+      ocr.current.stop();
+      playPttCue('stop');
+    }
   }, []);
 
   useEffect(
     () =>
       source.subscribe(
-        (code) => code === hotkeys.ptt && void start(),
-        (code) => code === hotkeys.ptt && stop(),
+        (accel) => accel === hotkeys.ptt && void start(),
+        (accel) => (accel === hotkeys.ptt || accel === '*') && stop(),
+        [hotkeys.ptt],
+        (accel, error) =>
+          cb.current.onError(
+            `No pude reservar la tecla ${accel} para hablar con el juego abierto (${error}). Elegí otra en Configuración → Teclas de voz.`,
+          ),
       ),
     [source, hotkeys.ptt, start, stop],
   );

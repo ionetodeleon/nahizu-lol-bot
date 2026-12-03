@@ -150,6 +150,63 @@ async function layout(page, label, { vertical }) {
     await shot(file);
   }
 
+  // 2b · Build completa: modo intercambios (nada de «próximo ítem», nunca vender el amuleto)
+  await goto(p, 'build-completa-intercambios', 1500);
+  ok(
+    '2b · build completa: la tarjeta dice «Tu build está completa»',
+    /tu build está completa/i.test((await text(p, 'build-complete')) ?? ''),
+    (await text(p, 'build-complete')) ?? '',
+  );
+  const swapTitle = (await text(p, 'swap-title')) ?? '';
+  ok(
+    '2b · build completa: sugiere «Vendé X → comprá Y» con motivo y oro',
+    /Vendé .* → comprá /.test(swapTitle) &&
+      /daño rival es mágico/.test((await text(p, 'swap-reason')) ?? '') &&
+      (await text(p, 'swap-gold')) !== null,
+    swapTitle,
+  );
+  const hero = (await text(p, 'build-complete')) ?? '';
+  ok(
+    '2b · build completa: sin «te faltan…», «Próximo ítem» ni «Todavía no te alcanza»',
+    !/Todavía no te alcanza|Próximo ítem|Inventario lleno|Centinela/i.test(hero) &&
+      (await T(p, 'next-item-name').count()) === 0,
+    hero.slice(0, 120),
+  );
+  await shot('02c-build-completa-intercambio');
+  await goto(p, 'build-completa-sin-cambios', 1500);
+  ok(
+    '2b · sin cambios que valgan la pena: «Build completa ✓»',
+    /^build completa ✓$/i.test((await text(p, 'build-complete-ok')) ?? '') &&
+      (await T(p, 'swap').count()) === 0,
+    (await text(p, 'build-complete')) ?? '',
+  );
+  await shot('02d-build-completa-sin-cambios');
+
+  // 2c · Tecla para hablar: F9 por defecto (global en la app de escritorio), con indicador al escuchar
+  await goto(p, 'samira-botas-reconocidas', 480);
+  await dock(p, 'voz');
+  ok(
+    '2c · la tecla para hablar por defecto es F9',
+    /F9/.test((await text(p, 'ptt-hint')) ?? ''),
+    (await text(p, 'ptt-hint')) ?? '',
+  );
+  await p.keyboard.down('F9');
+  await p.waitForTimeout(400);
+  const pttLabel = (await text(p, 'ptt-button')) ?? '';
+  const pttToast = (await p.locator('[role="status"], [role="alert"]').allInnerTexts()).join(' ');
+  ok(
+    '2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar)',
+    /Escuchando/.test(pttLabel) || /micrófono|navegador|escuch/i.test(pttToast),
+    `${pttLabel} | ${pttToast.slice(0, 80)}`,
+  );
+  await p.keyboard.up('F9');
+  await p.waitForTimeout(300);
+  ok(
+    '2c · al soltar F9 deja de escuchar',
+    !/Escuchando/.test((await text(p, 'ptt-button')) ?? ''),
+    (await text(p, 'ptt-button')) ?? '',
+  );
+
   // 3 · Amenaza según la forma del enemigo
   const row = async (name) => {
     const rows = p.locator('[data-testid="enemies"] > *');
@@ -729,51 +786,89 @@ async function layout(page, label, { vertical }) {
     await T(r.page, 'intro-setup').waitFor();
     // Modo de ventana: el simulador lo cambia y la app lo detecta.
     await post({ action: 'windowMode', mode: 'windowed' });
-    await r.page.waitForFunction(
-      () => document.querySelector('[data-testid="intro-window-text"]')?.getAttribute('data-state') === 'bad',
-      null,
-      { timeout: 9000 },
-    ).catch(() => {});
+    await r.page
+      .waitForFunction(
+        () =>
+          document
+            .querySelector('[data-testid="intro-window-text"]')
+            ?.getAttribute('data-state') === 'bad',
+        null,
+        { timeout: 9000 },
+      )
+      .catch(() => {});
     ok(
       '14 · Modo ventana: avisa que hay que pasar a «Sin bordes»',
       (await T(r.page, 'intro-window-text').getAttribute('data-state')) === 'bad',
     );
     await post({ action: 'windowMode', mode: 'borderless' });
-    await r.page.waitForFunction(
-      () => document.querySelector('[data-testid="intro-window-text"]')?.getAttribute('data-state') === 'ok',
-      null,
-      { timeout: 9000 },
-    ).catch(() => {});
+    await r.page
+      .waitForFunction(
+        () =>
+          document
+            .querySelector('[data-testid="intro-window-text"]')
+            ?.getAttribute('data-state') === 'ok',
+        null,
+        { timeout: 9000 },
+      )
+      .catch(() => {});
     ok(
       '14 · Modo ventana: «Sin bordes» queda en verde',
       (await T(r.page, 'intro-window-text').getAttribute('data-state')) === 'ok',
     );
     await T(r.page, 'intro-where-phone').click();
-    ok('14 · Celular: muestra la opción de conectar por red local', (await r.page.getByText(/red local|Wi-?Fi|celular/i).count()) > 0);
+    ok(
+      '14 · Celular: muestra la opción de conectar por red local',
+      (await r.page.getByText(/red local|Wi-?Fi|celular/i).count()) > 0,
+    );
     await T(r.page, 'intro-flash-F').click();
     await T(r.page, 'intro-hud-full').click();
     await r.page.waitForTimeout(500);
     const mid = await (await fetch(`${SERVER}/api/settings`)).json();
-    ok('14 · Checklist: guarda Destello en F y el HUD Completo', mid.flashKey === 'F' && mid.hudPreset === 'full', `${mid.flashKey}/${mid.hudPreset}`);
+    ok(
+      '14 · Checklist: guarda Destello en F y el HUD Completo',
+      mid.flashKey === 'F' && mid.hudPreset === 'full',
+      `${mid.flashKey}/${mid.hudPreset}`,
+    );
     await r.page.screenshot({ path: path.join(OUT, '20-intro-checklist.png') });
     await T(r.page, 'intro-finish').click();
     await r.page.waitForTimeout(700);
     const done = await (await fetch(`${SERVER}/api/settings`)).json();
-    ok('14 · «Listo»: queda marcado como hecho y se cierra', done.onboarded === true && (await T(r.page, 'onboarding').count()) === 0);
+    ok(
+      '14 · «Listo»: queda marcado como hecho y se cierra',
+      done.onboarded === true && (await T(r.page, 'onboarding').count()) === 0,
+    );
     // Burbuja de ayuda: una sola, se cierra y no vuelve.
     await post({ action: 'phase', phase: 'ChampSelect' });
     await post({ action: 'csStep', step: 3 });
-    await T(r.page, 'screen-tip').waitFor({ timeout: 8000 }).catch(() => {});
-    ok('14 · Champ select: aparece una sola burbuja de ayuda', (await r.page.locator('[data-testid="screen-tip"]').count()) === 1);
+    await T(r.page, 'screen-tip')
+      .waitFor({ timeout: 8000 })
+      .catch(() => {});
+    ok(
+      '14 · Champ select: aparece una sola burbuja de ayuda',
+      (await r.page.locator('[data-testid="screen-tip"]').count()) === 1,
+    );
     await T(r.page, 'screen-tip').click();
     await r.page.waitForTimeout(600);
     const seen = await (await fetch(`${SERVER}/api/settings`)).json();
-    ok('14 · La burbuja se cierra y no vuelve', (await T(r.page, 'screen-tip').count()) === 0 && seen.tipsSeen.includes('champ_select'));
+    ok(
+      '14 · La burbuja se cierra y no vuelve',
+      (await T(r.page, 'screen-tip').count()) === 0 && seen.tipsSeen.includes('champ_select'),
+    );
     // Se puede volver a ver desde Configuración.
-    await r.page.getByRole('button', { name: /Configuración|Ajustes/ }).first().click();
+    await r.page
+      .getByRole('button', { name: /Configuración|Ajustes/ })
+      .first()
+      .click();
     await T(r.page, 'show-intro').click();
-    ok('14 · Configuración: «Ver la introducción» la reabre', (await T(r.page, 'onboarding').count()) === 1);
-    ok('14 · Introducción: sin errores de consola', r.errors.length === 0, r.errors.slice(0, 3).join(' | '));
+    ok(
+      '14 · Configuración: «Ver la introducción» la reabre',
+      (await T(r.page, 'onboarding').count()) === 1,
+    );
+    ok(
+      '14 · Introducción: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
     await r.ctx.close();
     await post({ action: 'phase', phase: 'Lobby' });
     await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], flashKey: 'D' });
@@ -782,13 +877,21 @@ async function layout(page, label, { vertical }) {
   // 15 · «Acerca de»: la meta en uso
   {
     const r = await open(browser, { width: 1280, height: 800 });
-    await r.page.getByRole('button', { name: /Acerca de|Sobre/ }).first().click().catch(async () => {
-      await r.page.locator('[data-testid="open-about"]').first().click();
-    });
+    await r.page
+      .getByRole('button', { name: /Acerca de|Sobre/ })
+      .first()
+      .click()
+      .catch(async () => {
+        await r.page.locator('[data-testid="open-about"]').first().click();
+      });
     await T(r.page, 'about-dialog').waitFor({ timeout: 8000 });
     await r.page.waitForSelector('[data-testid="meta-line"]', { timeout: 6000 }).catch(() => {});
     const line = await text(r.page, 'meta-line');
-    ok('15 · Acerca de: «Meta: parche X · N partidas · …»', /^Meta: parche [\d.]+ · [\d.,]+ partidas · /.test(line ?? ''), line ?? 'sin línea');
+    ok(
+      '15 · Acerca de: «Meta: parche X · N partidas · …»',
+      /^Meta: parche [\d.]+ · [\d.,]+ partidas · /.test(line ?? ''),
+      line ?? 'sin línea',
+    );
     await r.ctx.close();
   }
 

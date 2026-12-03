@@ -7,13 +7,14 @@ import { useVoice } from '@/components/ui/VoiceProvider';
 import { SERVER_URL } from '@/lib/config';
 import { useCallouts } from '@/lib/useCallouts';
 import type { DdragonMaps } from '@/lib/useDdragon';
-import { usePushToTalk, windowHotkeys } from '@/lib/usePushToTalk';
+import { prettyAccel } from '@/lib/hotkeys';
+import { defaultHotkeySource, usePushToTalk } from '@/lib/usePushToTalk';
 
 const spellName = (k: string) => CALLOUT_SPELLS.find((s) => s.key === k)?.name ?? k;
 
 /**
  * Voz y texto durante la partida: (1) timers de hechizos enemigos que anotás vos (a mano o diciéndolo: «jhin gastó flash», «¿el jungla tiene tp?»),
- * y (2) el asistente: preguntas sobre la partida respondidas solo con los datos de la app. Tecla para hablar (V por defecto) o escribir.
+ * y (2) el asistente: preguntas sobre la partida respondidas solo con los datos de la app. Tecla para hablar (F9 por defecto, global: anda con el juego en primer plano) o escribir.
  */
 export function VoiceCommands({
   snapshot,
@@ -71,21 +72,23 @@ export function VoiceCommands({
     }
   }
 
-  // Teclas de confirmar / descartar el pendiente (cuando no se está escribiendo).
+  // Teclas de confirmar / descartar el pendiente: globales en la app de escritorio (valen con el juego en primer plano), de la ventana en el navegador.
   const confirmRef = useRef(co);
   confirmRef.current = co;
-  const keysRef = useRef(ptt.hotkeys);
-  keysRef.current = ptt.hotkeys;
+  const { confirm: confirmKey, discard: discardKey } = ptt.hotkeys;
   useEffect(
     () =>
-      windowHotkeys.subscribe(
-        (code) => {
-          if (code === keysRef.current.confirm) confirmRef.current.confirm();
-          else if (code === keysRef.current.discard) confirmRef.current.discard();
+      defaultHotkeySource().subscribe(
+        (accel) => {
+          if (accel === confirmKey) confirmRef.current.confirm();
+          else if (accel === discardKey) confirmRef.current.discard();
         },
         () => {},
+        [confirmKey, discardKey],
+        (accel, error) =>
+          toast('error', `No pude reservar la tecla ${accel} con el juego abierto (${error}).`),
       ),
-    [],
+    [confirmKey, discardKey],
   );
 
   const timerOf = (enemy: number, spell: string) =>
@@ -103,10 +106,8 @@ export function VoiceCommands({
         </h3>
         <span className="text-xs text-dim" data-testid="ptt-hint">
           Mantené{' '}
-          <kbd className="rounded border border-line px-1.5">
-            {ptt.hotkeys.ptt.replace('Key', '')}
-          </kbd>{' '}
-          y hablá
+          <kbd className="rounded border border-line px-1.5">{prettyAccel(ptt.hotkeys.ptt)}</kbd> y
+          hablá
         </span>
         <button
           type="button"
@@ -178,7 +179,7 @@ export function VoiceCommands({
             className="rounded-md border border-ok/50 px-2 py-0.5 text-ok"
             data-testid="callout-confirm"
           >
-            Sí ({ptt.hotkeys.confirm.replace('Key', '')})
+            Sí ({prettyAccel(ptt.hotkeys.confirm)})
           </button>
           <button
             type="button"
@@ -186,7 +187,7 @@ export function VoiceCommands({
             className="rounded-md border border-line px-2 py-0.5"
             data-testid="callout-discard"
           >
-            No ({ptt.hotkeys.discard.replace('Key', '')})
+            No ({prettyAccel(ptt.hotkeys.discard)})
           </button>
         </div>
       ))}

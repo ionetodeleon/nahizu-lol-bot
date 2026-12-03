@@ -27,6 +27,8 @@ describe('simulador: cada escenario es un bug que no puede volver', () => {
         'samira-meta-estandar',
         'samira-alto-elo', // perfiles
         'samira-champ-select', // roles + importar
+        'build-completa-intercambios', // build completa: modo intercambios
+        'build-completa-sin-cambios',
       ]),
     );
   });

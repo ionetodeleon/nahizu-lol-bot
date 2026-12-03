@@ -217,6 +217,9 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_process::init())
+        // Atajos GLOBALES (tecla para hablar, confirmar, descartar): valen con el juego en primer plano. Solo REGISTRAN teclas en el sistema para esta app:
+        // nunca envían teclas ni clics al juego. La web los pide por JS (`@tauri-apps/plugin-global-shortcut`).
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(move |app| {
             // El updater solo se activa en los builds de release con clave pública (`tauri.updater.conf.json`): sin ella, la app arranca igual.
             if app.config().plugins.0.contains_key("updater") {

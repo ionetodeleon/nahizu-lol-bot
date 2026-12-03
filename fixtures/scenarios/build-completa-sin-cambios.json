@@ -1,0 +1,95 @@
+{
+  "name": "build-completa-sin-cambios",
+  "title": "Caitlyn con la build completa y sin cambios que valgan la pena",
+  "description": "Contra un equipo físico no hay un cambio que mejore claramente: la tarjeta dice «Build completa ✓» y, con oro de sobra, sugiere un Guardián de control o un elixir.",
+  "bug": "Feedback: build completa seguía pidiendo «próximo ítem»; vender el Centinela; botas con inventario lleno",
+  "me": {
+    "champion": "Caitlyn",
+    "position": "bottom",
+    "spells": [
+      "SummonerFlash",
+      "SummonerHeal"
+    ]
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Lux"
+    },
+    {
+      "champion": "Jinx"
+    },
+    {
+      "champion": "Nautilus"
+    },
+    {
+      "champion": "LeeSin"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 60,
+        "gold": 500,
+        "me": {
+          "level": 1,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "note": "Línea con la Espada de Doran"
+      },
+      {
+        "t": 1500,
+        "gold": 2000,
+        "me": {
+          "level": 16,
+          "cs": 210,
+          "items": [
+            3031,
+            3072,
+            3046,
+            3006,
+            3036,
+            3033,
+            3340
+          ]
+        },
+        "note": "Build completa: 6 ítems + amuleto"
+      }
+    ]
+  },
+  "expect": [
+    {
+      "at": 1500,
+      "complete": true,
+      "swap": false,
+      "bootsHint": false,
+      "neverSell": [
+        3340
+      ],
+      "note": "sin mejora clara: Build completa ✓"
+    }
+  ]
+}

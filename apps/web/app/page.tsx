@@ -123,10 +123,10 @@ export default function HomePage() {
             <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
           )}
           {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
-        {(dialog === 'intro' || (state.settings && !state.settings.onboarded)) && (
-          <Onboarding settings={state.settings} onFinish={() => setDialog(null)} />
-        )}
-        {state.serverUp && !dialog && <ScreenTip view={view} settings={state.settings} />}
+          {(dialog === 'intro' || (state.settings && !state.settings.onboarded)) && (
+            <Onboarding settings={state.settings} onFinish={() => setDialog(null)} />
+          )}
+          {state.serverUp && !dialog && <ScreenTip view={view} settings={state.settings} />}
           <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
             <main
               className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"

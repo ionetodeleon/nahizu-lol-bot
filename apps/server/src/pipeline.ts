@@ -95,6 +95,7 @@ export class GamePipeline {
         itemId: number;
         stage: 'starting' | 'core' | 'boots' | 'situational';
         coreIndex: number | null;
+        swapBuyId?: number | undefined;
       }
     | undefined;
   private note: { text: string; until: number } | null = null;
@@ -247,6 +248,7 @@ export class GamePipeline {
             itemId: advice.next.item.id,
             stage: advice.build.stage,
             coreIndex: advice.build.coreIndex,
+            swapBuyId: advice.swap?.buy.item.id,
           }
         : undefined;
     // Las botas recomendadas: el aviso aparte, o el paso actual si la build está justo en la etapa de botas.

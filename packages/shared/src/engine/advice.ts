@@ -304,7 +304,7 @@ export function buildAdvice(input: EngineInput): BuildAdvice {
       )
       // Sin «progreso de componentes»: un ítem que ya tenés puntuaría +40 por tenerlo, y eso no dice si conviene conservarlo.
       .map((it) => ({ item: it, score: fresh(it).score }));
-    const keepBefore = input.previous?.stage === 'situational' ? input.previous.itemId : null;
+    const keepBefore = input.previous?.swapBuyId ?? null;
     let top: { sell: Item; buy: ScoredItem; delta: number } | null = null;
     for (const c of scoredLegendaries) {
       if (ownedIds.has(c.item.id)) continue;

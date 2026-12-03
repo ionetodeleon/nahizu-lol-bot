@@ -256,6 +256,12 @@ function Setup({
         <p data-testid="intro-window-text" data-state={windowState}>
           {WINDOW_TEXT[windowState]}
         </p>
+        <p className="mt-2 text-sm text-dim" data-testid="intro-ptt-note">
+          La tecla para hablar (F9) es global: anda con el juego en primer plano y suena un tono al
+          empezar y al terminar. Con «Pantalla completa» exclusiva, la ventana de la app queda
+          tapada (no ves el indicador «Escuchando…», aunque la tecla y el tono siguen andando): en
+          «Sin bordes» sí.
+        </p>
       </Row>
 
       <Row id="where" done={where !== null} title="¿Dónde vas a mirar la app?">

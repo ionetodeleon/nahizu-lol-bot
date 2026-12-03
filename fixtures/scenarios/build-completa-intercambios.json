@@ -1,0 +1,102 @@
+{
+  "name": "build-completa-intercambios",
+  "title": "Caitlyn con la build completa (modo intercambios)",
+  "description": "Caitlyn con 6 ítems terminados y el amuleto. La tarjeta pasa a «Tu build está completa»: sin «próximo ítem» ni «te faltan 1.336». Contra un equipo casi todo mágico sugiere vender Lord Dominik por una de resistencia mágica (Cimitarra Mercurial o Fauces de Malmortius); contra uno físico dice «Build completa ✓». Nunca pide vender el amuleto.",
+  "bug": "Feedback: build completa seguía pidiendo «próximo ítem»; vender el Centinela; botas con inventario lleno",
+  "me": {
+    "champion": "Caitlyn",
+    "position": "bottom",
+    "spells": [
+      "SummonerFlash",
+      "SummonerHeal"
+    ]
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Lux"
+    },
+    {
+      "champion": "Ahri"
+    },
+    {
+      "champion": "Syndra"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Karma"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 60,
+        "gold": 500,
+        "me": {
+          "level": 1,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "note": "Línea con la Espada de Doran"
+      },
+      {
+        "t": 1500,
+        "gold": 400,
+        "me": {
+          "level": 16,
+          "cs": 210,
+          "items": [
+            3031,
+            3072,
+            3046,
+            3006,
+            3036,
+            3033,
+            3340
+          ]
+        },
+        "note": "Build completa: 6 ítems + amuleto"
+      }
+    ]
+  },
+  "expect": [
+    {
+      "at": 1500,
+      "complete": true,
+      "bootsHint": false,
+      "neverSell": [
+        3340
+      ],
+      "note": "AP casi todo: vende Dominik (penetración de armadura) por una de resistencia mágica (Fauces o Cimitarra); el amuleto no se toca",
+      "swap": true,
+      "swapSell": [
+        3036
+      ],
+      "swapBuy": [
+        3156,
+        3139
+      ]
+    }
+  ]
+}

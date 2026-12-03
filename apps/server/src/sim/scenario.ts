@@ -77,6 +77,15 @@ export const Expectation = z.object({
   eventCount: z.record(z.string(), z.number().int()).optional(),
   /** Cantidad de opciones de ranura (4–6) que muestra la tarjeta, como mínimo. */
   minSlotOptions: z.number().int().optional(),
+  /** `true` = la build está completa (modo intercambios, sin «próximo ítem»). */
+  complete: z.boolean().optional(),
+  /** `true` = tiene que sugerir un intercambio; `false` = «Build completa ✓» sin cambios. */
+  swap: z.boolean().optional(),
+  /** El intercambio vende uno de estos / compra uno de estos. */
+  swapSell: z.array(z.number().int()).optional(),
+  swapBuy: z.array(z.number().int()).optional(),
+  /** Ningún aviso puede pedir vender estos ítems (el amuleto no ocupa lugar). */
+  neverSell: z.array(z.number().int()).optional(),
   /** Perfil de la meta con el que se arma la recomendación. */
   profile: z.enum(['standard', 'high_elo']).optional(),
   note: z.string().optional(),

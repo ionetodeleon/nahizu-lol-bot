@@ -1,28 +1,51 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { DEFAULT_HOTKEYS, readHotkeys, saveHotkeys, type Hotkeys } from '@/lib/usePushToTalk';
+import { accelFromEvent, isGlobalSafe, prettyAccel } from '@/lib/hotkeys';
+import { isTauri } from '@/lib/tauri';
+import {
+  DEFAULT_HOTKEYS,
+  readHotkeys,
+  readPttSound,
+  saveHotkeys,
+  savePttSound,
+  type Hotkeys,
+} from '@/lib/usePushToTalk';
 
 const LABEL: Record<keyof Hotkeys, string> = {
   ptt: 'Tecla para hablar (mantener apretada)',
   confirm: 'Confirmar el hechizo pendiente',
   discard: 'Descartar el pendiente',
 };
-const pretty = (code: string) => code.replace(/^Key/, '').replace(/^Digit/, '');
 
-/** Teclas de la voz (tecla para hablar, confirmar y descartar). Hoy valen con la ventana de la app enfocada; la tecla global llega con los atajos globales de Tauri. */
+/** Teclas de la voz (tecla para hablar, confirmar y descartar). En la app de escritorio son GLOBALES (valen con el juego en primer plano) y nunca le mandan nada al juego. */
 export function HotkeysSection() {
   const [keys, setKeys] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
-  useEffect(() => setKeys(readHotkeys()), []);
+  const [warn, setWarn] = useState<string | null>(null);
+  const [sound, setSound] = useState(true);
+  useEffect(() => {
+    setKeys(readHotkeys());
+    setSound(readPttSound());
+  }, []);
   useEffect(() => {
     if (!capturing) return;
     const on = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.code === 'Escape') return setCapturing(null);
+      const accel = accelFromEvent(e); // `null` = solo un modificador: se espera la tecla
+      if (!accel) return;
+      // Una letra o un número solos, como atajo global, se bloquearían en todo Windows (también al escribir en el chat del juego).
+      if (isTauri() && !isGlobalSafe(accel)) {
+        setWarn(
+          `«${prettyAccel(accel)}» sola se bloquearía en todo Windows, también en el chat del juego. Usá una tecla F (F8, F9…) o sumá Ctrl, Alt o Shift.`,
+        );
+        return;
+      }
+      setWarn(null);
       setKeys((k) => {
-        const next = { ...k, [capturing]: e.code };
+        const next = { ...k, [capturing]: accel };
         saveHotkeys(next);
         return next;
       });
@@ -46,14 +69,34 @@ export function HotkeysSection() {
             type="button"
             onClick={() => setCapturing(capturing === k ? null : k)}
             className={`min-w-20 rounded-lg border px-3 py-1 font-mono ${capturing === k ? 'border-accent text-accent' : 'border-line'}`}
-            aria-label={`${LABEL[k]}: ${pretty(keys[k])}. Tocá para cambiarla`}
+            aria-label={`${LABEL[k]}: ${prettyAccel(keys[k])}. Tocá para cambiarla`}
             data-testid={`hotkey-${k}`}
           >
-            {capturing === k ? 'Apretá una tecla…' : pretty(keys[k])}
+            {capturing === k ? 'Apretá una tecla…' : prettyAccel(keys[k])}
           </button>
         </div>
       ))}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={sound}
+          onChange={(e) => {
+            setSound(e.target.checked);
+            savePttSound(e.target.checked);
+          }}
+          data-testid="ptt-sound"
+        />
+        Sonido corto al empezar y al terminar de escuchar
+      </label>
+      {warn && (
+        <p className="text-xs text-bad" role="alert" data-testid="hotkey-warn">
+          {warn}
+        </p>
+      )}
       <p className="text-xs text-dim">
+        {isTauri()
+          ? 'Estas teclas valen con el juego en primer plano (en «Sin bordes»): la app solo las reserva para ella, nunca le manda teclas ni clics al LoL. Esa tecla no llega al juego mientras la app esté abierta. '
+          : 'En el navegador estas teclas valen con la ventana enfocada; en la app de escritorio son globales. '}
         Esc cancela. Solo se graba tu micrófono mientras mantenés apretada la tecla para hablar;
         nada del sistema ni de Discord.
       </p>

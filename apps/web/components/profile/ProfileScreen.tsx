@@ -29,7 +29,6 @@ import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 import { GameImage } from '@/components/ui/GameImage';
-import { count } from '@lolcoach/shared';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',

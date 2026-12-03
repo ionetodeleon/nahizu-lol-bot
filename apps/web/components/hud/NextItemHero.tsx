@@ -9,7 +9,7 @@ import {
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { itemName, num } from '@/lib/format';
 import { GameImage } from '@/components/ui/GameImage';
-import { count } from '@lolcoach/shared';
+import { count, plural } from '@lolcoach/shared';
 
 const ORDINAL_F = ['', 'Primer', 'Segundo', 'Tercer'];
 
@@ -109,7 +109,7 @@ function MetaLine({
     return (
       <p className="text-sm text-dim" data-testid="meta-line">
         {progress
-          ? `Meta: ${count(avance, 'partida', 'partidas')} del parche ${patchLabel(progress.patch)} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
+          ? `Meta: ${avance} ${plural(progress.games, 'partida', 'partidas')} del parche ${patchLabel(progress.patch)} (hacen falta ${num(progress.minSample)}). Mientras tanto, según la composición enemiga.`
           : 'Sin datos de meta para este campeón: recomendación según la composición enemiga.'}
       </p>
     );

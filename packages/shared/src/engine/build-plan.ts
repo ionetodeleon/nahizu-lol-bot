@@ -100,6 +100,8 @@ export interface PreviousTarget {
   itemId: number;
   stage: BuildStage;
   coreIndex: number | null;
+  /** Con la build completa: el ítem que se sugería comprar en un intercambio (histéresis: se mantiene con una mejora menor). */
+  swapBuyId?: number | undefined;
 }
 
 export interface PlanBuildInput {
