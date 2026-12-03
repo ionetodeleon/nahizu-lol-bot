@@ -154,6 +154,14 @@ try {
   if (champions)
     out(`Avance de la meta (parche ${rt.patch}): ${formatProgress(collector.progress())}`);
   out(`Por modo (esta corrida): ${runModes()}`);
+  rt.store.kvSet(
+    'run_modes',
+    JSON.stringify({
+      at: new Date().toISOString(),
+      errors: collector.stats.errors,
+      modes: collector.stats.modes,
+    }),
+  );
   const sum = rt.store.summary();
   out(
     `\nListo. Partidas en la base: ${sum.used} usadas, ${sum.skipped} descartadas, ${sum.participants} participantes.`,

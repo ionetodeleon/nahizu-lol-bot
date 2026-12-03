@@ -95,7 +95,7 @@ out('\nResumen de la publicación:');
 for (const profile of META_PROFILES)
   out(`  ${PROFILE_NAME[profile].padEnd(14)} ${outcome[profile] ?? '—'}`);
 const statusBytes = Buffer.from(
-  `${JSON.stringify({ patch, at: new Date().toISOString(), minSample: config.meta.minSample, profiles: report.map((r) => ({ ...r, publish: outcome[r.profile] ?? 'no' })) }, null, 2)}\n`,
+  `${JSON.stringify({ patch, at: new Date().toISOString(), minSample: config.meta.minSample, lastRun: JSON.parse(rt.store.kvGet('run_modes') ?? 'null'), profiles: report.map((r) => ({ ...r, publish: outcome[r.profile] ?? 'no' })) }, null, 2)}\n`,
 );
 const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
 

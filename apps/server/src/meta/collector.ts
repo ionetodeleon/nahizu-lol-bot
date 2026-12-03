@@ -105,6 +105,12 @@ export interface ModeStats {
   seedPlayers: number;
   idsFound: number;
   matchesUsed: number;
+  /** Ids que ya estaban guardados (se saltean sin pedirlos). */
+  dupes: number;
+  /** Partidas descartadas por motivo (`cola`, `remake`, `parche anterior`…). */
+  skips: Record<string, number>;
+  /** Primeros errores (para diagnosticar sin los logs). */
+  errorSamples: string[];
 }
 
 /** A qué perfiles sirve un jugador (según su liga y plataforma). */
@@ -148,15 +154,24 @@ export class MetaCollector {
     modes: Object.fromEntries(
       MODE_PROFILES.map((m) => [
         m,
-        { ladderPlayers: 0, seedPlayers: 0, idsFound: 0, matchesUsed: 0 },
+        {
+          ladderPlayers: 0,
+          seedPlayers: 0,
+          idsFound: 0,
+          matchesUsed: 0,
+          dupes: 0,
+          skips: {},
+          errorSamples: [],
+        },
       ]),
-    ) as Record<ModeProfile, ModeStats>,
+    ) as unknown as Record<ModeProfile, ModeStats>,
   };
   private readonly pending = new Map<string, Group>();
   private readonly modeAcc = new Map<string, number>();
   private readonly modeMiss = new Map<ModeProfile, number>();
   private readonly modeOff = new Map<ModeProfile, number>();
   private newSinceAggregate = 0;
+  private lastSkip = '';
   private readonly now: () => number;
 
   constructor(private readonly o: CollectorOptions) {
@@ -324,6 +339,7 @@ export class MetaCollector {
       duration: match.info.gameDuration,
     };
     const skip = (reason: string): MatchOutcome => {
+      this.lastSkip = reason;
       store.insertMatch({ ...base, hasTimeline: false, skipped: reason }, []);
       this.stats.matchesSkipped++;
       return 'skipped';
@@ -537,12 +553,18 @@ export class MetaCollector {
       this.stats.modes[mode].idsFound += ids.length;
       for (const [i, id] of ids.entries()) {
         if (signal?.aborted) return { used, found };
-        if (this.o.store.hasMatch(id)) continue;
+        if (this.o.store.hasMatch(id)) {
+          this.stats.modes[mode].dupes++;
+          continue;
+        }
         try {
           const out = await this.collectMatch(platform, id, member, signal);
           if (out === 'used') {
             used++;
             this.stats.modes[mode].matchesUsed++;
+          } else if (out === 'skipped' || out === 'old') {
+            const sk = this.stats.modes[mode].skips;
+            sk[this.lastSkip] = (sk[this.lastSkip] ?? 0) + 1;
           }
           if (out === 'old') {
             this.stats.matchesSpared += ids.length - i - 1;
@@ -551,6 +573,8 @@ export class MetaCollector {
         } catch (err) {
           if (err instanceof RiotAuthError) throw err;
           this.stats.errors++;
+          const samples = this.stats.modes[mode].errorSamples;
+          if (samples.length < 3) samples.push(String(err).slice(0, 240));
           this.o.log.warn(
             { matchId: id, err: String(err) },
             'Meta: error con una partida de modo (sigo con la próxima)',
