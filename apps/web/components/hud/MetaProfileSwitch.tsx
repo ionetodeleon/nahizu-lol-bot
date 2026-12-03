@@ -2,7 +2,6 @@
 
 import { useExpiring } from '@/lib/noticeTiming';
 
-import { useState } from 'react';
 import {
   SR_PROFILES,
   PROFILE_NAME,
