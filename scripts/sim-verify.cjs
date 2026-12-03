@@ -704,6 +704,81 @@ async function layout(page, label, { vertical }) {
     await r.ctx.close();
   }
 
+  // 14 · Onboarding (v4-1): demo, checklist, modo de ventana y burbujas de ayuda
+  {
+    const put = (patch) =>
+      fetch(`${SERVER}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+    await put({ onboarded: false, tipsSeen: [], hudPreset: 'simple' });
+    await post({ action: 'load', name: 'samira-champ-select' });
+    await post({ action: 'phase', phase: 'Lobby' });
+    const r = await open(browser, { width: 1280, height: 800 });
+    await r.page.evaluate(() => localStorage.setItem('nahizu:introSlideMs', '600'));
+    await r.page.reload();
+    await T(r.page, 'onboarding').waitFor({ timeout: 10000 });
+    ok('14 · Primera vez: aparece la introducción', (await T(r.page, 'intro-demo').count()) === 1);
+    const t1 = await text(r.page, 'intro-slide-title');
+    await r.page.waitForTimeout(900);
+    const t2 = await text(r.page, 'intro-slide-title');
+    ok('14 · La demo avanza sola', t1 !== t2, `${t1} → ${t2}`);
+    await r.page.screenshot({ path: path.join(OUT, '19-intro-demo.png') });
+    await T(r.page, 'intro-skip').click();
+    await T(r.page, 'intro-setup').waitFor();
+    // Modo de ventana: el simulador lo cambia y la app lo detecta.
+    await post({ action: 'windowMode', mode: 'windowed' });
+    await r.page.waitForFunction(
+      () => document.querySelector('[data-testid="intro-window-text"]')?.getAttribute('data-state') === 'bad',
+      null,
+      { timeout: 9000 },
+    ).catch(() => {});
+    ok(
+      '14 · Modo ventana: avisa que hay que pasar a «Sin bordes»',
+      (await T(r.page, 'intro-window-text').getAttribute('data-state')) === 'bad',
+    );
+    await post({ action: 'windowMode', mode: 'borderless' });
+    await r.page.waitForFunction(
+      () => document.querySelector('[data-testid="intro-window-text"]')?.getAttribute('data-state') === 'ok',
+      null,
+      { timeout: 9000 },
+    ).catch(() => {});
+    ok(
+      '14 · Modo ventana: «Sin bordes» queda en verde',
+      (await T(r.page, 'intro-window-text').getAttribute('data-state')) === 'ok',
+    );
+    await T(r.page, 'intro-where-phone').click();
+    ok('14 · Celular: muestra la opción de conectar por red local', (await r.page.getByText(/red local|Wi-?Fi|celular/i).count()) > 0);
+    await T(r.page, 'intro-flash-F').click();
+    await T(r.page, 'intro-hud-full').click();
+    await r.page.waitForTimeout(500);
+    const mid = await (await fetch(`${SERVER}/api/settings`)).json();
+    ok('14 · Checklist: guarda Destello en F y el HUD Completo', mid.flashKey === 'F' && mid.hudPreset === 'full', `${mid.flashKey}/${mid.hudPreset}`);
+    await r.page.screenshot({ path: path.join(OUT, '20-intro-checklist.png') });
+    await T(r.page, 'intro-finish').click();
+    await r.page.waitForTimeout(700);
+    const done = await (await fetch(`${SERVER}/api/settings`)).json();
+    ok('14 · «Listo»: queda marcado como hecho y se cierra', done.onboarded === true && (await T(r.page, 'onboarding').count()) === 0);
+    // Burbuja de ayuda: una sola, se cierra y no vuelve.
+    await post({ action: 'phase', phase: 'ChampSelect' });
+    await post({ action: 'csStep', step: 3 });
+    await T(r.page, 'screen-tip').waitFor({ timeout: 8000 }).catch(() => {});
+    ok('14 · Champ select: aparece una sola burbuja de ayuda', (await r.page.locator('[data-testid="screen-tip"]').count()) === 1);
+    await T(r.page, 'screen-tip').click();
+    await r.page.waitForTimeout(600);
+    const seen = await (await fetch(`${SERVER}/api/settings`)).json();
+    ok('14 · La burbuja se cierra y no vuelve', (await T(r.page, 'screen-tip').count()) === 0 && seen.tipsSeen.includes('champ_select'));
+    // Se puede volver a ver desde Configuración.
+    await r.page.getByRole('button', { name: /Configuración|Ajustes/ }).first().click();
+    await T(r.page, 'show-intro').click();
+    ok('14 · Configuración: «Ver la introducción» la reabre', (await T(r.page, 'onboarding').count()) === 1);
+    ok('14 · Introducción: sin errores de consola', r.errors.length === 0, r.errors.slice(0, 3).join(' | '));
+    await r.ctx.close();
+    await post({ action: 'phase', phase: 'Lobby' });
+    await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], flashKey: 'D' });
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

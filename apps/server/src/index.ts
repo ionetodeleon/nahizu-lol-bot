@@ -359,6 +359,7 @@ const { app } = await buildApp({
   metaSync,
   access,
   telemetry,
+  windowMode: async () => (fakeLcu ? fakeLcu.windowMode() : ((await lcu?.api?.windowMode()) ?? null)),
   logTail: () => logRing.tail(80),
   profile,
   postgame,

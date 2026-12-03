@@ -15,6 +15,8 @@ import { MatchupCard } from '@/components/MatchupCard';
 import { useCompact } from '@/lib/useHudSize';
 import { InGamePanel } from '@/components/InGamePanel';
 import { HudProvider } from '@/lib/useHud';
+import { Onboarding } from '@/components/onboarding/Onboarding';
+import { ScreenTip } from '@/components/onboarding/ScreenTip';
 import { PreGameCard } from '@/components/PreGameCard';
 import { PostGameScreen } from '@/components/PostGameScreen';
 import { ProfileScreen } from '@/components/profile/ProfileScreen';
@@ -53,7 +55,7 @@ export default function HomePage() {
   const sideOpen = sidePref ?? !compactWindow;
   const setSideOpen = setSidePref;
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
-  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | null>(null);
+  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | 'intro' | null>(null);
   // Modo de la última partida (el fin de partida ya no tiene snapshot, pero su HUD se personaliza por modo).
   const lastMode = useRef<string | null>(null);
   if (state.snapshot) lastMode.current = state.snapshot.gameMode;
@@ -113,6 +115,7 @@ export default function HomePage() {
               settings={state.settings}
               access={access}
               onSignOut={signOut}
+              onShowIntro={() => setDialog('intro')}
               onClose={() => setDialog(null)}
             />
           )}
@@ -120,6 +123,10 @@ export default function HomePage() {
             <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
           )}
           {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
+        {(dialog === 'intro' || (state.settings && !state.settings.onboarded)) && (
+          <Onboarding settings={state.settings} onFinish={() => setDialog(null)} />
+        )}
+        {state.serverUp && !dialog && <ScreenTip view={view} settings={state.settings} />}
           <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
             <main
               className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"

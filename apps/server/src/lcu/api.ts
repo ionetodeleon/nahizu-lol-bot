@@ -37,6 +37,15 @@ export class LcuApi {
     }
   }
 
+  /** Modo de ventana del juego (`General.WindowMode` de los ajustes del cliente: 0 pantalla completa, 1 ventana, 2 sin bordes). `null` si no se puede leer. */
+  async windowMode(): Promise<WindowMode | null> {
+    try {
+      return parseWindowMode(await this.http.get('/lol-game-settings/v1/game-settings'));
+    } catch {
+      return null;
+    }
+  }
+
   /** Rango del jugador (liga, división, LP, victorias y derrotas por cola). */
   rankedStats(): Promise<unknown> {
     return this.http.get('/lol-ranked/v1/current-ranked-stats');
@@ -104,4 +113,13 @@ export function parseSummoner(raw: unknown): SummonerInfo | null {
     tagLine: r.tagLine ?? '',
     summonerLevel: r.summonerLevel,
   };
+}
+
+export type WindowMode = 'fullscreen' | 'windowed' | 'borderless';
+
+/** `General.WindowMode`: 0 = pantalla completa, 1 = ventana, 2 = sin bordes. Cualquier otra forma, `null` (no se inventa). */
+export function parseWindowMode(raw: unknown): WindowMode | null {
+  const general = (raw as { General?: { WindowMode?: unknown } } | null)?.General;
+  const v = general?.WindowMode;
+  return v === 0 ? 'fullscreen' : v === 1 ? 'windowed' : v === 2 ? 'borderless' : null;
 }

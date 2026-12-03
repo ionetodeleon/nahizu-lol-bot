@@ -18,6 +18,8 @@ export interface FakeLcuState {
   /** Lo que quedó elegido en D y F. */
   spells: { d: number; f: number };
   itemSets: unknown;
+  /** Modo de ventana que «informa» el cliente falso (el simulador lo cambia desde /dev). */
+  windowMode: 'fullscreen' | 'windowed' | 'borderless' | null;
   calls: Array<{ at: number; method: string; summary: string }>;
 }
 
@@ -41,6 +43,7 @@ export class FakeLcu implements ClientApi, ProfileSource {
       ],
       spells: { d: 7, f: 4 },
       itemSets: { accountId: 1, itemSets: [], timestamp: 0 },
+      windowMode: 'windowed',
       calls: [],
     };
   }
@@ -48,6 +51,14 @@ export class FakeLcu implements ClientApi, ProfileSource {
   /** Copia de lo que tiene el cliente falso (para mostrarlo en `/dev`). */
   snapshot(): FakeLcuState {
     return JSON.parse(JSON.stringify(this.state)) as FakeLcuState;
+  }
+
+  async windowMode(): Promise<FakeLcuState['windowMode']> {
+    return this.state.windowMode;
+  }
+
+  setWindowMode(m: FakeLcuState['windowMode']): void {
+    this.state.windowMode = m;
   }
 
   reset(): void {

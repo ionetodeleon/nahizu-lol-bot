@@ -43,6 +43,8 @@ export interface AppDeps {
   onRestart?: () => void;
   /** Acceso al proxy compartido (código de invitación). Sin esto los endpoints `/api/access` no existen. */
   access?: AccessStore;
+  /** Modo de ventana del juego según el cliente de LoL (`null` = no se pudo leer). */
+  windowMode?: () => Promise<'fullscreen' | 'windowed' | 'borderless' | null>;
   /** Métricas anónimas (opcional). */
   telemetry?: Telemetry;
   /** Últimas líneas del log (para los reportes de problema). */
@@ -205,6 +207,11 @@ export async function buildApp(
     const r = await deps.access.redeem(code);
     return reply.code(r.ok ? 200 : 401).send(r);
   });
+  // Introducción: lo que se puede detectar del cliente de LoL (modo de ventana). Si no se puede leer, la web explica cómo mirarlo.
+  app.get('/api/setup/window-mode', async () => ({
+    mode: (await deps.windowMode?.().catch(() => null)) ?? null,
+  }));
+
   // Reportar un problema: texto + captura opcional + estado de la app + log depurado → ticket en el panel de admin.
   app.post('/api/feedback', { bodyLimit: 1_000_000 }, async (req, reply) => {
     const b = (req.body ?? {}) as {

@@ -32,6 +32,10 @@ const Control = z.discriminatedUnion('action', [
   z.object({ action: z.literal('loadJson'), json: z.string().max(500_000) }),
   z.object({ action: z.literal('act'), event: Action }),
   z.object({ action: z.literal('lcuReset') }),
+  z.object({
+    action: z.literal('windowMode'),
+    mode: z.enum(['fullscreen', 'windowed', 'borderless']).nullable(),
+  }),
 ]);
 
 /** `/api/dev/*`: solo existen con `SIM=1`. */
@@ -115,6 +119,9 @@ export function registerSimRoutes(
           break;
         case 'lcuReset':
           sim.resetLcu();
+          break;
+        case 'windowMode':
+          sim.setWindowMode(c.mode);
           break;
       }
     } catch (err) {

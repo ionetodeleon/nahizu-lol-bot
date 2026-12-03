@@ -210,6 +210,17 @@ Puntos 1–9 como siempre (ver `docs/sim-verify/REPORT.md`). **Punto 10 · Aumen
 
 - **Key de producción de Riot** (acelera la recolección ~5x y deja la app en regla). Requiere una URL pública con qué es, quién lo hace, cómo se usa, privacidad y términos (landing estática en Vercel o GitHub Pages, gratis). Se hace después del release `v0.1.0`; el texto y el HTML los preparo cuando el usuario lo pida.
 
+## Backlog v4 (`docs/PROMPTS-v4.md`)
+
+**Parte 1 — hecha**
+- [x] v4-1 Onboarding: demo de 60 s, checklist con detección del modo de ventana, burbujas de ayuda por pantalla, reabrible desde Configuración (DECISIONS 214).
+- [x] v4-2 HUD personalizable: presets Simple/Completo/Personalizado, migración de instalaciones viejas (DECISIONS 212).
+- [x] v4-3 Presupuesto de avisos: un aviso visible, una voz cada 8 s, modo pelea, modo por tipo (DECISIONS 213).
+
+**Parte 2 — pendiente (no empezada)**
+
+**Parte 3 — pendiente (no empezada)**
+
 ## Reglas de Riot (transversales)
 
 No mostrar información oculta (CD de hechizos/ultis enemigas, des-anonimizar champ select), no automatizar inputs, solo recomendar.

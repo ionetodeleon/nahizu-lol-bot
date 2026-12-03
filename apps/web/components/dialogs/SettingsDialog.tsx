@@ -92,11 +92,13 @@ export function SettingsDialog({
   settings,
   access,
   onSignOut,
+  onShowIntro,
   onClose,
 }: {
   settings: Settings | null;
   access?: AccessStatus | null;
   onSignOut?: () => Promise<void>;
+  onShowIntro?: () => void;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -416,6 +418,16 @@ export function SettingsDialog({
               testId="access-logout"
             />
           </div>
+        )}
+        {onShowIntro && (
+          <button
+            type="button"
+            onClick={onShowIntro}
+            className="self-start rounded-lg border border-line px-4 py-2 font-semibold hover:border-accent hover:text-accent"
+            data-testid="show-intro"
+          >
+            Ver la introducción
+          </button>
         )}
 
         {!viaProxy &&

@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T03:24:42.957Z
+Corrida: 2026-12-03T03:35:01.099Z
 
-**104/104 comprobaciones OK**
+**115/115 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -101,6 +101,17 @@ n=13 · uso 10,8 % |
 | ✅ | 13 · Configuración: hay un modo por cada tipo de aviso |  |
 | ✅ | 13 · Configuración: «Apagado» se guarda para ese tipo |  |
 | ✅ | 13 · Avisos: sin errores de consola |  |
+| ✅ | 14 · Primera vez: aparece la introducción |  |
+| ✅ | 14 · La demo avanza sola | 1 DE 4 · SELECCIÓN DE CAMPEÓN → 2 DE 4 · MINUTO 0 |
+| ✅ | 14 · Modo ventana: avisa que hay que pasar a «Sin bordes» |  |
+| ✅ | 14 · Modo ventana: «Sin bordes» queda en verde |  |
+| ✅ | 14 · Celular: muestra la opción de conectar por red local |  |
+| ✅ | 14 · Checklist: guarda Destello en F y el HUD Completo | F/full |
+| ✅ | 14 · «Listo»: queda marcado como hecho y se cierra |  |
+| ✅ | 14 · Champ select: aparece una sola burbuja de ayuda |  |
+| ✅ | 14 · La burbuja se cierra y no vuelve |  |
+| ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
+| ✅ | 14 · Introducción: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

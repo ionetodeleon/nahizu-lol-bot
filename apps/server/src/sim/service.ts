@@ -297,6 +297,10 @@ export class SimService {
     this.pushGame();
   }
 
+  setWindowMode(m: 'fullscreen' | 'windowed' | 'borderless' | null): void {
+    this.o.lcu.setWindowMode(m);
+  }
+
   resetLcu(): void {
     this.o.lcu.reset();
   }
