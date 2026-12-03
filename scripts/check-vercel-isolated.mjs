@@ -12,7 +12,8 @@ import { Console } from 'node:console';
 
 const console = new Console(process.stdout, process.stderr);
 const root = resolve(import.meta.dirname, '..');
-const tsc = join(root, 'node_modules/.bin/tsc');
+// `node_modules/.bin/tsc` es un script de shell (en Windows, un .cmd): se corre el JS de TypeScript directo con el mismo Node.
+const tsc = join(root, 'node_modules/typescript/bin/tsc');
 const rootTypes = join(root, 'node_modules/@types');
 
 /** `outside`: carpetas de afuera que ese proyecto importa y que Vercel incluye ("include files outside root"). */
@@ -39,29 +40,40 @@ const fail = (msg) => {
 
 for (const p of PROJECTS) {
   const cfg = readJsonc(join(root, p.dir, 'tsconfig.json'));
-  if (cfg.extends) fail(`${p.dir}/tsconfig.json usa \`extends\`: en Vercel no se encuentra y compila sin modo estricto.`);
+  if (cfg.extends)
+    fail(
+      `${p.dir}/tsconfig.json usa \`extends\`: en Vercel no se encuentra y compila sin modo estricto.`,
+    );
   for (const [k, v] of Object.entries(base)) {
     if (k === 'lib') continue; // cada proyecto agrega el suyo (DOM, etc.)
     if (JSON.stringify(cfg.compilerOptions?.[k]) !== JSON.stringify(v))
-      fail(`${p.dir}/tsconfig.json: «${k}» debe ser ${JSON.stringify(v)} (igual que tsconfig.base.json).`);
+      fail(
+        `${p.dir}/tsconfig.json: «${k}» debe ser ${JSON.stringify(v)} (igual que tsconfig.base.json).`,
+      );
   }
 
   const tmp = mkdtempSync(join(tmpdir(), 'vercel-iso-'));
   try {
-    const skip = (f) => !f.includes('node_modules') && !f.includes('/test') && !f.includes('/.next');
+    const skip = (f) =>
+      !f.includes('node_modules') && !f.includes('/test') && !f.includes('/.next');
     cpSync(join(root, p.dir), join(tmp, p.dir), { recursive: true, filter: skip });
     for (const o of p.outside) {
       mkdirSync(join(tmp, o, '..'), { recursive: true });
       cpSync(join(root, o), join(tmp, o), { recursive: true, filter: skip });
       // Sus dependencias (zod, @upstash/redis…) las instala Vercel en el monorepo: acá se enlazan las de esa app.
       const app = o.split('/').slice(0, 2).join('/');
-      if (app !== p.dir) symlinkSync(join(root, app, 'node_modules'), join(tmp, app, 'node_modules'));
+      if (app !== p.dir)
+        symlinkSync(join(root, app, 'node_modules'), join(tmp, app, 'node_modules'), 'junction');
     }
-    symlinkSync(join(root, p.dir, 'node_modules'), join(tmp, p.dir, 'node_modules'));
-    const r = spawnSync(tsc, ['--noEmit', '-p', 'tsconfig.json', '--typeRoots', rootTypes], {
-      cwd: join(tmp, p.dir),
-      stdio: 'inherit',
-    });
+    symlinkSync(join(root, p.dir, 'node_modules'), join(tmp, p.dir, 'node_modules'), 'junction');
+    const r = spawnSync(
+      process.execPath,
+      [tsc, '--noEmit', '-p', 'tsconfig.json', '--typeRoots', rootTypes],
+      {
+        cwd: join(tmp, p.dir),
+        stdio: 'inherit',
+      },
+    );
     if (r.status !== 0) fail(`${p.dir} no compila AISLADO (como en Vercel).`);
     else console.log(`✓ ${p.dir} compila aislado (como en Vercel).`);
   } finally {
