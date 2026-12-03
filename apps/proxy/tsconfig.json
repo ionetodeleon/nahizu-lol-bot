@@ -1,5 +1,25 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM"] },
+  // Autocontenido a propósito: Vercel despliega solo `apps/proxy` (la carpeta raíz del proyecto), así que un `extends` hacia
+  // `../../tsconfig.base.json` no se encuentra en el build y TypeScript cae a modo NO estricto (sin narrowing por `ok`, etc.).
+  // Mantener estas opciones iguales a las de `tsconfig.base.json`; `scripts/check-proxy-isolated.mjs` lo verifica en CI.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": false,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
   "include": ["src", "api", "scripts", "test"]
 }
