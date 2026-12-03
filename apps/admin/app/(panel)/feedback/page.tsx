@@ -1,8 +1,9 @@
+import { Suspense } from 'react';
 import { ConfirmForm } from '@/components/ConfirmForm';
-import { Badge, Card, Empty, fmtDate } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { Badge, Card, CardSkeleton, Empty, fmtDate, Notice } from '@/components/ui';
 import { deleteTicketAction, ticketAction } from '@/lib/actions';
-import { ctx } from '@/lib/ctx';
-import { loadTickets } from '@/lib/data';
+import { getTickets, kvCtx } from '@/lib/cached';
 import { FEEDBACK_STATES } from '../../../../proxy/src/feedback.js';
 
 export default async function Feedback({
@@ -11,11 +12,23 @@ export default async function Feedback({
   searchParams: Promise<{ estado?: string }>;
 }) {
   const { estado } = await searchParams;
-  const all = await loadTickets(ctx().kv);
-  const tickets = estado ? all.filter((t) => t.status === estado) : all;
+  const r = kvCtx();
+  if ('error' in r) return <Notice>{r.error}</Notice>;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Feedback</h1>
+      <Suspense key={estado ?? ''} fallback={<CardSkeleton rows={4} />}>
+        <Tickets estado={estado} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Tickets({ estado }: { estado: string | undefined }) {
+  const all = await getTickets();
+  const tickets = estado ? all.filter((t) => t.status === estado) : all;
+  return (
+    <>
       <div className="flex gap-2 text-sm">
         {[['', 'Todos'], ...FEEDBACK_STATES.map((s) => [s, s])].map(([v, l]) => (
           <a
@@ -75,9 +88,12 @@ export default async function Feedback({
               placeholder="Nota interna"
               className="min-w-48 flex-1 rounded-lg border border-line bg-raised px-2 py-1"
             />
-            <button className="rounded-lg border border-line px-3 py-1 hover:border-accent">
+            <SubmitButton
+              className="rounded-lg border border-line px-3 py-1 hover:border-accent"
+              pendingText="Guardando…"
+            >
               Guardar
-            </button>
+            </SubmitButton>
           </form>
           <ConfirmForm
             action={deleteTicketAction}
@@ -85,10 +101,12 @@ export default async function Feedback({
             className="mt-2"
           >
             <input type="hidden" name="id" value={t.id} />
-            <button className="text-xs text-bad hover:underline">Borrar</button>
+            <SubmitButton className="text-xs text-bad hover:underline" pendingText="Borrando…">
+              Borrar
+            </SubmitButton>
           </ConfirmForm>
         </Card>
       ))}
-    </div>
+    </>
   );
 }

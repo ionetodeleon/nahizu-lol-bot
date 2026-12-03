@@ -60,7 +60,7 @@ export const Settings = z.object({
   autoImport: fields.autoImport.default(false),
   /** Hotkeys (acción → tecla), para el backlog. */
   hotkeys: fields.hotkeys.default({}),
-  /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "Alto elo". */
+  /** Qué meta se muestra: "Builds (estándar)" (por defecto) o "High elo". */
   metaProfile: fields.metaProfile.default('standard'),
   /** Aviso de qué habilidad subir al tener puntos sin gastar. */
   skillReminder: fields.skillReminder.default(true),

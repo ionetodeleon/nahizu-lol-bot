@@ -1,6 +1,6 @@
-import { BarChart, Card, Empty, Stat } from '@/components/ui';
-import { ctx } from '@/lib/ctx';
-import { loadMetrics } from '@/lib/data';
+import { Suspense } from 'react';
+import { BarChart, Card, CardSkeleton, Empty, Notice, Stat, StatSkeleton } from '@/components/ui';
+import { getMetrics, kvCtx } from '@/lib/cached';
 
 const List = ({ rows }: { rows: Array<[string, number]> }) =>
   rows.length === 0 ? (
@@ -16,14 +16,38 @@ const List = ({ rows }: { rows: Array<[string, number]> }) =>
     </ul>
   );
 
-export default async function Metricas() {
-  const m = await loadMetrics(ctx().kv, ctx().cfg, 14);
+export default function Metricas() {
+  const r = kvCtx();
+  if ('error' in r) return <Notice>{r.error}</Notice>;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Métricas anónimas</h1>
       <p className="text-sm text-dim">
         Solo contadores: sin Riot ID ni datos personales. Los campeones aparecen por id.
       </p>
+      <Suspense
+        fallback={
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <StatSkeleton label="Activos hoy" />
+              <StatSkeleton label="Activos en 7 días" />
+              <StatSkeleton label="Partidas (14 días)" />
+            </div>
+            <CardSkeleton title="Usuarios activos por día" rows={4} />
+            <CardSkeleton title="Partidas analizadas por día" rows={4} />
+          </>
+        }
+      >
+        <Body />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Body() {
+  const m = await getMetrics(14);
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Activos hoy" value={m.today.active} />
         <Stat label="Activos en 7 días" value={m.weekly} />
@@ -52,6 +76,6 @@ export default async function Metricas() {
           <List rows={m.top.features} />
         </Card>
       </div>
-    </div>
+    </>
   );
 }

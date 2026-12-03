@@ -66,9 +66,9 @@ describe('cobertura de la meta (meta:status)', () => {
     const cov = coverage(seed(), '16.23', 10, [1, 2, 3, 4], nameOf);
     const text = formatCoverage(cov, { nameOf });
     expect(text).toContain('Builds (estándar)');
-    expect(text).toContain('Alto elo');
+    expect(text).toContain('High elo');
     expect(text).toContain('1 de 4 campeón+rol con muestra suficiente (25 %)');
-    expect(text).toMatch(/Brand\s+MIDDLE\s+n=\s*4 · faltan 6 → respaldo: Alto elo \(n=25\)/);
+    expect(text).toMatch(/Brand\s+MIDDLE\s+n=\s*4 · faltan 6 → respaldo: High elo \(n=25\)/);
     expect(text).toMatch(/Caitlyn\s+UTILITY\s+n=\s*1 · faltan 9(?! → respaldo)/);
     expect(text).not.toMatch(/Ahri\s+MIDDLE\s+n=\s*12 ✓/); // sin --all no lista los que sí llegan
     expect(formatCoverage(cov, { nameOf, all: true })).toMatch(/Ahri\s+MIDDLE\s+n=\s*12 ✓/);
@@ -85,8 +85,8 @@ describe('cobertura de la meta (meta:status)', () => {
     const brand = formatChampion(cov, 2, { nameOf });
     expect(brand).toContain('Brand');
     expect(brand).toContain('Builds (estándar): n=4 ·');
-    expect(brand).toContain('Alto elo: n=25 ✓');
-    expect(brand).toContain('Alto elo (respaldo: al estándar le faltan 6)');
+    expect(brand).toContain('High elo: n=25 ✓');
+    expect(brand).toContain('High elo (respaldo: al estándar le faltan 6)');
     expect(formatChampion(cov, 1, { nameOf })).toContain('la app usa: Builds (estándar)');
     expect(formatChampion(cov, 3, { nameOf })).toContain('solo la heurística');
     expect(formatChampion(cov, 4, { nameOf })).toContain('Sin ninguna partida');

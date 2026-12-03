@@ -137,3 +137,42 @@ export function Notice({ children }: { children: ReactNode }) {
     <p className="rounded-lg border border-bad/40 bg-bad/10 p-3 text-sm text-bad">{children}</p>
   );
 }
+
+/** Bloque gris que late mientras llega el dato (el layout ya está en pantalla). */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div aria-hidden className={`animate-pulse rounded-md bg-raised ${className}`} />;
+}
+
+export function CardSkeleton({ title, rows = 3 }: { title?: string; rows?: number }) {
+  return (
+    <section
+      className="rounded-xl border border-line bg-panel p-4"
+      aria-busy="true"
+      aria-label={title ? `Cargando ${title}` : 'Cargando'}
+      data-testid="skeleton"
+    >
+      {title && (
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-dim">{title}</h2>
+      )}
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: rows }, (_, i) => (
+          <Skeleton key={i} className={`h-4 ${i % 3 === 2 ? 'w-2/3' : 'w-full'}`} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function StatSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      className="rounded-xl border border-line bg-panel p-4"
+      aria-busy="true"
+      data-testid="skeleton"
+    >
+      <div className="text-xs uppercase tracking-wide text-dim">{label}</div>
+      <Skeleton className="mt-2 h-7 w-24" />
+      <Skeleton className="mt-2 h-3 w-32" />
+    </div>
+  );
+}

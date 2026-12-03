@@ -190,7 +190,7 @@ Todas respetan las reglas de Riot (solo información que el jugador ya ve; solo 
 
 ### Perfiles de la meta (hecho)
 
-"Builds (estándar)" (Esmeralda+, la2/na1/euw1/kr, muestreo parejo por liga y región) y "Alto elo" (Master+ de la2, na1 y kr), guardados, publicados y descargados por separado (DECISIONS 157–159). La UI muestra el perfil con su `n`, permite cambiar y compara cuando el core difiere. Configuración: `META_STANDARD_MIN_TIER`, `META_STANDARD_PLATFORMS`, `META_HIGH_ELO_PLATFORMS`, `META_HIGH_ELO_SHARE`.
+"Builds (estándar)" (Esmeralda+, la2/na1/euw1/kr, muestreo parejo por liga y región) y "High elo" (Master+ de la2, na1 y kr), guardados, publicados y descargados por separado (DECISIONS 157–159). La UI muestra el perfil con su `n`, permite cambiar y compara cuando el core difiere. Configuración: `META_STANDARD_MIN_TIER`, `META_STANDARD_PLATFORMS`, `META_HIGH_ELO_PLATFORMS`, `META_HIGH_ELO_SHARE`.
 
 ### Simulador y verificación (hecho)
 

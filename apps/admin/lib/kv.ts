@@ -29,5 +29,7 @@ function lazy(p: Promise<KV>): KV {
     sadd: async (a, b) => (await k()).sadd(a, b),
     srem: async (a, b) => (await k()).srem(a, b),
     smembers: async (a) => (await k()).smembers(a),
+    mget: async (a) => (await k()).mget(a),
+    smembersMany: async (a) => (await k()).smembersMany(a),
   };
 }

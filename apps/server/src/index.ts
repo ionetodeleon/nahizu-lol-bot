@@ -540,7 +540,7 @@ void ddragon
   .then(() => {
     // SIM: datos de meta sintéticos (los dos perfiles) para ver tarjetas, ranuras y comparación sin recolectar nada.
     if (config.sim && currentPatch() && seedSimMeta(metaStore, currentPatch()))
-      log.info('SIM: meta sintética cargada (Samira y Yone, estándar y Alto elo)');
+      log.info('SIM: meta sintética cargada (Samira y Yone, estándar y High elo)');
   })
   .then(() => metaSync.sync()); // `sync` nunca lanza
 // Cada 6 horas (y cuando cambia el parche) se vuelve a mirar el manifiesto: es un pedido chico con ETag.

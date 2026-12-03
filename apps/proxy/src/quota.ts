@@ -86,12 +86,7 @@ export async function chargeQuota(
   return { ok: true };
 }
 
-export async function usageOf(
-  kv: KV,
-  code: string,
-  cfg: ProxyConfig,
-  now = Date.now(),
-): Promise<{
+export interface Usage {
   riotToday: number;
   llmToday: number;
   riotTotal: number;
@@ -99,18 +94,50 @@ export async function usageOf(
   lastUsedAt: number | null;
   firstUsedAt: number | null;
   installs: number;
-}> {
+}
+
+/** Uso de varios códigos con DOS viajes a Redis (un `mget` y un pipeline de sets) en vez de siete por código. */
+export async function usageMany(
+  kv: KV,
+  codes: string[],
+  cfg: ProxyConfig,
+  now = Date.now(),
+): Promise<Map<string, Usage>> {
   const day = dayIndex(now, cfg.tzOffsetMin);
-  const n = async (k: string) => Number((await kv.get(k)) ?? 0);
-  const last = await kv.get(`invite:${code}:last`);
-  const first = await kv.get(`invite:${code}:first`);
-  return {
-    riotToday: await n(`ud:${code}:${day}:riot`),
-    llmToday: await n(`ud:${code}:${day}:llm`),
-    riotTotal: await n(`ut:${code}:riot`),
-    llmTotal: await n(`ut:${code}:llm`),
-    lastUsedAt: last ? Number(last) : null,
-    firstUsedAt: first ? Number(first) : null,
-    installs: (await kv.smembers(`invite:${code}:installs`)).length,
-  };
+  const keys = codes.flatMap((c) => [
+    `ud:${c}:${day}:riot`,
+    `ud:${c}:${day}:llm`,
+    `ut:${c}:riot`,
+    `ut:${c}:llm`,
+    `invite:${c}:last`,
+    `invite:${c}:first`,
+  ]);
+  const [vals, installs] = await Promise.all([
+    kv.mget(keys),
+    kv.smembersMany(codes.map((c) => `invite:${c}:installs`)),
+  ]);
+  const out = new Map<string, Usage>();
+  codes.forEach((c, i) => {
+    const v = vals.slice(i * 6, i * 6 + 6);
+    const n = (x: string | null | undefined) => Number(x ?? 0);
+    out.set(c, {
+      riotToday: n(v[0]),
+      llmToday: n(v[1]),
+      riotTotal: n(v[2]),
+      llmTotal: n(v[3]),
+      lastUsedAt: v[4] ? Number(v[4]) : null,
+      firstUsedAt: v[5] ? Number(v[5]) : null,
+      installs: installs[i]?.length ?? 0,
+    });
+  });
+  return out;
+}
+
+export async function usageOf(
+  kv: KV,
+  code: string,
+  cfg: ProxyConfig,
+  now = Date.now(),
+): Promise<Usage> {
+  return (await usageMany(kv, [code], cfg, now)).get(code)!;
 }

@@ -70,9 +70,9 @@ const EnvSchema = z.object({
   /** Perfil "Builds (estándar)": desde qué liga (por defecto Esmeralda) y de qué regiones se muestrea. */
   META_STANDARD_MIN_TIER: z.enum(TIERS).default('EMERALD'),
   META_STANDARD_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
-  /** Perfil "Alto elo": regiones (Master+). */
+  /** Perfil "High elo": regiones (Master+). */
   META_HIGH_ELO_PLATFORMS: csv.pipe(z.array(PlatformSchema)),
-  /** Parte del presupuesto de partidas que va al perfil Alto elo (0 a 1). */
+  /** Parte del presupuesto de partidas que va al perfil High elo (0 a 1). */
   META_HIGH_ELO_SHARE: z.coerce.number().min(0).max(1).default(0.25),
   /** Reparto del esfuerzo entre modos: "aram=0.2,mayhem=0.08,urf=0.05,arena=0.08" (la Grieta es el resto). Vacío o "0" = solo la Grieta. */
   META_MODE_SHARE: z

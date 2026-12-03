@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import { ConfirmForm } from '@/components/ConfirmForm';
 import { CreateInvite } from '@/components/CreateInvite';
-import { BarChart, Badge, Card, Empty, fmtDate, Notice } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { BarChart, Badge, Card, CardSkeleton, Empty, fmtDate, Notice } from '@/components/ui';
 import { editQuotaAction, revokeInviteAction } from '@/lib/actions';
 import { ctx } from '@/lib/ctx';
 import { loadInvites } from '@/lib/data';
@@ -8,20 +10,37 @@ import { loadInvites } from '@/lib/data';
 const tone = (s: string) => (s === 'activo' ? 'ok' : s === 'sin usar' ? 'accent' : 'bad');
 const input = 'w-20 rounded-lg border border-line bg-raised px-2 py-1 text-xs';
 
-export default async function Codigos() {
-  let c;
+export default function Codigos() {
   try {
-    c = ctx();
+    ctx();
   } catch (e) {
     return <Notice>{(e as Error).message}</Notice>;
   }
-  const invites = await loadInvites(c.kv, c.cfg);
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Códigos de invitación</h1>
       <Card title="Crear código">
         <CreateInvite />
       </Card>
+      <Suspense
+        fallback={
+          <>
+            <CardSkeleton rows={3} />
+            <CardSkeleton rows={3} />
+          </>
+        }
+      >
+        <List />
+      </Suspense>
+    </div>
+  );
+}
+
+async function List() {
+  const c = ctx();
+  const invites = await loadInvites(c.kv, c.cfg);
+  return (
+    <>
       {invites.length === 0 && <Empty>Todavía no hay códigos.</Empty>}
       {invites.map((i) => (
         <Card key={i.code}>
@@ -81,9 +100,12 @@ export default async function Codigos() {
                   className={input}
                 />
               </label>
-              <button className="rounded-lg border border-line px-3 py-1 hover:border-accent">
+              <SubmitButton
+                className="rounded-lg border border-line px-3 py-1 hover:border-accent"
+                pendingText="Guardando…"
+              >
                 Guardar cuotas
-              </button>
+              </SubmitButton>
             </form>
             {i.status !== 'revocado' && (
               <ConfirmForm
@@ -91,14 +113,17 @@ export default async function Codigos() {
                 message={`¿Revocar el código de ${i.name}? Su app va a dejar de funcionar.`}
               >
                 <input type="hidden" name="code" value={i.code} />
-                <button className="rounded-lg border border-bad/50 px-3 py-1 text-xs text-bad hover:bg-bad/10">
+                <SubmitButton
+                  className="rounded-lg border border-bad/50 px-3 py-1 text-xs text-bad hover:bg-bad/10"
+                  pendingText="Revocando…"
+                >
                   Revocar
-                </button>
+                </SubmitButton>
               </ConfirmForm>
             )}
           </div>
         </Card>
       ))}
-    </div>
+    </>
   );
 }

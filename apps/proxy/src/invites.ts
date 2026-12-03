@@ -79,10 +79,15 @@ export const isActive = (i: Invite, now = Date.now()): boolean =>
 
 export async function allInvites(kv: KV): Promise<Invite[]> {
   const codes = await kv.smembers(INVITES);
+  const raws = await kv.mget(codes.map(ik));
   const out: Invite[] = [];
-  for (const c of codes) {
-    const i = await getInvite(kv, c);
-    if (i) out.push(i);
+  for (const raw of raws) {
+    if (!raw) continue;
+    try {
+      out.push(JSON.parse(raw) as Invite);
+    } catch {
+      /* roto: se ignora */
+    }
   }
   return out.sort((a, b) => a.createdAt - b.createdAt);
 }

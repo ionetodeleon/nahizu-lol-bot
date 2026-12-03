@@ -315,8 +315,8 @@ async function layout(page, label, { vertical }) {
   await T(p, 'meta-profile-high_elo').click();
   await settle(p, 1800);
   ok(
-    'Meta · el interruptor cambia a Alto elo',
-    /Alto elo/.test((await text(p, 'meta-profile-label')) ?? ''),
+    'Meta · el interruptor cambia a High elo',
+    /High elo/.test((await text(p, 'meta-profile-label')) ?? ''),
     (await text(p, 'meta-profile-label')) ?? '',
   );
   await shot('08a-alto-elo');

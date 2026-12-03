@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearerOk, loadCronEnv, runMetaCron } from '../src/cron.js';
+import { bearerOk, callerOf, loadCronEnv, runMetaCron } from '../src/cron.js';
 import { memoryKV } from '../src/kv.js';
 
 const env = loadCronEnv({ CRON_SECRET: 's3', META_DISPATCH_TOKEN: 'github_pat_x' });
@@ -34,6 +34,10 @@ describe('cron de la meta', () => {
     expect(JSON.parse(d.body!)).toEqual({ ref: 'main', inputs: { minutes: '120', publish: 'true' } });
     expect(d.auth).toBe('Bearer github_pat_x');
     expect(await kv.get('cron:meta:last')).toContain('lanzada');
+    expect(callerOf('cron-job.org/1.0')).toBe('cron-job.org');
+    expect(callerOf('vercel-cron/1.0')).toBe('Vercel Cron');
+    expect(callerOf(null)).toBe('desconocido');
+    expect(callerOf('Mi Cosa <script>')).toBe('Mi Cosa script');
   });
   it('no lanza otra si hay una en curso o en cola', async () => {
     for (const s of ['in_progress', 'queued'] as const) {

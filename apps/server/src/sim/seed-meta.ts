@@ -3,7 +3,7 @@ import type { ParticipantRow } from '../meta/extract';
 import type { MetaStore } from '../meta/store';
 
 /**
- * Meta SINTÉTICA para el simulador: da datos a "Builds (estándar)" y "Alto elo" para los campeones de los escenarios, sin recolectar nada.
+ * Meta SINTÉTICA para el simulador: da datos a "Builds (estándar)" y "High elo" para los campeones de los escenarios, sin recolectar nada.
  * Las cifras no son reales (sirven para ver la tarjeta, la comparación y las ranuras 4–6); con la meta real no se usa.
  */
 interface Spec {
@@ -290,7 +290,7 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
   augmentSeed('mayhem', 222, 12, SIM_TABLE.slice(2));
   store.aggregateAll();
   store.kvSet('meta_label:standard', 'Builds (estándar) · Esmeralda+');
-  store.kvSet('meta_label:high_elo', 'Alto elo · Maestro+ (la2, na1, kr)');
+  store.kvSet('meta_label:high_elo', 'High elo · Maestro+ (la2, na1, kr)');
   // Referencia por liga (Platino: la liga de las partidas falsas del perfil): suficiente muestra para que reemplace a la aproximada.
   const bench: Array<[string, number, number, number, number, number, number]> = [
     // rol, partidas, K, D, A por partida, CS/min, visión/min

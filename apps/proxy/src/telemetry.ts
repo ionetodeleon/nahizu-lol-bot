@@ -52,16 +52,29 @@ export interface DayMetrics {
 }
 
 export async function readMetrics(kv: KV, day: string): Promise<DayMetrics> {
-  const keys = await kv.smembers(`m:${day}:keys`);
-  const counters: Record<string, number> = {};
-  for (const k of keys) counters[k] = Number((await kv.get(`m:${day}:${k}`)) ?? 0);
-  const active = (await kv.smembers(`m:${day}:active`)).length;
-  return { day, active, counters };
+  return (await readMetricsMany(kv, [day]))[0]!;
+}
+
+/** Métricas de varios días con TRES viajes a Redis en total (sets de claves y activos, y un `mget` de todos los contadores). */
+export async function readMetricsMany(kv: KV, days: string[]): Promise<DayMetrics[]> {
+  const [keySets, actives] = await Promise.all([
+    kv.smembersMany(days.map((d) => `m:${d}:keys`)),
+    kv.smembersMany(days.map((d) => `m:${d}:active`)),
+  ]);
+  const flat = days.flatMap((d, i) => (keySets[i] ?? []).map((k) => `m:${d}:${k}`));
+  const vals = await kv.mget(flat);
+  let at = 0;
+  return days.map((day, i) => {
+    const counters: Record<string, number> = {};
+    for (const k of keySets[i] ?? []) counters[k] = Number(vals[at++] ?? 0);
+    return { day, active: (actives[i] ?? []).length, counters };
+  });
 }
 
 /** Activos por semana (hashes únicos de los últimos 7 días que terminan en `day`). */
 export async function weeklyActive(kv: KV, days: string[]): Promise<number> {
   const all = new Set<string>();
-  for (const d of days) for (const h of await kv.smembers(`m:${d}:active`)) all.add(h);
+  for (const members of await kv.smembersMany(days.map((d) => `m:${d}:active`)))
+    for (const h of members) all.add(h);
   return all.size;
 }

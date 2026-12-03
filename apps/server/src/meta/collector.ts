@@ -42,7 +42,7 @@ export interface CollectorOptions {
   /**
    * Perfiles de la meta. Sin esto (modo simple) todo va al perfil estándar y solo se mira Master+.
    * Con esto: "Builds (estándar)" muestrea desde `standardMinTier` en `standardPlatforms` (parejo entre ligas y regiones) y
-   * "Alto elo" toma Master+ de `highEloPlatforms`; `highEloShare` es la parte del esfuerzo que va a Master+ en esas plataformas.
+   * "High elo" toma Master+ de `highEloPlatforms`; `highEloShare` es la parte del esfuerzo que va a Master+ en esas plataformas.
    */
   profiles?: {
     standardMinTier: Tier;

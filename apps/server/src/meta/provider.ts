@@ -71,7 +71,10 @@ export class MetaService {
 
   /** Cómo se llama el perfil para el usuario ("Builds (estándar) · Esmeralda+"): lo guarda quien recolecta o lo trae el archivo descargado. */
   labelOf(profile: MetaProfile): string {
-    return this.store.kvGet(`meta_label:${profile}`) || PROFILE_NAME[profile];
+    return (this.store.kvGet(`meta_label:${profile}`) || PROFILE_NAME[profile]).replace(
+      /^Alto elo/,
+      'High elo',
+    ); // etiquetas viejas guardadas
   }
 
   /** Datos de perfil para `MetaInfo`: cuál se usó, si fue por falta de datos, y cómo está el otro (para el cartel "estándar vs Corea"). */

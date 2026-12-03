@@ -199,7 +199,7 @@ describe('MetaService: perfiles', () => {
       profileFallback: false,
       others: [],
     });
-    // Pidió Alto elo pero no hay datos de alto elo para este campeón: usa el estándar y lo marca.
+    // Pidió High elo pero no hay datos de alto elo para este campeón: usa el estándar y lo marca.
     expect(kr('high_elo').forChampion(777, 'middle')!.info).toMatchObject({
       profile: 'standard',
       profileFallback: true,
@@ -213,7 +213,7 @@ describe('MetaService: perfiles', () => {
     const std = kr('standard').forChampion(777, 'middle')!;
     const high = kr('high_elo').forChampion(777, 'middle')!;
     expect(std.info.profile).toBe('standard');
-    expect(high.info).toMatchObject({ profile: 'high_elo', profileName: 'Alto elo' });
+    expect(high.info).toMatchObject({ profile: 'high_elo', profileName: 'High elo' });
     expect(std.info.others[0]).toMatchObject({ profile: 'high_elo', games: 30 });
     expect(std.info.others[0]!.coreDiffers).toBe(true);
     expect(std.provider.coreBuild!(Q)!.ids[0]).toBe(3071);
@@ -232,7 +232,7 @@ describe('MetaService: perfiles', () => {
 });
 
 describe('MetaService: respaldo cuando el estándar no tiene muestra', () => {
-  it('sin muestra del estándar para este campeón y rol, usa Alto elo y lo avisa (profileFallback)', () => {
+  it('sin muestra del estándar para este campeón y rol, usa High elo y lo avisa (profileFallback)', () => {
     const k = (n: number, profile: 'standard' | 'high_elo') => {
       for (let i = 0; i < n; i++)
         store.insertMatch(
@@ -253,7 +253,7 @@ describe('MetaService: respaldo cuando el estándar no tiene muestra', () => {
     const r = svc.forChampion(777, 'middle')!;
     expect(r.info).toMatchObject({
       profile: 'high_elo',
-      profileName: 'Alto elo',
+      profileName: 'High elo',
       profileFallback: true,
     });
     expect(r.info.games).toBe(40);

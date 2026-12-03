@@ -1,7 +1,7 @@
 {
   "name": "samira-meta-estandar",
   "title": "Samira con \"Builds (estándar)\"",
-  "description": "Core de la meta estándar: Filo del Infinito primero. La tarjeta muestra el perfil con su n y avisa que Alto elo arma distinto.",
+  "description": "Core de la meta estándar: Filo del Infinito primero. La tarjeta muestra el perfil con su n y avisa que High elo arma distinto.",
   "bug": "Perfiles de la meta",
   "me": {
     "champion": "Samira",

@@ -20,7 +20,10 @@ async function gh<T>(
       'user-agent': 'nahizu-admin',
       ...(init.headers as Record<string, string> | undefined),
     },
-    cache: 'no-store',
+    // Lecturas: se reutilizan 90 s (se invalidan con la etiqueta `gh` al lanzar algo desde el panel). Escrituras: nunca.
+    ...((init.method ?? 'GET') === 'GET'
+      ? { next: { revalidate: 90, tags: ['gh'] } }
+      : { cache: 'no-store' as const }),
   });
   if (res.status === 204) return {} as T;
   if (!res.ok) throw new Error(`GitHub ${res.status} en ${path}`);
@@ -95,7 +98,7 @@ export async function releaseJson<T>(
       tag === 'latest'
         ? `https://github.com/${env.releasesRepo}/releases/latest/download/${file}`
         : `https://github.com/${env.releasesRepo}/releases/download/${tag}/${file}`;
-    const res = await doFetch(url, { cache: 'no-store', redirect: 'follow' });
+    const res = await doFetch(url, { next: { revalidate: 120, tags: ['gh'] }, redirect: 'follow' });
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

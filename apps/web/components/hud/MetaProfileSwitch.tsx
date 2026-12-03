@@ -13,8 +13,8 @@ import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
 /**
- * De dónde salen los datos: "Builds (estándar) · Esmeralda+ · n=2.340", con el interruptor para ver la build de Alto elo
- * y, si la del otro perfil es distinta, cómo (por ejemplo "Alto elo arma distinto: A → B → C").
+ * De dónde salen los datos: "Builds (estándar) · Esmeralda+ · n=2.340", con el interruptor para ver la build de High elo
+ * y, si la del otro perfil es distinta, cómo (por ejemplo "High elo arma distinto: A → B → C").
  */
 export function MetaProfileSwitch({ meta, maps }: { meta: MetaInfo; maps: DdragonMaps }) {
   const [error, setError] = useState<string | null>(null);

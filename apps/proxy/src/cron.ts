@@ -22,6 +22,15 @@ export function loadCronEnv(env: Record<string, string | undefined> = process.en
   };
 }
 
+/** Quién llamó, a partir del User-Agent (sin datos personales): `vercel-cron`, `cron-job.org` u otro (máx. 40 caracteres). */
+export function callerOf(userAgent: string | null): string {
+  const ua = (userAgent ?? '').toLowerCase();
+  if (ua.includes('vercel-cron')) return 'Vercel Cron';
+  if (ua.includes('cron-job.org')) return 'cron-job.org';
+  const clean = (userAgent ?? '').replace(/[^\w .\-/]/g, '').slice(0, 40).trim();
+  return clean || 'desconocido';
+}
+
 export function bearerOk(header: string | null, secret: string | undefined): boolean {
   if (!secret || !header?.startsWith('Bearer ')) return false;
   const a = Buffer.from(header.slice(7));
@@ -39,6 +48,7 @@ export async function runMetaCron(
   doFetch: typeof fetch = fetch,
   kv?: KV,
   now = Date.now(),
+  by = 'desconocido',
 ): Promise<CronOutcome> {
   if (!env.token) return { ok: false, status: 503, error: 'Falta META_DISPATCH_TOKEN.' };
   const api = `https://api.github.com/repos/${env.repo}/actions`;
@@ -48,9 +58,9 @@ export async function runMetaCron(
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'nahizu-sensei-cron',
   };
-  const note = async (value: string) => {
+  const note = async (value: string, ok = false) => {
     try {
-      await kv?.set('cron:meta:last', JSON.stringify({ at: now, result: value }), 30 * 86_400);
+      await kv?.set('cron:meta:last', JSON.stringify({ at: now, result: value, ok, by }), 30 * 86_400);
     } catch {
       /* el registro es opcional */
     }
@@ -67,7 +77,7 @@ export async function runMetaCron(
       }
       const body = (await r.json()) as { total_count?: number };
       if ((body.total_count ?? 0) > 0) {
-        await note('hay una corrida en curso: no se lanzó otra');
+        await note('hay una corrida en curso: no se lanzó otra', true);
         return { ok: true, action: 'skipped-running' };
       }
     }
@@ -80,7 +90,7 @@ export async function runMetaCron(
       await note(`error al lanzar: HTTP ${res.status}`);
       return { ok: false, status: 502, error: `GitHub respondió ${res.status} al lanzar el workflow.` };
     }
-    await note('lanzada');
+    await note('lanzada', true);
     return { ok: true, action: 'dispatched' };
   } catch (err) {
     await note(`error: ${String(err).slice(0, 120)}`);

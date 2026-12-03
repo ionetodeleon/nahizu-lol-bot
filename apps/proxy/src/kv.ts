@@ -16,6 +16,10 @@ export interface KV {
   sadd(key: string, member: string): Promise<void>;
   srem(key: string, member: string): Promise<void>;
   smembers(key: string): Promise<string[]>;
+  /** Varias claves de una sola vez (un pedido en vez de uno por clave). */
+  mget(keys: string[]): Promise<Array<string | null>>;
+  /** Los miembros de varios sets en un solo viaje (pipeline). */
+  smembersMany(keys: string[]): Promise<string[][]>;
 }
 
 export function upstash(url: string, token: string): KV {
@@ -50,6 +54,17 @@ export function upstash(url: string, token: string): KV {
     },
     async smembers(key) {
       return (await r.smembers(key)).map(String);
+    },
+    async mget(keys) {
+      if (keys.length === 0) return [];
+      const vals = await r.mget<Array<string | number | null>>(...keys);
+      return vals.map((v) => (v === null || v === undefined ? null : String(v)));
+    },
+    async smembersMany(keys) {
+      if (keys.length === 0) return [];
+      const p = r.pipeline();
+      for (const k of keys) p.smembers(k);
+      return ((await p.exec()) as unknown[][]).map((m) => m.map(String));
     },
   };
 }
@@ -100,6 +115,12 @@ export function memoryKV(now: () => number = Date.now): KV & { size(): number } 
     },
     async smembers(key) {
       return [...(sets.get(key) ?? [])];
+    },
+    async mget(keys) {
+      return keys.map((k) => live(k)?.v ?? null);
+    },
+    async smembersMany(keys) {
+      return keys.map((k) => [...(sets.get(k) ?? [])]);
     },
     size: () => data.size,
   };

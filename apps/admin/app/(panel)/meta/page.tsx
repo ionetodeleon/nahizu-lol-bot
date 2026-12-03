@@ -1,84 +1,26 @@
+import { Suspense } from 'react';
 import { ConfirmForm } from '@/components/ConfirmForm';
-import { Badge, Card, Empty, fmtDate } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
+import { Badge, Card, CardSkeleton, Empty, fmtDate } from '@/components/ui';
 import { metaRunAction } from '@/lib/actions';
-import { listRuns } from '@/lib/github';
-import { releaseJson } from '@/lib/github';
+import { getCronLast, getMetaStatus, getRuns, kvCtx } from '@/lib/cached';
 
-interface Profile {
-  profile: string;
-  matches: number;
-  championsSeen: number;
-  championsWithSample: number;
-  groupsWithSample: number;
-  publish?: string;
-}
-interface MetaStatus {
-  patch: string;
-  at: string;
-  minSample: number;
-  profiles: Profile[];
-  lastRun?: Record<string, unknown> | null;
-}
+const published = (p?: string) => p === 'publicado' || p === 'si' || p === 'published';
 
-export default async function Meta() {
-  const [status, runs] = await Promise.all([
-    releaseJson<MetaStatus>('meta', 'meta-status.json'),
-    listRuns('meta.yml').catch(() => null),
-  ]);
+export default function Meta() {
   const input = 'w-20 rounded-lg border border-line bg-raised px-2 py-1 text-sm';
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Meta</h1>
-      <Card
-        title={
-          status
-            ? `Parche ${status.patch} · publicada ${fmtDate(Date.parse(status.at))}`
-            : 'Última publicación'
-        }
-      >
-        {!status ? (
-          <Empty>No pude leer meta-status.json.</Empty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-dim">
-                <tr>
-                  <th className="py-1">Perfil / modo</th>
-                  <th>Partidas</th>
-                  <th>Campeones</th>
-                  <th>Con muestra</th>
-                  <th>Cobertura campeón+rol</th>
-                  <th>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {status.profiles.map((p) => (
-                  <tr key={p.profile} className="num border-t border-line">
-                    <td className="py-1.5">{p.profile}</td>
-                    <td>{p.matches}</td>
-                    <td>{p.championsSeen}</td>
-                    <td>{p.championsWithSample}</td>
-                    <td>{p.groupsWithSample}</td>
-                    <td>
-                      <Badge
-                        tone={
-                          p.publish === 'si' || p.publish === 'published'
-                            ? 'ok'
-                            : p.groupsWithSample === 0
-                              ? 'bad'
-                              : undefined
-                        }
-                      >
-                        {p.publish ?? (p.groupsWithSample ? 'ok' : 'sin muestra')}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      <Suspense fallback={<CardSkeleton title="Última publicación" rows={6} />}>
+        <Status />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton title="Colas vistas por modo" rows={4} />}>
+        <Queues />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton title="Último disparo del cron" rows={2} />}>
+        <CronLast />
+      </Suspense>
       <Card title="Lanzar corrida">
         <ConfirmForm
           action={metaRunAction}
@@ -99,9 +41,12 @@ export default async function Meta() {
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="publish" value="yes" /> Publicar al terminar
           </label>
-          <button className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg">
+          <SubmitButton
+            className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg"
+            pendingText="Lanzando…"
+          >
             Lanzar corrida
-          </button>
+          </SubmitButton>
         </ConfirmForm>
         <ConfirmForm
           action={metaRunAction}
@@ -110,38 +55,179 @@ export default async function Meta() {
         >
           <input type="hidden" name="minutes" value="1" />
           <input type="hidden" name="publish" value="yes" />
-          <button className="rounded-lg border border-line px-4 py-1.5 text-sm hover:border-accent">
+          <SubmitButton
+            className="rounded-lg border border-line px-4 py-1.5 text-sm hover:border-accent"
+            pendingText="Publicando…"
+          >
             Publicar ahora
-          </button>
+          </SubmitButton>
         </ConfirmForm>
       </Card>
-      <Card title="Últimas corridas del workflow">
-        {!runs ? (
-          <Empty>Sin acceso a GitHub (falta GITHUB_TOKEN).</Empty>
-        ) : runs.length === 0 ? (
-          <Empty>Sin corridas.</Empty>
-        ) : (
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {runs.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2">
-                <Badge tone={r.conclusion === 'success' ? 'ok' : r.conclusion ? 'bad' : 'accent'}>
-                  {r.conclusion ?? r.status}
-                </Badge>
-                <span className="num text-xs text-dim">{fmtDate(Date.parse(r.createdAt))}</span>
-                <span>{r.event}</span>
-                <a
-                  href={r.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-accent hover:underline"
-                >
-                  ver
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <Suspense fallback={<CardSkeleton title="Últimas corridas del workflow" rows={5} />}>
+        <Runs />
+      </Suspense>
     </div>
+  );
+}
+
+async function Status() {
+  const status = await getMetaStatus();
+  return (
+    <Card
+      title={
+        status
+          ? `Parche ${status.patch} · publicada ${fmtDate(Date.parse(status.at))}`
+          : 'Última publicación'
+      }
+    >
+      {!status ? (
+        <Empty>No pude leer meta-status.json.</Empty>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase text-dim">
+              <tr>
+                <th className="py-1">Perfil / modo</th>
+                <th>Partidas</th>
+                <th>Campeones</th>
+                <th>Con muestra</th>
+                <th>Cobertura campeón+rol</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {status.profiles.map((p) => (
+                <tr key={p.profile} className="num border-t border-line">
+                  <td className="py-1.5">{p.profile}</td>
+                  <td>{p.matches}</td>
+                  <td>{p.championsSeen}</td>
+                  <td>{p.championsWithSample}</td>
+                  <td>{p.groupsWithSample}</td>
+                  <td>
+                    <Badge
+                      tone={
+                        published(p.publish) ? 'ok' : p.groupsWithSample === 0 ? 'bad' : undefined
+                      }
+                    >
+                      {p.publish ?? (p.groupsWithSample ? 'ok' : 'sin muestra')}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const MODE_NAME: Record<string, string> = {
+  aram: 'ARAM',
+  mayhem: 'ARAM Caos',
+  urf: 'URF',
+  arena: 'Arena',
+};
+
+/** Colas que el descubrimiento vio jugar en la última corrida, agrupadas por modo, más las que se sumaron solas y cuándo se vio cada modo. */
+async function Queues() {
+  const status = await getMetaStatus();
+  const run = status?.lastRun;
+  const seen = run?.queuesSeen ?? {};
+  const rows = Object.entries(seen).sort((a, b) => b[1].n - a[1].n);
+  const extra = run?.extraQueues ?? {};
+  const lastSeen = run?.lastSeen ?? {};
+  return (
+    <Card title="Colas vistas por modo">
+      {!run ? (
+        <Empty>La última corrida publicada no trae colas (es anterior al descubrimiento).</Empty>
+      ) : (
+        <div className="flex flex-col gap-3 text-sm">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Object.entries(MODE_NAME).map(([m, name]) => (
+              <div key={m} className="rounded-lg border border-line p-2" data-testid={`queues-${m}`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">{name}</span>
+                  <Badge tone={lastSeen[m] ? 'ok' : 'bad'}>
+                    {lastSeen[m] ? `visto ${fmtDate(lastSeen[m])}` : 'sin partidas'}
+                  </Badge>
+                </div>
+                <div className="num mt-1 text-xs text-dim">
+                  {rows.filter(([, v]) => v.profile === m).length === 0
+                    ? 'Sin colas vistas en esta corrida'
+                    : rows
+                        .filter(([, v]) => v.profile === m)
+                        .map(([q, v]) => `${q} (${v.mode}) ×${v.n}`)
+                        .join(' · ')}
+                  {extra[m]?.length ? ` · sumadas solas: ${extra[m]!.join(', ')}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>
+          {rows.some(([, v]) => !v.profile) && (
+            <p className="text-xs text-dim">
+              Otras colas vistas (sin modo de meta):{' '}
+              {rows
+                .filter(([, v]) => !v.profile)
+                .map(([q, v]) => `${q} (${v.mode}) ×${v.n}`)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Último disparo externo (cron-job.org o Vercel Cron): cuándo, qué pasó y quién lo llamó. */
+async function CronLast() {
+  const r = kvCtx();
+  const last = 'error' in r ? null : await getCronLast();
+  return (
+    <Card title="Último disparo del cron">
+      {!last ? (
+        <Empty>Todavía no hubo ningún disparo (o venció el registro de 30 días).</Empty>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="cron-last">
+          <Badge tone={last.ok ? 'ok' : 'bad'}>{last.ok ? 'OK' : 'Falló'}</Badge>
+          <span className="num text-xs text-dim">{fmtDate(last.at)}</span>
+          <span>{last.result}</span>
+          <span className="text-dim">· lo disparó {last.by}</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+async function Runs() {
+  const runs = await getRuns('meta.yml');
+  return (
+    <Card title="Últimas corridas del workflow">
+      {!runs ? (
+        <Empty>Sin acceso a GitHub (falta GITHUB_TOKEN).</Empty>
+      ) : runs.length === 0 ? (
+        <Empty>Sin corridas.</Empty>
+      ) : (
+        <ul className="flex flex-col gap-1.5 text-sm">
+          {runs.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2">
+              <Badge tone={r.conclusion === 'success' ? 'ok' : r.conclusion ? 'bad' : 'accent'}>
+                {r.conclusion ?? r.status}
+              </Badge>
+              <span className="num text-xs text-dim">{fmtDate(Date.parse(r.createdAt))}</span>
+              <span>{r.event}</span>
+              <a
+                href={r.url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent hover:underline"
+              >
+                ver
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

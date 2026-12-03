@@ -1,13 +1,14 @@
 'use client';
 
 import { useActionState } from 'react';
+import { SubmitButton } from '@/components/SubmitButton';
 import { createInviteAction } from '@/lib/actions';
 import type { ActionResult } from '@/lib/actions-core';
 
 const input = 'rounded-lg border border-line bg-raised px-3 py-1.5 text-sm';
 
 export function CreateInvite() {
-  const [r, act, pending] = useActionState<ActionResult | null, FormData>(createInviteAction, null);
+  const [r, act] = useActionState<ActionResult | null, FormData>(createInviteAction, null);
   return (
     <form action={act} className="flex flex-wrap items-end gap-3">
       <label className="flex flex-col gap-1 text-xs text-dim">
@@ -42,12 +43,12 @@ export function CreateInvite() {
         Vence en (días)
         <input name="days" type="number" min={1} className={`${input} w-24`} placeholder="nunca" />
       </label>
-      <button
-        disabled={pending}
-        className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg disabled:opacity-50"
+      <SubmitButton
+        className="rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-bg"
+        pendingText="Creando…"
       >
         Crear código
-      </button>
+      </SubmitButton>
       {r && (
         <p role="status" className={`w-full text-sm ${r.ok ? 'text-ok' : 'text-bad'}`}>
           {r.message}

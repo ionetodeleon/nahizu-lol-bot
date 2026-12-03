@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { requireAdmin } from './auth';
 import {
   actCreateInvite,
@@ -21,6 +21,7 @@ const s = (f: FormData, k: string): string => String(f.get(k) ?? '');
 const yes = (f: FormData): boolean => s(f, 'confirmed') === 'yes';
 const done = (path: string, r: ActionResult): ActionResult => {
   revalidatePath(path);
+  if (path === '/meta' || path === '/releases') revalidateTag('gh'); // que la lista de corridas muestre la que se acaba de lanzar
   return r;
 };
 

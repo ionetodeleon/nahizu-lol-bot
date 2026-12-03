@@ -71,18 +71,18 @@ describe('cuándo revisar', () => {
 
 describe('novedades en pocas líneas', () => {
   it('saca títulos, viñetas, negritas y el aviso de SmartScreen; máximo 3 líneas', () => {
-    const body = `## Novedades\n\n- **Perfil** del lobby con tu rango\n- Alto elo como respaldo\n- Actualizaciones con aviso\n- Otra cosa más\n\n- La app no está firmada por Windows: SmartScreen puede avisar.\nNahizu Sensei no está respaldado por Riot Games y no refleja...`;
+    const body = `## Novedades\n\n- **Perfil** del lobby con tu rango\n- High elo como respaldo\n- Actualizaciones con aviso\n- Otra cosa más\n\n- La app no está firmada por Windows: SmartScreen puede avisar.\nNahizu Sensei no está respaldado por Riot Games y no refleja...`;
     expect(shortNotes(body)).toEqual([
       'Novedades',
       'Perfil del lobby con tu rango',
-      'Alto elo como respaldo',
+      'High elo como respaldo',
     ]);
     expect(shortNotes(body, 2)).toHaveLength(2);
     expect(
       shortNotes(
-        '- Perfil nuevo\n- Alto elo\n\n---\nInstalador para Windows\nSi ya tenías la app instalada, se actualiza sola.',
+        '- Perfil nuevo\n- High elo\n\n---\nInstalador para Windows\nSi ya tenías la app instalada, se actualiza sola.',
       ),
-    ).toEqual(['Perfil nuevo', 'Alto elo']);
+    ).toEqual(['Perfil nuevo', 'High elo']);
     expect(shortNotes(null)).toEqual([]);
     expect(shortNotes('- La app no está firmada por Windows: SmartScreen puede avisar.')).toEqual(
       [],

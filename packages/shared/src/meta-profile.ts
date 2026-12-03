@@ -85,10 +85,10 @@ export function profileForLiveMode(gameMode: string): ModeProfile | null {
   }
 }
 
-/** Los dos únicos nombres que ve el usuario: "Builds (estándar)" y "Alto elo". */
+/** Los dos únicos nombres que ve el usuario: "Builds (estándar)" y "High elo". */
 export const PROFILE_NAME: Record<MetaProfile, string> = {
   standard: 'Builds (estándar)',
-  high_elo: 'Alto elo',
+  high_elo: 'High elo',
   aram: 'ARAM',
   mayhem: 'ARAM Caos',
   urf: 'URF',
@@ -134,7 +134,7 @@ export const tierRank = (tier: string): number => TIERS.indexOf(tier.toUpperCase
 /** Ligas desde `min` hacia arriba (incluida). */
 export const tiersFrom = (min: Tier): Tier[] => TIERS.filter((t) => tierRank(t) >= tierRank(min));
 
-/** "Builds (estándar) · Esmeralda+" / "Alto elo · Maestro+ (la2, na1, kr)". */
+/** "Builds (estándar) · Esmeralda+" / "High elo · Maestro+ (la2, na1, kr)". */
 export function profileLabel(
   profile: MetaProfile,
   minTier: Tier,

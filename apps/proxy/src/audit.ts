@@ -17,11 +17,11 @@ export async function audit(kv: KV, e: AuditEntry): Promise<void> {
 
 export async function readAudit(kv: KV, limit = 100): Promise<AuditEntry[]> {
   const ids = (await kv.smembers('audit:index')).sort().reverse().slice(0, limit);
+  const raws = await kv.mget(ids.map((id) => `audit:${id}`));
   const out: AuditEntry[] = [];
-  for (const id of ids) {
-    const raw = await kv.get(`audit:${id}`);
+  for (const [i, raw] of raws.entries()) {
     if (!raw) {
-      await kv.srem('audit:index', id);
+      await kv.srem('audit:index', ids[i]!);
       continue;
     }
     out.push(JSON.parse(raw) as AuditEntry);
@@ -51,11 +51,11 @@ export async function recordError(
 }
 export async function recentErrors(kv: KV, limit = 30): Promise<ProxyError[]> {
   const ids = (await kv.smembers('err:index')).sort().reverse().slice(0, limit);
+  const raws = await kv.mget(ids.map((id) => `err:${id}`));
   const out: ProxyError[] = [];
-  for (const id of ids) {
-    const raw = await kv.get(`err:${id}`);
+  for (const [i, raw] of raws.entries()) {
     if (!raw) {
-      await kv.srem('err:index', id);
+      await kv.srem('err:index', ids[i]!);
       continue;
     }
     out.push(JSON.parse(raw) as ProxyError);

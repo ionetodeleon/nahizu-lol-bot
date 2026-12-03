@@ -92,7 +92,15 @@ const check = (ok, what) => {
       ['/auditoria', 'auditoria', 'invite.create'],
     ];
     for (const [url, name, text] of sections) {
+      await page.goto(base + url); // calentamiento: la primera visita paga el arranque del servidor
+      const t0 = Date.now();
       await page.goto(base + url);
+      await page.locator('nav').first().waitFor();
+      const tLayout = Date.now() - t0;
+      await page.waitForLoadState('networkidle');
+      const tFull = Date.now() - t0;
+      console.log(`  ⏱ ${name}: menú ${tLayout} ms · completa ${tFull} ms`);
+      check(tLayout < 300 && tFull < 1500, `${name}: layout <300 ms y sección <1,5 s (datos de mentira)`);
       check((await page.getByText(text).first().count()) > 0, `${name}: muestra «${text}»`);
       await page.screenshot({ path: path.join(out, `${name}.png`) });
     }

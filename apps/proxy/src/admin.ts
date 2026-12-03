@@ -1,7 +1,7 @@
 import type { ProxyConfig } from './config.js';
 import { allInvites, isActive, type Invite } from './invites.js';
 import type { KV } from './kv.js';
-import { usageOf } from './quota.js';
+import { usageMany } from './quota.js';
 
 export interface InviteRow {
   name: string;
@@ -23,11 +23,14 @@ export function statusOf(i: Invite, installs: number, now: number): string {
   return installs === 0 ? 'sin usar' : 'activo';
 }
 
-export async function listRows(kv: KV, cfg: ProxyConfig, now = Date.now()): Promise<InviteRow[]> {
-  const rows: InviteRow[] = [];
-  for (const i of await allInvites(kv)) {
-    const u = await usageOf(kv, i.code, cfg, now);
-    rows.push({
+export function buildRows(
+  invites: Invite[],
+  usage: Map<string, Awaited<ReturnType<typeof usageMany>> extends Map<string, infer U> ? U : never>,
+  now = Date.now(),
+): InviteRow[] {
+  return invites.map((i) => {
+    const u = usage.get(i.code)!;
+    return {
       name: i.name,
       code: i.code,
       status: statusOf(i, u.installs, now),
@@ -38,9 +41,19 @@ export async function listRows(kv: KV, cfg: ProxyConfig, now = Date.now()): Prom
       llmToday: u.llmToday,
       riotTotal: u.riotTotal,
       llmTotal: u.llmTotal,
-    });
-  }
-  return rows;
+    };
+  });
+}
+
+export async function listRows(kv: KV, cfg: ProxyConfig, now = Date.now()): Promise<InviteRow[]> {
+  const invites = await allInvites(kv);
+  const usage = await usageMany(
+    kv,
+    invites.map((i) => i.code),
+    cfg,
+    now,
+  );
+  return buildRows(invites, usage, now);
 }
 
 const date = (ms: number | null) =>

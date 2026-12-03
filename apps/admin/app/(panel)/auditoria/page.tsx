@@ -1,12 +1,25 @@
-import { Card, Empty, fmtDate } from '@/components/ui';
-import { ctx } from '@/lib/ctx';
+import { Suspense } from 'react';
+import { Card, CardSkeleton, Empty, fmtDate, Notice } from '@/components/ui';
+import { kvCtx } from '@/lib/cached';
 import { loadAudit } from '@/lib/data';
 
-export default async function Auditoria() {
-  const rows = await loadAudit(ctx().kv);
+export default function Auditoria() {
+  const r = kvCtx();
+  if ('error' in r) return <Notice>{r.error}</Notice>;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">Auditoría</h1>
+      <Suspense fallback={<CardSkeleton rows={8} />}>
+        <Rows kv={r.c.kv} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Rows({ kv }: { kv: Parameters<typeof loadAudit>[0] }) {
+  const rows = await loadAudit(kv);
+  return (
+    <>
       <Card>
         {rows.length === 0 ? (
           <Empty>Todavía no hay acciones registradas.</Empty>
@@ -36,6 +49,6 @@ export default async function Auditoria() {
           </table>
         )}
       </Card>
-    </div>
+    </>
   );
 }

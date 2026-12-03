@@ -53,11 +53,12 @@ export async function createTicket(
 }
 
 export async function listTickets(kv: KV): Promise<Ticket[]> {
+  const ids = await kv.smembers(INDEX);
+  const raws = await kv.mget(ids.map(tk));
   const out: Ticket[] = [];
-  for (const id of await kv.smembers(INDEX)) {
-    const raw = await kv.get(tk(id));
+  for (const [i, raw] of raws.entries()) {
     if (!raw) {
-      await kv.srem(INDEX, id); // venció
+      await kv.srem(INDEX, ids[i]!); // venció
       continue;
     }
     try {
