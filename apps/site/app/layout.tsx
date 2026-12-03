@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
-const title = 'Nahizu Sensei · Tu coach de LoL en el segundo monitor';
+const title = 'Nahizu Sensei · Tu coach de LoL GRATIS';
 const description =
   'Runas, hechizos e ítems que se adaptan a tu partida de League of Legends (LAS), en español y sin Overwolf. Gratis, liviana y que no toca el juego.';
 

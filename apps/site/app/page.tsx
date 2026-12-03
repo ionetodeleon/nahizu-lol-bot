@@ -195,7 +195,7 @@ export default function Home() {
         <section className="glow" id="descargar">
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-8 px-4 pb-14 pt-14 text-center sm:px-6 sm:pt-20">
             <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">
-              Tu coach de LoL <span className="text-accent">en el segundo monitor</span>
+              Tu coach de LoL <span className="text-accent">GRATIS</span>
             </h1>
             <p className="max-w-2xl text-lg text-dim sm:text-xl">
               Runas, hechizos e ítems que se adaptan a tu partida, en español y sin Overwolf.
