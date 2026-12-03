@@ -1,6 +1,6 @@
 'use client';
 
-import type { ConnectionStatus } from '@lolcoach/shared';
+import type { ConnectionDetails, ConnectionStatus } from '@lolcoach/shared';
 import { useState } from 'react';
 import { ConnectionDots } from './ConnectionDots';
 import { HelpMenu } from './tour/HelpMenu';
@@ -37,6 +37,7 @@ export function TopBar({
   title,
   subtitle,
   connections,
+  connectionDetails,
   soundOn,
   onToggleSound,
   onOpenSettings,
@@ -47,6 +48,7 @@ export function TopBar({
   title: string;
   subtitle?: string | null | undefined;
   connections: ConnectionStatus | null;
+  connectionDetails?: ConnectionDetails | undefined;
   soundOn: boolean;
   onToggleSound: () => void;
   onOpenSettings?: (() => void) | undefined;
@@ -87,7 +89,7 @@ export function TopBar({
             Actualización {updateVersion}
           </button>
         )}
-        <ConnectionDots status={connections} />
+        <ConnectionDots status={connections} details={connectionDetails} />
         <div className="relative flex items-center gap-2">
           <IconButton label="Ayuda" onClick={() => setHelp((h) => !h)} pressed={help}>
             ?

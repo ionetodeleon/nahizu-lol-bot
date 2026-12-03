@@ -1,4 +1,4 @@
-import type { ConnectionState, ConnectionStatus } from '@lolcoach/shared';
+import type { ConnectionDetails, ConnectionState, ConnectionStatus } from '@lolcoach/shared';
 
 const STYLE: Record<ConnectionState | 'unknown', { dot: string; label: string }> = {
   connected: { dot: 'bg-ok', label: 'Conectado' },
@@ -18,17 +18,26 @@ const ITEMS: Array<[keyof ConnectionStatus, string]> = [
 ];
 
 /** Conexiones como puntitos discretos en una esquina; el estado va en el tooltip. */
-export function ConnectionDots({ status }: { status: ConnectionStatus | null }) {
+export function ConnectionDots({
+  status,
+  details,
+}: {
+  status: ConnectionStatus | null;
+  details?: ConnectionDetails | undefined;
+}) {
   return (
     <ul aria-label="Conexiones" className="flex items-center gap-2.5" data-testid="connections">
       {ITEMS.map(([key, name]) => {
         const s = STYLE[status?.[key] ?? 'unknown'];
+        const d = details?.[key];
+        // Tooltip: estado + motivo concreto + qué hacer (si el server lo sabe).
+        const tip = [`${name}: ${s.label}`, d?.reason, d?.action].filter(Boolean).join('\n');
         return (
-          <li key={key} title={`${name}: ${s.label}`} className="flex items-center">
+          <li key={key} title={tip} className="flex items-center" data-testid={`dot-${key}`}>
             <span
               className={`size-2.5 rounded-full ${s.dot}`}
               role="img"
-              aria-label={`${name}: ${s.label}`}
+              aria-label={tip.replace(/\n/g, '. ')}
             />
           </li>
         );

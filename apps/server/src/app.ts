@@ -28,6 +28,8 @@ import type { PersonalService } from './personal/service';
 import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
 import type { AccessStore } from './access/store';
+import type { ProxyMonitor } from './access/monitor';
+import { spawn } from 'node:child_process';
 
 export interface AppDeps {
   config: Config;
@@ -43,6 +45,10 @@ export interface AppDeps {
   onRestart?: () => void;
   /** Acceso al proxy compartido (código de invitación). Sin esto los endpoints `/api/access` no existen. */
   access?: AccessStore;
+  /** Verificador de conexiones en modo proxy (Diagnóstico). */
+  monitor?: ProxyMonitor | undefined;
+  /** Carpeta de logs (la fija la app de escritorio con `NAHIZU_LOG_DIR`). */
+  logDir?: string | undefined;
   /** Modo de ventana del juego según el cliente de LoL (`null` = no se pudo leer). */
   windowMode?: () => Promise<'fullscreen' | 'windowed' | 'borderless' | null>;
   /** Métricas anónimas (opcional). */
@@ -231,12 +237,10 @@ export async function buildApp(
         .code(400)
         .send({ ok: false, message: 'Contanos qué pasó (mínimo unas palabras).' });
     if (!deps.access || deps.access.mode !== 'proxy' || !deps.access.status().signedIn)
-      return reply
-        .code(400)
-        .send({
-          ok: false,
-          message: 'Para mandar reportes tenés que haber ingresado con tu código.',
-        });
+      return reply.code(400).send({
+        ok: false,
+        message: 'Para mandar reportes tenés que haber ingresado con tu código.',
+      });
     const snap = deps.state?.snapshot ?? null;
     const state = scrub(
       JSON.stringify({
@@ -271,6 +275,56 @@ export async function buildApp(
       : reply
           .code(502)
           .send({ ok: false, message: 'No pude mandar el reporte. Probá de nuevo en un rato.' });
+  });
+  // Diagnóstico: todo lo que hace falta para entender por qué un puntito está en rojo (sin tokens ni claves).
+  app.get('/api/diagnostics', async () => {
+    const a = deps.access;
+    const last = deps.monitor?.lastRun ?? null;
+    return {
+      mode: a?.mode ?? 'local',
+      proxyUrl: a?.proxyUrl ?? '',
+      appVersion: a?.appVersion ?? null,
+      signedIn: a?.status().signedIn ?? false,
+      name: a?.status().name ?? null,
+      connections: deps.state?.connections ?? null,
+      details: deps.state?.connectionDetails ?? {},
+      lastRiotError: deps.monitor?.lastRiotError ?? null,
+      lastProxyError: a?.calls.lastError ?? null,
+      lastCheck: last,
+      calls: a?.calls.recent(15) ?? [],
+      logDir: deps.logDir ?? null,
+    };
+  });
+  app.post('/api/diagnostics/test', async () => {
+    if (!deps.monitor)
+      return {
+        ok: true,
+        steps: [],
+        message: 'En desarrollo se usan tus keys locales: no hay proxy que probar.',
+      };
+    const steps = await deps.monitor.check({ probeLlm: true });
+    return { ok: steps.length > 0 && steps.every((s) => s.ok), steps };
+  });
+  app.post('/api/diagnostics/open-logs', async (_req, reply) => {
+    const dir = deps.logDir;
+    if (!dir)
+      return reply
+        .code(404)
+        .send({ ok: false, message: 'No sé dónde están los logs en este modo.' });
+    const cmd =
+      process.platform === 'win32'
+        ? 'explorer'
+        : process.platform === 'darwin'
+          ? 'open'
+          : 'xdg-open';
+    try {
+      const child = spawn(cmd, [dir], { detached: true, stdio: 'ignore' });
+      child.on('error', () => {});
+      child.unref();
+      return { ok: true, dir };
+    } catch {
+      return reply.code(500).send({ ok: false, message: 'No pude abrir la carpeta.', dir });
+    }
   });
   app.post('/api/access/logout', async () => {
     deps.access?.signOut();

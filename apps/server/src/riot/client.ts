@@ -31,6 +31,10 @@ export interface RiotClientOptions {
   retry?: { maxServerErrors: number; max429: number; baseDelayMs: number };
   timeoutMs?: number;
   onStatus?: (status: RiotStatus) => void;
+  /** Cada fallo definitivo (tras los reintentos), con el motivo en palabras: alimenta el tooltip y el Diagnóstico. */
+  onError?: (e: { status: number; message: string; host: string; path: string }) => void;
+  /** Texto del rechazo 401/403 (por el proxy no es «la key»: es tu código). */
+  authMessage?: (status: number) => string;
   now?: () => number;
 }
 
@@ -145,12 +149,11 @@ export class RiotClient {
         }
         if (res.status === 401 || res.status === 403) {
           this.setStatus('disconnected');
-          throw new RiotAuthError(
-            res.status,
-            host,
-            path,
-            `La key de Riot fue rechazada (${res.status}). Revisá RIOT_API_KEY.`,
-          );
+          const message =
+            this.opts.authMessage?.(res.status) ??
+            `La key de Riot fue rechazada (${res.status}). Revisá RIOT_API_KEY.`;
+          this.opts.onError?.({ status: res.status, message, host, path });
+          throw new RiotAuthError(res.status, host, path, message);
         }
         if (res.status === 429) {
           this.stats.rateLimited++;
@@ -163,14 +166,45 @@ export class RiotClient {
           this.stats.retries++;
           continue;
         }
-        if (res.status < 500) throw new RiotApiError(res.status, host, path);
+        if (res.status < 500) {
+          const message = await this.bodyMessage(res);
+          this.opts.onError?.({
+            status: res.status,
+            message: message ?? `Riot contestó ${res.status}`,
+            host,
+            path,
+          });
+          throw new RiotApiError(res.status, host, path, message ?? undefined);
+        }
       }
 
       // 5xx o error de red: backoff exponencial.
-      if (++serverErrors > this.retry.maxServerErrors)
-        throw netErr instanceof Error ? netErr : new RiotApiError(res?.status ?? 0, host, path);
+      if (++serverErrors > this.retry.maxServerErrors) {
+        const message = res ? await this.bodyMessage(res) : null;
+        const text =
+          message ??
+          (netErr instanceof Error
+            ? `No pude conectar (${netErr.message})`
+            : `Riot contestó ${res?.status ?? '?'}`);
+        // Sin respuesta útil tras los reintentos: la conexión figura caída (antes quedaba «conectando» para siempre).
+        this.setStatus('disconnected');
+        this.opts.onError?.({ status: res?.status ?? 0, message: text, host, path });
+        throw netErr instanceof Error && !res
+          ? netErr
+          : new RiotApiError(res?.status ?? 0, host, path, text);
+      }
       this.stats.retries++;
       await sleep(this.retry.baseDelayMs * 2 ** (serverErrors - 1));
+    }
+  }
+
+  /** `message` del JSON de error (el proxy explica el motivo en español); `null` si no hay. */
+  private async bodyMessage(res: Response): Promise<string | null> {
+    try {
+      const b = (await res.clone().json()) as { message?: unknown };
+      return typeof b.message === 'string' ? b.message : null;
+    } catch {
+      return null;
     }
   }
 

@@ -53,8 +53,8 @@ describe('setupRiot (estado del indicador "Riot API")', () => {
     expect(runtime).toBeDefined();
   });
 
-  it('caída de red o 5xx al verificar: no lanza y queda en "connecting"', async () => {
+  it('caída de red o 5xx al verificar: no lanza y queda en "disconnected" (no «conectando» para siempre)', async () => {
     const { state } = await run('k', () => ({ status: 503 }));
-    expect(state.connections.riotApi).toBe('connecting');
+    expect(state.connections.riotApi).toBe('disconnected');
   });
 });

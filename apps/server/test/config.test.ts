@@ -62,7 +62,7 @@ describe('loadConfig', () => {
       highEloPlatforms: ['la2', 'na1', 'kr'],
       highEloShare: 0.25,
       modeShares: { aram: 0.2, mayhem: 0.08, urf: 0.05, arena: 0.08 },
-      activeQueues: [2400],
+      activeQueues: [2400, 1740],
       extraSeeds: [],
       huntPlayers: 300,
     });

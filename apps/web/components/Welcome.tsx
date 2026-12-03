@@ -7,8 +7,11 @@ import { CopyButton } from './ui/CopyButton';
 /** Primer arranque del instalador: se pega el código de invitación UNA vez y listo. */
 export function Welcome({
   onRedeem,
+  notice,
 }: {
   onRedeem: (code: string) => Promise<{ ok: boolean; message?: string }>;
+  /** Por qué se pide el código de nuevo (sesión vencida o inválida). */
+  notice?: string | null | undefined;
 }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,6 +51,11 @@ export function Welcome({
             data-testid="welcome-code"
           />
         </label>
+        {notice && !error && (
+          <p className="text-sm text-accent" role="status" data-testid="welcome-notice">
+            ⚠ {notice}
+          </p>
+        )}
         {error && (
           <p className="text-sm text-bad" role="alert" data-testid="welcome-error">
             ✕ {error}

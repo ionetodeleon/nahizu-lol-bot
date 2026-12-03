@@ -79,10 +79,10 @@ const EnvSchema = z.object({
     .string()
     .default('aram=0.2,mayhem=0.08,urf=0.05,arena=0.08')
     .transform((v) => parseModeShares(v)),
-  /** Colas que se consideran ACTIVAS (por `queues:list` del cliente): su modo nunca se saltea, se busca con presupuesto fijo en cada corrida. Hoy: 2400 (ARAM: Caos). */
+  /** Colas que se consideran ACTIVAS (por `queues:list` del cliente): su modo nunca se saltea, se busca con presupuesto fijo en cada corrida. Hoy: 2400 (ARAM: Caos) y 1740 (Arena). */
   META_ACTIVE_QUEUES: z
     .string()
-    .default('2400')
+    .default('2400,1740')
     .transform((v) =>
       v
         .split(/[\s,]+/)

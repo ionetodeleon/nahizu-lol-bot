@@ -96,6 +96,7 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
         .env("PORT", SERVER_PORT.to_string())
         .env("DATA_DIR", dunce::simplified(&data_dir).to_string_lossy().to_string())
         .env("NAHIZU_WEB_DIR", web_dir.unwrap_or_default())
+        .env("NAHIZU_LOG_DIR", dunce::simplified(&log_dir).to_string_lossy().to_string())
         .spawn()
         .map_err(|e| format!("no pude arrancar el server: {e}"))?;
     *sup.child.lock().unwrap() = Some(child);

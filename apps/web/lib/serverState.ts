@@ -1,6 +1,7 @@
 import {
   appendEvents,
   type ChampSelectState,
+  type ConnectionDetails,
   type ConnectionStatus,
   type DiffEvent,
   type DraftAdvice,
@@ -28,6 +29,8 @@ export interface ServerState {
   mock: boolean;
   ddragonVersion: string | null;
   connections: ConnectionStatus | null;
+  /** Motivo y qué hacer por conexión (tooltips). */
+  connectionDetails: ConnectionDetails;
   phase: GameflowPhase;
   summoner: SummonerInfo | null;
   champSelect: ChampSelectState | null;
@@ -54,6 +57,7 @@ export const INITIAL: ServerState = {
   mock: false,
   ddragonVersion: null,
   connections: null,
+  connectionDetails: {},
   phase: 'None',
   summoner: null,
   champSelect: null,
@@ -80,7 +84,7 @@ export function applyServerEvent(
     case 'hello':
       return { ...s, mock: ev.mock, ddragonVersion: ev.ddragonVersion };
     case 'connections':
-      return { ...s, connections: ev.status };
+      return { ...s, connections: ev.status, connectionDetails: ev.details ?? {} };
     case 'phase':
       return { ...s, phase: ev.phase };
     case 'summoner':

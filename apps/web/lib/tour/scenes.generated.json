@@ -1,1 +1,1879 @@
-{"champ_select":{"ddragonVersion":"16.23.1","phase":"ChampSelect","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":{"phase":"FINALIZATION","localCellId":0,"myTeam":[{"cellId":0,"championId":360,"championPickIntent":360,"position":"bottom","isLocalPlayer":true,"locked":true},{"cellId":1,"championId":516,"championPickIntent":516,"position":"utility","isLocalPlayer":false,"locked":true},{"cellId":2,"championId":254,"championPickIntent":254,"position":"top","isLocalPlayer":false,"locked":true},{"cellId":3,"championId":103,"championPickIntent":103,"position":"middle","isLocalPlayer":false,"locked":true},{"cellId":4,"championId":89,"championPickIntent":89,"position":"jungle","isLocalPlayer":false,"locked":true}],"theirTeam":[{"cellId":5,"championId":122,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":6,"championId":19,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":7,"championId":238,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":8,"championId":51,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":9,"championId":99,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true}],"myChampionId":360,"myChampionLocked":true,"myPosition":"bottom","laneOpponentChampionId":51,"enemyRoles":[{"cellId":5,"championId":122,"role":"top","confidence":0.46,"alternatives":[{"role":"jungle","confidence":0.4},{"role":"utility","confidence":0.13}],"known":false},{"cellId":6,"championId":19,"role":"jungle","confidence":0.4,"alternatives":[{"role":"top","confidence":0.46},{"role":"utility","confidence":0.13}],"known":false},{"cellId":7,"championId":238,"role":"middle","confidence":0.74,"alternatives":[{"role":"jungle","confidence":0.2},{"role":"top","confidence":0.07}],"known":false},{"cellId":8,"championId":51,"role":"bottom","confidence":0.99,"alternatives":[],"known":false},{"cellId":9,"championId":99,"role":"utility","confidence":0.74,"alternatives":[{"role":"middle","confidence":0.25}],"known":false}],"laneOpponents":[{"championId":51,"role":"bottom","confidence":0.99,"known":false},{"championId":99,"role":"utility","confidence":0.74,"known":false}],"bans":[],"mySide":null,"queueId":null},"snapshot":null,"recommendation":null,"threat":null,"pregame":{"championId":360,"championName":"Samira","opponentChampionId":51,"position":"bottom","runes":{"name":"Nahizu Sensei – Samira","primaryStyleId":8000,"subStyleId":8300,"selectedPerkIds":[8008,9111,9104,8014,8304,8347],"statShardIds":[5005,5008,5011]},"runeSource":{"kind":"meta","games":320,"winrate":0.569,"repaired":false,"problems":[],"candidates":2},"summonerSpellIds":[4,7],"spells":{"spell1Id":4,"spell2Id":7},"flashKey":"D","startingItemIds":[1055,2003],"skillOrder":["Q","E","W"],"skillStart":["Q","E","W"],"personal":[],"itemSet":{"title":"Nahizu Sensei – Samira","blocks":[{"name":"Iniciales","itemIds":[1055,2003]},{"name":"Core","itemIds":[3031,6676,6673]},{"name":"Botas","itemIds":[3006]},{"name":"Situacionales","itemIds":[3026,3156,3032,6672]}]},"reason":"[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.","source":"llm","meta":{"patch":"16.23","games":640,"fallback":false,"currentPatch":"16.23","currentGames":640,"profile":"standard","profileName":"Builds (estándar)","profileLabel":"Builds (estándar) · Esmeralda+","mode":"standard","modeNotice":null,"profileFallback":false,"others":[{"profile":"high_elo","name":"High elo","games":210,"coreDiffers":true,"coreIds":[6673,3031,6676]}]},"notes":[]},"draft":{"phase":"locked","role":"bottom","bans":[{"championId":360,"championName":"Samira","score":5.9,"line":"Fuerte en tu rol: 56 % de victorias (n=640)","parts":[{"label":"Fuerza en el parche (56 %, n=640)","value":5.9}],"inPool":false,"winrate":0.559,"games":640}],"picks":[{"championId":360,"championName":"Samira","score":9.9,"line":"Lo jugás: 8/11 victorias","parts":[{"label":"Fuerza en el parche (56 %, n=640)","value":5.9},{"label":"Tu pool","value":4}],"inPool":true,"winrate":0.559,"games":640},{"championId":777,"championName":"Yone","score":4,"line":"Lo jugás: 2/4 victorias (sin datos de meta suficientes)","parts":[{"label":"Tu pool","value":4}],"inPool":true,"winrate":null,"games":0}],"notes":[]},"matchup":{"me":"Samira","rival":"Caitlyn","bullets":[{"text":"[IA simulada] bullets","source":"ia"}],"matchup":null,"keySpell":{"key":"Q","name":"Disparo Pacificador","cooldown":10}},"importResult":null,"scouting":[],"history":[],"events":[]},"champ_select_jungle":{"ddragonVersion":"16.23.1","phase":"ChampSelect","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":{"phase":"FINALIZATION","localCellId":0,"myTeam":[{"cellId":0,"championId":64,"championPickIntent":64,"position":"jungle","isLocalPlayer":true,"locked":true},{"cellId":1,"championId":516,"championPickIntent":516,"position":"utility","isLocalPlayer":false,"locked":true},{"cellId":2,"championId":254,"championPickIntent":254,"position":"top","isLocalPlayer":false,"locked":true},{"cellId":3,"championId":103,"championPickIntent":103,"position":"middle","isLocalPlayer":false,"locked":true},{"cellId":4,"championId":89,"championPickIntent":89,"position":"jungle","isLocalPlayer":false,"locked":true}],"theirTeam":[{"cellId":5,"championId":122,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":6,"championId":19,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":7,"championId":238,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":8,"championId":51,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true},{"cellId":9,"championId":99,"championPickIntent":0,"position":"","isLocalPlayer":false,"locked":true}],"myChampionId":64,"myChampionLocked":true,"myPosition":"jungle","laneOpponentChampionId":19,"enemyRoles":[{"cellId":5,"championId":122,"role":"top","confidence":0.46,"alternatives":[{"role":"jungle","confidence":0.4},{"role":"utility","confidence":0.13}],"known":false},{"cellId":6,"championId":19,"role":"jungle","confidence":0.4,"alternatives":[{"role":"top","confidence":0.46},{"role":"utility","confidence":0.13}],"known":false},{"cellId":7,"championId":238,"role":"middle","confidence":0.74,"alternatives":[{"role":"jungle","confidence":0.2},{"role":"top","confidence":0.07}],"known":false},{"cellId":8,"championId":51,"role":"bottom","confidence":0.99,"alternatives":[],"known":false},{"cellId":9,"championId":99,"role":"utility","confidence":0.74,"alternatives":[{"role":"middle","confidence":0.25}],"known":false}],"laneOpponents":[{"championId":19,"role":"jungle","confidence":0.4,"known":false}],"bans":[],"mySide":null,"queueId":null},"snapshot":null,"recommendation":null,"threat":null,"pregame":{"championId":64,"championName":"Lee Sin","opponentChampionId":19,"position":"jungle","runes":{"name":"Nahizu Sensei – Lee Sin","primaryStyleId":8000,"subStyleId":8200,"selectedPerkIds":[8010,9111,9104,8299,8226,8210],"statShardIds":[5005,5008,5011]},"runeSource":{"kind":"meta","games":128,"winrate":0.57,"repaired":false,"problems":[],"candidates":1},"summonerSpellIds":[4,11],"spells":{"spell1Id":4,"spell2Id":11},"flashKey":"D","startingItemIds":[1102,2003],"skillOrder":["Q","W","E"],"skillStart":["Q","W","E"],"personal":[],"itemSet":{"title":"Nahizu Sensei – Lee Sin","blocks":[{"name":"Iniciales","itemIds":[1102,2003]},{"name":"Core","itemIds":[6692,3111,3071,6333]},{"name":"Botas","itemIds":[3006]},{"name":"Situacionales","itemIds":[3026,3139,6694,3156]}]},"reason":"Página más ganadora del parche 26.23 (16.23): 57% de victorias en 128 partidas.","source":"heuristic","meta":{"patch":"16.23","games":128,"fallback":false,"currentPatch":"16.23","currentGames":128,"profile":"standard","profileName":"Builds (estándar)","profileLabel":"Builds (estándar) · Esmeralda+","mode":"standard","modeNotice":null,"profileFallback":false,"others":[]},"notes":[]},"draft":{"phase":"locked","role":"jungle","bans":[{"championId":64,"championName":"Lee Sin","score":7,"line":"Fuerte en tu rol: 57 % de victorias (n=128)","parts":[{"label":"Fuerza en el parche (57 %, n=128)","value":7}],"inPool":false,"winrate":0.57,"games":128}],"picks":[{"championId":360,"championName":"Samira","score":4,"line":"Lo jugás: 8/11 victorias (sin datos de meta suficientes)","parts":[{"label":"Tu pool","value":4}],"inPool":true,"winrate":null,"games":0},{"championId":777,"championName":"Yone","score":4,"line":"Lo jugás: 2/4 victorias (sin datos de meta suficientes)","parts":[{"label":"Tu pool","value":4}],"inPool":true,"winrate":null,"games":0},{"championId":64,"championName":"Lee Sin","score":7,"line":"Fuera de tu pool · 57 % de victorias en la meta (n=128)","parts":[{"label":"Fuerza en el parche (57 %, n=128)","value":7}],"inPool":false,"winrate":0.57,"games":128}],"notes":[]},"matchup":{"me":"Lee Sin","rival":"Warwick","bullets":[{"text":"Warwick pega fuerte en los niveles 3, 6; ahí jugá más seguro.","source":"datos"}],"matchup":null,"keySpell":null},"importResult":null,"scouting":[],"history":[],"events":[]},"in_game":{"ddragonVersion":"16.23.1","phase":"InProgress","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":null,"snapshot":{"gameTime":840,"gameMode":"CLASSIC","mapNumber":11,"activePlayer":{"name":"Samira#A0","level":7,"currentGold":900,"runeIds":[],"stats":{},"abilityRanks":{"Q":4,"W":0,"E":1,"R":1}},"players":[{"name":"Samira#A0","championId":360,"championName":"Samira","team":"ORDER","level":7,"position":"bottom","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1},{"id":1036,"slot":1,"count":1},{"id":1037,"slot":2,"count":1},{"id":1018,"slot":3,"count":1}],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":true},{"name":"Leona#A1","championId":89,"championName":"Leona","team":"ORDER","level":1,"position":"utility","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Ornn#A2","championId":516,"championName":"Ornn","team":"ORDER","level":1,"position":"top","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Ahri#A3","championId":103,"championName":"Ahri","team":"ORDER","level":1,"position":"middle","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Vi#A4","championId":254,"championName":"Vi","team":"ORDER","level":1,"position":"jungle","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Zed#E0","championId":238,"championName":"Zed","team":"CHAOS","level":3,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1},{"id":1036,"slot":1,"count":1},{"id":1038,"slot":2,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Syndra#E1","championId":134,"championName":"Syndra","team":"CHAOS","level":3,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":3020,"slot":0,"count":1},{"id":1052,"slot":1,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Darius#E2","championId":122,"championName":"Darius","team":"CHAOS","level":3,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1054,"slot":0,"count":1},{"id":1029,"slot":1,"count":1},{"id":1031,"slot":2,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Veigar#E3","championId":45,"championName":"Veigar","team":"CHAOS","level":3,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":3020,"slot":0,"count":1},{"id":1026,"slot":1,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Warwick#E4","championId":19,"championName":"Warwick","team":"CHAOS","level":3,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1},{"id":1036,"slot":1,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false}],"events":[]},"recommendation":{"nextItemId":3031,"buyNowIds":[],"vision":null,"buyExtraIds":[2003],"leftover":850,"sellId":null,"pathIds":[3031,3006,6676,6673,3026,3156],"reason":"Primer ítem core, lo que más gana con Samira en el parche (56% en 640 partidas). Ya tenés partes de Danza Fantasma, pero primero terminá Filo del Infinito.","confidence":0.8,"source":"heuristic","goldMissing":1125,"completionCost":2025,"gameTime":840,"meta":{"patch":"16.23","games":640,"fallback":false,"currentPatch":"16.23","currentGames":640,"profile":"standard","profileName":"Builds (estándar)","profileLabel":"Builds (estándar) · Esmeralda+","mode":"standard","modeNotice":null,"profileFallback":false,"others":[{"profile":"high_elo","name":"High elo","games":210,"coreDiffers":true,"coreIds":[6673,3031,6676]}]},"metaProgress":{"patch":"16.23","games":640,"minSample":30},"personal":null,"skill":{"unspent":1,"skill":"E","reason":"orden de la meta: Q > E > W","games":640,"order":["Q","E","W"]},"boots":{"itemId":3006,"goldMissing":200,"affordable":false,"sellId":null},"complete":false,"swap":null,"spare":null,"note":"Ya tenés partes de Danza Fantasma, pero primero terminá Filo del Infinito.","stage":"core","coreIndex":1,"archetype":"ADC crítico","coreSource":"meta","exception":null,"startingIds":[],"sample":{"games":640,"winrate":0.559375,"minSample":30,"preliminary":false},"coreSteps":[{"itemId":3031,"games":640,"winrate":0.559375,"preliminary":false},{"itemId":6676,"games":640,"winrate":0.559375,"preliminary":false},{"itemId":6673,"games":640,"winrate":0.559375,"preliminary":false}],"bootsSource":"meta","ai":{"state":"not_needed","message":"IA: una sola opción en este paso, no hace falta consultarla."},"situationalSource":"meta","slot":null,"slotOptions":null},"threat":{"mode":"CLASSIC","damage":{"ad":0.53,"ap":0.45,"true":0.03},"healing":1.47,"shields":0,"hardCc":3.2,"armor":1.1,"magicResist":0,"burstThreats":["Zed"],"burstWeight":1.32,"burstDetails":[{"championName":"Zed","kills":0,"deaths":0,"assists":0,"completedItems":0,"strength":1.32}],"critUsers":[],"autoAttackers":[],"mainThreat":"Zed","laneOpponent":null,"tanks":[],"enemies":[{"name":"Zed#E0","championName":"Zed","championId":238,"damageType":"ad","labels":["main_threat","assassin"],"kills":0,"deaths":0,"assists":0,"strength":1.32,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Syndra#E1","championName":"Syndra","championId":134,"damageType":"ap","labels":[],"kills":0,"deaths":0,"assists":0,"strength":1.16,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Darius#E2","championName":"Darius","championId":122,"damageType":"ad","labels":[],"kills":0,"deaths":0,"assists":0,"strength":1.17,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Veigar#E3","championName":"Veigar","championId":45,"damageType":"ap","labels":[],"kills":0,"deaths":0,"assists":0,"strength":1.28,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Warwick#E4","championName":"Warwick","championId":19,"damageType":"ad","labels":[],"kills":0,"deaths":0,"assists":0,"strength":0.96,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"}],"tags":["mixed_damage","burst_assassins"]},"pregame":null,"draft":null,"matchup":null,"importResult":null,"scouting":[],"history":[],"events":[{"type":"enemy_item_sold","player":"Veigar#E3","championName":"Veigar","itemId":1056,"at":780,"seq":19},{"type":"enemy_item_bought","player":"Veigar#E3","championName":"Veigar","itemId":3020,"at":780,"seq":18},{"type":"enemy_item_bought","player":"Darius#E2","championName":"Darius","itemId":1031,"at":780,"seq":17},{"type":"enemy_item_sold","player":"Syndra#E1","championName":"Syndra","itemId":1056,"at":780,"seq":16},{"type":"enemy_item_bought","player":"Syndra#E1","championName":"Syndra","itemId":3020,"at":780,"seq":15},{"type":"enemy_item_bought","player":"Zed#E0","championName":"Zed","itemId":1038,"at":780,"seq":14},{"type":"back_at_base","reason":"purchase","gold":900,"at":780,"seq":13},{"type":"own_item_bought","itemId":1018,"at":780,"seq":12},{"type":"level_up","from":6,"level":7,"at":780,"seq":11},{"type":"enemy_item_bought","player":"Warwick#E4","championName":"Warwick","itemId":1036,"at":600,"seq":10},{"type":"enemy_item_bought","player":"Veigar#E3","championName":"Veigar","itemId":1026,"at":600,"seq":9},{"type":"enemy_item_bought","player":"Darius#E2","championName":"Darius","itemId":1029,"at":600,"seq":8},{"type":"enemy_item_bought","player":"Syndra#E1","championName":"Syndra","itemId":1052,"at":600,"seq":7},{"type":"enemy_item_bought","player":"Zed#E0","championName":"Zed","itemId":1036,"at":600,"seq":6},{"type":"back_at_base","reason":"purchase","gold":300,"at":600,"seq":5},{"type":"own_item_bought","itemId":1037,"at":600,"seq":4},{"type":"level_up","from":5,"level":6,"at":600,"seq":3},{"type":"back_at_base","reason":"purchase","gold":1150,"at":480,"seq":2},{"type":"own_item_bought","itemId":1036,"at":480,"seq":1},{"type":"level_up","from":3,"level":5,"at":480,"seq":0}]},"in_game_complete":{"ddragonVersion":"16.23.1","phase":"InProgress","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":null,"snapshot":{"gameTime":1500,"gameMode":"CLASSIC","mapNumber":11,"activePlayer":{"name":"Caitlyn#A0","level":16,"currentGold":400,"runeIds":[],"stats":{},"abilityRanks":{"Q":5,"W":2,"E":5,"R":3}},"players":[{"name":"Caitlyn#A0","championId":51,"championName":"Caitlyn","team":"ORDER","level":16,"position":"bottom","kills":0,"deaths":0,"assists":0,"creepScore":210,"isDead":false,"items":[{"id":3031,"slot":0,"count":1},{"id":3072,"slot":1,"count":1},{"id":3046,"slot":2,"count":1},{"id":3006,"slot":3,"count":1},{"id":3036,"slot":4,"count":1},{"id":3033,"slot":5,"count":1},{"id":3340,"slot":6,"count":1}],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":true},{"name":"Leona#A1","championId":89,"championName":"Leona","team":"ORDER","level":1,"position":"utility","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Ornn#A2","championId":516,"championName":"Ornn","team":"ORDER","level":1,"position":"top","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Ahri#A3","championId":103,"championName":"Ahri","team":"ORDER","level":1,"position":"middle","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Vi#A4","championId":254,"championName":"Vi","team":"ORDER","level":1,"position":"jungle","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Lux#E0","championId":99,"championName":"Lux","team":"CHAOS","level":1,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Ahri#E1","championId":103,"championName":"Ahri","team":"CHAOS","level":1,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Syndra#E2","championId":134,"championName":"Syndra","team":"CHAOS","level":1,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Veigar#E3","championId":45,"championName":"Veigar","team":"CHAOS","level":1,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Karma#E4","championId":43,"championName":"Karma","team":"CHAOS","level":1,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false}],"events":[]},"recommendation":{"nextItemId":3139,"buyNowIds":[],"vision":{"trinketId":3363,"level":9},"buyExtraIds":[],"leftover":400,"sellId":null,"pathIds":[3139,3156,3026,3032,6672,6676],"reason":"[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.","confidence":0.8,"source":"llm","goldMissing":2800,"completionCost":3200,"gameTime":1500,"meta":null,"metaProgress":{"patch":"16.23","games":0,"minSample":30},"personal":null,"skill":null,"boots":null,"complete":true,"swap":{"sellId":3036,"buyId":3139,"goldMissing":490,"cost":3200,"refund":2310,"reason":"el 82% del daño rival es mágico"},"spare":null,"note":"Compraste Recordatorio Mortal en lugar de Filo del Infinito; siguiente: Cimitarra Mercurial.","stage":"situational","coreIndex":null,"archetype":"ADC crítico","coreSource":"plantilla","exception":null,"startingIds":[],"sample":null,"coreSteps":null,"bootsSource":"plantilla","ai":{"state":"used","message":"Elegido por la IA","latencyMs":6,"tokens":{"prompt":100,"completion":40}},"situationalSource":"plantilla","slot":null,"slotOptions":null},"threat":{"mode":"CLASSIC","damage":{"ad":0.18,"ap":0.82,"true":0},"healing":0,"shields":1.54,"hardCc":3.46,"armor":0,"magicResist":0,"burstThreats":[],"burstWeight":0,"burstDetails":[],"critUsers":[],"autoAttackers":[],"mainThreat":null,"laneOpponent":null,"tanks":[],"enemies":[{"name":"Lux#E0","championName":"Lux","championId":99,"damageType":"ap","labels":["behind"],"kills":0,"deaths":0,"assists":0,"strength":0.54,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Ahri#E1","championName":"Ahri","championId":103,"damageType":"ap","labels":["behind"],"kills":0,"deaths":0,"assists":0,"strength":0.54,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Syndra#E2","championName":"Syndra","championId":134,"damageType":"ap","labels":["behind"],"kills":0,"deaths":0,"assists":0,"strength":0.54,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Veigar#E3","championName":"Veigar","championId":45,"damageType":"ap","labels":["behind"],"kills":0,"deaths":0,"assists":0,"strength":0.54,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Karma#E4","championName":"Karma","championId":43,"damageType":"ap","labels":["behind"],"kills":0,"deaths":0,"assists":0,"strength":0.54,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"}],"tags":["ap_heavy"]},"pregame":null,"draft":null,"matchup":null,"importResult":null,"scouting":[],"history":[],"events":[{"type":"back_at_base","reason":"purchase","gold":400,"at":1500,"seq":28},{"type":"own_item_sold","itemId":1055,"at":1500,"seq":27},{"type":"own_item_bought","itemId":3033,"at":1500,"seq":26},{"type":"own_item_bought","itemId":3036,"at":1500,"seq":25},{"type":"own_item_bought","itemId":3006,"at":1500,"seq":24},{"type":"own_item_bought","itemId":3046,"at":1500,"seq":23},{"type":"own_item_bought","itemId":3072,"at":1500,"seq":22},{"type":"own_item_bought","itemId":3031,"at":1500,"seq":21},{"type":"level_up","from":1,"level":16,"at":1500,"seq":20}]},"in_game_caos":{"ddragonVersion":"16.23.1","phase":"InProgress","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":null,"snapshot":{"gameTime":300,"gameMode":"KIWI","mapNumber":12,"activePlayer":{"name":"Samira#A0","level":6,"currentGold":900,"runeIds":[],"stats":{},"abilityRanks":{"Q":3,"W":0,"E":1,"R":1}},"players":[{"name":"Samira#A0","championId":360,"championName":"Samira","team":"ORDER","level":6,"position":"bottom","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1},{"id":2003,"slot":1,"count":1}],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":true},{"name":"Leona#A1","championId":89,"championName":"Leona","team":"ORDER","level":1,"position":"top","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Zed#E0","championId":238,"championName":"Zed","team":"CHAOS","level":6,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Syndra#E1","championId":134,"championName":"Syndra","team":"CHAOS","level":6,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1056,"slot":0,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false}],"events":[],"augments":{"chosen":[9004],"offered":[9001,9004,9006]}},"recommendation":{"nextItemId":3031,"buyNowIds":[1037],"vision":null,"buyExtraIds":[],"leftover":25,"sellId":null,"pathIds":[3031,6672,6673,3006,3046,3026],"reason":"[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.","confidence":0.8,"source":"llm","goldMissing":2600,"completionCost":3500,"gameTime":300,"meta":{"patch":"16.23","games":120,"fallback":false,"currentPatch":"16.23","currentGames":120,"profile":"mayhem","profileName":"ARAM Caos","profileLabel":"ARAM Caos","mode":"mayhem","modeNotice":null,"profileFallback":false,"others":[]},"metaProgress":{"patch":"16.23","games":120,"minSample":30},"personal":null,"skill":null,"boots":null,"complete":false,"swap":null,"spare":null,"note":null,"stage":"core","coreIndex":1,"archetype":"ADC crítico","coreSource":"plantilla","exception":null,"startingIds":[],"sample":null,"coreSteps":null,"bootsSource":"plantilla","ai":{"state":"used","message":"Elegido por la IA","latencyMs":4,"tokens":{"prompt":100,"completion":40}},"situationalSource":"plantilla","slot":null,"slotOptions":null},"threat":{"mode":"KIWI","damage":{"ad":0.54,"ap":0.46,"true":0},"healing":0,"shields":0,"hardCc":1.05,"armor":0,"magicResist":0,"burstThreats":["Zed"],"burstWeight":1.13,"burstDetails":[{"championName":"Zed","kills":0,"deaths":0,"assists":0,"completedItems":0,"strength":1.13}],"critUsers":[],"autoAttackers":[],"mainThreat":null,"laneOpponent":null,"tanks":[],"enemies":[{"name":"Zed#E0","championName":"Zed","championId":238,"damageType":"ad","labels":["assassin"],"kills":0,"deaths":0,"assists":0,"strength":1.13,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Syndra#E1","championName":"Syndra","championId":134,"damageType":"ap","labels":[],"kills":0,"deaths":0,"assists":0,"strength":1.11,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"}],"tags":["mixed_damage","burst_assassins"]},"pregame":null,"draft":null,"matchup":null,"importResult":null,"scouting":[],"history":[],"events":[]},"in_game_arena":{"ddragonVersion":"16.23.1","phase":"InProgress","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":null,"snapshot":{"gameTime":300,"gameMode":"CHERRY","mapNumber":30,"activePlayer":{"name":"Samira#A0","level":6,"currentGold":900,"runeIds":[],"stats":{},"abilityRanks":{"Q":3,"W":0,"E":1,"R":1}},"players":[{"name":"Samira#A0","championId":360,"championName":"Samira","team":"ORDER","level":6,"position":"bottom","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1},{"id":2003,"slot":1,"count":1}],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":true},{"name":"Leona#A1","championId":89,"championName":"Leona","team":"ORDER","level":1,"position":"top","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[],"spells":["SummonerFlash","SummonerHeal"],"isBot":false,"isActive":false},{"name":"Zed#E0","championId":238,"championName":"Zed","team":"CHAOS","level":6,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1055,"slot":0,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false},{"name":"Syndra#E1","championId":134,"championName":"Syndra","team":"CHAOS","level":6,"position":"","kills":0,"deaths":0,"assists":0,"creepScore":0,"isDead":false,"items":[{"id":1056,"slot":0,"count":1}],"spells":["SummonerFlash","SummonerIgnite"],"isBot":false,"isActive":false}],"events":[]},"recommendation":{"nextItemId":3031,"buyNowIds":[1037],"vision":null,"buyExtraIds":[],"leftover":25,"sellId":null,"pathIds":[3031,3006,6676,6673,3026,3156],"reason":"Primer ítem core, lo que más gana con Samira en el parche (56% en 640 partidas).","confidence":0.8,"source":"heuristic","goldMissing":2600,"completionCost":3500,"gameTime":300,"meta":{"patch":"16.23","games":640,"fallback":false,"currentPatch":"16.23","currentGames":640,"profile":"standard","profileName":"Builds (estándar)","profileLabel":"Builds (estándar) · Esmeralda+","mode":"standard","modeNotice":"Arena: te muestro la build de la Grieta (todavía sin datos de Arena).","profileFallback":false,"others":[{"profile":"high_elo","name":"High elo","games":210,"coreDiffers":true,"coreIds":[6673,3031,6676]}]},"metaProgress":{"patch":"16.23","games":640,"minSample":30},"personal":null,"skill":{"unspent":1,"skill":"E","reason":"orden de la meta: Q > E > W","games":640,"order":["Q","E","W"]},"boots":null,"complete":false,"swap":null,"spare":null,"note":null,"stage":"core","coreIndex":1,"archetype":"ADC crítico","coreSource":"meta","exception":null,"startingIds":[],"sample":{"games":640,"winrate":0.559375,"minSample":30,"preliminary":false},"coreSteps":[{"itemId":3031,"games":640,"winrate":0.559375,"preliminary":false},{"itemId":6676,"games":640,"winrate":0.559375,"preliminary":false},{"itemId":6673,"games":640,"winrate":0.559375,"preliminary":false}],"bootsSource":"meta","ai":{"state":"not_needed","message":"IA: una sola opción en este paso, no hace falta consultarla."},"situationalSource":"meta","slot":null,"slotOptions":null},"threat":{"mode":"CHERRY","damage":{"ad":0.54,"ap":0.46,"true":0},"healing":0,"shields":0,"hardCc":1.05,"armor":0,"magicResist":0,"burstThreats":["Zed"],"burstWeight":1.13,"burstDetails":[{"championName":"Zed","kills":0,"deaths":0,"assists":0,"completedItems":0,"strength":1.13}],"critUsers":[],"autoAttackers":[],"mainThreat":null,"laneOpponent":null,"tanks":[],"enemies":[{"name":"Zed#E0","championName":"Zed","championId":238,"damageType":"ad","labels":["assassin"],"kills":0,"deaths":0,"assists":0,"strength":1.13,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"},{"name":"Syndra#E1","championName":"Syndra","championId":134,"damageType":"ap","labels":[],"kills":0,"deaths":0,"assists":0,"strength":1.11,"completedItems":0,"summary":"va 0/0/0 con 0 ítems"}],"tags":["mixed_damage","burst_assassins"]},"pregame":null,"draft":null,"matchup":null,"importResult":null,"scouting":[],"history":[],"events":[]},"post_game":{"ddragonVersion":"16.23.1","phase":"EndOfGame","summoner":{"summonerId":1,"puuid":"sim","gameName":"Simulador","tagLine":"LAS","summonerLevel":100},"champSelect":null,"snapshot":null,"recommendation":null,"threat":null,"pregame":null,"draft":null,"matchup":null,"importResult":null,"scouting":[],"history":[],"events":[]}}
+{
+  "champ_select": {
+    "ddragonVersion": "16.23.1",
+    "phase": "ChampSelect",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": {
+      "phase": "FINALIZATION",
+      "localCellId": 0,
+      "myTeam": [
+        {
+          "cellId": 0,
+          "championId": 360,
+          "championPickIntent": 360,
+          "position": "bottom",
+          "isLocalPlayer": true,
+          "locked": true
+        },
+        {
+          "cellId": 1,
+          "championId": 516,
+          "championPickIntent": 516,
+          "position": "utility",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 2,
+          "championId": 254,
+          "championPickIntent": 254,
+          "position": "top",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 3,
+          "championId": 103,
+          "championPickIntent": 103,
+          "position": "middle",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 4,
+          "championId": 89,
+          "championPickIntent": 89,
+          "position": "jungle",
+          "isLocalPlayer": false,
+          "locked": true
+        }
+      ],
+      "theirTeam": [
+        {
+          "cellId": 5,
+          "championId": 122,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 6,
+          "championId": 19,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 7,
+          "championId": 238,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 8,
+          "championId": 51,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 9,
+          "championId": 99,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        }
+      ],
+      "myChampionId": 360,
+      "myChampionLocked": true,
+      "myPosition": "bottom",
+      "laneOpponentChampionId": 51,
+      "enemyRoles": [
+        {
+          "cellId": 5,
+          "championId": 122,
+          "role": "top",
+          "confidence": 0.46,
+          "alternatives": [
+            { "role": "jungle", "confidence": 0.4 },
+            { "role": "utility", "confidence": 0.13 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 6,
+          "championId": 19,
+          "role": "jungle",
+          "confidence": 0.4,
+          "alternatives": [
+            { "role": "top", "confidence": 0.46 },
+            { "role": "utility", "confidence": 0.13 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 7,
+          "championId": 238,
+          "role": "middle",
+          "confidence": 0.74,
+          "alternatives": [
+            { "role": "jungle", "confidence": 0.2 },
+            { "role": "top", "confidence": 0.07 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 8,
+          "championId": 51,
+          "role": "bottom",
+          "confidence": 0.99,
+          "alternatives": [],
+          "known": false
+        },
+        {
+          "cellId": 9,
+          "championId": 99,
+          "role": "utility",
+          "confidence": 0.74,
+          "alternatives": [{ "role": "middle", "confidence": 0.25 }],
+          "known": false
+        }
+      ],
+      "laneOpponents": [
+        { "championId": 51, "role": "bottom", "confidence": 0.99, "known": false },
+        { "championId": 99, "role": "utility", "confidence": 0.74, "known": false }
+      ],
+      "bans": [],
+      "mySide": null,
+      "queueId": null
+    },
+    "snapshot": null,
+    "recommendation": null,
+    "threat": null,
+    "pregame": {
+      "championId": 360,
+      "championName": "Samira",
+      "opponentChampionId": 51,
+      "position": "bottom",
+      "runes": {
+        "name": "Nahizu Sensei – Samira",
+        "primaryStyleId": 8000,
+        "subStyleId": 8300,
+        "selectedPerkIds": [8008, 9111, 9104, 8014, 8304, 8347],
+        "statShardIds": [5005, 5008, 5011]
+      },
+      "runeSource": {
+        "kind": "meta",
+        "games": 320,
+        "winrate": 0.569,
+        "repaired": false,
+        "problems": [],
+        "candidates": 2
+      },
+      "summonerSpellIds": [4, 7],
+      "spells": { "spell1Id": 4, "spell2Id": 7 },
+      "flashKey": "D",
+      "startingItemIds": [1055, 2003],
+      "skillOrder": ["Q", "E", "W"],
+      "skillStart": ["Q", "E", "W"],
+      "personal": [],
+      "itemSet": {
+        "title": "Nahizu Sensei – Samira",
+        "blocks": [
+          { "name": "Iniciales", "itemIds": [1055, 2003] },
+          { "name": "Core", "itemIds": [3031, 6676, 6673] },
+          { "name": "Botas", "itemIds": [3006] },
+          { "name": "Situacionales", "itemIds": [3026, 3156, 3032, 6672] }
+        ]
+      },
+      "reason": "[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.",
+      "source": "llm",
+      "meta": {
+        "patch": "16.23",
+        "games": 640,
+        "fallback": false,
+        "currentPatch": "16.23",
+        "currentGames": 640,
+        "profile": "standard",
+        "profileName": "Builds (estándar)",
+        "profileLabel": "Builds (estándar) · Esmeralda+",
+        "mode": "standard",
+        "modeNotice": null,
+        "profileFallback": false,
+        "others": [
+          {
+            "profile": "high_elo",
+            "name": "High elo",
+            "games": 210,
+            "coreDiffers": true,
+            "coreIds": [6673, 3031, 6676]
+          }
+        ]
+      },
+      "notes": []
+    },
+    "draft": {
+      "phase": "locked",
+      "role": "bottom",
+      "bans": [
+        {
+          "championId": 360,
+          "championName": "Samira",
+          "score": 5.9,
+          "line": "Fuerte en tu rol: 56 % de victorias (n=640)",
+          "parts": [{ "label": "Fuerza en el parche (56 %, n=640)", "value": 5.9 }],
+          "inPool": false,
+          "winrate": 0.559,
+          "games": 640
+        }
+      ],
+      "picks": [
+        {
+          "championId": 360,
+          "championName": "Samira",
+          "score": 9.9,
+          "line": "Lo jugás: 8/11 victorias",
+          "parts": [
+            { "label": "Fuerza en el parche (56 %, n=640)", "value": 5.9 },
+            { "label": "Tu pool", "value": 4 }
+          ],
+          "inPool": true,
+          "winrate": 0.559,
+          "games": 640
+        },
+        {
+          "championId": 777,
+          "championName": "Yone",
+          "score": 4,
+          "line": "Lo jugás: 2/4 victorias (sin datos de meta suficientes)",
+          "parts": [{ "label": "Tu pool", "value": 4 }],
+          "inPool": true,
+          "winrate": null,
+          "games": 0
+        }
+      ],
+      "notes": []
+    },
+    "matchup": {
+      "me": "Samira",
+      "rival": "Caitlyn",
+      "bullets": [{ "text": "[IA simulada] bullets", "source": "ia" }],
+      "matchup": null,
+      "keySpell": { "key": "Q", "name": "Disparo Pacificador", "cooldown": 10 }
+    },
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": []
+  },
+  "champ_select_jungle": {
+    "ddragonVersion": "16.23.1",
+    "phase": "ChampSelect",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": {
+      "phase": "FINALIZATION",
+      "localCellId": 0,
+      "myTeam": [
+        {
+          "cellId": 0,
+          "championId": 64,
+          "championPickIntent": 64,
+          "position": "jungle",
+          "isLocalPlayer": true,
+          "locked": true
+        },
+        {
+          "cellId": 1,
+          "championId": 516,
+          "championPickIntent": 516,
+          "position": "utility",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 2,
+          "championId": 254,
+          "championPickIntent": 254,
+          "position": "top",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 3,
+          "championId": 103,
+          "championPickIntent": 103,
+          "position": "middle",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 4,
+          "championId": 89,
+          "championPickIntent": 89,
+          "position": "jungle",
+          "isLocalPlayer": false,
+          "locked": true
+        }
+      ],
+      "theirTeam": [
+        {
+          "cellId": 5,
+          "championId": 122,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 6,
+          "championId": 19,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 7,
+          "championId": 238,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 8,
+          "championId": 51,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        },
+        {
+          "cellId": 9,
+          "championId": 99,
+          "championPickIntent": 0,
+          "position": "",
+          "isLocalPlayer": false,
+          "locked": true
+        }
+      ],
+      "myChampionId": 64,
+      "myChampionLocked": true,
+      "myPosition": "jungle",
+      "laneOpponentChampionId": 19,
+      "enemyRoles": [
+        {
+          "cellId": 5,
+          "championId": 122,
+          "role": "top",
+          "confidence": 0.46,
+          "alternatives": [
+            { "role": "jungle", "confidence": 0.4 },
+            { "role": "utility", "confidence": 0.13 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 6,
+          "championId": 19,
+          "role": "jungle",
+          "confidence": 0.4,
+          "alternatives": [
+            { "role": "top", "confidence": 0.46 },
+            { "role": "utility", "confidence": 0.13 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 7,
+          "championId": 238,
+          "role": "middle",
+          "confidence": 0.74,
+          "alternatives": [
+            { "role": "jungle", "confidence": 0.2 },
+            { "role": "top", "confidence": 0.07 }
+          ],
+          "known": false
+        },
+        {
+          "cellId": 8,
+          "championId": 51,
+          "role": "bottom",
+          "confidence": 0.99,
+          "alternatives": [],
+          "known": false
+        },
+        {
+          "cellId": 9,
+          "championId": 99,
+          "role": "utility",
+          "confidence": 0.74,
+          "alternatives": [{ "role": "middle", "confidence": 0.25 }],
+          "known": false
+        }
+      ],
+      "laneOpponents": [{ "championId": 19, "role": "jungle", "confidence": 0.4, "known": false }],
+      "bans": [],
+      "mySide": null,
+      "queueId": null
+    },
+    "snapshot": null,
+    "recommendation": null,
+    "threat": null,
+    "pregame": {
+      "championId": 64,
+      "championName": "Lee Sin",
+      "opponentChampionId": 19,
+      "position": "jungle",
+      "runes": {
+        "name": "Nahizu Sensei – Lee Sin",
+        "primaryStyleId": 8000,
+        "subStyleId": 8200,
+        "selectedPerkIds": [8010, 9111, 9104, 8299, 8226, 8210],
+        "statShardIds": [5005, 5008, 5011]
+      },
+      "runeSource": {
+        "kind": "meta",
+        "games": 128,
+        "winrate": 0.57,
+        "repaired": false,
+        "problems": [],
+        "candidates": 1
+      },
+      "summonerSpellIds": [4, 11],
+      "spells": { "spell1Id": 4, "spell2Id": 11 },
+      "flashKey": "D",
+      "startingItemIds": [1102, 2003],
+      "skillOrder": ["Q", "W", "E"],
+      "skillStart": ["Q", "W", "E"],
+      "personal": [],
+      "itemSet": {
+        "title": "Nahizu Sensei – Lee Sin",
+        "blocks": [
+          { "name": "Iniciales", "itemIds": [1102, 2003] },
+          { "name": "Core", "itemIds": [6692, 3111, 3071, 6333] },
+          { "name": "Botas", "itemIds": [3006] },
+          { "name": "Situacionales", "itemIds": [3026, 3139, 6694, 3156] }
+        ]
+      },
+      "reason": "Página más ganadora del parche 26.23 (16.23): 57% de victorias en 128 partidas.",
+      "source": "heuristic",
+      "meta": {
+        "patch": "16.23",
+        "games": 128,
+        "fallback": false,
+        "currentPatch": "16.23",
+        "currentGames": 128,
+        "profile": "standard",
+        "profileName": "Builds (estándar)",
+        "profileLabel": "Builds (estándar) · Esmeralda+",
+        "mode": "standard",
+        "modeNotice": null,
+        "profileFallback": false,
+        "others": []
+      },
+      "notes": []
+    },
+    "draft": {
+      "phase": "locked",
+      "role": "jungle",
+      "bans": [
+        {
+          "championId": 64,
+          "championName": "Lee Sin",
+          "score": 7,
+          "line": "Fuerte en tu rol: 57 % de victorias (n=128)",
+          "parts": [{ "label": "Fuerza en el parche (57 %, n=128)", "value": 7 }],
+          "inPool": false,
+          "winrate": 0.57,
+          "games": 128
+        }
+      ],
+      "picks": [
+        {
+          "championId": 360,
+          "championName": "Samira",
+          "score": 4,
+          "line": "Lo jugás: 8/11 victorias (sin datos de meta suficientes)",
+          "parts": [{ "label": "Tu pool", "value": 4 }],
+          "inPool": true,
+          "winrate": null,
+          "games": 0
+        },
+        {
+          "championId": 777,
+          "championName": "Yone",
+          "score": 4,
+          "line": "Lo jugás: 2/4 victorias (sin datos de meta suficientes)",
+          "parts": [{ "label": "Tu pool", "value": 4 }],
+          "inPool": true,
+          "winrate": null,
+          "games": 0
+        },
+        {
+          "championId": 64,
+          "championName": "Lee Sin",
+          "score": 7,
+          "line": "Fuera de tu pool · 57 % de victorias en la meta (n=128)",
+          "parts": [{ "label": "Fuerza en el parche (57 %, n=128)", "value": 7 }],
+          "inPool": false,
+          "winrate": 0.57,
+          "games": 128
+        }
+      ],
+      "notes": []
+    },
+    "matchup": {
+      "me": "Lee Sin",
+      "rival": "Warwick",
+      "bullets": [
+        {
+          "text": "Warwick pega fuerte en los niveles 3, 6; ahí jugá más seguro.",
+          "source": "datos"
+        }
+      ],
+      "matchup": null,
+      "keySpell": null
+    },
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": []
+  },
+  "in_game": {
+    "ddragonVersion": "16.23.1",
+    "phase": "InProgress",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": null,
+    "snapshot": {
+      "gameTime": 840,
+      "gameMode": "CLASSIC",
+      "mapNumber": 11,
+      "activePlayer": {
+        "name": "Samira#A0",
+        "level": 7,
+        "currentGold": 900,
+        "runeIds": [],
+        "stats": {},
+        "abilityRanks": { "Q": 4, "W": 0, "E": 1, "R": 1 }
+      },
+      "players": [
+        {
+          "name": "Samira#A0",
+          "championId": 360,
+          "championName": "Samira",
+          "team": "ORDER",
+          "level": 7,
+          "position": "bottom",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1055, "slot": 0, "count": 1 },
+            { "id": 1036, "slot": 1, "count": 1 },
+            { "id": 1037, "slot": 2, "count": 1 },
+            { "id": 1018, "slot": 3, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": true
+        },
+        {
+          "name": "Leona#A1",
+          "championId": 89,
+          "championName": "Leona",
+          "team": "ORDER",
+          "level": 1,
+          "position": "utility",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Ornn#A2",
+          "championId": 516,
+          "championName": "Ornn",
+          "team": "ORDER",
+          "level": 1,
+          "position": "top",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Ahri#A3",
+          "championId": 103,
+          "championName": "Ahri",
+          "team": "ORDER",
+          "level": 1,
+          "position": "middle",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Vi#A4",
+          "championId": 254,
+          "championName": "Vi",
+          "team": "ORDER",
+          "level": 1,
+          "position": "jungle",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Zed#E0",
+          "championId": 238,
+          "championName": "Zed",
+          "team": "CHAOS",
+          "level": 3,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1055, "slot": 0, "count": 1 },
+            { "id": 1036, "slot": 1, "count": 1 },
+            { "id": 1038, "slot": 2, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Syndra#E1",
+          "championId": 134,
+          "championName": "Syndra",
+          "team": "CHAOS",
+          "level": 3,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 3020, "slot": 0, "count": 1 },
+            { "id": 1052, "slot": 1, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Darius#E2",
+          "championId": 122,
+          "championName": "Darius",
+          "team": "CHAOS",
+          "level": 3,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1054, "slot": 0, "count": 1 },
+            { "id": 1029, "slot": 1, "count": 1 },
+            { "id": 1031, "slot": 2, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Veigar#E3",
+          "championId": 45,
+          "championName": "Veigar",
+          "team": "CHAOS",
+          "level": 3,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 3020, "slot": 0, "count": 1 },
+            { "id": 1026, "slot": 1, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Warwick#E4",
+          "championId": 19,
+          "championName": "Warwick",
+          "team": "CHAOS",
+          "level": 3,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1055, "slot": 0, "count": 1 },
+            { "id": 1036, "slot": 1, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        }
+      ],
+      "events": []
+    },
+    "recommendation": {
+      "nextItemId": 3031,
+      "buyNowIds": [],
+      "vision": null,
+      "buyExtraIds": [2003],
+      "leftover": 850,
+      "sellId": null,
+      "pathIds": [3031, 3006, 6676, 6673, 3026, 3156],
+      "reason": "Primer ítem core, lo que más gana con Samira en el parche (56% en 640 partidas). Ya tenés partes de Danza Fantasma, pero primero terminá Filo del Infinito.",
+      "confidence": 0.8,
+      "source": "heuristic",
+      "goldMissing": 1125,
+      "completionCost": 2025,
+      "gameTime": 840,
+      "meta": {
+        "patch": "16.23",
+        "games": 640,
+        "fallback": false,
+        "currentPatch": "16.23",
+        "currentGames": 640,
+        "profile": "standard",
+        "profileName": "Builds (estándar)",
+        "profileLabel": "Builds (estándar) · Esmeralda+",
+        "mode": "standard",
+        "modeNotice": null,
+        "profileFallback": false,
+        "others": [
+          {
+            "profile": "high_elo",
+            "name": "High elo",
+            "games": 210,
+            "coreDiffers": true,
+            "coreIds": [6673, 3031, 6676]
+          }
+        ]
+      },
+      "metaProgress": { "patch": "16.23", "games": 640, "minSample": 30 },
+      "personal": null,
+      "skill": {
+        "unspent": 1,
+        "skill": "E",
+        "reason": "orden de la meta: Q > E > W",
+        "games": 640,
+        "order": ["Q", "E", "W"]
+      },
+      "boots": { "itemId": 3006, "goldMissing": 200, "affordable": false, "sellId": null },
+      "complete": false,
+      "swap": null,
+      "spare": null,
+      "note": "Ya tenés partes de Danza Fantasma, pero primero terminá Filo del Infinito.",
+      "stage": "core",
+      "coreIndex": 1,
+      "archetype": "ADC crítico",
+      "coreSource": "meta",
+      "exception": null,
+      "startingIds": [],
+      "sample": { "games": 640, "winrate": 0.559375, "minSample": 30, "preliminary": false },
+      "coreSteps": [
+        { "itemId": 3031, "games": 640, "winrate": 0.559375, "preliminary": false },
+        { "itemId": 6676, "games": 640, "winrate": 0.559375, "preliminary": false },
+        { "itemId": 6673, "games": 640, "winrate": 0.559375, "preliminary": false }
+      ],
+      "bootsSource": "meta",
+      "ai": {
+        "state": "not_needed",
+        "message": "IA: una sola opción en este paso, no hace falta consultarla."
+      },
+      "situationalSource": "meta",
+      "slot": null,
+      "slotOptions": null
+    },
+    "threat": {
+      "mode": "CLASSIC",
+      "damage": { "ad": 0.53, "ap": 0.45, "true": 0.03 },
+      "healing": 1.47,
+      "shields": 0,
+      "hardCc": 3.2,
+      "armor": 1.1,
+      "magicResist": 0,
+      "burstThreats": ["Zed"],
+      "burstWeight": 1.32,
+      "burstDetails": [
+        {
+          "championName": "Zed",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "completedItems": 0,
+          "strength": 1.32
+        }
+      ],
+      "critUsers": [],
+      "autoAttackers": [],
+      "mainThreat": "Zed",
+      "laneOpponent": null,
+      "tanks": [],
+      "enemies": [
+        {
+          "name": "Zed#E0",
+          "championName": "Zed",
+          "championId": 238,
+          "damageType": "ad",
+          "labels": ["main_threat", "assassin"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.32,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Syndra#E1",
+          "championName": "Syndra",
+          "championId": 134,
+          "damageType": "ap",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.16,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Darius#E2",
+          "championName": "Darius",
+          "championId": 122,
+          "damageType": "ad",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.17,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Veigar#E3",
+          "championName": "Veigar",
+          "championId": 45,
+          "damageType": "ap",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.28,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Warwick#E4",
+          "championName": "Warwick",
+          "championId": 19,
+          "damageType": "ad",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.96,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        }
+      ],
+      "tags": ["mixed_damage", "burst_assassins"]
+    },
+    "pregame": null,
+    "draft": null,
+    "matchup": null,
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": [
+      {
+        "type": "enemy_item_sold",
+        "player": "Veigar#E3",
+        "championName": "Veigar",
+        "itemId": 1056,
+        "at": 780,
+        "seq": 19
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Veigar#E3",
+        "championName": "Veigar",
+        "itemId": 3020,
+        "at": 780,
+        "seq": 18
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Darius#E2",
+        "championName": "Darius",
+        "itemId": 1031,
+        "at": 780,
+        "seq": 17
+      },
+      {
+        "type": "enemy_item_sold",
+        "player": "Syndra#E1",
+        "championName": "Syndra",
+        "itemId": 1056,
+        "at": 780,
+        "seq": 16
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Syndra#E1",
+        "championName": "Syndra",
+        "itemId": 3020,
+        "at": 780,
+        "seq": 15
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Zed#E0",
+        "championName": "Zed",
+        "itemId": 1038,
+        "at": 780,
+        "seq": 14
+      },
+      { "type": "back_at_base", "reason": "purchase", "gold": 900, "at": 780, "seq": 13 },
+      { "type": "own_item_bought", "itemId": 1018, "at": 780, "seq": 12 },
+      { "type": "level_up", "from": 6, "level": 7, "at": 780, "seq": 11 },
+      {
+        "type": "enemy_item_bought",
+        "player": "Warwick#E4",
+        "championName": "Warwick",
+        "itemId": 1036,
+        "at": 600,
+        "seq": 10
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Veigar#E3",
+        "championName": "Veigar",
+        "itemId": 1026,
+        "at": 600,
+        "seq": 9
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Darius#E2",
+        "championName": "Darius",
+        "itemId": 1029,
+        "at": 600,
+        "seq": 8
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Syndra#E1",
+        "championName": "Syndra",
+        "itemId": 1052,
+        "at": 600,
+        "seq": 7
+      },
+      {
+        "type": "enemy_item_bought",
+        "player": "Zed#E0",
+        "championName": "Zed",
+        "itemId": 1036,
+        "at": 600,
+        "seq": 6
+      },
+      { "type": "back_at_base", "reason": "purchase", "gold": 300, "at": 600, "seq": 5 },
+      { "type": "own_item_bought", "itemId": 1037, "at": 600, "seq": 4 },
+      { "type": "level_up", "from": 5, "level": 6, "at": 600, "seq": 3 },
+      { "type": "back_at_base", "reason": "purchase", "gold": 1150, "at": 480, "seq": 2 },
+      { "type": "own_item_bought", "itemId": 1036, "at": 480, "seq": 1 },
+      { "type": "level_up", "from": 3, "level": 5, "at": 480, "seq": 0 }
+    ]
+  },
+  "in_game_complete": {
+    "ddragonVersion": "16.23.1",
+    "phase": "InProgress",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": null,
+    "snapshot": {
+      "gameTime": 1500,
+      "gameMode": "CLASSIC",
+      "mapNumber": 11,
+      "activePlayer": {
+        "name": "Caitlyn#A0",
+        "level": 16,
+        "currentGold": 400,
+        "runeIds": [],
+        "stats": {},
+        "abilityRanks": { "Q": 5, "W": 2, "E": 5, "R": 3 }
+      },
+      "players": [
+        {
+          "name": "Caitlyn#A0",
+          "championId": 51,
+          "championName": "Caitlyn",
+          "team": "ORDER",
+          "level": 16,
+          "position": "bottom",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 210,
+          "isDead": false,
+          "items": [
+            { "id": 3031, "slot": 0, "count": 1 },
+            { "id": 3072, "slot": 1, "count": 1 },
+            { "id": 3046, "slot": 2, "count": 1 },
+            { "id": 3006, "slot": 3, "count": 1 },
+            { "id": 3036, "slot": 4, "count": 1 },
+            { "id": 3033, "slot": 5, "count": 1 },
+            { "id": 3340, "slot": 6, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": true
+        },
+        {
+          "name": "Leona#A1",
+          "championId": 89,
+          "championName": "Leona",
+          "team": "ORDER",
+          "level": 1,
+          "position": "utility",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Ornn#A2",
+          "championId": 516,
+          "championName": "Ornn",
+          "team": "ORDER",
+          "level": 1,
+          "position": "top",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Ahri#A3",
+          "championId": 103,
+          "championName": "Ahri",
+          "team": "ORDER",
+          "level": 1,
+          "position": "middle",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Vi#A4",
+          "championId": 254,
+          "championName": "Vi",
+          "team": "ORDER",
+          "level": 1,
+          "position": "jungle",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Lux#E0",
+          "championId": 99,
+          "championName": "Lux",
+          "team": "CHAOS",
+          "level": 1,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Ahri#E1",
+          "championId": 103,
+          "championName": "Ahri",
+          "team": "CHAOS",
+          "level": 1,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Syndra#E2",
+          "championId": 134,
+          "championName": "Syndra",
+          "team": "CHAOS",
+          "level": 1,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Veigar#E3",
+          "championId": 45,
+          "championName": "Veigar",
+          "team": "CHAOS",
+          "level": 1,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Karma#E4",
+          "championId": 43,
+          "championName": "Karma",
+          "team": "CHAOS",
+          "level": 1,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        }
+      ],
+      "events": []
+    },
+    "recommendation": {
+      "nextItemId": 3139,
+      "buyNowIds": [],
+      "vision": { "trinketId": 3363, "level": 9 },
+      "buyExtraIds": [],
+      "leftover": 400,
+      "sellId": null,
+      "pathIds": [3139, 3156, 3026, 3032, 6672, 6676],
+      "reason": "[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.",
+      "confidence": 0.8,
+      "source": "llm",
+      "goldMissing": 2800,
+      "completionCost": 3200,
+      "gameTime": 1500,
+      "meta": null,
+      "metaProgress": { "patch": "16.23", "games": 0, "minSample": 30 },
+      "personal": null,
+      "skill": null,
+      "boots": null,
+      "complete": true,
+      "swap": {
+        "sellId": 3036,
+        "buyId": 3139,
+        "goldMissing": 490,
+        "cost": 3200,
+        "refund": 2310,
+        "reason": "el 82% del daño rival es mágico"
+      },
+      "spare": null,
+      "note": "Compraste Recordatorio Mortal en lugar de Filo del Infinito; siguiente: Cimitarra Mercurial.",
+      "stage": "situational",
+      "coreIndex": null,
+      "archetype": "ADC crítico",
+      "coreSource": "plantilla",
+      "exception": null,
+      "startingIds": [],
+      "sample": null,
+      "coreSteps": null,
+      "bootsSource": "plantilla",
+      "ai": {
+        "state": "used",
+        "message": "Elegido por la IA",
+        "latencyMs": 6,
+        "tokens": { "prompt": 100, "completion": 40 }
+      },
+      "situationalSource": "plantilla",
+      "slot": null,
+      "slotOptions": null
+    },
+    "threat": {
+      "mode": "CLASSIC",
+      "damage": { "ad": 0.18, "ap": 0.82, "true": 0 },
+      "healing": 0,
+      "shields": 1.54,
+      "hardCc": 3.46,
+      "armor": 0,
+      "magicResist": 0,
+      "burstThreats": [],
+      "burstWeight": 0,
+      "burstDetails": [],
+      "critUsers": [],
+      "autoAttackers": [],
+      "mainThreat": null,
+      "laneOpponent": null,
+      "tanks": [],
+      "enemies": [
+        {
+          "name": "Lux#E0",
+          "championName": "Lux",
+          "championId": 99,
+          "damageType": "ap",
+          "labels": ["behind"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.54,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Ahri#E1",
+          "championName": "Ahri",
+          "championId": 103,
+          "damageType": "ap",
+          "labels": ["behind"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.54,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Syndra#E2",
+          "championName": "Syndra",
+          "championId": 134,
+          "damageType": "ap",
+          "labels": ["behind"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.54,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Veigar#E3",
+          "championName": "Veigar",
+          "championId": 45,
+          "damageType": "ap",
+          "labels": ["behind"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.54,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Karma#E4",
+          "championName": "Karma",
+          "championId": 43,
+          "damageType": "ap",
+          "labels": ["behind"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 0.54,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        }
+      ],
+      "tags": ["ap_heavy"]
+    },
+    "pregame": null,
+    "draft": null,
+    "matchup": null,
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": [
+      { "type": "back_at_base", "reason": "purchase", "gold": 400, "at": 1500, "seq": 28 },
+      { "type": "own_item_sold", "itemId": 1055, "at": 1500, "seq": 27 },
+      { "type": "own_item_bought", "itemId": 3033, "at": 1500, "seq": 26 },
+      { "type": "own_item_bought", "itemId": 3036, "at": 1500, "seq": 25 },
+      { "type": "own_item_bought", "itemId": 3006, "at": 1500, "seq": 24 },
+      { "type": "own_item_bought", "itemId": 3046, "at": 1500, "seq": 23 },
+      { "type": "own_item_bought", "itemId": 3072, "at": 1500, "seq": 22 },
+      { "type": "own_item_bought", "itemId": 3031, "at": 1500, "seq": 21 },
+      { "type": "level_up", "from": 1, "level": 16, "at": 1500, "seq": 20 }
+    ]
+  },
+  "in_game_caos": {
+    "ddragonVersion": "16.23.1",
+    "phase": "InProgress",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": null,
+    "snapshot": {
+      "gameTime": 300,
+      "gameMode": "KIWI",
+      "mapNumber": 12,
+      "activePlayer": {
+        "name": "Samira#A0",
+        "level": 6,
+        "currentGold": 900,
+        "runeIds": [],
+        "stats": {},
+        "abilityRanks": { "Q": 3, "W": 0, "E": 1, "R": 1 }
+      },
+      "players": [
+        {
+          "name": "Samira#A0",
+          "championId": 360,
+          "championName": "Samira",
+          "team": "ORDER",
+          "level": 6,
+          "position": "bottom",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1055, "slot": 0, "count": 1 },
+            { "id": 2003, "slot": 1, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": true
+        },
+        {
+          "name": "Leona#A1",
+          "championId": 89,
+          "championName": "Leona",
+          "team": "ORDER",
+          "level": 1,
+          "position": "top",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Zed#E0",
+          "championId": 238,
+          "championName": "Zed",
+          "team": "CHAOS",
+          "level": 6,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [{ "id": 1055, "slot": 0, "count": 1 }],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Syndra#E1",
+          "championId": 134,
+          "championName": "Syndra",
+          "team": "CHAOS",
+          "level": 6,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [{ "id": 1056, "slot": 0, "count": 1 }],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        }
+      ],
+      "events": [],
+      "augments": { "chosen": [9004], "offered": [9001, 9004, 9006] }
+    },
+    "recommendation": {
+      "nextItemId": 3031,
+      "buyNowIds": [1037],
+      "vision": null,
+      "buyExtraIds": [],
+      "leftover": 25,
+      "sellId": null,
+      "pathIds": [3031, 6672, 6673, 3006, 3046, 3026],
+      "reason": "[IA simulada] Coincide con la mejor opción del motor para este momento de la partida.",
+      "confidence": 0.8,
+      "source": "llm",
+      "goldMissing": 2600,
+      "completionCost": 3500,
+      "gameTime": 300,
+      "meta": {
+        "patch": "16.23",
+        "games": 120,
+        "fallback": false,
+        "currentPatch": "16.23",
+        "currentGames": 120,
+        "profile": "mayhem",
+        "profileName": "ARAM Caos",
+        "profileLabel": "ARAM Caos",
+        "mode": "mayhem",
+        "modeNotice": null,
+        "profileFallback": false,
+        "others": []
+      },
+      "metaProgress": { "patch": "16.23", "games": 120, "minSample": 30 },
+      "personal": null,
+      "skill": null,
+      "boots": null,
+      "complete": false,
+      "swap": null,
+      "spare": null,
+      "note": null,
+      "stage": "core",
+      "coreIndex": 1,
+      "archetype": "ADC crítico",
+      "coreSource": "plantilla",
+      "exception": null,
+      "startingIds": [],
+      "sample": null,
+      "coreSteps": null,
+      "bootsSource": "plantilla",
+      "ai": {
+        "state": "used",
+        "message": "Elegido por la IA",
+        "latencyMs": 4,
+        "tokens": { "prompt": 100, "completion": 40 }
+      },
+      "situationalSource": "plantilla",
+      "slot": null,
+      "slotOptions": null
+    },
+    "threat": {
+      "mode": "KIWI",
+      "damage": { "ad": 0.54, "ap": 0.46, "true": 0 },
+      "healing": 0,
+      "shields": 0,
+      "hardCc": 1.05,
+      "armor": 0,
+      "magicResist": 0,
+      "burstThreats": ["Zed"],
+      "burstWeight": 1.13,
+      "burstDetails": [
+        {
+          "championName": "Zed",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "completedItems": 0,
+          "strength": 1.13
+        }
+      ],
+      "critUsers": [],
+      "autoAttackers": [],
+      "mainThreat": null,
+      "laneOpponent": null,
+      "tanks": [],
+      "enemies": [
+        {
+          "name": "Zed#E0",
+          "championName": "Zed",
+          "championId": 238,
+          "damageType": "ad",
+          "labels": ["assassin"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.13,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Syndra#E1",
+          "championName": "Syndra",
+          "championId": 134,
+          "damageType": "ap",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.11,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        }
+      ],
+      "tags": ["mixed_damage", "burst_assassins"]
+    },
+    "pregame": null,
+    "draft": null,
+    "matchup": null,
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": []
+  },
+  "in_game_arena": {
+    "ddragonVersion": "16.23.1",
+    "phase": "InProgress",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": null,
+    "snapshot": {
+      "gameTime": 300,
+      "gameMode": "CHERRY",
+      "mapNumber": 30,
+      "activePlayer": {
+        "name": "Samira#A0",
+        "level": 6,
+        "currentGold": 900,
+        "runeIds": [],
+        "stats": {},
+        "abilityRanks": { "Q": 3, "W": 0, "E": 1, "R": 1 }
+      },
+      "players": [
+        {
+          "name": "Samira#A0",
+          "championId": 360,
+          "championName": "Samira",
+          "team": "ORDER",
+          "level": 6,
+          "position": "bottom",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [
+            { "id": 1055, "slot": 0, "count": 1 },
+            { "id": 2003, "slot": 1, "count": 1 }
+          ],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": true
+        },
+        {
+          "name": "Leona#A1",
+          "championId": 89,
+          "championName": "Leona",
+          "team": "ORDER",
+          "level": 1,
+          "position": "top",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [],
+          "spells": ["SummonerFlash", "SummonerHeal"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Zed#E0",
+          "championId": 238,
+          "championName": "Zed",
+          "team": "CHAOS",
+          "level": 6,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [{ "id": 1055, "slot": 0, "count": 1 }],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        },
+        {
+          "name": "Syndra#E1",
+          "championId": 134,
+          "championName": "Syndra",
+          "team": "CHAOS",
+          "level": 6,
+          "position": "",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "creepScore": 0,
+          "isDead": false,
+          "items": [{ "id": 1056, "slot": 0, "count": 1 }],
+          "spells": ["SummonerFlash", "SummonerIgnite"],
+          "isBot": false,
+          "isActive": false
+        }
+      ],
+      "events": []
+    },
+    "recommendation": {
+      "nextItemId": 3031,
+      "buyNowIds": [1037],
+      "vision": null,
+      "buyExtraIds": [],
+      "leftover": 25,
+      "sellId": null,
+      "pathIds": [3031, 3006, 6676, 6673, 3026, 3156],
+      "reason": "Primer ítem core, lo que más gana con Samira en el parche (56% en 640 partidas).",
+      "confidence": 0.8,
+      "source": "heuristic",
+      "goldMissing": 2600,
+      "completionCost": 3500,
+      "gameTime": 300,
+      "meta": {
+        "patch": "16.23",
+        "games": 640,
+        "fallback": false,
+        "currentPatch": "16.23",
+        "currentGames": 640,
+        "profile": "standard",
+        "profileName": "Builds (estándar)",
+        "profileLabel": "Builds (estándar) · Esmeralda+",
+        "mode": "standard",
+        "modeNotice": "Arena: te muestro la build de la Grieta (todavía sin datos de Arena).",
+        "profileFallback": false,
+        "others": [
+          {
+            "profile": "high_elo",
+            "name": "High elo",
+            "games": 210,
+            "coreDiffers": true,
+            "coreIds": [6673, 3031, 6676]
+          }
+        ]
+      },
+      "metaProgress": { "patch": "16.23", "games": 640, "minSample": 30 },
+      "personal": null,
+      "skill": {
+        "unspent": 1,
+        "skill": "E",
+        "reason": "orden de la meta: Q > E > W",
+        "games": 640,
+        "order": ["Q", "E", "W"]
+      },
+      "boots": null,
+      "complete": false,
+      "swap": null,
+      "spare": null,
+      "note": null,
+      "stage": "core",
+      "coreIndex": 1,
+      "archetype": "ADC crítico",
+      "coreSource": "meta",
+      "exception": null,
+      "startingIds": [],
+      "sample": { "games": 640, "winrate": 0.559375, "minSample": 30, "preliminary": false },
+      "coreSteps": [
+        { "itemId": 3031, "games": 640, "winrate": 0.559375, "preliminary": false },
+        { "itemId": 6676, "games": 640, "winrate": 0.559375, "preliminary": false },
+        { "itemId": 6673, "games": 640, "winrate": 0.559375, "preliminary": false }
+      ],
+      "bootsSource": "meta",
+      "ai": {
+        "state": "not_needed",
+        "message": "IA: una sola opción en este paso, no hace falta consultarla."
+      },
+      "situationalSource": "meta",
+      "slot": null,
+      "slotOptions": null
+    },
+    "threat": {
+      "mode": "CHERRY",
+      "damage": { "ad": 0.54, "ap": 0.46, "true": 0 },
+      "healing": 0,
+      "shields": 0,
+      "hardCc": 1.05,
+      "armor": 0,
+      "magicResist": 0,
+      "burstThreats": ["Zed"],
+      "burstWeight": 1.13,
+      "burstDetails": [
+        {
+          "championName": "Zed",
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "completedItems": 0,
+          "strength": 1.13
+        }
+      ],
+      "critUsers": [],
+      "autoAttackers": [],
+      "mainThreat": null,
+      "laneOpponent": null,
+      "tanks": [],
+      "enemies": [
+        {
+          "name": "Zed#E0",
+          "championName": "Zed",
+          "championId": 238,
+          "damageType": "ad",
+          "labels": ["assassin"],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.13,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        },
+        {
+          "name": "Syndra#E1",
+          "championName": "Syndra",
+          "championId": 134,
+          "damageType": "ap",
+          "labels": [],
+          "kills": 0,
+          "deaths": 0,
+          "assists": 0,
+          "strength": 1.11,
+          "completedItems": 0,
+          "summary": "va 0/0/0 con 0 ítems"
+        }
+      ],
+      "tags": ["mixed_damage", "burst_assassins"]
+    },
+    "pregame": null,
+    "draft": null,
+    "matchup": null,
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": []
+  },
+  "post_game": {
+    "ddragonVersion": "16.23.1",
+    "phase": "EndOfGame",
+    "summoner": {
+      "summonerId": 1,
+      "puuid": "sim",
+      "gameName": "Simulador",
+      "tagLine": "LAS",
+      "summonerLevel": 100
+    },
+    "champSelect": null,
+    "snapshot": null,
+    "recommendation": null,
+    "threat": null,
+    "pregame": null,
+    "draft": null,
+    "matchup": null,
+    "importResult": null,
+    "scouting": [],
+    "history": [],
+    "events": []
+  }
+}

@@ -61,6 +61,7 @@ import { PreGameService } from './pregame/service';
 import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
 import { setupRiot } from './riot/setup';
+import { ProxyMonitor, riotAction } from './access/monitor';
 import { SecretsStore, applySecrets } from './settings/secrets';
 import { SettingsStore } from './settings/store';
 import { StateStore } from './state';
@@ -83,6 +84,7 @@ const access = new AccessStore(
   process.env.PROXY_URL || DEFAULT_PROXY_URL,
   fetch,
   process.env.NAHIZU_APP_VERSION || null,
+  log,
 );
 // Versión mínima obligatoria (la publica el proxy en /api/health): al abrir y cada 2 horas.
 void access.refreshMinVersion();
@@ -164,7 +166,7 @@ const advisor = llmClient
   ? new LlmItemAdvisor({
       client: llmClient,
       log,
-      onStatus: (s) => state.setConnection('llm', s),
+      onStatus: (s) => state.setConnection('llm', s, s === 'connected' ? null : undefined),
       onResult: () => ref.pipeline?.refresh(),
       // El simulador no espera: la IA falsa responde al instante y se puede consultar seguido.
       ...(config.sim ? { debounceMs: 150, minIntervalMs: 0 } : {}),
@@ -358,6 +360,10 @@ const { app } = await buildApp({
   secrets,
   metaSync,
   access,
+  get monitor() {
+    return monitor;
+  },
+  logDir: process.env.NAHIZU_LOG_DIR,
   telemetry,
   windowMode: async () =>
     fakeLcu ? fakeLcu.windowMode() : ((await lcu?.api?.windowMode()) ?? null),
@@ -463,11 +469,40 @@ const riot = await setupRiot({
   db,
   state,
   log,
-  ...(mode === 'proxy' ? { overrides: { fetch: proxyRiotFetch(access) } } : {}),
+  ...(mode === 'proxy'
+    ? {
+        overrides: {
+          fetch: proxyRiotFetch(access),
+          authMessage: (st: number) =>
+            access.token()
+              ? `El servidor de acceso rechazó tu sesión (${st}).`
+              : 'Falta tu código de invitación.',
+          onError: (e: { status: number; message: string }) =>
+            state.setConnection('riotApi', 'disconnected', {
+              reason: e.message,
+              action: riotAction(e.status),
+            }),
+        },
+      }
+    : {}),
 });
-// Al entrar o salir con un código: se vuelve a comprobar el acceso a Riot y se recalcula lo que depende de la IA/meta.
+// En modo proxy: los puntitos de Riot e IA salen de verificar el proxy con tu código (y se reintenta sola).
+if (mode === 'proxy' && !config.sim) state.setConnection('llm', 'connecting');
+const monitor =
+  mode === 'proxy' && !config.sim
+    ? new ProxyMonitor({
+        access,
+        state,
+        riot: () => riot?.api,
+        platform: () => settings.get().region,
+        llmModel: config.llmModel,
+        log,
+      })
+    : undefined;
+monitor?.start();
+// Al entrar o salir con un código: se vuelve a comprobar el acceso y se recalcula lo que depende de la IA/meta.
 access.onChange(() => {
-  void riot?.api.platformStatus(settings.get().region).catch(() => {});
+  if (!monitor) void riot?.api.platformStatus(settings.get().region).catch(() => {});
   ref.pipeline?.refresh();
 });
 

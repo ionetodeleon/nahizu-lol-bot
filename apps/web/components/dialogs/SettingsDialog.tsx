@@ -13,6 +13,7 @@ import { HotkeysSection } from './HotkeysSection';
 import { VoiceSection } from './VoiceSection';
 import { NoticesSection } from './NoticesSection';
 import { HudSection } from './HudSection';
+import { DiagnosticsSection } from './DiagnosticsSection';
 
 type Status = Record<
   'riotApiKey' | 'llmApiKey' | 'llmBaseUrl' | 'llmModel',
@@ -419,6 +420,7 @@ export function SettingsDialog({
             />
           </div>
         )}
+        <DiagnosticsSection />
         {onShowIntro && (
           <button
             type="button"

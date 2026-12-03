@@ -12,6 +12,8 @@ export interface AccessStatus {
   minVersion?: string | null;
   /** La app instalada es más vieja que la mínima del proxy: hay que actualizar para seguir. */
   blocked?: boolean;
+  /** Por qué se cerró la sesión (código inválido, vencido…): la pantalla de bienvenida lo muestra. */
+  notice?: string | null;
 }
 
 /** Acceso al proxy compartido (código de invitación). En modo `local` no hace nada. */

@@ -3,6 +3,8 @@ import type {
   DraftAdvice,
   MatchupSheet,
   ConnectionState,
+  ConnectionDetail,
+  ConnectionDetails,
   ConnectionStatus,
   DiffEvent,
   GameflowPhase,
@@ -32,6 +34,8 @@ export function initialConnections(config: Config): ConnectionStatus {
 export class StateStore {
   readonly hub = new Hub();
   connections: ConnectionStatus;
+  /** Motivo y acción de cada conexión (tooltips y Diagnóstico). */
+  connectionDetails: ConnectionDetails = {};
   phase: GameflowPhase = 'None';
   summoner: SummonerInfo | null = null;
   champSelect: ChampSelectState | null = null;
@@ -51,7 +55,10 @@ export class StateStore {
 
   constructor(config: Config) {
     this.connections = initialConnections(config);
-    this.hub.broadcast({ type: 'connections', status: this.connections }, true);
+    this.hub.broadcast(
+      { type: 'connections', status: this.connections, details: this.connectionDetails },
+      true,
+    );
     this.hub.broadcast({ type: 'phase', phase: this.phase }, true);
     this.hub.broadcast({ type: 'summoner', summoner: null }, true);
     this.hub.broadcast({ type: 'champ_select', state: null }, true);
@@ -66,10 +73,28 @@ export class StateStore {
     this.hub.broadcast({ type: 'settings', settings }, true);
   }
 
-  setConnection(key: keyof ConnectionStatus, state: ConnectionState): void {
-    if (this.connections[key] === state) return;
+  setConnection(
+    key: keyof ConnectionStatus,
+    state: ConnectionState,
+    detail?: ConnectionDetail | null,
+  ): void {
+    const before = this.connectionDetails[key];
+    // `detail` ausente = no cambia el motivo; `null` = lo borra.
+    const nextDetail = detail === undefined ? before : (detail ?? undefined);
+    const same =
+      this.connections[key] === state &&
+      before?.reason === nextDetail?.reason &&
+      before?.action === nextDetail?.action;
+    if (same) return;
     this.connections = { ...this.connections, [key]: state };
-    this.hub.broadcast({ type: 'connections', status: this.connections }, true);
+    const details = { ...this.connectionDetails };
+    if (nextDetail) details[key] = nextDetail;
+    else delete details[key];
+    this.connectionDetails = details;
+    this.hub.broadcast(
+      { type: 'connections', status: this.connections, details: this.connectionDetails },
+      true,
+    );
   }
 
   setPhase(phase: GameflowPhase): void {

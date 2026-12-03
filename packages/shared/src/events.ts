@@ -31,10 +31,30 @@ export const ConnectionStatus = z.object({
 });
 export type ConnectionStatus = z.infer<typeof ConnectionStatus>;
 
+/** Por qué una conexión está como está y qué hacer (tooltip de los puntitos y pantalla de Diagnóstico). */
+export const ConnectionDetail = z.object({
+  reason: z.string(),
+  action: z.string().optional(),
+});
+export type ConnectionDetail = z.infer<typeof ConnectionDetail>;
+export const ConnectionDetails = z
+  .object({
+    lcu: ConnectionDetail,
+    liveApi: ConnectionDetail,
+    riotApi: ConnectionDetail,
+    llm: ConnectionDetail,
+  })
+  .partial();
+export type ConnectionDetails = z.infer<typeof ConnectionDetails>;
+
 /** Mensajes servidor → web por WebSocket. */
 export const ServerEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hello'), mock: z.boolean(), ddragonVersion: z.string().nullable() }),
-  z.object({ type: z.literal('connections'), status: ConnectionStatus }),
+  z.object({
+    type: z.literal('connections'),
+    status: ConnectionStatus,
+    details: ConnectionDetails.optional(),
+  }),
   z.object({ type: z.literal('phase'), phase: GameflowPhase }),
   z.object({ type: z.literal('settings'), settings: Settings }),
   z.object({ type: z.literal('summoner'), summoner: SummonerInfo.nullable() }),

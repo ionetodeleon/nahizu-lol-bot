@@ -181,7 +181,7 @@ export default function HomePage() {
 
   // Instalador sin sesión: primero el código de invitación (se pide una sola vez).
   if (state.serverUp && access?.mode === 'proxy' && !access.signedIn)
-    return <Welcome onRedeem={redeem} />;
+    return <Welcome onRedeem={redeem} notice={access?.notice} />;
 
   return (
     <HudProvider preset={state.settings?.hudPreset} custom={state.settings?.hudCustom}>
@@ -197,6 +197,7 @@ export default function HomePage() {
             title={title}
             subtitle={[who, state.mock ? 'MODO MOCK' : null].filter(Boolean).join(' · ') || null}
             connections={c}
+            connectionDetails={state.connectionDetails}
             soundOn={soundOn}
             onToggleSound={() => setSoundOn(!soundOn)}
             onOpenSettings={() => setDialog('settings')}
