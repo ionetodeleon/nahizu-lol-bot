@@ -25,7 +25,23 @@ const CASES = [
   { scenario: 'caos-aumentos-ofrecidos', t: 300 },
   { scenario: 'eventos-sin-ruido', t: 700 },
 ];
-const PRESETS = (process.env.HUD_PRESETS || '').split(',').filter(Boolean);
+// Cada preset tiene que entrar sin scroll (simple, completo y un personalizado con el orden invertido y todo activo).
+const PRESETS = (process.env.HUD_PRESETS || 'simple,full,custom').split(',').filter(Boolean);
+const REVERSED = [
+  'power',
+  'enemies',
+  'voz',
+  'matchup',
+  'jungla',
+  'picos',
+  'duo',
+  'build',
+  'avisos',
+  'aug',
+];
+const CUSTOM = Object.fromEntries(
+  ['rift', 'aram', 'arena'].map((m) => [`${m}:game`, { hidden: [], order: REVERSED }]),
+);
 
 const post = async (body) => {
   const res = await fetch(`${SERVER}/api/dev/control`, {
@@ -44,7 +60,7 @@ const put = (patch) =>
 
 (async () => {
   const browser = await chromium.launch();
-  await put({ powerWindows: true });
+  await put({ powerWindows: true, onboarded: true, hudPreset: 'full' });
   const failures = [];
   let checked = 0;
   for (const viewport of VIEWPORTS) {
@@ -65,7 +81,8 @@ const put = (patch) =>
     });
     await page.goto(WEB);
     for (const preset of PRESETS.length ? PRESETS : ['']) {
-      if (preset) await put({ hudPreset: preset });
+      if (preset)
+        await put({ hudPreset: preset, ...(preset === 'custom' ? { hudCustom: CUSTOM } : {}) });
       for (const c of CASES) {
         await post({ action: 'load', name: c.scenario });
         await post({ action: 'phase', phase: 'InProgress' });
@@ -110,7 +127,7 @@ const put = (patch) =>
     }
     await ctx.close();
   }
-  await put({ powerWindows: false });
+  await put({ powerWindows: false, hudPreset: 'full', hudCustom: {} });
   await browser.close();
   console.log(`\n${checked - failures.length}/${checked} casos sin scroll`);
   if (failures.length) {

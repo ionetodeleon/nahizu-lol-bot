@@ -30,6 +30,7 @@ import { BuildDetails, HeroNotices, NextItemHero, noticeSignature } from './hud/
 import { HudDock, type DockTab } from './hud/HudDock';
 import { NoticeOverlay } from './hud/NoticeOverlay';
 import { useCompact } from '@/lib/useHudSize';
+import { useHud } from '@/lib/useHud';
 
 /**
  * HUD de partida (pensado para 1920×1080 en el segundo monitor, sin scroll):
@@ -63,7 +64,9 @@ export function InGamePanel({
   onRecalculate?: (() => void) | undefined;
 }) {
   const compact = useCompact();
+  const hud = useHud('game', snapshot?.gameMode);
   const chime = useChime();
+  const showPower = powerWindows && hud.has('power');
   const power = usePower(snapshot, maps, powerWindows);
   const duo = useDuo();
   const winState = power.window?.state ?? null;
@@ -102,7 +105,7 @@ export function InGamePanel({
   const noticeSig = recommendation ? noticeSignature(recommendation) : '';
   const hasNotice = noticeSig.replace(/\|/g, '') !== '';
   const jungleOpening = me?.position === 'jungle' && snapshot.gameTime < 150;
-  const tabs: DockTab[] = [
+  const allTabs: DockTab[] = [
     ...(withAugments
       ? [
           {
@@ -171,6 +174,23 @@ export function InGamePanel({
       node: <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />,
     },
   ];
+  // El preset y lo que el usuario eligió deciden qué pestañas hay y en qué orden (dentro de la zona secundaria).
+  const TAB_WIDGET: Record<string, string> = {
+    aug: 'aug',
+    avisos: 'avisos',
+    build: 'build',
+    duo: 'duo',
+    picos: 'picos',
+    matchup: 'matchup',
+    jungla: 'jungla',
+    voz: 'voz',
+  };
+  const tabs = allTabs
+    .filter((t) => hud.has(TAB_WIDGET[t.id] ?? t.id))
+    .sort((a, b) => hud.rank(TAB_WIDGET[a.id] ?? a.id) - hud.rank(TAB_WIDGET[b.id] ?? b.id));
+  const mainOrder = (['power', 'enemies'] as const)
+    .filter((id) => hud.has(id))
+    .sort((a, b) => hud.rank(a) - hud.rank(b));
 
   // Prioridad de arriba hacia abajo: timers de objetivos → próximo ítem + «Comprá ahora» + habilidad → estado de la pelea →
   // lo secundario en pestañas plegables. En pantalla de escritorio nada se desplaza; en el celular se apila y se desplaza.
@@ -185,9 +205,11 @@ export function InGamePanel({
           <HeroNotices rec={recommendation} maps={maps} />
         </NoticeOverlay>
       )}
-      <div className="shrink-0">
-        <ObjectivesStrip snapshot={snapshot} compact={compact} />
-      </div>
+      {hud.has('objectives') && (
+        <div className="shrink-0">
+          <ObjectivesStrip snapshot={snapshot} compact={compact} />
+        </div>
+      )}
       <div
         className={`grid shrink-0 grid-cols-1 ${compact ? 'gap-2' : 'gap-3'} ${compact ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}
       >
@@ -215,14 +237,25 @@ export function InGamePanel({
         </div>
       </div>
       <div className={`flex shrink-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
-        {powerWindows && <PowerCard window={power.window} />}
-        <EnemyRow enemies={enemies} threat={threat} maps={maps} compact={compact} />
+        {mainOrder.map((id) =>
+          id === 'power' ? (
+            showPower && <PowerCard key="power" window={power.window} />
+          ) : (
+            <EnemyRow
+              key="enemies"
+              enemies={enemies}
+              threat={threat}
+              maps={maps}
+              compact={compact}
+            />
+          ),
+        )}
       </div>
       <HudDock
         tabs={tabs}
         compact={compact}
         {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: 'build' })}
-        tall={withAugments}
+        tall={withAugments && tabs.some((t) => t.id === 'aug')}
       />
     </div>
   );

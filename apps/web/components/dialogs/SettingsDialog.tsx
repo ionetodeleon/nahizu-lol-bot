@@ -11,6 +11,7 @@ import { LanSection } from './LanSection';
 import { DuoSection } from './DuoSection';
 import { HotkeysSection } from './HotkeysSection';
 import { VoiceSection } from './VoiceSection';
+import { HudSection } from './HudSection';
 
 type Status = Record<
   'riotApiKey' | 'llmApiKey' | 'llmBaseUrl' | 'llmModel',
@@ -233,6 +234,8 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <HudSection settings={settings} putSetting={putSetting} />
+
         <label className="flex items-start gap-3 rounded-lg border border-line bg-raised p-3 text-sm">
           <input
             type="checkbox"
@@ -262,8 +265,8 @@ export function SettingsDialog({
           <span>
             <span className="font-semibold">Métricas anónimas</span>
             <span className="block text-xs text-dim">
-              Cuenta cuántas partidas se analizan y qué funciones se usan, para mejorar la app. Nunca
-              incluye tu Riot ID ni datos personales. Podés apagarlo cuando quieras.
+              Cuenta cuántas partidas se analizan y qué funciones se usan, para mejorar la app.
+              Nunca incluye tu Riot ID ni datos personales. Podés apagarlo cuando quieras.
             </span>
           </span>
         </label>

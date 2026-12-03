@@ -6,6 +6,7 @@ import type {
 } from '@lolcoach/shared';
 import { gameModeForQueue } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
+import { useHud } from '@/lib/useHud';
 import { POSITION_LABEL, splashUrl } from '@/lib/format';
 import { JungleRouteCard } from './JungleRouteCard';
 import { AugmentsCard } from './hud/AugmentsCard';
@@ -106,6 +107,7 @@ export function ChampSelectPanel({
   /** Ficha del matchup (debajo de las runas). */
   matchup?: React.ReactNode;
 }) {
+  const hud = useHud('select', state ? gameModeForQueue(state.queueId) : null);
   if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
   const lane = state.laneOpponents ?? [];
@@ -191,15 +193,18 @@ export function ChampSelectPanel({
           inferred={state.enemyRoles ?? []}
         />
       </div>
-      {draft}
-      {state.myPosition === 'jungle' && state.myChampionId > 0 && (
+      {hud.has('sel-draft') && draft}
+      {hud.has('sel-jungla') && state.myPosition === 'jungle' && state.myChampionId > 0 && (
         <JungleRouteCard championId={state.myChampionId} side={state.mySide} active />
       )}
-      {maps && state.myChampionId > 0 && gameModeForQueue(state.queueId) === 'CHERRY' && (
-        <AugmentsCard gameMode="CHERRY" championId={state.myChampionId} maps={maps} compact />
-      )}
+      {hud.has('sel-aug') &&
+        maps &&
+        state.myChampionId > 0 &&
+        gameModeForQueue(state.queueId) === 'CHERRY' && (
+          <AugmentsCard gameMode="CHERRY" championId={state.myChampionId} maps={maps} compact />
+        )}
       {pregame}
-      {matchup}
+      {hud.has('sel-matchup') && matchup}
     </div>
   );
 }

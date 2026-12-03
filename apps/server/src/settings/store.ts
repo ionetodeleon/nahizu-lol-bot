@@ -35,7 +35,13 @@ export class SettingsStore {
       return defaults;
     }
     try {
-      const parsed = Settings.safeParse({ ...defaults, ...(JSON.parse(raw) as object) });
+      const saved = JSON.parse(raw) as Record<string, unknown>;
+      // Quien ya usaba la app antes de v4 conserva su HUD completo y no ve la introducción; los usuarios nuevos arrancan en «simple».
+      const legacy = {
+        ...(saved.hudPreset === undefined ? { hudPreset: 'full' as const } : {}),
+        ...(saved.onboarded === undefined ? { onboarded: true } : {}),
+      };
+      const parsed = Settings.safeParse({ ...defaults, ...legacy, ...saved });
       if (parsed.success) return parsed.data;
       this.warn(
         `settings.json inválido (${parsed.error.issues[0]?.message ?? '?'}): uso los valores por defecto`,

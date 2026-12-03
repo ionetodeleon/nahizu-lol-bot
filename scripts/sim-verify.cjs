@@ -99,6 +99,12 @@ async function layout(page, label, { vertical }) {
 
 (async () => {
   const browser = await chromium.launch();
+  // Estado conocido: HUD completo y sin introducción (los usuarios nuevos arrancan en «simple» y con onboarding).
+  await fetch(`${SERVER}/api/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hudPreset: 'full', hudCustom: {}, onboarded: true, tipsSeen: ['*'] }),
+  });
   const big = await open(browser, { width: 1920, height: 1080 });
   const p = big.page;
   const shot = (name, page = p) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
@@ -536,15 +542,93 @@ async function layout(page, label, { vertical }) {
     await T(r.page, 'open-report').click();
     await T(r.page, 'report-text').waitFor();
     ok('11 · Reportar un problema: se abre desde «Acerca de»', true);
-    ok('11 · Reportar: «Enviar» está apagado sin texto', await T(r.page, 'report-send').isDisabled());
+    ok(
+      '11 · Reportar: «Enviar» está apagado sin texto',
+      await T(r.page, 'report-send').isDisabled(),
+    );
     await T(r.page, 'report-text').fill('Las runas no se importan en ARAM');
     ok('11 · Reportar: con texto se puede enviar', await T(r.page, 'report-send').isEnabled());
     await r.page.screenshot({ path: path.join(OUT, '13-reportar-problema.png') });
     await r.page.keyboard.press('Escape');
-    await r.page.getByRole('button', { name: /Configuración|Ajustes/ }).first().click();
+    await r.page
+      .getByRole('button', { name: /Configuración|Ajustes/ })
+      .first()
+      .click();
     const tel = T(r.page, 'telemetry');
     await tel.waitFor();
-    ok('11 · Métricas anónimas: encendidas por defecto y se pueden apagar', (await tel.isChecked()) === true);
+    ok(
+      '11 · Métricas anónimas: encendidas por defecto y se pueden apagar',
+      (await tel.isChecked()) === true,
+    );
+    await r.ctx.close();
+  }
+
+  // 12 · HUD con presets (v4-2)
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    const put = (patch) =>
+      fetch(`${SERVER}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+    await put({ hudPreset: 'simple', powerWindows: false });
+    await goto(r.page, 'samira-ranuras-meta', 1500);
+    ok(
+      '12 · Simple: sin pestañas secundarias ni enemigos',
+      (await r.page.locator('[data-testid="hud-dock"]').count()) === 0 &&
+        (await r.page.locator('[data-testid="enemies"]').count()) === 0,
+    );
+    ok(
+      '12 · Simple: sigue el próximo ítem y los timers de objetivos',
+      (await r.page.locator('[data-testid="next-item-name"]').count()) > 0 &&
+        (await r.page.locator('[data-testid="objectives"]').count()) > 0,
+    );
+    await r.page.screenshot({ path: path.join(OUT, '16-hud-simple.png') });
+    await put({ hudPreset: 'full' });
+    await settle(r.page, 900);
+    ok(
+      '12 · Completo: aparece la zona secundaria y los enemigos',
+      (await r.page.locator('[data-testid="hud-dock"]').count()) === 1 &&
+        (await r.page.locator('[data-testid="enemies"]').count()) > 0,
+    );
+    await r.page.screenshot({ path: path.join(OUT, '17-hud-completo.png') });
+    // Editor: Personalizado → apagar enemigos y reordenar; Restablecer.
+    await r.page
+      .getByRole('button', { name: /Configuración|Ajustes/ })
+      .first()
+      .click();
+    await T(r.page, 'hud-preset-custom').click();
+    await T(r.page, 'hud-editor').waitFor();
+    await r.page.$eval('[data-testid="hud-w-enemies"] input[type=checkbox]', (e) => e.click());
+    await settle(r.page, 900);
+    ok(
+      '12 · Personalizado: apagar «Enemigos» lo saca del HUD',
+      (
+        (await (await fetch(`${SERVER}/api/settings`)).json()).hudCustom['rift:game'] ?? {
+          hidden: [],
+        }
+      ).hidden.includes('enemies'),
+    );
+    await T(r.page, 'hud-w-voz').dragTo(T(r.page, 'hud-w-avisos'));
+    await settle(r.page, 700);
+    const order = (
+      (await (await fetch(`${SERVER}/api/settings`)).json()).hudCustom['rift:game'] ?? { order: [] }
+    ).order;
+    ok(
+      '12 · Personalizado: arrastrar «Voz» antes de «Avisos» cambia el orden',
+      order.indexOf('voz') >= 0 && order.indexOf('voz') < order.indexOf('avisos'),
+      JSON.stringify(order),
+    );
+    await T(r.page, 'hud-reset').click();
+    await settle(r.page, 700);
+    const after = await (await fetch(`${SERVER}/api/settings`)).json();
+    ok(
+      '12 · Restablecer: vuelve a Simple y borra lo personalizado',
+      after.hudPreset === 'simple' && Object.keys(after.hudCustom).length === 0,
+    );
+    await put({ hudPreset: 'full', hudCustom: {} });
+    ok('12 · HUD: sin errores de consola', r.errors.length === 0, r.errors.slice(0, 3).join(' | '));
     await r.ctx.close();
   }
 

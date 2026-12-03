@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { HUD_PRESET_NAMES, HudCustom } from './hud';
 import { SrProfile } from './meta-profile';
 
 /** Plataformas de Riot y su región de routing (para match-v5 / account-v1). */
@@ -39,6 +40,10 @@ const fields = {
   antiTilt: z.boolean(),
   powerWindows: z.boolean(),
   telemetry: z.boolean(),
+  hudPreset: z.enum(HUD_PRESET_NAMES),
+  hudCustom: HudCustom,
+  onboarded: z.boolean(),
+  tipsSeen: z.array(z.string().max(40)).max(60),
   tiltLosses: z.number().int().min(2).max(10),
   tiltHours: z.number().min(1).max(12),
   tiltIgnoredDay: z.string().nullable(),
@@ -69,6 +74,14 @@ export const Settings = z.object({
   powerWindows: fields.powerWindows.default(false),
   /** Métricas anónimas (solo contadores, sin Riot ID ni datos personales) para mejorar la app. Se pueden apagar. */
   telemetry: fields.telemetry.default(true),
+  /** HUD: «simple» (usuarios nuevos), «full» (todo) o «custom» (lo que elegiste en Configuración). */
+  hudPreset: fields.hudPreset.default('simple'),
+  /** HUD personalizado por etapa y modo (`rift:game`, `aram:select`…). */
+  hudCustom: fields.hudCustom.default({}),
+  /** Ya vio la introducción de primera vez. */
+  onboarded: fields.onboarded.default(false),
+  /** Burbujas de ayuda ya vistas (una por pantalla, no vuelven). */
+  tipsSeen: fields.tipsSeen.default([]),
   /** Anti-tilt: sugerir una pausa tras varias derrotas o mucho tiempo jugando (nunca en partida). */
   antiTilt: fields.antiTilt.default(true),
   /** Derrotas seguidas que disparan el aviso. */

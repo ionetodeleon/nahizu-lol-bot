@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T03:03:16.526Z
+Corrida: 2026-12-03T03:10:45.806Z
 
-**91/91 comprobaciones OK**
+**98/98 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -88,6 +88,13 @@ n=13 · uso 10,8 % |
 | ✅ | 11 · Reportar: «Enviar» está apagado sin texto |  |
 | ✅ | 11 · Reportar: con texto se puede enviar |  |
 | ✅ | 11 · Métricas anónimas: encendidas por defecto y se pueden apagar |  |
+| ✅ | 12 · Simple: sin pestañas secundarias ni enemigos |  |
+| ✅ | 12 · Simple: sigue el próximo ítem y los timers de objetivos |  |
+| ✅ | 12 · Completo: aparece la zona secundaria y los enemigos |  |
+| ✅ | 12 · Personalizado: apagar «Enemigos» lo saca del HUD |  |
+| ✅ | 12 · Personalizado: arrastrar «Voz» antes de «Avisos» cambia el orden | ["voz","avisos","build","duo","picos","matchup","jungla"] |
+| ✅ | 12 · Restablecer: vuelve a Simple y borra lo personalizado |  |
+| ✅ | 12 · HUD: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

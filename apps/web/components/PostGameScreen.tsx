@@ -5,6 +5,7 @@ import { clock, type Finding, type PostGameAnalysis } from '@lolcoach/shared';
 import { num } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { ShareCard } from './ShareCard';
+import { useHud } from '@/lib/useHud';
 import { usePostGame, type PostGameListItem } from '@/lib/usePostGame';
 import { GameImage } from '@/components/ui/GameImage';
 
@@ -291,11 +292,15 @@ function History({
 export function PostGameScreen({
   maps,
   riotId = null,
+  gameMode = null,
 }: {
   maps: DdragonMaps;
   riotId?: string | null;
+  /** Modo de la última partida (para el HUD personalizado por modo). */
+  gameMode?: string | null;
 }) {
   const { latest, history, loading, open } = usePostGame(true);
+  const hud = useHud('end', gameMode);
   const [tab, setTab] = useState<'esta' | 'mis'>('esta');
   const [picked, setPicked] = useState<{ id: number; a: PostGameAnalysis } | null>(null);
   const shown = picked?.a ?? latest;
@@ -330,9 +335,9 @@ export function PostGameScreen({
       {tab === 'esta' ? (
         shown ? (
           <>
-            <Analysis a={shown} maps={maps} />
-            <ShareCard analysis={shown} maps={maps} riotId={riotId} />
-            {progress.length > 0 && (
+            {hud.has('end-errors') && <Analysis a={shown} maps={maps} />}
+            {hud.has('end-share') && <ShareCard analysis={shown} maps={maps} riotId={riotId} />}
+            {hud.has('end-progress') && progress.length > 0 && (
               <Card title="Tu progreso" testId="pg-progress">
                 <ul className="flex flex-col gap-2 text-sm">
                   {progress.map((p) => (

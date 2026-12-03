@@ -13,6 +13,26 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+describe('SettingsStore · migración a v4', () => {
+  it('quien ya tenía un settings.json conserva el HUD completo y no ve la introducción', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ region: 'la2', flashKey: 'F' }));
+    expect(new SettingsStore(file).get()).toMatchObject({
+      hudPreset: 'full',
+      onboarded: true,
+      flashKey: 'F',
+    });
+  });
+  it('un usuario nuevo arranca en Simple y con la introducción pendiente', () => {
+    expect(new SettingsStore(file).get()).toMatchObject({ hudPreset: 'simple', onboarded: false });
+  });
+  it('si el archivo ya tiene preset, se respeta', () => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ hudPreset: 'simple', onboarded: false }));
+    expect(new SettingsStore(file).get()).toMatchObject({ hudPreset: 'simple', onboarded: false });
+  });
+});
+
 describe('SettingsStore', () => {
   it('sin archivo usa los defaults (LAS, Flash en D, auto-importar apagado) y toma la región inicial del env', () => {
     expect(new SettingsStore(file).get()).toEqual(DEFAULT_SETTINGS);
