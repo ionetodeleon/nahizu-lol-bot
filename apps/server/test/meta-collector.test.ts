@@ -729,13 +729,98 @@ describe('MetaCollector — modos de juego', () => {
         if (++sleeps >= 1) ctl.abort();
       },
     });
-    const seeds = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    const seeds = Array.from({ length: 40 }, (_, i) => `a${i}`);
     store.addModeSeeds('la2', 'aram', seeds);
     for (const sd of seeds) fake.routes.set(IDS(sd), []);
     fake.routes.set(LADDER, { tier: 'CHALLENGER', queue: 'RANKED_SOLO_5x5', entries: [] });
     await collector.run(ctl.signal, 1);
     expect(collector.huntSkipped).toContain('la2:urf');
     // Solo miró los 5 del descubrimiento; la búsqueda (hasta 80 jugadores prestados de ARAM) no corrió.
-    expect(seeds.reduce((a, sd) => a + hits(IDS(sd)), 0)).toBeLessThanOrEqual(5);
+    expect(seeds.reduce((a, sd) => a + hits(IDS(sd)), 0)).toBeLessThanOrEqual(12);
+  });
+
+  it('el descubrimiento pide los ids SIN filtro de cola (si no, solo vería solo/dúo y nunca Caos)', async () => {
+    const { fake, store, collector } = await setup({ modes: { mayhem: 1 } });
+    store.addModeSeeds('la2', 'aram', ['s1']);
+    fake.routes.set(IDS('s1'), ['K1']);
+    fake.routes.set(
+      M('K1'),
+      mkMatch({
+        id: 'K1',
+        queue: 2400,
+        gameMode: 'KIWI',
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    const seen = await collector.discoverQueues('la2');
+    expect(seen['2400']).toMatchObject({ mode: 'KIWI', profile: 'mayhem' });
+    const idsCall = fake.log.find((l) => l.url.split('?')[0] === IDS('s1'));
+    expect(idsCall?.url).not.toMatch(/queue=/);
+  });
+
+  it('colas activas (META_ACTIVE_QUEUES): el modo nunca se saltea aunque el descubrimiento no lo vea', async () => {
+    const ctl = new AbortController();
+    let sleeps = 0;
+    const { fake, store, collector } = await setup({
+      modes: { mayhem: 1 },
+      activeQueues: [2400],
+      sleep: async () => {
+        if (++sleeps >= 1) ctl.abort();
+      },
+    });
+    const seeds = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    store.addModeSeeds('la2', 'aram', seeds);
+    for (const sd of seeds) fake.routes.set(IDS(sd), []);
+    fake.routes.set(LADDER, { tier: 'CHALLENGER', queue: 'RANKED_SOLO_5x5', entries: [] });
+    expect(collector.isActive('mayhem')).toBe(true);
+    await collector.run(ctl.signal, 1);
+    expect(collector.huntSkipped).not.toContain('la2:mayhem');
+    expect(collector.stats.modes.mayhem.seedPlayers).toBeGreaterThanOrEqual(10); // se buscó con presupuesto
+  });
+
+  it('modo activo: si la cola esperada no devuelve nada, lo encuentra por gameMode con otro queueId', async () => {
+    const { fake, store, collector } = await setup({ modes: { mayhem: 1 }, activeQueues: [2400] });
+    store.addModeSeeds('la2', 'aram', ['a0', 'a1']);
+    fake.routes.set(IDS('a0'), []);
+    fake.routes.set(IDS('a1'), ['K9']);
+    fake.routes.set(
+      M('K9'),
+      mkMatch({
+        id: 'K9',
+        queue: 2450,
+        gameMode: 'KIWI',
+        duration: 900,
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(TL('K9'), tl());
+    // (el servidor falso ignora el filtro de cola, así que se prueba directo el respaldo por gameMode)
+    const used = await (
+      collector as unknown as {
+        huntByGameMode: (p: string, m: string, ids: string[]) => Promise<number>;
+      }
+    ).huntByGameMode('la2', 'mayhem', ['a0', 'a1']);
+    expect(used).toBe(1);
+    expect(collector.queuesOf('mayhem')).toEqual([2400, 2450]); // aprendió el queueId real
+  });
+
+  it('semillas extra (META_EXTRA_SEEDS) se prueban primero para un modo sin partidas', async () => {
+    const { fake, collector } = await setup({
+      modes: { mayhem: 1 },
+      extraSeeds: [{ platform: 'la2', puuid: 'yo' }],
+    });
+    fake.routes.set(IDS('yo'), ['K2']);
+    fake.routes.set(
+      M('K2'),
+      mkMatch({
+        id: 'K2',
+        queue: 2400,
+        gameMode: 'KIWI',
+        duration: 900,
+        participants: apMatch('x').info.participants,
+      }),
+    );
+    fake.routes.set(TL('K2'), tl());
+    expect(await collector.huntMode('la2', 'mayhem')).toBe(1);
   });
 });

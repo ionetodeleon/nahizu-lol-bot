@@ -55,6 +55,12 @@ export interface CollectorOptions {
    * (sin filtro de liga ni de campeón) y se guardan con rol `ALL`. Un modo que no devuelve partidas (URF fuera de temporada) se apaga un rato.
    */
   modes?: Partial<Record<ModeProfile, number>>;
+  /** Colas que se saben ACTIVAS (p. ej. 2400 por `queues:list`): su modo nunca se saltea ni se apaga; se busca con presupuesto fijo en cada corrida. */
+  activeQueues?: number[];
+  /** Jugadores conocidos de un modo (p. ej. alguien que juega Caos): se suman como semillas del modo. */
+  extraSeeds?: Array<{ platform: string; puuid: string }>;
+  /** Tope de jugadores de ARAM que se revisan por plataforma buscando un modo activo sin partidas (por defecto 300). */
+  huntPlayers?: number;
   /** Partidas por jugador en un modo (por defecto, las mismas que en la Grieta). */
   modeMatchesPerPlayer?: number;
   /** Páginas de una liga con divisiones que se piden cuando quedan pocos jugadores sin revisar en ella. */
@@ -430,6 +436,12 @@ export class MetaCollector {
   /** Búsquedas de jugadores que se salteó la última corrida porque el modo no tiene partidas recientes. */
   readonly huntSkipped: string[] = [];
 
+  /** ¿Alguna de las colas del modo está declarada activa? Entonces no se saltea ni se apaga. */
+  isActive(mode: ModeProfile): boolean {
+    const act = this.o.activeQueues ?? [];
+    return this.queuesOf(mode).some((q) => act.includes(q));
+  }
+
   /** Colas de un modo: las conocidas (`MODE_QUEUES`) más las que se descubrieron jugando (`discoverQueues`). */
   queuesOf(mode: ModeProfile): number[] {
     const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
@@ -468,8 +480,8 @@ export class MetaCollector {
     opts: { players?: number; perPlayer?: number; maxMatches?: number } = {},
   ): Promise<Record<string, { mode: string; n: number; profile: ModeProfile | null }>> {
     const { store, api } = this.o;
-    const players = opts.players ?? 5;
-    const budget = { left: opts.maxMatches ?? 20 };
+    const players = opts.players ?? 12;
+    const budget = { left: opts.maxMatches ?? 40 };
     const pool = [
       ...store.nextModeSeeds(platform, 'aram', -1, players), // -1: sin importar cuándo se revisaron
       ...MODE_PROFILES.filter((m) => m !== 'aram').flatMap((m) =>
@@ -487,7 +499,11 @@ export class MetaCollector {
       if (signal?.aborted || budget.left <= 0) break;
       let ids: string[];
       try {
-        ids = await api.matchIds(platform, puuid, { count: opts.perPlayer ?? 10, startTime });
+        ids = await api.matchIds(platform, puuid, {
+          queue: null, // SIN filtro de cola: por defecto matchIds pide solo/dúo y nunca se vería Caos, URF ni Arena
+          count: opts.perPlayer ?? 10,
+          startTime,
+        });
       } catch (err) {
         if (err instanceof RiotAuthError) throw err;
         continue;
@@ -532,14 +548,21 @@ export class MetaCollector {
     platform: Platform,
     mode: ModeProfile,
     signal?: AbortSignal,
-    max = 80,
+    max?: number,
   ): Promise<number> {
     const { store } = this.o;
+    const active = this.isActive(mode);
+    // Un modo activo se busca con un presupuesto mayor y fijo (jugadores de ARAM, que casi siempre son los que juegan Caos).
+    const limit = max ?? (active ? (this.o.huntPlayers ?? 300) : 80);
     if (mode === 'aram' || (store.countMatches(mode) > 0 && this.modeLastSeen()[mode])) return 0;
-    store.borrowModeSeeds(platform, mode, 'aram', max);
+    for (const e of this.o.extraSeeds ?? [])
+      if (e.platform === platform) store.addModeSeeds(platform, mode, [e.puuid]);
+    store.borrowModeSeeds(platform, mode, 'aram', limit);
     let used = 0;
     let checked = 0;
-    while (checked < max && !signal?.aborted) {
+    const tried: string[] = [];
+    // Primero los jugadores conocidos (semillas extra), después los de ARAM en tandas.
+    while (checked < limit && !signal?.aborted) {
       const batch = store.nextModeSeeds(platform, mode, 0, 5);
       if (batch.length === 0) break;
       for (const puuid of batch) {
@@ -548,11 +571,74 @@ export class MetaCollector {
         used += r.used;
         this.stats.modes[mode].seedPlayers++;
         store.markModeSeed(platform, mode, puuid);
+        tried.push(puuid);
         checked++;
       }
       if (used > 0) break; // ya hay partidas: sus jugadores quedaron sembrados
     }
-    this.o.log.info({ mode, checked, used }, 'Meta: búsqueda de jugadores del modo');
+    // Respaldo: si Riot reporta el modo con otro `queueId` que el esperado, se busca SIN filtro de cola y se reconoce por `gameMode`.
+    if (used === 0 && active && !signal?.aborted)
+      used += await this.huntByGameMode(platform, mode, tried.slice(0, 60), signal);
+    this.o.log.info({ mode, checked, used, active }, 'Meta: búsqueda de jugadores del modo');
+    return used;
+  }
+
+  /** Mira las partidas más nuevas SIN filtro de cola de estos jugadores y se queda con las de `gameMode` del modo (aprende su `queueId`). */
+  private async huntByGameMode(
+    platform: Platform,
+    mode: ModeProfile,
+    puuids: string[],
+    signal?: AbortSignal,
+  ): Promise<number> {
+    const { api, store } = this.o;
+    const member: Member = { profiles: [mode], tier: '' };
+    let used = 0;
+    let fetched = 0;
+    for (const puuid of puuids) {
+      if (signal?.aborted || fetched >= 150 || used > 0) break;
+      let ids: string[];
+      try {
+        ids = await api.matchIds(platform, puuid, {
+          queue: null,
+          count: 20,
+          startTime: this.startTimeSec(platform),
+        });
+      } catch (err) {
+        if (err instanceof RiotAuthError) throw err;
+        continue;
+      }
+      for (const id of ids) {
+        if (signal?.aborted || fetched >= 150) break;
+        if (store.hasMatch(id)) continue;
+        fetched++;
+        try {
+          const match = await api.match(platform, id);
+          if (!match) continue;
+          const gm = (match.info.gameMode ?? '').toUpperCase();
+          const q = match.info.queueId;
+          if (MODE_BY_GAME_MODE[gm] !== mode || EXCLUDED_QUEUES.includes(q)) continue;
+          if (!this.queuesOf(mode).includes(q)) {
+            const extra = this.readJson<Record<string, number[]>>('mode_queues_extra') ?? {};
+            extra[mode] = [...new Set([...(extra[mode] ?? []), q])];
+            store.kvSet('mode_queues_extra', JSON.stringify(extra));
+            this.o.log.info(
+              { queue: q, gameMode: gm, mode },
+              'Meta: cola descubierta por gameMode',
+            );
+          }
+          this.stats.modes[mode].idsFound++;
+          this.markModeSeen(mode);
+          const out = await this.collectMatch(platform, id, member, signal);
+          if (out === 'used') {
+            used++;
+            this.stats.modes[mode].matchesUsed++;
+          }
+        } catch (err) {
+          if (err instanceof RiotAuthError) throw err;
+          this.stats.errors++;
+        }
+      }
+    }
     return used;
   }
 
@@ -678,6 +764,10 @@ export class MetaCollector {
   private noteModeTurn(mode: ModeProfile, found: number, limit: number): void {
     const miss = found === 0 ? (this.modeMiss.get(mode) ?? 0) + 1 : 0;
     this.modeMiss.set(mode, miss);
+    if (miss >= limit && this.isActive(mode)) {
+      this.modeMiss.set(mode, 0); // cola declarada activa: no se apaga, se sigue intentando con el presupuesto normal
+      return;
+    }
     if (miss >= limit) {
       this.modeOff.set(mode, this.now() + 6 * HOUR);
       this.modeMiss.set(mode, 0);
@@ -885,7 +975,7 @@ export class MetaCollector {
           if ((this.o.modes?.[m] ?? 0) <= 0) continue;
           // El descubrimiento corrió y no vio NI UNA partida reciente de este modo (hoy URF): no se gastan pedidos buscando jugadores.
           const d = this.discovered.get(p);
-          if (d && !d.has(m)) {
+          if (d && !d.has(m) && !this.isActive(m)) {
             this.huntSkipped.push(`${p}:${m}`);
             this.o.log.info(
               { platform: p, mode: m },

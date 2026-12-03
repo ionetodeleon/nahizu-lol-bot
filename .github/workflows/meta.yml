@@ -40,6 +40,11 @@ jobs:
       META_HIGH_ELO_PLATFORMS: ${{ vars.META_HIGH_ELO_PLATFORMS || 'la2,na1,kr' }}
       META_HIGH_ELO_SHARE: ${{ vars.META_HIGH_ELO_SHARE || '0.25' }}
       META_MODE_SHARE: ${{ vars.META_MODE_SHARE || 'aram=0.2,mayhem=0.08,urf=0.05,arena=0.08' }}
+      # Colas que sabemos ACTIVAS (según `queues:list` del cliente): su modo nunca se saltea. 2400 = ARAM: Caos.
+      META_ACTIVE_QUEUES: ${{ vars.META_ACTIVE_QUEUES || '2400' }}
+      # Jugadores conocidos de un modo, «plataforma:puuid» separados por coma (opcional).
+      META_EXTRA_SEEDS: ${{ vars.META_EXTRA_SEEDS || '' }}
+      META_HUNT_PLAYERS: ${{ vars.META_HUNT_PLAYERS || '300' }}
       META_MIN_SAMPLE: ${{ vars.META_MIN_SAMPLE || '30' }}
       META_IMPORT: '0'
     steps:

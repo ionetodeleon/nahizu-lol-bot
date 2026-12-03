@@ -235,7 +235,8 @@ export class RiotApi {
     platform: Platform,
     puuid: string,
     o: {
-      queue?: number;
+      /** Número = esa cola; `null` = SIN filtro de cola (todas); sin indicar = clasificatoria solo/dúo. */
+      queue?: number | null;
       start?: number;
       count?: number;
       startTime?: number;
@@ -250,7 +251,7 @@ export class RiotApi {
         priority: o.priority ?? Priority.meta,
         ttlMs: TTL.matchList,
         query: {
-          queue: o.queue ?? RANKED_SOLO_QUEUE_ID,
+          queue: o.queue === null ? undefined : (o.queue ?? RANKED_SOLO_QUEUE_ID),
           start: o.start ?? 0,
           count: o.count ?? 20,
           startTime: o.startTime,

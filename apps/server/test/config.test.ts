@@ -62,6 +62,9 @@ describe('loadConfig', () => {
       highEloPlatforms: ['la2', 'na1', 'kr'],
       highEloShare: 0.25,
       modeShares: { aram: 0.2, mayhem: 0.08, urf: 0.05, arena: 0.08 },
+      activeQueues: [2400],
+      extraSeeds: [],
+      huntPlayers: 300,
     });
     const c = loadConfig({
       META_PLATFORMS: 'la2, kr ,na1',
@@ -78,6 +81,12 @@ describe('loadConfig', () => {
     expect(
       loadConfig({ META_STANDARD_MIN_TIER: 'DIAMOND', META_HIGH_ELO_SHARE: '0.5' }).meta,
     ).toMatchObject({ standardMinTier: 'DIAMOND', highEloShare: 0.5 });
+    expect(
+      loadConfig({ META_ACTIVE_QUEUES: '2400, 1700', META_EXTRA_SEEDS: 'la2:abc, mal' }).meta,
+    ).toMatchObject({
+      activeQueues: [2400, 1700],
+      extraSeeds: [{ platform: 'la2', puuid: 'abc' }],
+    });
     expect(
       loadConfig({ META_MODE_SHARE: 'aram=0.5, urf=0.1, swarm=0.3, mayhem=x' }).meta.modeShares,
     ).toEqual({

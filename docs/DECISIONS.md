@@ -481,3 +481,10 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 225. **Teclas globales**: la tecla para hablar (F9) y confirmar/descartar (F10/F8) usan `tauri-plugin-global-shortcut` (valen con el juego en primer plano; solo registran teclas, nunca envían nada al juego). Una letra suelta no puede ser global (se bloquearía en todo Windows, también en el chat del juego): en la app se vuelve a la tecla por defecto. Tonos de inicio y fin con WebAudio. En el navegador y el simulador siguen valiendo con la ventana enfocada. Con «Pantalla completa» exclusiva la tecla y el tono andan pero la ventana queda tapada (el onboarding lo avisa); no se pudo probar con el juego real.
 226. **Plurales**: un único helper (`packages/shared/src/plural.ts`, `Intl.PluralRules`): `count(n, 'muerte', 'muertes')`. El admin tiene una copia mínima (se compila aislado). `plural.test.ts` revisa las etiquetas con 0, 0,5, 1, 1,5, 2… y escanea el código: no se acepta `${n} muertes` armado a mano. «High elo» reemplaza a «Alto elo» en lo visible (el id `high_elo` no cambia).
 
+
+## 227 — Caos trabado: el descubrimiento solo veía solo/dúo; colas activas configurables
+- **Causa raíz:** `RiotApi.matchIds` pone `queue=420` por defecto, y `discoverQueues` lo llamaba «sin filtro» sin pasar nada: solo veía partidas de solo/dúo (`queuesSeen` = solo la 420). Por eso ningún modo parecía tener partidas recientes y `huntSkipped` salteaba la búsqueda de Caos para siempre.
+- `matchIds({ queue: null })` ahora significa SIN filtro de cola (el descubrimiento lo usa; mira 12 jugadores de ARAM y hasta 40 partidas por plataforma).
+- `META_ACTIVE_QUEUES` (workflow, por defecto `2400`): un modo con una cola activa nunca se saltea ni se apaga; se busca con presupuesto fijo (`META_HUNT_PLAYERS`, 300 jugadores de ARAM por plataforma, antes 80).
+- Respaldo por `gameMode`: si con la cola esperada no aparece nada, se mira SIN filtro de cola a los jugadores revisados y se reconoce la partida por `gameMode` (KIWI); el `queueId` real se aprende y se agrega al modo.
+- `META_EXTRA_SEEDS` (`la2:<puuid>,…`): jugadores conocidos que se prueban primero (por ejemplo, alguien que juega Caos).

@@ -79,6 +79,20 @@ const EnvSchema = z.object({
     .string()
     .default('aram=0.2,mayhem=0.08,urf=0.05,arena=0.08')
     .transform((v) => parseModeShares(v)),
+  /** Colas que se consideran ACTIVAS (por `queues:list` del cliente): su modo nunca se saltea, se busca con presupuesto fijo en cada corrida. Hoy: 2400 (ARAM: Caos). */
+  META_ACTIVE_QUEUES: z
+    .string()
+    .default('2400')
+    .transform((v) =>
+      v
+        .split(/[\s,]+/)
+        .map(Number)
+        .filter((n) => Number.isInteger(n) && n > 0),
+    ),
+  /** Semillas extra para los modos (jugadores que sabés que juegan Caos): "la2:<puuid>,la2:<puuid>". */
+  META_EXTRA_SEEDS: z.string().default(''),
+  /** Cuántos jugadores de ARAM se revisan como máximo por plataforma buscando un modo activo sin partidas. */
+  META_HUNT_PLAYERS: z.coerce.number().int().min(10).max(5000).default(300),
   /** Cuántas de TUS partidas ranked se bajan para la build personal. */
   ME_MATCHES: z.coerce.number().int().min(10).max(500).default(200),
   META_CHAMPIONS: csv,
@@ -141,6 +155,9 @@ export interface Config {
     highEloShare: number;
     /** Parte de los jugadores dedicada a cada modo (ARAM, Caos, URF). */
     modeShares: Partial<Record<ModeProfile, number>>;
+    activeQueues: number[];
+    extraSeeds: Array<{ platform: string; puuid: string }>;
+    huntPlayers: number;
   };
   /** Meta compartida: descarga de agregados publicados (sin key de Riot). */
   metaSync: { enabled: boolean; baseUrl: string };
@@ -211,6 +228,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           : (['la2', 'na1', 'kr'] as Platform[]),
       highEloShare: e.META_HIGH_ELO_SHARE,
       modeShares: e.META_MODE_SHARE,
+      activeQueues: e.META_ACTIVE_QUEUES,
+      extraSeeds: e.META_EXTRA_SEEDS.split(/[\s,]+/)
+        .map((x) => x.split(':'))
+        .filter((x): x is [string, string] => x.length === 2 && !!x[0] && !!x[1])
+        .map(([platform, puuid]) => ({ platform, puuid })),
+      huntPlayers: e.META_HUNT_PLAYERS,
     },
     metaSync: { enabled: e.META_IMPORT, baseUrl: e.META_SYNC_URL.replace(/\/+$/, '') },
     llmBaseUrl: e.LLM_BASE_URL,
