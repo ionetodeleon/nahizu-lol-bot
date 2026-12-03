@@ -103,7 +103,13 @@ async function layout(page, label, { vertical }) {
   await fetch(`${SERVER}/api/settings`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ hudPreset: 'full', hudCustom: {}, onboarded: true, tipsSeen: ['*'] }),
+    body: JSON.stringify({
+      hudPreset: 'full',
+      hudCustom: {},
+      onboarded: true,
+      tipsSeen: ['*'],
+      newsSeen: ['0.9.2'],
+    }),
   });
   const big = await open(browser, { width: 1920, height: 1080 });
   const p = big.page;
@@ -769,21 +775,32 @@ async function layout(page, label, { vertical }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
       });
-    await put({ onboarded: false, tipsSeen: [], hudPreset: 'simple' });
+    await put({ onboarded: false, tipsSeen: [], hudPreset: 'simple', newsSeen: [] });
     await post({ action: 'load', name: 'samira-champ-select' });
     await post({ action: 'phase', phase: 'Lobby' });
     const r = await open(browser, { width: 1280, height: 800 });
-    await r.page.evaluate(() => localStorage.setItem('nahizu:introSlideMs', '600'));
-    await r.page.reload();
-    await T(r.page, 'onboarding').waitFor({ timeout: 10000 });
-    ok('14 · Primera vez: aparece la introducción', (await T(r.page, 'intro-demo').count()) === 1);
-    const t1 = await text(r.page, 'intro-slide-title');
-    await r.page.waitForTimeout(900);
-    const t2 = await text(r.page, 'intro-slide-title');
-    ok('14 · La demo avanza sola', t1 !== t2, `${t1} → ${t2}`);
+    await T(r.page, 'tour-launcher').waitFor({ timeout: 10000 });
+    ok(
+      '14 · Primera vez: aparece el lanzador del tour',
+      (await T(r.page, 'tour-start-short').count()) === 1,
+    );
     await r.page.screenshot({ path: path.join(OUT, '19-intro-demo.png') });
-    await T(r.page, 'intro-skip').click();
-    await T(r.page, 'intro-setup').waitFor();
+    // Con el preset Simple el tour corto muestra solo lo esencial y ofrece «Ver todo».
+    await T(r.page, 'tour-start-short').click();
+    await T(r.page, 'tour-card').waitFor();
+    let shortSteps = 0;
+    for (let i = 0; i < 40; i++) {
+      if ((await T(r.page, 'tour-card').count()) === 0) break;
+      if ((await T(r.page, 'intro-setup').count()) > 0) break;
+      shortSteps++;
+      await T(r.page, 'tour-next').click();
+      await r.page.waitForTimeout(150);
+    }
+    ok(
+      '14 · Tour corto: solo lo esencial (≤ 14 pasos)',
+      shortSteps > 3 && shortSteps <= 14,
+      String(shortSteps),
+    );
     // Modo de ventana: el simulador lo cambia y la app lo detecta.
     await post({ action: 'windowMode', mode: 'windowed' });
     await r.page
@@ -835,8 +852,10 @@ async function layout(page, label, { vertical }) {
     const done = await (await fetch(`${SERVER}/api/settings`)).json();
     ok(
       '14 · «Listo»: queda marcado como hecho y se cierra',
-      done.onboarded === true && (await T(r.page, 'onboarding').count()) === 0,
+      done.onboarded === true && (await T(r.page, 'tour').count()) === 0,
     );
+    ok('14 · Tour corto: ofrece «Ver todo»', (await T(r.page, 'tour-see-all').count()) === 1);
+    await T(r.page, 'tour-short-done').click();
     // Burbuja de ayuda: una sola, se cierra y no vuelve.
     await post({ action: 'phase', phase: 'ChampSelect' });
     await post({ action: 'csStep', step: 3 });
@@ -860,10 +879,12 @@ async function layout(page, label, { vertical }) {
       .first()
       .click();
     await T(r.page, 'show-intro').click();
+    await T(r.page, 'tour-card').waitFor();
     ok(
       '14 · Configuración: «Ver la introducción» la reabre',
-      (await T(r.page, 'onboarding').count()) === 1,
+      (await T(r.page, 'tour-card').count()) === 1,
     );
+    await T(r.page, 'tour-skip-all').click();
     ok(
       '14 · Introducción: sin errores de consola',
       r.errors.length === 0,
@@ -871,7 +892,13 @@ async function layout(page, label, { vertical }) {
     );
     await r.ctx.close();
     await post({ action: 'phase', phase: 'Lobby' });
-    await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], flashKey: 'D' });
+    await put({
+      hudPreset: 'full',
+      onboarded: true,
+      tipsSeen: ['*'],
+      flashKey: 'D',
+      newsSeen: ['0.9.2'],
+    });
   }
 
   // 15 · «Acerca de»: la meta en uso

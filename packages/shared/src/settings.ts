@@ -44,6 +44,7 @@ const fields = {
   hudCustom: HudCustom,
   onboarded: z.boolean(),
   tipsSeen: z.array(z.string().max(40)).max(60),
+  newsSeen: z.array(z.string().max(40)).max(60),
   tiltLosses: z.number().int().min(2).max(10),
   tiltHours: z.number().min(1).max(12),
   tiltIgnoredDay: z.string().nullable(),
@@ -82,6 +83,8 @@ export const Settings = z.object({
   onboarded: fields.onboarded.default(false),
   /** Burbujas de ayuda ya vistas (una por pantalla, no vuelven). */
   tipsSeen: fields.tipsSeen.default([]),
+  /** «Novedades» (mini-tour por versión) ya vistas: una marca por versión. */
+  newsSeen: fields.newsSeen.default([]),
   /** Anti-tilt: sugerir una pausa tras varias derrotas o mucho tiempo jugando (nunca en partida). */
   antiTilt: fields.antiTilt.default(true),
   /** Derrotas seguidas que disparan el aviso. */

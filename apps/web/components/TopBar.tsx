@@ -1,7 +1,9 @@
 'use client';
 
 import type { ConnectionStatus } from '@lolcoach/shared';
+import { useState } from 'react';
 import { ConnectionDots } from './ConnectionDots';
+import { HelpMenu } from './tour/HelpMenu';
 
 function IconButton({
   label,
@@ -53,6 +55,7 @@ export function TopBar({
   updateVersion?: string | null | undefined;
   onUpdate?: (() => void) | undefined;
 }) {
+  const [help, setHelp] = useState(false);
   return (
     <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/70 px-4 py-2 sm:px-6">
       <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1 sm:gap-4">
@@ -85,7 +88,11 @@ export function TopBar({
           </button>
         )}
         <ConnectionDots status={connections} />
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center gap-2">
+          <IconButton label="Ayuda" onClick={() => setHelp((h) => !h)} pressed={help}>
+            ?
+          </IconButton>
+          {help && <HelpMenu onClose={() => setHelp(false)} />}
           <IconButton
             label={soundOn ? 'Sonido activado' : 'Sonido apagado'}
             onClick={onToggleSound}

@@ -15,7 +15,11 @@ import { MatchupCard } from '@/components/MatchupCard';
 import { useCompact } from '@/lib/useHudSize';
 import { InGamePanel } from '@/components/InGamePanel';
 import { HudProvider } from '@/lib/useHud';
-import { Onboarding } from '@/components/onboarding/Onboarding';
+import { TourLauncher, TourOverlay, TourShortEnd } from '@/components/tour/TourOverlay';
+import { applyScene } from '@/lib/tour/scenes';
+import { NEWS } from '@/lib/tour/chapters';
+import { currentStep, setTourEndHandler, startTour, triedIt, useTour } from '@/lib/tour/tourStore';
+import { putSettings } from '@/lib/putSettings';
 import { ScreenTip } from '@/components/onboarding/ScreenTip';
 import { PreGameCard } from '@/components/PreGameCard';
 import { PostGameScreen } from '@/components/PostGameScreen';
@@ -25,7 +29,7 @@ import { AboutDialog } from '@/components/dialogs/AboutDialog';
 import { ReportDialog } from '@/components/dialogs/ReportDialog';
 import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
 import { TopBar } from '@/components/TopBar';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { contextTitle } from '@/lib/title';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { UpgradeRequired } from '@/components/UpgradeRequired';
@@ -45,8 +49,87 @@ function Message({ title, children }: { title: string; children?: React.ReactNod
   );
 }
 
+/** Aviso discreto de «Novedades» (una vez por versión, solo después de actualizar). */
+function NewsOffer({ seen }: { seen: string[] }) {
+  const latest = NEWS[NEWS.length - 1];
+  const [hidden, setHidden] = useState(false);
+  if (!latest || hidden || seen.includes(latest.id)) return null;
+  return (
+    <div
+      className="toast-in fixed bottom-4 right-4 z-[70] flex max-w-xs flex-col gap-2 rounded-xl border border-accent/50 bg-raised p-3 text-sm shadow-2xl"
+      data-testid="news-offer"
+    >
+      <p>{latest.title}: mirá lo nuevo en 20 segundos.</p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => startTour('news', { newsId: latest.id })}
+          className="rounded-lg bg-accent px-3 py-1 font-semibold text-bg"
+          data-testid="news-see"
+        >
+          Ver novedades
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setHidden(true);
+            void putSettings({ newsSeen: [...seen, latest.id] });
+          }}
+          className="rounded-lg border border-line px-3 py-1"
+          data-testid="news-dismiss"
+        >
+          Ahora no
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function HomePage() {
-  const state = useServerState();
+  const live = useServerState();
+  // Durante el tour la app real se dibuja con una escena de ejemplo (sin tocar tu cliente ni tu partida).
+  const tour = useTour();
+  const tourCur = currentStep(tour.run);
+  const [demoImport, setDemoImport] = useState(false);
+  const state = useMemo(() => {
+    if (!tourCur) return live;
+    const scene = applyScene(live, tourCur.step.scene ?? tourCur.group.scene);
+    return {
+      ...scene,
+      importResult: demoImport
+        ? {
+            what: 'all' as const,
+            ok: true,
+            message: 'Importé runas, hechizos e item set (de ejemplo).',
+            auto: false,
+            parts: [],
+            at: Date.now(),
+          }
+        : null,
+      send: (cmd: Parameters<typeof live.send>[0]) => {
+        if (cmd.type === 'import') {
+          setDemoImport(true);
+          triedIt('import');
+        }
+      },
+    };
+  }, [live, tourCur?.step.id, tourCur?.group.id, demoImport]);
+  useEffect(() => {
+    if (!tourCur) setDemoImport(false);
+  }, [tourCur]);
+  // Al terminar un tour: marcar la introducción como vista (y las novedades, si fue el tour completo o las novedades).
+  const seenNews = live.settings?.newsSeen;
+  useEffect(() => {
+    setTourEndHandler((kind, _finished, news) => {
+      const patch: { onboarded?: boolean; newsSeen?: string[] } = {};
+      if (kind === 'full' || kind === 'short') {
+        patch.onboarded = true;
+        patch.newsSeen = NEWS.map((n) => n.id);
+      } else if (kind === 'news' && news)
+        patch.newsSeen = [...new Set([...(seenNews ?? []), news.id])];
+      if (Object.keys(patch).length > 0) void putSettings(patch);
+    });
+  }, [seenNews]);
   const { access, redeem, signOut } = useAccess();
   const maps = useDdragon(state.ddragonVersion);
   // null = automático: abierto en pantalla grande y plegado en modo compacto; al tocarlo se recuerda lo que elegiste.
@@ -55,7 +138,19 @@ export default function HomePage() {
   const sideOpen = sidePref ?? !compactWindow;
   const setSideOpen = setSidePref;
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
-  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | 'intro' | null>(null);
+  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | null>(null);
+  // Los pasos de Configuración abren esa ventana; al terminar el tour se cierra.
+  const tourUi = tourCur?.step.ui;
+  useEffect(() => {
+    if (!tourCur) return;
+    setDialog(tourUi === 'settings' ? 'settings' : null);
+  }, [tourUi, tourCur?.step.id]);
+  const tourWasOpen = useRef(false);
+  useEffect(() => {
+    const was = tourWasOpen.current;
+    tourWasOpen.current = !!tour.run;
+    if (!tour.run && was) setDialog((d) => (d === 'settings' ? null : d));
+  }, [tour.run]);
   // Modo de la última partida (el fin de partida ya no tiene snapshot, pero su HUD se personaliza por modo).
   const lastMode = useRef<string | null>(null);
   if (state.snapshot) lastMode.current = state.snapshot.gameMode;
@@ -115,7 +210,10 @@ export default function HomePage() {
               settings={state.settings}
               access={access}
               onSignOut={signOut}
-              onShowIntro={() => setDialog('intro')}
+              onShowIntro={() => {
+                setDialog(null);
+                startTour('full');
+              }}
               onClose={() => setDialog(null)}
             />
           )}
@@ -123,10 +221,20 @@ export default function HomePage() {
             <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
           )}
           {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
-          {(dialog === 'intro' || (state.settings && !state.settings.onboarded)) && (
-            <Onboarding settings={state.settings} onFinish={() => setDialog(null)} />
+          {live.serverUp && live.settings && !live.settings.onboarded && !tour.run && (
+            <TourLauncher
+              settings={live.settings}
+              onSkip={() => void putSettings({ onboarded: true, newsSeen: NEWS.map((n) => n.id) })}
+            />
           )}
-          {state.serverUp && !dialog && <ScreenTip view={view} settings={state.settings} />}
+          <TourOverlay settings={live.settings} />
+          <TourShortEnd />
+          {live.serverUp && live.settings?.onboarded && !tour.run && !dialog && (
+            <NewsOffer seen={live.settings.newsSeen} />
+          )}
+          {state.serverUp && !dialog && !tour.run && (
+            <ScreenTip view={view} settings={state.settings} />
+          )}
           <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
             <main
               className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"

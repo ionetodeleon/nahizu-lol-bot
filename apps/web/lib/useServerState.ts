@@ -1,79 +1,11 @@
 'use client';
 
-import {
-  ServerEvent,
-  type DraftAdvice,
-  type MatchupSheet,
-  appendEvents,
-  type HistoryEntry,
-  type ImportResult,
-  type PreGameRecommendation,
-  type ScoutedPlayer,
-  type Settings,
-  type ItemRecommendation,
-  type ThreatProfile,
-  type ChampSelectState,
-  type ClientCommand,
-  type ConnectionStatus,
-  type DiffEvent,
-  type GameflowPhase,
-  type LiveSnapshot,
-  type SummonerInfo,
-} from '@lolcoach/shared';
+import { ServerEvent, type ClientCommand } from '@lolcoach/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WS_URL } from './config';
+import { INITIAL, applyServerEvent, type ServerState } from './serverState';
 
-/** Evento del diff con un número de orden (clave estable para la lista). */
-export type LoggedEvent = DiffEvent & { seq: number };
-const MAX_EVENTS = 40;
-
-export interface ServerState {
-  /** WebSocket hacia nuestro server (no es la LCU). */
-  serverUp: boolean;
-  mock: boolean;
-  ddragonVersion: string | null;
-  connections: ConnectionStatus | null;
-  phase: GameflowPhase;
-  summoner: SummonerInfo | null;
-  champSelect: ChampSelectState | null;
-  snapshot: LiveSnapshot | null;
-  recommendation: ItemRecommendation | null;
-  threat: ThreatProfile | null;
-  settings: Settings | null;
-  /** Runas, hechizos e item set recomendados durante el champ select. */
-  pregame: PreGameRecommendation | null;
-  draft: DraftAdvice | null;
-  matchup: MatchupSheet | null;
-  /** Último aviso de importación al cliente (manual o automática). */
-  importResult: ImportResult | null;
-  /** Scouting de los rivales con nombre visible (se completa de a poco). */
-  scouting: ScoutedPlayer[];
-  /** Cambios de recomendación ("min 14: cambió a X porque …"), el más reciente primero. */
-  history: HistoryEntry[];
-  /** Más reciente primero. Se borra al terminar la partida. */
-  events: LoggedEvent[];
-}
-
-const INITIAL: ServerState = {
-  serverUp: false,
-  mock: false,
-  ddragonVersion: null,
-  connections: null,
-  phase: 'None',
-  summoner: null,
-  champSelect: null,
-  snapshot: null,
-  recommendation: null,
-  threat: null,
-  settings: null,
-  pregame: null,
-  draft: null,
-  matchup: null,
-  importResult: null,
-  scouting: [],
-  history: [],
-  events: [],
-};
+export type { LoggedEvent, ServerState } from './serverState';
 
 /** Conecta al WS del server con reconexión automática (backoff hasta 10 s). */
 export function useServerState(): ServerState & { send: (cmd: ClientCommand) => void } {
@@ -105,64 +37,7 @@ export function useServerState(): ServerState & { send: (cmd: ClientCommand) => 
         const parsed = ServerEvent.safeParse(json);
         if (!parsed.success) return;
         const ev = parsed.data;
-        switch (ev.type) {
-          case 'hello':
-            setState((s) => ({ ...s, mock: ev.mock, ddragonVersion: ev.ddragonVersion }));
-            break;
-          case 'connections':
-            setState((s) => ({ ...s, connections: ev.status }));
-            break;
-          case 'phase':
-            setState((s) => ({ ...s, phase: ev.phase }));
-            break;
-          case 'summoner':
-            setState((s) => ({ ...s, summoner: ev.summoner }));
-            break;
-          case 'champ_select':
-            setState((s) => ({ ...s, champSelect: ev.state }));
-            break;
-          case 'snapshot':
-            setState((s) => ({ ...s, snapshot: ev.snapshot, events: ev.snapshot ? s.events : [] }));
-            break;
-          case 'item_recommendation':
-            setState((s) => ({ ...s, recommendation: ev.recommendation }));
-            break;
-          case 'history':
-            setState((s) => ({ ...s, history: ev.entries }));
-            break;
-          case 'settings':
-            setState((s) => ({ ...s, settings: ev.settings }));
-            break;
-          case 'matchup_sheet':
-            setState((s) => ({ ...s, matchup: ev.sheet }));
-            break;
-          case 'draft_advice':
-            setState((s) => ({ ...s, draft: ev.advice }));
-            break;
-          case 'pregame_recommendation':
-            setState((s) => ({ ...s, pregame: ev.recommendation }));
-            break;
-          case 'scouting':
-            setState((s) => ({ ...s, scouting: ev.players }));
-            break;
-          case 'import_result':
-            setState((s) => ({ ...s, importResult: ev.result }));
-            break;
-          case 'threat_profile':
-            setState((s) => ({ ...s, threat: ev.profile }));
-            break;
-          case 'diff':
-            setState((s) => ({
-              ...s,
-              // Subidas de nivel seguidas se funden en una sola ("del 8 al 18").
-              events: appendEvents(
-                s.events,
-                ev.events.map((e) => ({ ...e, seq: seq++ })),
-              ).slice(0, MAX_EVENTS),
-            }));
-            break;
-          default:
-        }
+        setState((s) => applyServerEvent(s, ev, () => seq++));
       };
       mine.onclose = () => {
         if (socket !== mine) return; // lo reemplazó una reconexión

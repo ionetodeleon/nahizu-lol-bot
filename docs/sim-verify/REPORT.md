@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T07:36:55.551Z
+Corrida: 2026-12-03T23:29:16.755Z
 
-**123/123 comprobaciones OK**
+**124/124 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -31,7 +31,7 @@ orden de  |
 | ✅ | 5 · El panel muestra la mejora por misión como mejora (no compra/venta) |  |
 | ✅ | 5 · Sin ids pelados en lo que se muestra | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
 | ✅ | 5 · Sin "vendió" por fundir componentes ni consumibles |  |
-| ✅ | 5 · Sin "ítem desconocido" | Samira · nivel 5 · min 18:00 Simulador#LAS · MODO MOCK 🔇 ⚙ |
+| ✅ | 5 · Sin "ítem desconocido" | Samira · nivel 5 · min 18:00 Simulador#LAS · MODO MOCK ? 🔇 |
 | ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99% seguro |
 | ✅ | 6 · Champ select: tarjeta de recomendación |  |
 | ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
@@ -112,13 +112,14 @@ n=13 · uso 10,8 % |
 | ✅ | 13 · Configuración: hay un modo por cada tipo de aviso |  |
 | ✅ | 13 · Configuración: «Apagado» se guarda para ese tipo |  |
 | ✅ | 13 · Avisos: sin errores de consola |  |
-| ✅ | 14 · Primera vez: aparece la introducción |  |
-| ✅ | 14 · La demo avanza sola | 1 DE 4 · SELECCIÓN DE CAMPEÓN → 2 DE 4 · MINUTO 0 |
+| ✅ | 14 · Primera vez: aparece el lanzador del tour |  |
+| ✅ | 14 · Tour corto: solo lo esencial (≤ 14 pasos) | 12 |
 | ✅ | 14 · Modo ventana: avisa que hay que pasar a «Sin bordes» |  |
 | ✅ | 14 · Modo ventana: «Sin bordes» queda en verde |  |
 | ✅ | 14 · Celular: muestra la opción de conectar por red local |  |
 | ✅ | 14 · Checklist: guarda Destello en F y el HUD Completo | F/full |
 | ✅ | 14 · «Listo»: queda marcado como hecho y se cierra |  |
+| ✅ | 14 · Tour corto: ofrece «Ver todo» |  |
 | ✅ | 14 · Champ select: aparece una sola burbuja de ayuda |  |
 | ✅ | 14 · La burbuja se cierra y no vuelve |  |
 | ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
