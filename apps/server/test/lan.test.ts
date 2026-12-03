@@ -149,11 +149,18 @@ describe('listener de la red local', () => {
     for (const p of [
       '/api/secrets',
       '/api/restart',
+      '/api/shutdown',
+      '/api/diagnostics',
       '/api/access',
       '/api/access/redeem',
       '/api/lan',
     ]) {
-      const r = await get(port, p, c, p === '/api/restart' ? 'POST' : 'GET');
+      const r = await get(
+        port,
+        p,
+        c,
+        p === '/api/restart' || p === '/api/shutdown' ? 'POST' : 'GET',
+      );
       expect(r.status, p).toBe(403);
     }
     // Un cambio desde el celular (misma web) se acepta aunque su Origin no sea el de loopback.

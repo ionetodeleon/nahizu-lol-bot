@@ -108,3 +108,12 @@ jobs:
             exit 1
           fi
           echo "$out"
+      - name: Puerto libre y cierre limpio del server (Rust, sin Tauri)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --test src/ports.rs -o "$RUNNER_TEMP/ports-tests"
+          if ! out=$("$RUNNER_TEMP/ports-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"

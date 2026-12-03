@@ -5,11 +5,12 @@
 //! **supervisa** (lo vuelve a levantar si se cae o si la pantalla de configuración pide reiniciarlo para aplicar keys nuevas)
 //! y lo cierra al salir. Las keys y los datos viven en la carpeta de datos de la app, nunca dentro del instalador.
 
+mod ports;
 mod procwait;
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -19,8 +20,8 @@ use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
-/// Puerto fijo del server local (la web exportada lo conoce al compilarse).
-const SERVER_PORT: u16 = 4000;
+/// Puerto del server en desarrollo (`pnpm dev`): la app en modo dev no lo arranca, solo se conecta.
+const DEV_PORT: u16 = 4000;
 /// Si el server se cae más de `MAX_RESTARTS` veces dentro de `RESTART_WINDOW`, se deja de reintentar (hay un problema real).
 const MAX_RESTARTS: usize = 5;
 const RESTART_WINDOW: Duration = Duration::from_secs(30);
@@ -42,6 +43,12 @@ fn should_install_on_exit(enabled: bool, already_running: bool) -> bool {
 #[derive(Default)]
 struct Supervisor {
     child: Mutex<Option<CommandChild>>,
+    /// Puerto elegido en este arranque (el propio de la app si está libre; si no, uno libre).
+    port: AtomicU16,
+    /// Secreto de este arranque para pedirle al server un cierre limpio (`POST /api/shutdown`).
+    token: Mutex<String>,
+    /// Por qué el server no pudo arrancar o dejó de reintentar (la web lo muestra).
+    failed: Mutex<Option<String>>,
     quitting: AtomicBool,
     starts: Mutex<Vec<Instant>>,
 }
@@ -93,7 +100,8 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
         .env("NAHIZU_SUPERVISED", "1")
         .env("NAHIZU_APP_VERSION", env!("CARGO_PKG_VERSION"))
         .env("HOST", "127.0.0.1")
-        .env("PORT", SERVER_PORT.to_string())
+        .env("PORT", sup.port.load(Ordering::SeqCst).to_string())
+        .env("NAHIZU_SHUTDOWN_TOKEN", sup.token.lock().unwrap().clone())
         .env("DATA_DIR", dunce::simplified(&data_dir).to_string_lossy().to_string())
         .env("NAHIZU_WEB_DIR", web_dir.unwrap_or_default())
         .env("NAHIZU_LOG_DIR", dunce::simplified(&log_dir).to_string_lossy().to_string())
@@ -109,9 +117,21 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
                 CommandEvent::Stdout(line) | CommandEvent::Stderr(line) => append_log(&log_file, &line),
                 CommandEvent::Error(e) => append_log(&log_file, format!("error del proceso: {e}").as_bytes()),
                 CommandEvent::Terminated(p) => {
-                    append_log(&log_file, format!("--- server terminó (código {:?}) ---", p.code).as_bytes());
+                    let quitting = sup.quitting.load(Ordering::SeqCst);
+                    append_log(
+                        &log_file,
+                        format!("--- server terminó (código {:?}: {}) ---", p.code, ports::describe_exit(p.code, quitting)).as_bytes(),
+                    );
                     *sup.child.lock().unwrap() = None;
-                    if sup.quitting.load(Ordering::SeqCst) {
+                    if quitting {
+                        return;
+                    }
+                    if p.code == Some(3) {
+                        // El puerto estaba ocupado por otro programa: reintentar con el mismo puerto no sirve.
+                        *sup.failed.lock().unwrap() = Some(format!(
+                            "El puerto {} está ocupado por otro programa. Cerralo o reiniciá la PC.",
+                            sup.port.load(Ordering::SeqCst)
+                        ));
                         return;
                     }
                     // ¿Se está cayendo en bucle? Se corta para no consumir CPU.
@@ -121,6 +141,8 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
                         starts.retain(|t| now.duration_since(*t) < RESTART_WINDOW);
                         if starts.len() >= MAX_RESTARTS {
                             append_log(&log_file, b"--- el server se cae seguido: dejo de reintentar ---");
+                            *sup.failed.lock().unwrap() =
+                                Some("El server local se cayó varias veces seguidas. Abrí la carpeta de logs para ver el motivo.".into());
                             return;
                         }
                         starts.push(now);
@@ -128,6 +150,7 @@ fn spawn_server(app: &AppHandle, sup: Arc<Supervisor>) -> Result<(), String> {
                     tokio_sleep(Duration::from_millis(500)).await;
                     if let Err(e) = spawn_server(&app2, sup.clone()) {
                         append_log(&log_file, format!("no pude reiniciar el server: {e}").as_bytes());
+                        *sup.failed.lock().unwrap() = Some(format!("No pude reiniciar el server local: {e}"));
                     }
                     return;
                 }
@@ -146,14 +169,34 @@ async fn tokio_sleep(d: Duration) {
 /// Antes de instalar una actualización: mata el server (y sus hijos) y espera a que suelte `node.exe`.
 /// Sin esto, en Windows el instalador falla con "Error abriendo archivo para escritura: …\Nahizu Sensei\node.exe": al aplicar la actualización la app se
 /// cierra de golpe (sin pasar por `RunEvent::Exit`) y el sidecar queda vivo con el archivo abierto.
-fn stop_server_and_wait(sup: &Supervisor) -> Result<(), String> {
+/// Pide un cierre limpio (el server sale con código 0) y espera hasta `wait`; si no cierra, lo mata. Devuelve `true` si cerró solo.
+fn stop_gracefully(sup: &Supervisor, wait: Duration) -> bool {
     sup.quitting.store(true, Ordering::SeqCst); // que el supervisor no lo vuelva a levantar
+    if sup.child.lock().unwrap().is_none() {
+        return true;
+    }
+    let token = sup.token.lock().unwrap().clone();
+    let asked = ports::request_shutdown(sup.port.load(Ordering::SeqCst), &token);
+    if asked {
+        let t0 = Instant::now();
+        while t0.elapsed() < wait {
+            if sup.child.lock().unwrap().is_none() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
     let child = sup.child.lock().unwrap().take();
     if let Some(child) = child {
         let pid = child.pid();
         let _ = child.kill();
         procwait::kill_tree(pid);
     }
+    false
+}
+
+fn stop_server_and_wait(sup: &Supervisor) -> Result<(), String> {
+    stop_gracefully(sup, Duration::from_secs(4));
     let sidecar = std::env::current_exe()
         .map_err(|e| e.to_string())?
         .with_file_name(if cfg!(windows) { "node.exe" } else { "node" });
@@ -191,11 +234,37 @@ fn resume_server(app: AppHandle, sup: tauri::State<'_, Arc<Supervisor>>) -> Resu
     spawn_server(&app, sup)
 }
 
+/// Secreto de este arranque (el cierre limpio del server lo exige; no sale de la PC ni llega a la web).
+fn random_token() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = RandomState::new().build_hasher();
+    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    h.write_u32(std::process::id());
+    format!("{:016x}{:016x}", h.finish(), RandomState::new().build_hasher().finish())
+}
+
 fn stop_server(sup: &Supervisor) {
-    sup.quitting.store(true, Ordering::SeqCst);
-    if let Some(child) = sup.child.lock().unwrap().take() {
-        let _ = child.kill();
-    }
+    stop_gracefully(sup, Duration::from_secs(3));
+}
+
+/// Estado del server local para la web: puerto, si hay un proceso vivo y por qué falló (si falló).
+#[tauri::command]
+fn server_status(sup: tauri::State<'_, Arc<Supervisor>>) -> serde_json::Value {
+    serde_json::json!({
+        "port": sup.port.load(Ordering::SeqCst),
+        "running": sup.child.lock().unwrap().is_some(),
+        "failed": sup.failed.lock().unwrap().clone(),
+    })
+}
+
+/// Abre la carpeta de logs en el explorador (el server también lo hace por `/api/diagnostics/open-logs`; esto sirve cuando el server no arrancó).
+#[tauri::command]
+fn open_log_dir(app: AppHandle) -> Result<(), String> {
+    let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let cmd = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(cmd).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 pub fn run() {
@@ -208,8 +277,8 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(supervisor.clone())
         .manage(exit_install.clone())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit])
-        // Una sola instancia: dos servers pelearían por el puerto 4000. Al abrir otra vez, se trae la ventana existente al frente.
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir])
+        // Una sola instancia: dos servers pelearían por el puerto. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
@@ -226,10 +295,24 @@ pub fn run() {
             if app.config().plugins.0.contains_key("updater") {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
-            // En desarrollo (`pnpm dev` del monorepo) el server ya corre aparte; en el instalador lo arranca la app.
-            if !cfg!(debug_assertions) || std::env::var("NAHIZU_SPAWN_SERVER").is_ok() {
+            // En desarrollo (`pnpm dev` del monorepo) el server ya corre aparte (puerto 4000); en el instalador lo arranca la app
+            // con su propio puerto (o uno libre si está ocupado), y la ventana nace sabiendo cuál es.
+            let spawn = !cfg!(debug_assertions) || std::env::var("NAHIZU_SPAWN_SERVER").is_ok();
+            let port = if spawn { ports::pick_port(ports::OWN_PORT) } else { DEV_PORT };
+            sup_setup.port.store(port, Ordering::SeqCst);
+            *sup_setup.token.lock().unwrap() = random_token();
+            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+                .title("Nahizu Sensei")
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(960.0, 600.0)
+                .resizable(true)
+                .center()
+                .initialization_script(format!("window.__NAHIZU_PORT__ = {port};"))
+                .build()?;
+            if spawn {
                 if let Err(e) = spawn_server(app.handle(), sup_setup.clone()) {
                     eprintln!("Nahizu Sensei: {e}");
+                    *sup_setup.failed.lock().unwrap() = Some(e);
                 }
             }
             Ok(())

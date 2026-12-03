@@ -7,7 +7,15 @@ import { listLanAddresses, type LanAddress } from './ip';
 import { resolveStatic } from './static';
 
 /** Lo que el celular NO puede tocar nunca, ni con el token: keys, reinicio, acceso compartido, herramientas de desarrollo y el propio panel de red. */
-export const LAN_BLOCKED = ['/api/secrets', '/api/restart', '/api/access', '/api/dev', '/api/lan'];
+export const LAN_BLOCKED = [
+  '/api/secrets',
+  '/api/restart',
+  '/api/shutdown',
+  '/api/diagnostics',
+  '/api/access',
+  '/api/dev',
+  '/api/lan',
+];
 
 export const isLanRequest = (req: http.IncomingMessage): boolean =>
   (req as unknown as { __lan?: boolean }).__lan === true;

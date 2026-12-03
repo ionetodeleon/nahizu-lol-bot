@@ -36,6 +36,7 @@ import { UpgradeRequired } from '@/components/UpgradeRequired';
 import { useAccess } from '@/lib/useAccess';
 import { useUpdater } from '@/lib/useUpdater';
 import { useDdragon } from '@/lib/useDdragon';
+import { ServerDown } from '@/components/ServerDown';
 import { Welcome } from '@/components/Welcome';
 import { usePersistentState } from '@/lib/usePersistentState';
 import { useServerState } from '@/lib/useServerState';
@@ -296,9 +297,7 @@ export default function HomePage() {
                 </nav>
               )}
               {!state.serverUp ? (
-                <Message title="Conectando con el server local…">
-                  Si esto no avanza, revisá que el server esté corriendo (<code>pnpm dev</code>).
-                </Message>
+                <ServerDown />
               ) : view === 'client_closed' ? (
                 <Message title="Abrí el cliente de League of Legends">
                   {c?.lcu === 'connecting'

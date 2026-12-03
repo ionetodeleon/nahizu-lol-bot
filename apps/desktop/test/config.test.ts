@@ -9,18 +9,23 @@ const tauriDir = path.join(root, 'apps/desktop/src-tauri');
 const json = (p: string) =>
   JSON.parse(fs.readFileSync(path.join(root, p), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const conf = json('apps/desktop/src-tauri/tauri.conf.json');
+// La ventana principal se crea desde Rust (para pasarle el puerto del server): el título vive en lib.rs.
+const windowTitle = /\.title\("([^"]+)"\)/.exec(
+  fs.readFileSync(path.join(tauriDir, 'src/lib.rs'), 'utf8'),
+)?.[1];
 
 describe('identidad del producto (tauri.conf.json)', () => {
   it('nombre, identificador y título de ventana', () => {
     expect(conf.productName).toBe('Nahizu Sensei');
     expect(conf.identifier).toBe('uy.nahizu.sensei');
-    expect(conf.app.windows[0].title).toBe('Nahizu Sensei');
+    expect(conf.app.windows).toEqual([]);
+    expect(windowTitle).toBe('Nahizu Sensei');
   });
 
   it('el nombre visible nunca lleva "LoL", "League" ni "Poro"', () => {
     const visible = [
       conf.productName,
-      conf.app.windows[0].title,
+      windowTitle,
       conf.bundle.shortDescription.split(' ')[0],
     ].join(' ');
     expect(visible).not.toMatch(/\b(lol|league|poro)\b/i);

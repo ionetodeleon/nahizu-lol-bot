@@ -95,3 +95,30 @@ export async function appVersion(): Promise<string | null> {
     return null;
   }
 }
+
+/** Estado del server local según la app de escritorio (solo en el instalador). */
+export interface LocalServerStatus {
+  port: number;
+  running: boolean;
+  /** Por qué no pudo arrancar o dejó de reintentar. */
+  failed: string | null;
+}
+export async function localServerStatus(): Promise<LocalServerStatus | null> {
+  if (!isTauri()) return null;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    return await invoke<LocalServerStatus>('server_status');
+  } catch {
+    return null;
+  }
+}
+/** Abre la carpeta de logs en el explorador (sirve aunque el server no haya arrancado). */
+export async function openLogDir(): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('open_log_dir');
+  } catch {
+    /* sin permiso o sin explorador */
+  }
+}

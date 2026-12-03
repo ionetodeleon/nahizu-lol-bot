@@ -488,3 +488,20 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 - `META_ACTIVE_QUEUES` (workflow, por defecto `2400`): un modo con una cola activa nunca se saltea ni se apaga; se busca con presupuesto fijo (`META_HUNT_PLAYERS`, 300 jugadores de ARAM por plataforma, antes 80).
 - Respaldo por `gameMode`: si con la cola esperada no aparece nada, se mira SIN filtro de cola a los jugadores revisados y se reconoce la partida por `gameMode` (KIWI); el `queueId` real se aprende y se agrega al modo.
 - `META_EXTRA_SEEDS` (`la2:<puuid>,…`): jugadores conocidos que se prueban primero (por ejemplo, alguien que juega Caos).
+
+## 228 · La app instalada usa siempre el proxy; las conexiones se verifican y explican (v0.9.3)
+
+- **Modo:** con `NAHIZU_SUPERVISED=1` (app instalada) el modo es siempre `proxy`, también para el dueño; `ACCESS_MODE=local` ya no lo cambia. El modo local queda para `pnpm dev`. No hay selector.
+- **Causa de «IA desactivada / Riot conectando…»:** el estado inicial leía las keys locales (que en proxy no existen) y un fallo que no fuera 401 nunca actualizaba el estado ni se reintentaba.
+- **`ProxyMonitor`:** verifica servidor de acceso → sesión (`/api/auth/me`) → Riot (`platformStatus` por el proxy) → IA (`health.configured.llmKey`). Reintenta cada 60 s mientras algo esté caído y cada 10 min si todo está bien. «Probar conexión» además hace un pedido mínimo real a la IA.
+- **Tooltips:** cada puntito lleva `{reason, action}` (evento `connections.details`).
+- **Sesión inválida:** se cierra la sesión con un `notice` y la bienvenida lo muestra al pedir el código de nuevo.
+- **Registro:** cada pedido al proxy se loguea (método, ruta sin ids, estado, ms) y los últimos 40 se ven en Configuración → Diagnóstico, junto con «Probar conexión» y «Abrir carpeta de logs» (`NAHIZU_LOG_DIR` lo fija la app de escritorio).
+- **Limitación:** el proxy real no es alcanzable desde el entorno de desarrollo; se reprodujo con los handlers reales del proxy servidos por HTTP (test `access-proxy.test.ts`).
+
+## 229 · Puerto propio, cierre limpio y server caído visible (v0.9.3)
+
+- La app instalada usa su propio puerto (4417, distinto del 4000 de `pnpm dev`); si está ocupado, elige uno libre. La ventana principal se crea desde Rust con `window.__NAHIZU_PORT__`, y la web arma `SERVER_URL` con eso.
+- Cierre: Rust llama `POST /api/shutdown` con un secreto por arranque (`NAHIZU_SHUTDOWN_TOKEN`; bloqueado desde la red local) y espera 3–4 s; el server sale con **código 0**. Solo si no responde se lo mata. El log distingue «cierre normal», «cerrado por la app», «terminó solo», «caída (puerto ocupado, código 3)» y «caída inesperada».
+- Si el server no arranca o se cae seguido, Rust guarda el motivo (`server_status`) y la web muestra «No pude arrancar el servidor local» con «Abrir carpeta de logs» (comando `open_log_dir`, anda aunque el server no corra).
+- Fastify: `disableRequestLogging` (deprecado) → `logController: new LogController({ disableRequestLogging })`.

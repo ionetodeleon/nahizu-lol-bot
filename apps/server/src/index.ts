@@ -351,7 +351,9 @@ const augmentCatalog = new AugmentCatalog({
 });
 void augmentCatalog.refresh();
 
+const shutdownRef: { fn?: () => void } = {};
 const { app } = await buildApp({
+  onShutdown: () => shutdownRef.fn?.(),
   config,
   log,
   ddragon,
@@ -587,8 +589,14 @@ safe('Caché de Riot', () => void metaStore.purgeCache());
 try {
   await app.listen({ port: config.port, host: config.host });
 } catch (err) {
-  log.error({ err }, 'No se pudo iniciar el server');
-  process.exit(1);
+  const busy = (err as NodeJS.ErrnoException)?.code === 'EADDRINUSE';
+  log.error(
+    { err },
+    busy
+      ? `El puerto ${config.port} está ocupado por otro programa: no pude iniciar el server local`
+      : 'No se pudo iniciar el server',
+  );
+  process.exit(busy ? 3 : 1);
 }
 
 // Red local (celular como segundo monitor): se abre solo si el usuario lo activó (apagado por defecto) y sigue al setting.
@@ -612,22 +620,30 @@ lcu?.start();
 mock?.start();
 sim?.start();
 
-for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(
-    sig,
-    () =>
-      void Promise.all([
-        lcu?.stop(),
-        liveClient?.stop(),
-        mock?.stop(),
-        sim?.stop(),
-        riot?.client.stop(),
-        lanServer.stop(),
-        app.close(),
-      ]).then(() => {
-        advisor?.stop();
-        db.close();
-        process.exit(0);
-      }),
-  );
-}
+// Cierre limpio: se frena todo, se cierra la base y se sale con código 0 (una caída real sale con otro código y se ve distinto en el log).
+let closing = false;
+const shutdown = (): void => {
+  if (closing) return;
+  closing = true;
+  log.info('Cierre limpio pedido');
+  const force = setTimeout(() => process.exit(0), 5000);
+  force.unref();
+  void Promise.all([
+    lcu?.stop(),
+    liveClient?.stop(),
+    mock?.stop(),
+    sim?.stop(),
+    riot?.client.stop(),
+    monitor?.stop(),
+    lanServer.stop(),
+    app.close(),
+  ])
+    .catch(() => {})
+    .then(() => {
+      advisor?.stop();
+      db.close();
+      process.exit(0);
+    });
+};
+for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, shutdown);
+shutdownRef.fn = shutdown;

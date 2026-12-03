@@ -5,7 +5,7 @@ import { scrub } from './telemetry/scrub';
 import type { Telemetry } from './telemetry/telemetry';
 import { ClientCommand, GoalTypeSchema, augmentProfileForMode, toItemLite } from '@lolcoach/shared';
 import { z } from 'zod';
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 import type { Config } from './config';
 import type { DdragonService } from './ddragon/service';
@@ -41,6 +41,8 @@ export interface AppDeps {
   secrets?: SecretsStore;
   /** Descarga de la meta compartida (estado y "buscar ahora"). */
   metaSync?: MetaSync;
+  /** Cierre limpio (sale con código 0). Lo llama `/api/shutdown`. */
+  onShutdown?: (() => void) | undefined;
   /** Reinicio supervisado (la app de escritorio vuelve a levantar el server). Por defecto: `process.exit(0)` solo si `NAHIZU_SUPERVISED=1`. */
   onRestart?: () => void;
   /** Acceso al proxy compartido (código de invitación). Sin esto los endpoints `/api/access` no existen. */
@@ -93,7 +95,10 @@ export async function buildApp(
   const app: FastifyInstance = Fastify({
     loggerInstance: log as FastifyBaseLogger,
     // Un log por pedido es ruido en producción (la app de escritorio guarda el log); con LOG_LEVEL=debug vuelve.
-    disableRequestLogging: config.logLevel !== 'debug' && config.logLevel !== 'trace',
+    // (`disableRequestLogging` quedó deprecado en Fastify 5: ahora se decide por pedido con `logController`.)
+    logController: new LogController({
+      disableRequestLogging: config.logLevel !== 'debug' && config.logLevel !== 'trace',
+    }),
   });
   const state = deps.state ?? new StateStore(config);
   const hub = state.hub;
@@ -166,6 +171,14 @@ export async function buildApp(
           return reply.code(400).send({ error: 'datos inválidos', issues: err.issues });
         throw err;
       }
+    });
+    // Cierre limpio pedido por la app de escritorio (código de salida 0). Solo con el secreto de este arranque (`NAHIZU_SHUTDOWN_TOKEN`).
+    app.post('/api/shutdown', async (req, reply) => {
+      const token = process.env.NAHIZU_SHUTDOWN_TOKEN;
+      if (!token || req.headers['x-nahizu-shutdown'] !== token || !deps.onShutdown)
+        return reply.code(403).send({ ok: false });
+      setTimeout(() => deps.onShutdown?.(), 50);
+      return { ok: true };
     });
     app.post('/api/restart', async () => {
       const supervised = process.env.NAHIZU_SUPERVISED === '1';
