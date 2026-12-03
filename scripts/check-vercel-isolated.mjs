@@ -11,6 +11,11 @@ import process from 'node:process';
 import { Console } from 'node:console';
 
 const console = new Console(process.stdout, process.stderr);
+// Vercel compila en Linux: esta simulación (enlaces simbólicos a node_modules) solo tiene sentido ahí; el CI de Linux la corre.
+if (process.platform === 'win32') {
+  console.log('· compilación aislada de Vercel: se omite en Windows (la cubre el CI de Linux).');
+  process.exit(0);
+}
 const root = resolve(import.meta.dirname, '..');
 // `node_modules/.bin/tsc` es un script de shell (en Windows, un .cmd): se corre el JS de TypeScript directo con el mismo Node.
 const tsc = join(root, 'node_modules/typescript/bin/tsc');
