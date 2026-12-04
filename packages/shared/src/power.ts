@@ -83,6 +83,9 @@ export interface PowerWindow {
   opponent: string;
   mine: PeakInfo | null;
   theirs: PeakInfo | null;
+  /** Niveles de hoy (el pico es el PRÓXIMO: «nivel 16» no es el nivel actual). */
+  myLevel: number;
+  oppLevel: number;
 }
 
 const ordinal = (n: number) =>
@@ -162,6 +165,8 @@ export function powerWindow(
     opponent: opp.championName,
     mine: nextPeak(me, goldNow, t),
     theirs: nextPeak(opp, null, t),
+    myLevel: me.level,
+    oppLevel: opp.level,
   };
 }
 

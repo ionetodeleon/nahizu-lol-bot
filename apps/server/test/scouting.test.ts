@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LivePlayer, LiveSnapshot, ScoutedPlayer } from '@lolcoach/shared';
 import { loadConfig } from '../src/config';
-import { RiotAuthError, RiotClient } from '../src/riot/client';
+import { RiotApiError, RiotAuthError, RiotClient } from '../src/riot/client';
 import { RiotApi } from '../src/riot/endpoints';
 import { ScoutingService, type ScoutApi } from '../src/scouting/service';
 import { StateStore } from '../src/state';
@@ -242,6 +242,34 @@ describe('ScoutingService', () => {
     expect(h.state.scouting.every((p) => p.status === 'error' && /key/.test(p.error ?? ''))).toBe(
       true,
     );
+  });
+
+  it('un 404 al buscar la cuenta dice quién lo rechazó: el proxy o Riot', async () => {
+    const proxy = harness(
+      fakeApi({
+        account: vi.fn(async () => {
+          throw new RiotApiError(
+            404,
+            'americas',
+            '/riot/account/x',
+            'Ese pedido no está permitido en el proxy.',
+          );
+        }),
+      }),
+    );
+    proxy.svc.onSnapshot(GAME());
+    await tick(60);
+    expect(proxy.state.scouting.some((p) => /proxy no permite/.test(p.error ?? ''))).toBe(true);
+    const riot = harness(
+      fakeApi({
+        account: vi.fn(async () => {
+          throw new RiotApiError(404, 'americas', '/riot/account/x', 'Riot no encontró lo pedido.');
+        }),
+      }),
+    );
+    riot.svc.onSnapshot(GAME());
+    await tick(60);
+    expect(riot.state.scouting.some((p) => /Riot no encontró .+#/.test(p.error ?? ''))).toBe(true);
   });
 
   it('sin key de Riot no hace nada', async () => {

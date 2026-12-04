@@ -95,6 +95,7 @@ export class GamePipeline {
         itemId: number;
         stage: 'starting' | 'core' | 'boots' | 'situational';
         coreIndex: number | null;
+        completed?: number | undefined;
         swapBuyId?: number | undefined;
       }
     | undefined;
@@ -248,6 +249,7 @@ export class GamePipeline {
             itemId: advice.next.item.id,
             stage: advice.build.stage,
             coreIndex: advice.build.coreIndex,
+            completed: advice.build.completed,
             swapBuyId: advice.swap?.buy.item.id,
           }
         : undefined;

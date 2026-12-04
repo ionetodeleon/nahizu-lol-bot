@@ -1,6 +1,6 @@
 {
   "name": "@lolcoach/desktop",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "private": true,
   "description": "Nahizu Sensei — app de escritorio (Tauri 2): empaqueta el server local (sidecar con Node) y la web exportada.",
   "scripts": {

@@ -25,8 +25,11 @@ export function PowerCard({ window: w }: { window: PowerWindow | null }) {
         posición).
       </section>
     );
-  const peak = (p: PowerWindow['mine']) =>
-    p ? `${p.text}${p.etaMin !== null ? ` ≈ min ${p.etaMin}` : ''}` : '—';
+  // Es el PRÓXIMO pico (no el nivel de hoy): se muestra el nivel actual al lado para que no parezca un dato equivocado.
+  const peak = (p: PowerWindow['mine'], level: number) =>
+    p
+      ? `${p.text}${p.etaMin !== null ? ` ≈ min ${p.etaMin}` : ''}${p.text.startsWith('nivel') ? ` (hoy ${level})` : ''}`
+      : 'ninguno';
   return (
     <section
       key={w.state}
@@ -43,7 +46,7 @@ export function PowerCard({ window: w }: { window: PowerWindow | null }) {
         {w.reason}
       </span>
       <span className="num text-sm text-dim" data-testid="power-peaks">
-        Tu pico: {peak(w.mine)} · {w.opponent}: {peak(w.theirs)}
+        Tu próximo pico: {peak(w.mine, w.myLevel)} · {w.opponent}: {peak(w.theirs, w.oppLevel)}
       </span>
     </section>
   );

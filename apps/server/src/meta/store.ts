@@ -782,6 +782,43 @@ export class MetaStore {
     return r ?? { games: 0, wins: 0 };
   }
 
+  /** Los campeón/rol más jugados (con orden de compra) de un parche y perfil, para el chequeo automático del core. */
+  topGroups(
+    patch: string,
+    profile: MetaProfile,
+    limit: number,
+  ): Array<{ championId: number; role: string; games: number }> {
+    return this.db
+      .prepare(
+        "SELECT champion_id AS championId, role, COUNT(*) AS games FROM meta_participants WHERE patch = ? AND profile = ? AND first3 IS NOT NULL AND first3 != '' AND role != '' GROUP BY champion_id, role ORDER BY games DESC LIMIT ?",
+      )
+      .all(patch, profile, limit) as Array<{ championId: number; role: string; games: number }>;
+  }
+
+  /** Core MÁS COMPRADO: ítem por ítem, el más frecuente entre las partidas que siguieron el camino ya elegido (sin mirar win rate). */
+  popularCore(g: Group): number[] {
+    const rows = (
+      this.db
+        .prepare(
+          "SELECT first3 FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
+        )
+        .all(g.patch, prof(g), g.championId, g.role) as Array<{ first3: string }>
+    ).map((r) => r.first3.split('>').map(Number));
+    const out: number[] = [];
+    for (let k = 0; k < 3; k++) {
+      const count = new Map<number, number>();
+      for (const ids of rows) {
+        if (out.some((id, j) => ids[j] !== id)) continue;
+        const id = ids[k];
+        if (id) count.set(id, (count.get(id) ?? 0) + 1);
+      }
+      const top = [...count.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0];
+      if (!top) break;
+      out.push(top[0]);
+    }
+    return out;
+  }
+
   /** Los ítems y runas que MÁS usás (de tus partidas): para decir qué cambios del parche te afectan. */
   personalUsage(): { items: number[]; runes: number[] } {
     const rows = this.db

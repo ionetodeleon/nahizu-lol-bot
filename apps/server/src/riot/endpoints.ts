@@ -315,7 +315,13 @@ export class RiotApi {
     return this.client.get(
       regionalHost(platform),
       `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
-      { schema: Account, priority: Priority.scouting, ttlMs: TTL.account },
+      {
+        schema: Account,
+        priority: Priority.scouting,
+        ttlMs: TTL.account,
+        notFound: 'throw',
+        log404: true,
+      },
     );
   }
 

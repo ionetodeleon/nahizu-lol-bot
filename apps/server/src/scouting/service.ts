@@ -9,7 +9,7 @@ import {
   type ScoutedPlayer,
 } from '@lolcoach/shared';
 import type { ActiveGame, LeagueEntries, Match, MasteryOne } from '../riot/endpoints';
-import { RiotAuthError } from '../riot/client';
+import { RiotApiError, RiotAuthError } from '../riot/client';
 import type { StateStore } from '../state';
 
 /** Lo que el scouting necesita de la API de Riot (el `RiotApi` real lo cumple; los tests usan uno falso). */
@@ -153,8 +153,47 @@ export class ScoutingService {
             this.puuids.get(e.name.toLowerCase());
           if (!puuid) {
             const id = splitRiotId(e.name);
-            const acc = id ? await api.account(platform, id.gameName, id.tagLine) : null;
-            puuid = acc?.puuid;
+            if (!id) {
+              this.o.log.warn(
+                { name: e.name },
+                'Scouting: el nombre no tiene #tag (no se puede buscar por Riot ID)',
+              );
+              return this.update(i, {
+                status: 'error',
+                error: 'Sin #tag: no puedo buscar la cuenta',
+              });
+            }
+            try {
+              const acc = await api.account(platform, id.gameName, id.tagLine);
+              this.o.log.info(
+                { platform, gameName: id.gameName, tagLine: id.tagLine, found: !!acc },
+                'Scouting: cuenta por Riot ID',
+              );
+              puuid = acc?.puuid;
+            } catch (err) {
+              // Un 404 dice QUIÉN lo rechazó: el proxy (pedido no permitido) o Riot (cuenta inexistente).
+              if (err instanceof RiotApiError && err.status === 404) {
+                const blocked = /no está permitido|no permitido/i.test(err.message);
+                this.o.log.warn(
+                  {
+                    platform,
+                    gameName: id.gameName,
+                    tagLine: id.tagLine,
+                    host: err.host,
+                    path: err.path,
+                    message: err.message,
+                  },
+                  'Scouting: 404 al buscar la cuenta',
+                );
+                return this.update(i, {
+                  status: 'error',
+                  error: blocked
+                    ? 'El proxy no permite esta consulta: actualizá la app'
+                    : `Riot no encontró ${id.gameName}#${id.tagLine} en tu región`,
+                });
+              }
+              throw err;
+            }
           }
           if (!live()) return;
           if (!puuid) return this.update(i, { status: 'error', error: 'No encontré la cuenta' });

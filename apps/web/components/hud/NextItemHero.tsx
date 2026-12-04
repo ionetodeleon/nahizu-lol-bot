@@ -32,6 +32,19 @@ export function stageLabel(rec: ItemRecommendation): string {
 }
 
 /** Muestra de la meta detrás del paso: la `n` y, si es menor que la mínima, "dato preliminar". */
+/** Fuente del core siempre a la vista: de la meta (perfil, parche y n del primer paso) o de la plantilla (y cuánto le falta a la meta). */
+export function coreSourceText(rec: ItemRecommendation): string | null {
+  if (rec.stage !== 'core') return null;
+  if (rec.coreSource === 'meta') {
+    const n = rec.coreSteps?.[0]?.games ?? rec.meta?.games;
+    const where = [rec.meta?.profileLabel, rec.meta?.patch && `parche ${rec.meta.patch}`].filter(Boolean).join(' · ');
+    return `Core de la meta${where ? ` (${where})` : ''}${n !== undefined ? ` · n=${num(n)}` : ''}`;
+  }
+  const p = rec.metaProgress;
+  const have = p ? ` · la meta tiene ${count(p.games, 'partida', 'partidas', num(p.games))} de ${num(p.minSample)}` : '';
+  return `Core de la plantilla${rec.archetype ? ` (${rec.archetype})` : ''}${have}`;
+}
+
 function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
   if (!sample) return null;
   return (
@@ -276,6 +289,11 @@ export function NextItemHero({
           >
             {stageLabel(rec)}
           </div>
+          {coreSourceText(rec) && (
+            <div className="text-sm text-dim" data-testid="core-source">
+              {coreSourceText(rec)}
+            </div>
+          )}
           <SampleChip sample={rec.sample} />
         </div>
         <div className="flex items-center gap-3 text-sm text-dim">

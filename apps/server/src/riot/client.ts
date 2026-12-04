@@ -46,6 +46,8 @@ export interface GetOptions<T> {
   query?: Record<string, string | number | undefined>;
   /** Qué hacer con un 404: devolver `null` (por defecto) o lanzar. */
   notFound?: 'null' | 'throw';
+  /** Deja en el log el 404 con el motivo que dio Riot o el proxy (para los pedidos donde un 404 es un problema, como la cuenta por Riot ID). */
+  log404?: boolean;
 }
 
 export const platformHost = (platform: Platform): string => `${platform}.api.riotgames.com`;
@@ -144,7 +146,9 @@ export class RiotClient {
           return parsed.data;
         }
         if (res.status === 404) {
-          if (o.notFound === 'throw') throw new RiotApiError(404, host, path);
+          const why = await this.bodyMessage(res);
+          if (o.log404) this.opts.log?.warn({ host, path, message: why }, 'Riot API: 404');
+          if (o.notFound === 'throw') throw new RiotApiError(404, host, path, why ?? undefined);
           return null;
         }
         if (res.status === 401 || res.status === 403) {

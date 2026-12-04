@@ -57,6 +57,8 @@ export interface BuildPlan {
   stage: BuildStage;
   /** 1 a 3 cuando `stage === 'core'`. */
   coreIndex: number | null;
+  /** Legendarios completos que ya tiene el jugador (define la ranura que se está llenando). */
+  completed: number;
   /** Opciones del paso actual; la primera es la recomendada. El LLM solo puede elegir entre estas. */
   options: ScoredItem[];
   /** Ítems iniciales a comprar (solo en `stage === 'starting'`). */
@@ -100,6 +102,8 @@ export interface PreviousTarget {
   itemId: number;
   stage: BuildStage;
   coreIndex: number | null;
+  /** Legendarios que ya tenía cuando se recomendó (la ranura: si cambió, el objetivo anterior ya no vale para la histéresis). */
+  completed?: number | undefined;
   /** Con la build completa: el ítem que se sugería comprar en un intercambio (histéresis: se mantiene con una mejora menor). */
   swapBuyId?: number | undefined;
 }
@@ -510,9 +514,52 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     }
   }
 
+  // Camino empezado en las ranuras 4–6: si el jugador ya compró componentes de OTRO legendario coherente (más avanzado que lo recomendado), ese pasa a ser
+  // el ítem de esta ranura (no se queda esperando el anterior). El aviso del desvío lo da `describeDeviation`.
+  let takenPath = false;
+  if (stage === 'situational' && options.length > 0) {
+    // Se compara con lo que se iba a recomendar en su lugar (la primera opción que no sea el propio candidato).
+    const otherProgress = (id: number) => {
+      const rival = options.find((o) => o.item.id !== id);
+      return rival ? progressOf(rival.item, ownedList, index) : 0;
+    };
+    const best = situationalAll
+      .filter((c) => c.item.kind === 'legendary' && !ownedSet.has(c.item.id))
+      .filter((c) => !passiveConflict(c.item, ownedSet, index))
+      .filter((c) => coherentFor(c.item, role, tpl.situacionales))
+      .map((c) => ({ c, p: progressOf(c.item, ownedList, index) }))
+      .filter(
+        (x) => x.p >= config.pathProgress && x.p >= otherProgress(x.c.item.id) + config.pathLead,
+      )
+      .sort((a, b) => b.p - a.p)[0];
+    if (best) {
+      const parts = index
+        .allComponents(best.c.item.id)
+        .filter((c) => ownedSet.has(c.id))
+        .map((c) => c.name);
+      options = [best.c, ...options.filter((o) => o.item.id !== best.c.item.id)].slice(
+        0,
+        Math.max(config.maxOptions, 6),
+      );
+      notes.push(
+        `Seguís el camino de ${best.c.item.name}${parts.length ? ` (ya tenés ${[...new Set(parts)].join(' y ')})` : ''}.`,
+      );
+      takenPath = true;
+    }
+  }
+
   // Histéresis: el objetivo anterior se mantiene mientras siga siendo una opción válida del MISMO paso y la nueva primera no gane por un margen claro.
   const prev = input.previous;
-  if (prev && prev.stage === stage && prev.coreIndex === coreIndex && options.length > 1) {
+  // Solo dentro de la MISMA ranura: si el jugador completó otro ítem, el objetivo anterior ya no se sostiene (nunca queda clavado en un ítem que dejó de tener sentido).
+  const sameSlot = prev?.completed === undefined || prev.completed === completed;
+  if (
+    prev &&
+    !takenPath &&
+    sameSlot &&
+    prev.stage === stage &&
+    prev.coreIndex === coreIndex &&
+    options.length > 1
+  ) {
     const keep = options.findIndex((o) => o.item.id === prev.itemId);
     if (keep > 0 && options[0]!.score - options[keep]!.score < config.switchMargin) {
       const [kept] = options.splice(keep, 1);
@@ -579,6 +626,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
   return {
     archetype: { id: archId, label: tpl.etiqueta },
     coreSource: useMeta ? 'meta' : 'plantilla',
+    completed,
     stage,
     coreIndex,
     options,

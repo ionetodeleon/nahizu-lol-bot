@@ -16,7 +16,11 @@ import {
 } from './helpers/catalog-real';
 
 /** Dos legendarios que COMPARTEN la Espada larga: el núcleo de la meta (Colmillo: Espada larga + Picacha) y uno coherente pero fuera del core (Hubris: Puñal + Espada larga). */
-const recipes: Record<number, number[]> = { 6676: [1036, 1037], 6697: [3134, 1036] };
+const recipes: Record<number, number[]> = {
+  6676: [1036, 1037],
+  6697: [3134, 1036],
+  3139: [1036, 1037],
+};
 const ITEMS: Item[] = REAL_ITEMS.map((i) => (recipes[i.id] ? { ...i, from: recipes[i.id]! } : i));
 const INDEX = createItemIndex(ITEMS);
 const base = { champions: REAL_CHAMPION_MAP, items: INDEX };
@@ -97,6 +101,34 @@ describe('histéresis: el objetivo anterior se mantiene salvo ventaja clara o ca
     });
     expect(held.next?.item.id).toBe(3139);
     expect(held.build!.options[0]!.item.id).toBe(3139);
+  });
+
+  it('si el jugador completó OTRO legendario (cambió la ranura), el objetivo anterior no se arrastra aunque la diferencia sea chica', () => {
+    const gap =
+      run().build!.options[0]!.score - run().build!.options.find((o) => o.item.id === 3139)!.score;
+    const cfg = { ...DEFAULT_BUILD_CONFIG, switchMargin: gap + 1 };
+    // Misma ranura (3 legendarios completos cuando se recomendó Mercurial): se mantiene.
+    expect(
+      run({ previous: { ...prevMercurial, completed: 3 }, buildConfig: cfg }).next?.item.id,
+    ).toBe(3139);
+    // Se recomendó con 2 legendarios y ahora tiene 3 (compró otro): ya no vale, toma la mejor opción de la nueva ranura.
+    expect(
+      run({ previous: { ...prevMercurial, completed: 2 }, buildConfig: cfg }).next?.item.id,
+    ).toBe(3156);
+  });
+
+  it('si ya empezó (componentes) OTRO legendario coherente en las ranuras 4–6, ese pasa a ser el ítem de la ranura y avisa', () => {
+    const a = run({
+      snapshot: rsnapshot(
+        rplayer(C.Samira, { ids: [...owned, 1036, 1037], position: 'bottom' }),
+        COMPS.ap(),
+        { time: 1500, gold: 300 },
+      ),
+      previous: { itemId: 3156, stage: 'situational', coreIndex: null, completed: 3 },
+    });
+    expect(a.build?.stage).toBe('situational');
+    expect(a.next?.item.id).toBe(3139);
+    expect(a.build?.notes.join(' ')).toMatch(/Seguís el camino de/);
   });
 
   it('si gana por un margen claro (o igual al margen), cambia', () => {
