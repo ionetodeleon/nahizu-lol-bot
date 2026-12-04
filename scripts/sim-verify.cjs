@@ -117,7 +117,9 @@ async function layout(page, label, { vertical }) {
 
   // 1 · Orden de build
   await goto(p, 'samira-sin-saltos', 600);
-  let core = await text(p, 'core-steps');
+  let core = await p.$$eval('[data-testid="build-slot"]', (els) =>
+    els.map((e) => e.title).join(' | '),
+  );
   const order = ['Filo del Infinito', 'El Coleccionista', 'Arco de Escudo Inmortal'].map(
     (n) => core?.indexOf(n) ?? -1,
   );
@@ -130,6 +132,30 @@ async function layout(page, label, { vertical }) {
     '1 · Próximo ítem = primero del core',
     (await text(p, 'next-item-name')) === 'Filo del Infinito',
     await text(p, 'next-item-name'),
+  );
+  // 1b · Build en una fila: 6 ítems + botas, un siguiente resaltado, y el «por qué» cambia con el mouse
+  const slotStates = await p.$$eval('[data-testid="build-slot"]', (els) =>
+    els.map((e) => e.getAttribute('data-state')),
+  );
+  ok(
+    '1b · build en una fila: 7 casillas (6 ítems + botas) y un solo siguiente resaltado',
+    slotStates.length === 7 && slotStates.filter((x) => x === 'next').length === 1,
+    slotStates.join(','),
+  );
+  const nextWhy = (await text(p, 'build-why')) ?? '';
+  const pendingBtn = p.locator('[data-testid="build-slot"][data-state="pending"] button').first();
+  await pendingBtn.hover();
+  const hoverWhy = (await text(p, 'build-why')) ?? '';
+  ok(
+    '1b · al pasar el mouse por un ítem, la línea dice su nombre y por qué',
+    hoverWhy !== '' && hoverWhy !== nextWhy && /—/.test(hoverWhy),
+    `${nextWhy.slice(0, 40)} → ${hoverWhy.slice(0, 60)}`,
+  );
+  await p.mouse.move(0, 0);
+  ok(
+    '1b · ya no está la tarjeta grande (sin «Comprá ahora» ni barra de oro)',
+    (await T(p, 'buy-now').count()) === 0 && (await T(p, 'leftover').count()) === 0,
+    '',
   );
   await shot('01-orden-de-build');
   await goto(p, 'samira-sin-saltos', 1260);

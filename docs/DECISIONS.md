@@ -561,3 +561,18 @@ Causas encontradas (la v0.9.3 solo había movido el registro a Rust y no las toc
 - **Auditoría automática** (`apps/server/src/meta/core-audit.ts`): para los N campeones más jugados compara el core usado con el más comprado (`MetaStore.popularCore`) y marca `sin_muestra`, `difiere_de_lo_mas_comprado` o `fuera_de_la_plantilla`. Test en `apps/server/test/core-audit.test.ts`.
 - **Scouting «No encontré la cuenta»**: el 404 ahora se registra con host, ruta y motivo (`Riot API: 404`, `Scouting: cuenta por Riot ID`) y la fila dice quién lo rechazó (el proxy → «actualizá la app»; Riot → «no encontró X#tag en tu región»; sin `#tag` → lo avisa). La ruta por el proxy (región `americas`, nombre y tag codificados) está verificada contra la tabla de rutas del proxy; la causa real hay que confirmarla con el log de una partida real.
 - **«Tu pico»**: es el *próximo* pico, no el nivel actual. Ahora dice «Tu próximo pico: ninguno · Lucian: nivel 16 (hoy 12)».
+
+## 238 · Core por popularidad + win rate y HUD con la build en una fila (v0.9.7)
+
+**Criterio del core** (`apps/server/src/meta/core-score.ts`, `computeCoreSteps`). En cada paso (1.º, 2.º y 3.er legendario) se descartan primero los de muestra chica (menos de 3 partidas o menos del 10 % de las que llegaron al paso) y el resto se puntúa:
+
+`puntaje = w · norm(proporción de compras) + (1 − w) · norm(Wilson del win rate)`
+
+- proporción de compras = partidas con ese ítem en el paso / partidas que llegaron a ese paso;
+- Wilson = límite inferior (95 %) del win rate: ya castiga las muestras con pocas partidas;
+- `norm` = min-max entre los candidatos del paso (peor = 0, mejor = 1; si todos valen igual o hay uno solo, 1);
+- `w` = `popularityWeight`, 0,5 por defecto (`DEFAULT_CORE_POPULARITY_WEIGHT`), configurable por llamada (`coreSlots(g, { popularityWeight })`);
+- gana el mayor puntaje; empate → más partidas → menor id. El paso siguiente sale de quienes compraron al ganador.
+Con solo dos candidatos y uno que gana en una cosa y pierde en la otra, el puntaje empata en 0,5 y decide la cantidad de partidas (el más comprado). Tests en `apps/server/test/core-score.test.ts` (cuentas a mano, pesos 0/0,3/0,7/1, descarte de muestra chica, desempates, caso Zed). El tooltip de cada ítem muestra «% de compra · % de victorias · n» (`itemStatsText`).
+
+**HUD en partida.** Se saca la tarjeta grande del próximo ítem (barra de oro, «te faltan X», «Comprá ahora») y el panel «Resto de la build». En su lugar, `BuildRow`: una fila con los seis ítems y las botas (comprados llenos, siguiente resaltado, pendientes punteados), con la etapa, el siguiente y la fuente del core (meta o plantilla, con n) y una línea de «nombre — por qué» que cambia al pasar el mouse. Un ⇄ chico marca un ítem que la composición enemiga cambió (la meta pone otro) o, con la build completa, el que conviene vender. Los avisos (desvíos, venta, botas, visión, IA) siguen en la superposición temporal y en la pestaña «Avisos»; el detalle de la meta en «Detalle de la build». Lo que ya no se muestra: oro faltante, «Comprá ahora» y la barra de oro (decisión del usuario).

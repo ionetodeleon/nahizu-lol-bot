@@ -7,7 +7,7 @@ import { CONTACT_EMAIL, DISCORD_INVITE_URL, DISCORD_USER, SITE_URL } from '@/lib
 const STEPS = [
   {
     title: 'Runas e ítems que se adaptan a tu partida',
-    body: 'Mira los campeones de ambos equipos y te muestra el próximo ítem, el resto de la build y el orden de habilidades. Cuando el rival cambia lo que necesitás (curación, mucho daño físico, un asesino adelantado), la recomendación cambia con él y te dice por qué.',
+    body: 'Mira los campeones de ambos equipos y te muestra tu build completa en una fila (con el siguiente ítem resaltado), los hechizos rivales y el orden de habilidades. Cuando el rival cambia lo que necesitás (curación, mucho daño físico, un asesino adelantado), la recomendación cambia con él y te dice por qué.',
     img: 'en-partida',
     alt: 'Pantalla de partida: próximo ítem Filo del Infinito, resto de la build y equipo enemigo',
   },

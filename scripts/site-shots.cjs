@@ -122,9 +122,19 @@ const fold = async (page) => {
   // 3 · En partida: próximo ítem y camino de build.
   await post({ action: 'load', name: 'samira-sin-saltos' });
   await post({ action: 'phase', phase: 'InProgress' });
-  await post({ action: 'advance', t: 600 });
-  await wait(p, 600);
+  await post({ action: 'advance', t: 900 });
+  // HUD Completo con la zona de información abierta (el preset Simple deja la pantalla casi vacía).
+  await fetch(`${SERVER}/api/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hudPreset: 'full', hudCustom: {} }),
+  });
+  await wait(p, 1200);
   await fold(p);
+  const dockToggle = p.locator('[data-testid="dock-toggle"]');
+  if ((await dockToggle.count()) && (await dockToggle.getAttribute('aria-expanded')) === 'false')
+    await dockToggle.click();
+  await wait(p, 400);
   await shot('3-en-partida', p, { x: 0, y: 0, width: 1920, height: 940 });
   // 4 · Aumentos de Arena (sin winrate).
   await post({ action: 'load', name: 'arena-aumentos-tier-list' });

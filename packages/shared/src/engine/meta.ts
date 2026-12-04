@@ -25,7 +25,7 @@ export interface MetaCoreBuild {
   winrate: number;
   reliable: boolean;
   /** Cada paso con su muestra (el segundo y el tercero suelen tener menos partidas que el primero). */
-  steps?: Array<{ id: number; games: number; winrate: number }>;
+  steps?: Array<{ id: number; games: number; winrate: number; share?: number | null }>;
 }
 
 /** Botas más jugadas y ganadoras de la meta para el campeón/rol. */

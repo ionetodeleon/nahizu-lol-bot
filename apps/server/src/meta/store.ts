@@ -1,7 +1,8 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
 import { MIN_ROLE_SHARE, type BenchRow, type MetaProfile } from '@lolcoach/shared';
-import { comparePatches, makeStat, wilsonLowerBound, type MetaStat } from './stats';
+import { scoreCoreCandidates } from './core-score';
+import { comparePatches, makeStat, type MetaStat } from './stats';
 
 export type MetaCategory =
   | 'total'
@@ -76,34 +77,47 @@ export interface ResolvedPatch {
 
 const groupKey = (g: Group) => `${g.patch}|${prof(g)}|${g.championId}|${g.role}`;
 
+export interface CoreStep {
+  id: number;
+  games: number;
+  wins: number;
+  /** Proporción de compras en el paso (`null` si el core viene de los agregados guardados y no se conoce). */
+  share: number | null;
+}
+
 /**
- * Core ítem por ítem (voraz): el primer legendario con mejor Wilson entre los frecuentes (≥10 % y ≥3 partidas), luego el segundo entre
- * quienes compraron ese primero, y así. Función pura sobre `{ ids, win }` (orden de compra de cada partida).
+ * Core ítem por ítem (voraz): en cada paso se descartan los legendarios de muestra chica (≥10 % y ≥3 partidas) y gana el de mayor puntaje
+ * que mezcla popularidad y win rate ajustado (`scoreCoreCandidates`, peso 50/50 por defecto); el paso siguiente sale de quienes
+ * compraron el ganador. Función pura sobre `{ ids, win }` (orden de compra de cada partida).
  */
 export function computeCoreSteps(
   data: Array<{ ids: number[]; win: number }>,
-  minShare = 0.1,
-  minGames = 3,
-): Array<{ id: number; games: number; wins: number }> {
+  o: { minShare?: number; minGames?: number; popularityWeight?: number } = {},
+): CoreStep[] {
+  const minShare = o.minShare ?? 0.1;
+  const minGames = o.minGames ?? 3;
   let cur = data;
-  const steps: Array<{ id: number; games: number; wins: number }> = [];
+  const steps: CoreStep[] = [];
   for (let k = 0; k < 3; k++) {
     const acc = new Map<number, { games: number; wins: number }>();
+    let reached = 0;
     for (const r of cur) {
       const id = r.ids[k];
       if (id === undefined) continue;
+      reached++;
       const e = acc.get(id) ?? { games: 0, wins: 0 };
       e.games++;
       e.wins += r.win;
       acc.set(id, e);
     }
     const floor = Math.max(minGames, Math.ceil(minShare * cur.length));
-    const best = [...acc.entries()]
-      .filter(([, e]) => e.games >= floor)
-      .map(([id, e]) => ({ id, ...e, w: wilsonLowerBound(e.wins, e.games) }))
-      .sort((a, b) => b.w - a.w || b.games - a.games || a.id - b.id)[0];
+    const best = scoreCoreCandidates(
+      [...acc.entries()].filter(([, e]) => e.games >= floor).map(([id, e]) => ({ id, ...e })),
+      reached,
+      o.popularityWeight,
+    )[0];
     if (!best) break;
-    steps.push({ id: best.id, games: best.games, wins: best.wins });
+    steps.push({ id: best.id, games: best.games, wins: best.wins, share: best.share });
     cur = cur.filter((r) => r.ids[k] === best.id);
   }
   return steps;
@@ -543,7 +557,9 @@ export class MetaStore {
     computeCoreSteps(coreData).forEach((st, k) => {
       acc.set(`core_step\u0000${k + 1}:${st.id}\u0000`, {
         category: 'core_step',
-        key: `${k + 1}:${st.id}`,
+        // `paso:ítem:partidas que llegaron al paso`: el tercer dato permite saber la proporción de compras con el core ya guardado/importado
+        // (los consumidores solo leen las dos primeras partes de la clave).
+        key: `${k + 1}:${st.id}${st.share ? `:${Math.round(st.games / st.share)}` : ''}`,
         ctx: '',
         games: st.games,
         wins: st.wins,
@@ -989,11 +1005,11 @@ export class MetaStore {
    */
   coreSlots(
     g: Group,
-    o: { minShare?: number; minGames?: number } = {},
+    o: { minShare?: number; minGames?: number; popularityWeight?: number } = {},
   ):
     | {
         ids: number[];
-        steps: Array<{ id: number; games: number; wins: number }>;
+        steps: CoreStep[];
         rows: number;
         reliable: boolean;
       }
@@ -1011,8 +1027,7 @@ export class MetaStore {
         .filter((n) => Number.isInteger(n) && n > 0),
       win: r.win,
     }));
-    const steps =
-      data.length > 0 ? computeCoreSteps(data, o.minShare, o.minGames) : this.storedCore(g);
+    const steps = data.length > 0 ? computeCoreSteps(data, o) : this.storedCore(g);
     if (steps.length === 0) return undefined;
     return {
       ids: steps.map((x) => x.id),
@@ -1023,7 +1038,7 @@ export class MetaStore {
   }
 
   /** Core guardado en los agregados (sobrevive a la poda de participantes y viaja en la meta publicada). */
-  private storedCore(g: Group): Array<{ id: number; games: number; wins: number }> {
+  private storedCore(g: Group): CoreStep[] {
     const rows = this.db
       .prepare(
         "SELECT key, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = 'core_step' AND ctx = ''",
@@ -1035,12 +1050,23 @@ export class MetaStore {
     }>;
     return rows
       .map((r) => {
-        const [k, id] = r.key.split(':').map(Number);
-        return { k: k ?? 0, id: id ?? 0, games: r.games, wins: r.wins };
+        const [k, id, reached] = r.key.split(':').map(Number);
+        return { k: k ?? 0, id: id ?? 0, games: r.games, wins: r.wins, reached: reached ?? 0 };
       })
       .filter((r) => r.k > 0 && r.id > 0)
       .sort((a, b) => a.k - b.k)
-      .map(({ id, games, wins }) => ({ id, games, wins }));
+      .map(({ id, games, wins, reached }, i, all) => ({
+        id,
+        games,
+        wins,
+        // Con las partidas que llegaron al paso (guardadas en la clave) la proporción es exacta; si no, se estima entre pasos.
+        share:
+          reached > 0
+            ? Math.min(1, games / reached)
+            : i > 0 && all[i - 1]!.games > 0
+              ? games / all[i - 1]!.games
+              : null,
+      }));
   }
 
   /** Conjunto de ítems iniciales más usado (moda) con la muestra mínima. */

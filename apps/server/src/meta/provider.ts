@@ -289,7 +289,12 @@ export class MetaService {
         games: core.steps[0]!.games,
         winrate: core.steps[0]!.wins / core.steps[0]!.games,
         reliable: core.reliable,
-        steps: core.steps.map((x) => ({ id: x.id, games: x.games, winrate: x.wins / x.games })),
+        steps: core.steps.map((x) => ({
+          id: x.id,
+          games: x.games,
+          winrate: x.wins / x.games,
+          share: x.share,
+        })),
       };
     };
     provider.bootsDefault = () => {

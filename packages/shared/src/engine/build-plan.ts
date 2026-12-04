@@ -76,7 +76,14 @@ export interface BuildPlan {
   /** Ítems del core (de la meta o de la plantilla): con la build completa no se sugiere venderlos. */
   coreIds: number[];
   /** Cada paso del core de la meta con su muestra (`preliminary`: por debajo de la muestra mínima). `null` si el core sale de la plantilla. */
-  coreSteps: Array<{ itemId: number; games: number; winrate: number; preliminary: boolean }> | null;
+  coreSteps: Array<{
+    itemId: number;
+    games: number;
+    winrate: number;
+    /** Proporción de compras en ese paso (`null` si no se conoce). */
+    share: number | null;
+    preliminary: boolean;
+  }> | null;
   /** Muestra de la meta detrás de la opción recomendada del paso actual (si la hay). */
   sample: { games: number; winrate: number | null; minSample: number; preliminary: boolean } | null;
   /** Botas por defecto: de la meta (la más jugada y ganadora) o del arquetipo. */
@@ -643,6 +650,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
             itemId: x.id,
             games: x.games,
             winrate: x.winrate,
+            share: x.share ?? null,
             preliminary: x.games < minSample,
           }))
         : null,

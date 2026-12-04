@@ -25,15 +25,9 @@ import { VoiceCommands } from './hud/VoiceCommands';
 import { useCallouts } from '@/lib/useCallouts';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
-import { BuildPath } from './hud/BuildPath';
+import { BuildRow } from './hud/BuildRow';
 import { EnemyRow, EnemySpellStrip } from './hud/EnemyRow';
-import {
-  BuildDetails,
-  HeroNotices,
-  NextItemHero,
-  heroNoticeLines,
-  noticeSignature,
-} from './hud/NextItemHero';
+import { BuildDetails, HeroNotices, heroNoticeLines, noticeSignature } from './hud/NextItemHero';
 import { useVoice } from '@/components/ui/VoiceProvider';
 import { killTimes } from '@lolcoach/shared';
 import { HudDock, type DockTab } from './hud/HudDock';
@@ -43,7 +37,7 @@ import { useHud } from '@/lib/useHud';
 
 /**
  * HUD de partida (pensado para 1920×1080 en el segundo monitor, sin scroll):
- * el próximo ítem es el protagonista; al lado el resto de la build; al pie el equipo enemigo.
+ * la build completa en una fila compacta (siguiente resaltado); el resto del espacio es para enemigos, objetivos, poder y avisos.
  */
 export function InGamePanel({
   snapshot,
@@ -235,32 +229,17 @@ export function InGamePanel({
           <ObjectivesStrip snapshot={snapshot} compact={compact} />
         </div>
       )}
-      <div
-        className={`grid shrink-0 grid-cols-1 ${compact ? 'gap-2' : 'gap-3'} ${compact ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}
-      >
-        {recommendation ? (
-          // La `key` reinicia la animación sutil cuando cambia lo recomendado.
-          <div
-            key={`${recommendation.stage}-${recommendation.nextItemId}`}
-            className="swap-in h-full lg:min-h-0"
-          >
-            <NextItemHero
-              rec={recommendation}
-              snapshot={snapshot}
-              maps={maps}
-              onRecalculate={onRecalculate}
-              compact={compact}
-            />
-          </div>
-        ) : (
-          <p className="text-lg text-dim">Calculando la recomendación…</p>
-        )}
-        <div className="flex flex-col gap-3 lg:min-h-0">
-          {recommendation && (
-            <BuildPath rec={recommendation} snapshot={snapshot} maps={maps} compact={compact} />
-          )}
-        </div>
-      </div>
+      {recommendation ? (
+        <BuildRow
+          rec={recommendation}
+          snapshot={snapshot}
+          maps={maps}
+          compact={compact}
+          onRecalculate={onRecalculate}
+        />
+      ) : (
+        <p className="text-lg text-dim">Calculando la recomendación…</p>
+      )}
       <div className={`flex shrink-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
         {!hud.has('enemies') && enemies.length > 0 && (
           <EnemySpellStrip enemies={enemies} maps={maps} spellTimers={callouts} compact={compact} />
@@ -290,7 +269,7 @@ export function InGamePanel({
       <HudDock
         tabs={tabs}
         compact={compact}
-        {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: 'build' })}
+        {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: hasNotice ? 'avisos' : 'build' })}
         tall={withAugments && tabs.some((t) => t.id === 'aug')}
       />
     </div>

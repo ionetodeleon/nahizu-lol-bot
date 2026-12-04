@@ -1,26 +1,29 @@
 # Verificación del simulador
 
-Corrida: 2026-12-04T03:14:40.950Z
+Corrida: 2026-12-04T04:28:16.903Z
 
-**171/171 comprobaciones OK**
+**174/174 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
-| ✅ | 1 · Orden de build: la meta pone Filo → Coleccionista → Arco | 1. Filo del Infinito · n=640 2. El Coleccionista · n=640 3. Arco de Escudo Inmortal · n=640 |
+| ✅ | 1 · Orden de build: la meta pone Filo → Coleccionista → Arco | Filo del Infinito — [IA simulada] Coincide con la mejor opción del motor para este momento de la partida · 100 % de compra · 56 % de victorias · n=640 / Eclipse |
 | ✅ | 1 · Próximo ítem = primero del core | Filo del Infinito |
+| ✅ | 1b · build en una fila: 7 casillas (6 ítems + botas) y un solo siguiente resaltado | next,pending,pending,pending,pending,empty,pending |
+| ✅ | 1b · al pasar el mouse por un ítem, la línea dice su nombre y por qué | Filo del Infinito — 100 % de compra · 56 → Eclipse — en el camino de la build |
+| ✅ | 1b · ya no está la tarjeta grande (sin «Comprá ahora» ni barra de oro) |  |
 | ✅ | 1 · Con Filo completo, el próximo es El Coleccionista | El Coleccionista |
 | ✅ | 2 · Botas del Berserker: no avisa "faltan botas" |  |
 | ✅ | 2 · Botas del Berserker: no recomienda botas de nuevo | Filo del Infinito |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no avisa "faltan botas" |  |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no recomienda botas de nuevo | Filo del Infinito |
-| ✅ | 2b · build completa: la tarjeta dice «Tu build está completa» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 400 de oro + 2.310 por la venta · cuesta  |
+| ✅ | 2b · build completa: la tarjeta dice «Tu build está completa» | TU BUILD ESTÁ COMPLETA |
 | ✅ | 2b · build completa: sugiere «Vendé X → comprá Y» con motivo y oro | Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial |
-| ✅ | 2b · build completa: sin «te faltan…», «Próximo ítem» ni «Todavía no te alcanza» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 4 |
-| ✅ | 2b · sin cambios que valgan la pena: «Build completa ✓» | TU BUILD ESTÁ COMPLETA Build completa ✓ No hay un cambio que valga la pena contra el equipo rival: seguí con esta build. |
+| ✅ | 2b · build completa: sin «te faltan…», «Próximo ítem» ni «Todavía no te alcanza» | TU BUILD ESTÁ COMPLETA |
+| ✅ | 2b · sin cambios que valgan la pena: «Build completa ✓» | TU BUILD ESTÁ COMPLETA |
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
+Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -125,7 +128,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2819 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2817 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

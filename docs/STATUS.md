@@ -29,7 +29,8 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - [x] **v0.9.3 publicada** (tour, proxy fijo + diagnóstico, puerto/cierre limpio, avisos 3 s, asistente nuevo, resumen fijo, PTT global desde Rust, íconos y números): publicada cuando `latest.json` diga 0.9.3.
 - [x] **v0.9.4 publicada** (timers de hechizos con un click en el panel de enemigos): publicada cuando `latest.json` diga 0.9.4.
 - [x] **v0.9.5 publicada** (tecla para hablar: motor siempre montado, alternar, grabación desde Rust, log por etapa): publicada cuando `latest.json` diga 0.9.5. Falta confirmarla en una PC con Windows y el LoL al frente.
-- [ ] **v0.9.6** (desvíos de ítems en ranuras 4–6, fuente/n del core, auditoría del core, scouting con motivo, «próximo pico»): publicada cuando `latest.json` diga 0.9.6. Falta confirmar el scouting con una partida real.
+- [x] **v0.9.6 publicada** (desvíos de ítems en ranuras 4–6, fuente/n del core, auditoría del core, scouting con motivo, «próximo pico»): publicada cuando `latest.json` diga 0.9.6. Falta confirmar el scouting con una partida real.
+- [ ] **v0.9.7** (core por popularidad + win rate 50/50, HUD con la build en una fila, tour y capturas nuevos): publicada cuando `latest.json` diga 0.9.7.
 - [x] **v0.9.2 publicada** (incluye todo lo de la 0.9.1, que se saltó). `latest.json` en 0.9.2.
 - [ ] **Tabla de `GITHUB_STEP_SUMMARY` nunca vista en una corrida real** (solo probada en un test); la corrida `47048648295` ya incluye el código y debería mostrarla en su pestaña Summary.
 - [ ] **Jade (4320):** no se confirmó su `gameMode` ni si es de la Grieta; hoy la app avisa «sin datos». Falta la fila de `queues:list` (columna de modo).

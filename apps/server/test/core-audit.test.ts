@@ -26,7 +26,9 @@ let store: MetaStore;
 let n = 0;
 const add = (count: number, wins: number, first3: string, championId = 777) => {
   for (let i = 0; i < count; i++)
-    store.insertMatch({ ...base, matchId: `M${n++}` }, [row({ championId, first3, win: i < wins })]);
+    store.insertMatch({ ...base, matchId: `M${n++}` }, [
+      row({ championId, first3, win: i < wins }),
+    ]);
 };
 beforeEach(() => {
   store = new MetaStore(openMemoryDb(), { minSample: 30 });
@@ -36,8 +38,9 @@ const audit = () => auditCores({ store, patch: '26.23', champions: new Map() });
 
 describe('auditCores', () => {
   it('avisa cuando el core por win rate difiere del más comprado (el caso Zed)', () => {
-    add(60, 27, '6693>3158>6694'); // lo más comprado, win rate 45 %
-    add(40, 34, '6692>3142>6694'); // menos comprado, win rate 85 %
+    add(60, 12, '6693>3158>6694'); // lo más comprado, win rate 20 %
+    add(25, 13, '6695>3142>6694'); // intermedio
+    add(40, 36, '6692>3142>6694'); // menos comprado, win rate 90 %
     const [r] = audit();
     expect(r!.popularCore).toEqual([6693, 3158, 6694]);
     expect(r!.appCore[0]).toBe(6692);

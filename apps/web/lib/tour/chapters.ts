@@ -157,17 +157,17 @@ export const CHAPTERS: TourChapter[] = [
     steps: [
       {
         id: 'proximo-item',
-        target: [T('next-item-name'), T('buy-now')],
-        title: 'Próximo ítem',
-        text: 'Lo primero que ves: qué comprar ahora. «Comprá ahora» te dice qué entra con tu oro.',
+        target: [T('build-row')],
+        title: 'Tu build en una fila',
+        text: 'Los seis ítems y las botas, en orden: los comprados llenos, el siguiente resaltado y los pendientes punteados. Pasá el mouse por uno para ver su nombre y por qué.',
         essential: true,
         keywords: 'proximo item comprar ahora oro build',
       },
       {
         id: 'estructura',
-        target: [T('build-slots'), T('core-steps')],
-        title: 'Estructura de la build',
-        text: 'Iniciales → core → botas → situacionales. Se ajusta a lo que compra el rival.',
+        target: [T('stage-label'), T('build-why')],
+        title: 'De dónde sale cada ítem',
+        text: 'Arriba dice la etapa y la fuente (meta o plantilla, con su n). Abajo, el «por qué» con el % de compra y de victorias. Un ⇄ chico avisa que la composición enemiga cambió ese ítem.',
         keywords: 'estructura build iniciales core botas situacionales',
       },
       {

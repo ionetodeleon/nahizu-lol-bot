@@ -242,6 +242,8 @@ export const ItemRecommendation = z.object({
         itemId: z.number().int(),
         games: z.number().int(),
         winrate: z.number(),
+        /** Proporción de compras en ese paso (0–1), `null` si no se conoce. */
+        share: z.number().min(0).max(1).nullable().optional(),
         preliminary: z.boolean(),
       }),
     )
