@@ -74,6 +74,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_registra_y_rechaza_un_atajo_global_repetido() {
+        #[link(name = "user32")]
         extern "system" {
             fn RegisterHotKey(hwnd: isize, id: i32, modifiers: u32, vk: u32) -> i32;
             fn UnregisterHotKey(hwnd: isize, id: i32) -> i32;

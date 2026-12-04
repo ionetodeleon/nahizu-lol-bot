@@ -97,9 +97,12 @@ jobs:
         shell: pwsh
         working-directory: apps/desktop/src-tauri
         run: |
-          rustc --test src/hotkeys.rs -o "$env:RUNNER_TEMP\hotkeys-tests.exe"
-          & "$env:RUNNER_TEMP\hotkeys-tests.exe"
-          if ($LASTEXITCODE -ne 0) { throw "falló el registro de atajos globales en Windows" }
+          $exe = Join-Path $env:RUNNER_TEMP "hotkeys-tests.exe"
+          $build = (rustc --test src/hotkeys.rs -o $exe 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { Write-Output "::error::$($build -replace '\s+',' ')"; exit 1 }
+          $out = (& $exe 2>&1 | Out-String)
+          if ($LASTEXITCODE -ne 0) { Write-Output "::error::$($out -replace '\s+',' ')"; exit 1 }
+          Write-Output $out
 
   desktop-checks:
     runs-on: ubuntu-latest
