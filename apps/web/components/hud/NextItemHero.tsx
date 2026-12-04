@@ -20,7 +20,7 @@ export function stageLabel(rec: ItemRecommendation): string {
       return 'Ítems iniciales';
     case 'core': {
       const n = rec.coreIndex ?? 1;
-      return `${ORDINAL_F[Math.min(n, 3)]} ítem core · ${rec.coreSource === 'meta' ? 'de la meta' : 'de la plantilla'}`;
+      return `${ORDINAL_F[Math.min(n, 3)]} ítem core`;
     }
     case 'boots':
       return 'Botas';
@@ -37,12 +37,14 @@ export function coreSourceText(rec: ItemRecommendation): string | null {
   if (rec.stage !== 'core') return null;
   if (rec.coreSource === 'meta') {
     const n = rec.coreSteps?.[0]?.games ?? rec.meta?.games;
-    const where = [rec.meta?.profileLabel, rec.meta?.patch && `parche ${rec.meta.patch}`].filter(Boolean).join(' · ');
-    return `Core de la meta${where ? ` (${where})` : ''}${n !== undefined ? ` · n=${num(n)}` : ''}`;
+    const where = [rec.meta?.profileLabel, rec.meta?.patch].filter(Boolean).join(' · ');
+    return `· meta${where ? ` ${where}` : ''}${n !== undefined ? ` · n=${num(n)}` : ''}`;
   }
   const p = rec.metaProgress;
-  const have = p ? ` · la meta tiene ${count(p.games, 'partida', 'partidas', num(p.games))} de ${num(p.minSample)}` : '';
-  return `Core de la plantilla${rec.archetype ? ` (${rec.archetype})` : ''}${have}`;
+  const have = p
+    ? ` · la meta tiene ${count(p.games, 'partida', 'partidas', num(p.games))} de ${num(p.minSample)}`
+    : '';
+  return `· plantilla${rec.archetype ? ` (${rec.archetype})` : ''}${have}`;
 }
 
 function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
@@ -171,7 +173,7 @@ function CompleteHero({
       aria-label="Build completa"
     >
       <div className="flex flex-col gap-1">
-        <div className="text-sm font-semibold uppercase tracking-[0.14em] text-accent">
+        <div className="truncate text-sm font-semibold uppercase tracking-[0.14em] text-accent">
           Tu build está completa
         </div>
         {!swap && (
@@ -282,18 +284,22 @@ export function NextItemHero({
       aria-label="Próximo ítem"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div
-            className="text-sm font-semibold uppercase tracking-[0.14em] text-accent"
+            className="truncate text-sm font-semibold uppercase tracking-[0.14em] text-accent"
             data-testid="stage-label"
           >
             {stageLabel(rec)}
+            {coreSourceText(rec) && (
+              <span
+                className="ml-2 font-normal normal-case tracking-normal text-dim"
+                data-testid="core-source"
+                title={coreSourceText(rec) ?? ''}
+              >
+                {coreSourceText(rec)}
+              </span>
+            )}
           </div>
-          {coreSourceText(rec) && (
-            <div className="text-sm text-dim" data-testid="core-source">
-              {coreSourceText(rec)}
-            </div>
-          )}
           <SampleChip sample={rec.sample} />
         </div>
         <div className="flex items-center gap-3 text-sm text-dim">

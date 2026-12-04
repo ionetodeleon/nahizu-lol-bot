@@ -46,7 +46,7 @@ export function PowerCard({ window: w }: { window: PowerWindow | null }) {
         {w.reason}
       </span>
       <span className="num text-sm text-dim" data-testid="power-peaks">
-        Tu próximo pico: {peak(w.mine, w.myLevel)} · {w.opponent}: {peak(w.theirs, w.oppLevel)}
+        Próx. pico: {peak(w.mine, w.myLevel)} · {w.opponent}: {peak(w.theirs, w.oppLevel)}
       </span>
     </section>
   );
