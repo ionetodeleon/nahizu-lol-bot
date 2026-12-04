@@ -163,7 +163,8 @@ export default function HomePage() {
     if (rawView === 'post_game') setEndOpen(true);
     else if (rawView === 'in_game' || rawView === 'loading') setEndOpen(false);
   }, [rawView]);
-  const view = endOpen && rawView !== 'in_game' && rawView !== 'loading' ? 'post_game' : rawView;
+  const view =
+    !tourCur && endOpen && rawView !== 'in_game' && rawView !== 'loading' ? 'post_game' : rawView;
   // Qué se jugó (el fin de partida ya no tiene snapshot): para el resumen simple de la Herramienta de práctica.
   const lastGame = useRef<{
     mode: string;

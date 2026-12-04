@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-04T00:33:55.655Z
+Corrida: 2026-12-04T00:43:52.603Z
 
-**153/154 comprobaciones OK**
+**154/154 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -65,7 +65,7 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 9 · Lobby: radar de desempeño |  |
 | ✅ | 9 · Lobby: tabla de campeones con Samira primera |  |
 | ✅ | 9 · Lobby: 10 partidas en la primera página | 10 |
-| ❌ | 9 · Lobby: puntaje 0–10 en cada partida | 9,4 |
+| ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9,4 |
 | ✅ | 9 · Lobby: detalle expandible |  |
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
 | ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3,86 PROMEDIO 7,4/4,3/9,2 CS/MIN 6,8 RACHA 2 victorias |
@@ -125,7 +125,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2812 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2821 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |
