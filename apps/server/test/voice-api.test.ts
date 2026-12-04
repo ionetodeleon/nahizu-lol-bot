@@ -90,7 +90,17 @@ describe('voz a texto y asistente (API)', () => {
 
   it('el asistente valida la pregunta y devuelve respuesta + de dónde salió', async () => {
     const a = await make({
-      assistant: async (q) => ({ answer: `eco: ${q}`, source: 'datos' as const }),
+      assistant: async ({ question }) => ({
+        intent: 'unknown' as const,
+        champion: null,
+        spell: null,
+        minute: null,
+        objective: null,
+        ambiguous: null,
+        confirm: false,
+        answer: `eco: ${question}`,
+        source: 'datos' as const,
+      }),
     });
     expect(
       (await a.inject({ method: 'POST', url: '/api/assistant', payload: { question: 'x' } }))
@@ -101,6 +111,10 @@ describe('voz a texto y asistente (API)', () => {
       url: '/api/assistant',
       payload: { question: 'qué me armo' },
     });
-    expect(r.json()).toEqual({ answer: 'eco: qué me armo', source: 'datos' });
+    expect(r.json()).toMatchObject({
+      answer: 'eco: qué me armo',
+      source: 'datos',
+      intent: 'unknown',
+    });
   });
 });

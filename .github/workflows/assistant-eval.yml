@@ -1,0 +1,24 @@
+name: Asistente (precisión con IA real)
+# Corrida diaria del set de evaluación contra la IA real (Groq). Falla si la precisión baja de 95 %.
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Precisión contra la IA real
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          pnpm --filter @lolcoach/server exec tsx scripts/assistant-eval.ts ai --min=0.95 --out="$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"

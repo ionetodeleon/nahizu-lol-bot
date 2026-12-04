@@ -23,6 +23,7 @@ export * from './goals';
 export * from './tilt';
 export * from './callouts';
 export * from './assistant';
+export * from './assistant-intent';
 export * from './jungle';
 export * from './duo';
 export * from './augments';

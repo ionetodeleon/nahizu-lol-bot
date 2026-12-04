@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CALLOUT_SPELLS,
   chatLine,
-  parseCallout,
+  confirmationLine,
   spellCooldown,
   summonerHaste,
   type CalloutSpell,
+  type RosterPlayer,
   type LiveSnapshot,
 } from '@lolcoach/shared';
 import { useVoice } from '@/components/ui/VoiceProvider';
@@ -36,6 +37,8 @@ export interface PendingCallout {
 
 const PENDING_MS = 15_000;
 const spellMeta = (k: CalloutSpell) => CALLOUT_SPELLS.find((s) => s.key === k)!;
+const clockOf = (sec: number) =>
+  `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 /**
  * Timers de los hechizos de invocador enemigos, 100 % MANUALES: solo se anota lo que el jugador dice (o toca). Nada se deduce de la pantalla ni de
@@ -54,11 +57,11 @@ export function useCallouts(snapshot: LiveSnapshot | null, maps: DdragonMaps) {
   const enemies = snapshot?.players.filter((p) => me && p.team !== me.team) ?? [];
 
   const start = useCallback(
-    (enemy: number, spell: CalloutSpell, at: number) => {
+    (enemy: number, spell: CalloutSpell, at: number): { endsAt: number } | null => {
       const e = enemies[enemy];
-      if (!e) return;
+      if (!e) return null;
       const base = [...maps.spells.values()].find((s) => s.id === spellMeta(spell).id)?.cooldown;
-      if (!base) return;
+      if (!base) return null;
       const cd = spellCooldown(base, summonerHaste(e.items.map((i) => i.id)));
       const key = `${e.name}:${spell}`;
       announced.current.delete(key);
@@ -66,42 +69,103 @@ export function useCallouts(snapshot: LiveSnapshot | null, maps: DdragonMaps) {
         ...t.filter((x) => x.key !== key),
         { key, enemy, championName: e.championName, spell, usedAt: at, endsAt: at + cd },
       ]);
+      return { endsAt: at + cd };
     },
     [maps.spells, snapshot?.players],
   );
 
-  /** Lo que se dijo (a mano o por voz). `spokeAt` = segundo de partida al hablar. Devuelve un texto de feedback, o `null` si no era sobre hechizos. */
-  const handle = useCallback(
-    (text: string, spokeAt: number): string | null => {
-      const c = parseCallout(
-        text,
-        enemies.map((e) => ({
-          position: e.position,
-          championName: e.championName,
-          championId: e.championName.replace(/\W/g, ''),
-        })),
-      );
-      if (!c) return null;
-      const name = enemies[c.enemy]!.championName;
-      const sp = spellMeta(c.spell).name;
-      if (c.kind === 'statement') {
-        start(c.enemy, c.spell, spokeAt);
-        return `Anotado: ${name} gastó ${sp}.`;
-      }
-      setPending((p) => [
-        ...p,
-        {
-          id: seq.current++,
-          enemy: c.enemy,
-          championName: name,
-          spell: c.spell,
-          askedAt: spokeAt,
-          expires: Date.now() + PENDING_MS,
-        },
-      ]);
-      return `¿${name} gastó ${sp}? Confirmá o descartá (se descarta sola en 15 s).`;
+  /** Los 10 jugadores como roster del asistente (rol inferido, equipo). */
+  const roster: RosterPlayer[] = (snapshot?.players ?? []).map((p) => ({
+    championName: p.championName,
+    championId: p.championName.replace(/[^A-Za-z0-9]/g, ''),
+    team: me && p.team === me.team ? 'ally' : 'enemy',
+    position: (
+      p.position || (p.spells.some((x) => /castigo|smite/i.test(x)) ? 'jungle' : '')
+    ).toLowerCase(),
+    spells: p.spells,
+    isMe: p.isActive,
+  }));
+
+  /** Un timer anotado: se quita (Deshacer). */
+  const undoTimer = useCallback(
+    (key: string) => setTimers((t) => t.filter((x) => x.key !== key)),
+    [],
+  );
+
+  /**
+   * Ejecuta lo que entendió el asistente (reglas o IA): anota el timer, contesta una consulta o pide elegir entre dos campeones.
+   * Devuelve el texto a mostrar, con «Deshacer» si se anotó algo y opciones si hay que elegir.
+   */
+  const apply = useCallback(
+    (
+      r: {
+        intent: string;
+        champion: string | null;
+        spell: string | null;
+        minute: number | null;
+        answer: string;
+        ambiguous: string[] | null;
+        confirm: boolean;
+      },
+      spokeAt: number,
+    ): {
+      text: string;
+      undo?: () => void;
+      options?: Array<{ label: string; pick: () => string }>;
+    } => {
+      const spell = (CALLOUT_SPELLS.find((x) => x.key === r.spell)?.key ??
+        null) as CalloutSpell | null;
+      const when = r.minute === null ? spokeAt : Math.round(r.minute * 60);
+      const act = (name: string) => {
+        const enemy = enemies.findIndex((e) => e.championName === name);
+        if (!spell) return { text: r.answer || 'No entendí qué hechizo.' };
+        if (enemy < 0)
+          return { text: `${name} es de tu equipo: anoto solo los hechizos de los rivales.` };
+        if (r.intent === 'spell_query') {
+          const t = timers.find((x) => x.enemy === enemy && x.spell === spell);
+          const sp = spellMeta(spell).name;
+          if (!t)
+            return {
+              text: `${name}: no anoté que haya gastado ${sp}, así que probablemente lo tiene.`,
+            };
+          return {
+            text:
+              t.endsAt > time
+                ? `${name}: ${sp} vuelve a las ${clockOf(t.endsAt)} (en ${clockOf(t.endsAt - time)}).`
+                : `${name}: ${sp} ya volvió.`,
+          };
+        }
+        if (r.confirm) {
+          setPending((p) => [
+            ...p,
+            {
+              id: seq.current++,
+              enemy,
+              championName: name,
+              spell,
+              askedAt: when,
+              expires: Date.now() + PENDING_MS,
+            },
+          ]);
+          return {
+            text: `¿${name} gastó ${spellMeta(spell).name}? Confirmá o descartá (se descarta sola en 15 s).`,
+          };
+        }
+        const t = start(enemy, spell, when);
+        if (!t) return { text: 'No pude calcular el enfriamiento de ese hechizo.' };
+        const key = `${enemies[enemy]!.name}:${spell}`;
+        return { text: confirmationLine(name, spell, t.endsAt), undo: () => undoTimer(key) };
+      };
+      if (r.ambiguous && r.ambiguous.length > 1 && spell)
+        return {
+          text: `¿${r.ambiguous.join(' o ')}?`,
+          options: r.ambiguous.map((n) => ({ label: n, pick: () => act(n).text })),
+        };
+      if ((r.intent === 'spell_used' || r.intent === 'spell_query') && r.champion)
+        return act(r.champion);
+      return { text: r.answer };
     },
-    [snapshot?.players, start],
+    [enemies, timers, time, start, undoTimer],
   );
 
   const confirm = useCallback(
@@ -146,5 +210,17 @@ export function useCallouts(snapshot: LiveSnapshot | null, maps: DdragonMaps) {
     if (timers.some((t) => t.usedAt > time + 5)) setTimers([]);
   }, [time, timers, say]);
 
-  return { timers, pending, handle, confirm, discard, remove, start, time, enemies, chatLine };
+  return {
+    timers,
+    pending,
+    apply,
+    roster,
+    confirm,
+    discard,
+    remove,
+    start,
+    time,
+    enemies,
+    chatLine,
+  };
 }

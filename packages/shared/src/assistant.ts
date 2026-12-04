@@ -9,7 +9,25 @@ import { count } from './plural';
 export interface AssistantContext {
   modo: string;
   minuto: number;
-  yo: { campeon: string; posicion: string; nivel: number; oro: number };
+  /** Hora de la partida (`14:32`). */
+  tiempo: string;
+  /** Perfil de meta activo (estándar, piso, etc.). */
+  perfil: string | null;
+  yo: { campeon: string; posicion: string; nivel: number; oro: number; items: string[] };
+  /** Los 10 jugadores: campeón, rol (inferido si la Live API no lo da), equipo, nivel, KDA, hechizos de invocador e ítems. */
+  jugadores: Array<{
+    campeon: string;
+    rol: string;
+    equipo: 'yo' | 'aliado' | 'rival';
+    nivel: number;
+    kda: string;
+    hechizos: string[];
+    items: string[];
+  }>;
+  /** Timers de hechizos de rivales que anotó el jugador (a mano): `estado` = «vuelve en 2:10» o «ya volvió». */
+  timers: Array<{ campeon: string; hechizo: string; estado: string }>;
+  /** Opciones de la meta para la ranura de ítem actual, con su n (partidas) y winrate. */
+  metaOpciones: Array<{ item: string; n: number; winrate: number }> | null;
   proximoItem: { nombre: string; motivo: string; etapa: string } | null;
   compraAhora: string[];
   runas: string[] | null;
@@ -32,6 +50,13 @@ export interface AssistantContext {
   matchup: { rival: string; consejos: string[] } | null;
 }
 
+const ROL_ES: Record<string, string> = {
+  top: 'top',
+  middle: 'mid',
+  bottom: 'adc',
+  utility: 'soporte',
+};
+
 const fmtTime = (s: number | null) =>
   s === null ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -45,6 +70,9 @@ export function buildAssistantContext(o: {
   itemName: (id: number) => string;
   spellName: (id: number) => string;
   runeName: (id: number) => string;
+  /** Timers de hechizos anotados por el jugador: segundo en que vuelve cada uno. */
+  timers?: ReadonlyArray<{ champion: string; spell: string; endsAt: number }>;
+  profile?: string | null;
 }): AssistantContext {
   const { snapshot: s } = o;
   const me = s.players.find((p) => p.isActive);
@@ -59,15 +87,48 @@ export function buildAssistantContext(o: {
         ? 'ya no vuelve'
         : `vuelve en ${fmtTime(r.secondsLeft)}`;
   };
+  const rol = (p: (typeof s.players)[number]) => {
+    const pos = p.position.toLowerCase();
+    if (pos === 'jungle' || p.spells.some((x) => /castigo|smite/i.test(x))) return 'jungla';
+    return ROL_ES[pos] ?? '';
+  };
   return {
     modo: s.gameMode,
     minuto: Math.floor(s.gameTime / 60),
+    tiempo: fmtTime(s.gameTime),
+    perfil: o.profile ?? null,
     yo: {
       campeon: me?.championName ?? '',
       posicion: me?.position ?? '',
       nivel: s.activePlayer.level,
       oro: Math.round(s.activePlayer.currentGold),
+      items: (me?.items ?? []).map((i) => o.itemName(i.id)),
     },
+    jugadores: s.players.map((p) => ({
+      campeon: p.championName,
+      rol: rol(p),
+      equipo: p.isActive
+        ? ('yo' as const)
+        : me && p.team !== me.team
+          ? ('rival' as const)
+          : ('aliado' as const),
+      nivel: p.level,
+      kda: `${p.kills}/${p.deaths}/${p.assists}`,
+      hechizos: [...p.spells],
+      items: p.items.map((i) => o.itemName(i.id)),
+    })),
+    timers: (o.timers ?? []).map((t) => ({
+      campeon: t.champion,
+      hechizo: t.spell,
+      estado: t.endsAt > s.gameTime ? `vuelve en ${fmtTime(t.endsAt - s.gameTime)}` : 'ya volvió',
+    })),
+    metaOpciones: o.recommendation?.slotOptions
+      ? o.recommendation.slotOptions.map((x) => ({
+          item: o.itemName(x.itemId),
+          n: x.games,
+          winrate: Math.round(x.winrate * 1000) / 10,
+        }))
+      : null,
     proximoItem: o.recommendation
       ? {
           nombre: o.itemName(o.recommendation.nextItemId),
@@ -114,10 +175,20 @@ export function buildAssistantContext(o: {
 export const AssistantAnswer = z.object({ answer: z.string().min(1).max(400) });
 export type AssistantAnswer = z.infer<typeof AssistantAnswer>;
 
-export const ASSISTANT_SYSTEM = `Sos el asistente de Nahizu Sensei (League of Legends, LAS) dentro de una partida. Hablás en español latinoamericano, corto y directo (máximo 2 frases).
-Respondé SOLO con los datos de "contexto" que te paso: el estado de la partida, la recomendación del motor, los objetivos y la ficha del matchup. Si el dato no está en el contexto, decí que no lo sabés; no inventes habilidades, números, tiempos ni ítems.
+/** Instrucciones para la IA: solo contexto, es_MX corto, salida estructurada por intención. */
+export const ASSISTANT_SYSTEM = `Sos el asistente de Nahizu Sensei (League of Legends, LAS) dentro de una partida. Hablás en español latinoamericano (es_MX), corto y directo (máximo 2 frases).
+Respondé SOLO con los datos de "contexto": el minuto, mis datos, los 10 jugadores (campeón, rol, equipo, hechizos, ítems, KDA), los timers de hechizos que anotó el jugador, mi build recomendada, las opciones de la meta con su n (partidas), el perfil activo, objetivos y la ficha del matchup. Si un dato no está en el contexto, decí que no lo tenés: nunca inventes habilidades, números, tiempos, ítems ni hechizos.
+Devolvé SIEMPRE un JSON con la intención entendida:
+- "intent": "spell_used" (el jugador cuenta que un rival gastó un hechizo), "spell_query" (pregunta si un rival tiene un hechizo), "build_question" (qué comprar), "matchup_question" (cómo jugar contra alguien), "objective_query" (dragón, barón, heraldo, inhibidores) o "unknown".
+- "champion": el campeón EXACTAMENTE como aparece en "jugadores" (o null). Si el jugador dice un rol («el jungla», «el adc»), usá el campeón rival que juega ese rol.
+- "spell": flash, teleport, ignite, heal, barrier, exhaust, cleanse, smite o ghost (o null). «El salto», «destello» y «f» son flash.
+- "minute": minuto de la partida en que ocurrió (decimales permitidos) solo si el jugador lo dice; si no, null.
+- "objective": dragon, baron, herald, inhibitor o any (solo en objective_query).
+- "answer": la respuesta o confirmación en 1 o 2 frases.
+Si el nombre que dijo el jugador puede ser de dos campeones de "jugadores", usá intent "unknown" y en "answer" preguntá cuál de los dos.
 Nunca sugieras acciones fuera del juego ni nada que automatice el juego: solo información.`;
 
+const estado = (e: string) => (e === 'disponible' ? 'está disponible' : e);
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /**
@@ -132,11 +203,16 @@ export function answerFromRules(question: string, c: AssistantContext): string |
       : 'No tengo tus runas de esta partida (se ven en el champ select).';
   if (/\bdrag/.test(q))
     return c.objetivos.dragon
-      ? `El dragón ${c.objetivos.dragon}. Van ${c.objetivos.dragones} en dragones.`
+      ? `El dragón ${estado(c.objetivos.dragon)}. Van ${c.objetivos.dragones} en dragones.`
       : null;
   if (/\bbar[oó]n|baron/.test(q))
-    return c.objetivos.baron ? `El barón ${c.objetivos.baron}.` : null;
-  if (/\bheraldo/.test(q)) return c.objetivos.heraldo ? `El heraldo ${c.objetivos.heraldo}.` : null;
+    return c.objetivos.baron ? `El barón ${estado(c.objetivos.baron)}.` : null;
+  if (/\binhib/.test(q))
+    return c.objetivos.inhibidoresCaidos.length
+      ? `Inhibidores caídos: ${c.objetivos.inhibidoresCaidos.join('; ')}.`
+      : 'No hay inhibidores caídos ahora.';
+  if (/\bheraldo/.test(q))
+    return c.objetivos.heraldo ? `El heraldo ${estado(c.objetivos.heraldo)}.` : null;
   const enemy = c.enemigos.find((e) => e.campeon && q.includes(norm(e.campeon)));
   if (/(que me armo|que compro|proximo item|que item|que me compro|armo)/.test(q)) {
     if (!c.proximoItem) return 'Todavía no tengo una recomendación de ítem.';

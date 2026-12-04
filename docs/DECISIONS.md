@@ -511,3 +511,9 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 - Ajuste `noticeSec` (Configuración → Avisos, 1–15 s, por defecto 3). Lo usan: el aviso visible del presupuesto (`NoticeBudget.setShowMs`, con `pause/resume`), los toasts (uno solo: el nuevo reemplaza al anterior), «Copiado» y los mensajes pegados a un botón (`useExpiring`: guardar, importar, objetivos, perfil de meta, asistente, teclas, reporte).
 - Mouse encima pausa la cuenta; click o ✕ lo cierra antes. `toast(kind, text, { sticky: true })` es la excepción para lo que pide una decisión (confirmar algo destructivo, actualización obligatoria, código inválido: estos tienen su propia pantalla/diálogo y no son toasts).
 - Verificado en el simulador (sim-verify sección 16) y con tests de `PausableTimer` y del presupuesto.
+
+## 231 · Asistente de voz/texto: reglas primero, IA con contexto completo, intención estructurada (v0.9.3)
+
+- `understand()` (shared) resuelve por reglas campeón (10 de la partida, nombre completo/primera palabra, errores de transcripción por distancia de edición, roles «el jungla/mi adc»), hechizo (con jerga y fuzzy), verbo/pregunta y minuto. Empate de nombres → pregunta «¿Jinx o Jhin?» con botones.
+- `/api/assistant` devuelve una intención estructurada (`spell_used`, `spell_query`, `build_question`, `matchup_question`, `objective_query`, `unknown`); la app ejecuta (anota el timer, «Anoté: Jinx · Destello · vuelve 14:32 ✓» con Deshacer). La IA entra solo si las reglas no alcanzan, con el contexto completo (10 jugadores, timers, build, meta con `n`, perfil) y salida validada con zod; un campeón inventado se descarta.
+- Evaluación: 227 frases; antes 76,7 % → después 97,8 % solo con reglas (100 % en lo que cubren, test en CI). Corrida diaria contra la IA real (secret `LLM_API_KEY`), falla bajo 95 %. Reporte en `docs/assistant-eval-report.md`.

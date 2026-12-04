@@ -29,6 +29,7 @@ import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
 import type { AccessStore } from './access/store';
 import type { ProxyMonitor } from './access/monitor';
+import type { AssistantReply } from './assistant/run';
 import { spawn } from 'node:child_process';
 
 export interface AppDeps {
@@ -64,7 +65,10 @@ export interface AppDeps {
   /** Voz a texto (tecla para hablar): audio → texto. Sin IA configurada, no existe. */
   stt?: (audio: Buffer, mime: string) => Promise<string>;
   /** Asistente: pregunta → respuesta con los datos de la partida. */
-  assistant?: (question: string) => Promise<{ answer: string; source: 'ia' | 'datos' | 'none' }>;
+  assistant?: (req: {
+    question: string;
+    timers: Array<{ champion: string; spell: string; endsAt: number }>;
+  }) => Promise<AssistantReply>;
   /** Objetivos semanales. */
   goals?: GoalsService;
   /** Acceso desde la red local (el celular como segundo monitor). */
@@ -419,10 +423,25 @@ export async function buildApp(
   });
   app.post('/api/assistant', async (req, reply) => {
     deps.telemetry?.note('feature', 'assistant');
-    const q = z.object({ question: z.string().min(2).max(300) }).safeParse(req.body);
+    const q = z
+      .object({
+        question: z.string().min(2).max(300),
+        // Timers de hechizos que anotó el jugador (viven en la pantalla): el segundo de partida en que vuelve cada uno.
+        timers: z
+          .array(
+            z.object({
+              champion: z.string().max(40),
+              spell: z.string().max(30),
+              endsAt: z.number(),
+            }),
+          )
+          .max(20)
+          .default([]),
+      })
+      .safeParse(req.body);
     if (!q.success || !deps.assistant)
       return reply.code(400).send({ error: 'Escribí una pregunta.' });
-    return deps.assistant(q.data.question);
+    return deps.assistant(q.data);
   });
 
   // Objetivos semanales: ver, agregar, editar y descartar.

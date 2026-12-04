@@ -68,9 +68,20 @@ export function fakeCompletion(body: unknown): unknown {
   const schema = req.response_format?.json_schema?.schema;
   const text = (req.messages ?? []).map((m) => String(m.content ?? '')).join('\n');
   const suggested = /"sugerenciaDelMotor":\{"id":(\d+)/.exec(text)?.[1];
-  const content = schema
-    ? JSON.stringify(objectFor(schema, suggested ? Number(suggested) : undefined))
-    : '{}';
+  // Asistente de voz/texto: la IA falsa no inventa campeones; devuelve «no entendí» con una respuesta de prueba.
+  const isAssistant = !!schema?.properties?.intent && !!schema.properties.answer;
+  const content = isAssistant
+    ? JSON.stringify({
+        intent: 'unknown',
+        champion: null,
+        spell: null,
+        minute: null,
+        objective: null,
+        answer: '[IA simulada] No tengo ese dato en la partida.',
+      })
+    : schema
+      ? JSON.stringify(objectFor(schema, suggested ? Number(suggested) : undefined))
+      : '{}';
   return {
     id: 'sim-1',
     object: 'chat.completion',

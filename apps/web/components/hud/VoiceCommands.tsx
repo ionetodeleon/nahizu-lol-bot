@@ -36,7 +36,12 @@ export function VoiceCommands({
     value: reply,
     set: setReply,
     hover: replyHover,
-  } = useExpiring<{ text: string; source: string }>();
+  } = useExpiring<{ text: string; source: string; undo?: (() => void) | undefined }>();
+  // «¿Jinx o Jhin?»: necesita una decisión, así que NO se cierra sola.
+  const [ask, setAsk] = useState<{
+    text: string;
+    options: Array<{ label: string; pick: () => string }>;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const timeRef = useRef(0);
   timeRef.current = snapshot.gameTime;
@@ -50,26 +55,57 @@ export function VoiceCommands({
   async function submit(raw: string, spokeAt: number = timeRef.current) {
     const q = raw.trim();
     if (!q) return;
-    // 1) ¿Es sobre hechizos enemigos? (reglas; no hace falta IA)
-    const fb = co.handle(q, spokeAt);
-    if (fb) {
-      setReply({ text: fb, source: 'timers' });
-      setText('');
-      return;
-    }
-    // 2) Pregunta para el asistente.
     setBusy(true);
+    setAsk(null);
     try {
+      // El server entiende primero con reglas (instantáneo) y solo usa la IA si hace falta; devuelve una intención estructurada.
       const r = await fetch(`${SERVER_URL}/api/assistant`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({
+          question: q,
+          timers: co.timers.map((t) => ({
+            champion: t.championName,
+            spell: t.spell,
+            endsAt: t.endsAt,
+          })),
+        }),
       });
-      const j = (await r.json()) as { answer?: string; source?: string; error?: string };
+      const j = (await r.json()) as {
+        intent?: string;
+        champion?: string | null;
+        spell?: string | null;
+        minute?: number | null;
+        answer?: string;
+        ambiguous?: string[] | null;
+        confirm?: boolean;
+        source?: string;
+        error?: string;
+      };
       if (!r.ok) throw new Error(j.error);
-      setReply({ text: j.answer ?? '', source: j.source ?? 'datos' });
-      if (j.answer)
-        say({ event: 'assistant', key: `ask:${Date.now()}`, text: j.answer, priority: 2 });
+      const out = co.apply(
+        {
+          intent: j.intent ?? 'unknown',
+          champion: j.champion ?? null,
+          spell: j.spell ?? null,
+          minute: j.minute ?? null,
+          answer: j.answer ?? '',
+          ambiguous: j.ambiguous ?? null,
+          confirm: j.confirm === true,
+        },
+        spokeAt,
+      );
+      if (out.options) setAsk({ text: out.text, options: out.options });
+      else {
+        setReply({
+          text: out.text || 'No entendí. Probá con «jinx gastó flash» o «qué me armo».',
+          source: j.source === 'ia' ? 'ia' : j.source === 'reglas' ? 'reglas' : 'datos',
+          undo: out.undo,
+        });
+        // Solo se dice en voz alta lo que es una respuesta (no la confirmación de un timer).
+        if (out.text && !out.undo && j.intent !== 'spell_used' && j.intent !== 'spell_query')
+          say({ event: 'assistant', key: `ask:${Date.now()}`, text: out.text, priority: 2 });
+      }
       setText('');
     } catch {
       toast('error', 'No pude consultar al asistente. Revisá que la app local siga abierta.');
@@ -157,10 +193,59 @@ export function VoiceCommands({
           {busy ? <span className="spinner" aria-hidden="true" /> : 'Enviar'}
         </button>
       </form>
+      {ask && (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="status"
+          data-testid="assistant-ask"
+        >
+          <span className="text-base">{ask.text}</span>
+          {ask.options.map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              onClick={() => {
+                const text = o.pick();
+                setAsk(null);
+                setReply({ text, source: 'reglas' });
+              }}
+              className="rounded-lg border border-accent/60 px-3 py-1 text-sm font-semibold hover:bg-accent/10"
+              data-testid="assistant-option"
+            >
+              {o.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setAsk(null)}
+            className="rounded-lg border border-line px-3 py-1 text-sm text-dim hover:text-ink"
+          >
+            Ninguno
+          </button>
+        </div>
+      )}
       {reply && (
-        <p className="text-base" role="status" data-testid="assistant-reply" {...replyHover}>
-          {reply.text}
-          <span className="ml-2 text-xs text-dim">
+        <p
+          className="flex flex-wrap items-center gap-2 text-base"
+          role="status"
+          data-testid="assistant-reply"
+          {...replyHover}
+        >
+          <span>{reply.text}</span>
+          {reply.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                reply.undo?.();
+                setReply({ text: 'Deshecho.', source: 'reglas' });
+              }}
+              className="rounded-md border border-line px-2 py-0.5 text-sm hover:border-bad hover:text-bad"
+              data-testid="assistant-undo"
+            >
+              Deshacer
+            </button>
+          )}
+          <span className="text-xs text-dim">
             {reply.source === 'ia'
               ? '✨ IA'
               : reply.source === 'datos'

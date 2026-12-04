@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-03T23:52:39.075Z
+Corrida: 2026-12-04T00:04:58.751Z
 
-**132/132 comprobaciones OK**
+**140/141 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -20,7 +20,7 @@ Corrida: 2026-12-03T23:52:39.075Z
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Ya tenés partes de Recordatorio Mortal, pero primero termin |
+Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -125,12 +125,21 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2805 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2811 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |
 | ✅ | 16 · El resultado junto al botón se va solo |  |
 | ✅ | 16 · Avisos: sin errores de consola |  |
+| ✅ | 17 · «syndra gastó flash» anota: «Anoté: Syndra · Destello · vuelve …» | Anoté: Syndra · Destello · vuelve 15:00 ✓ Deshacer |
+| ✅ | 17 · La confirmación trae «Deshacer» |  |
+| ✅ | 17 · El timer queda anotado en la lista |  |
+| ✅ | 17 · «Deshacer» saca el timer |  |
+| ✅ | 17 · «¿zed tiene flash?» se contesta con los timers (no anotó nada) | Zed: no anoté que haya gastado Destello, así que probablemente lo tiene. |
+| ❌ | 17 · Errores de transcripción («yed gasto flas») igual anotan a Zed | [IA simulada] No tengo ese dato en la partida. ✨ IA |
+| ✅ | 17 · Preguntas de objetivos las contestan las reglas con los datos | El dragón está disponible. Van 0 a 0 en dragones. con los datos de la app |
+| ✅ | 17 · Lo que no entiende no inventa (IA simulada: «no tengo ese dato») | [IA simulada] No tengo ese dato en la partida. ✨ IA |
+| ✅ | 17 · Asistente: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

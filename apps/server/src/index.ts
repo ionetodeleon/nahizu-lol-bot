@@ -5,12 +5,11 @@ import { DdragonClient } from './ddragon/client';
 import { offlineFetch } from './ddragon/offline';
 import { DdragonService } from './ddragon/service';
 import {
-  ASSISTANT_SYSTEM,
-  AssistantAnswer,
-  answerFromRules,
+  CALLOUT_SPELLS,
   buildAssistantContext,
   createItemIndex,
   normalizeItemId,
+  rosterFromSnapshot,
 } from '@lolcoach/shared';
 import { withInferredRoles } from './lcu/champ-select';
 import { LcuService } from './lcu/service';
@@ -61,6 +60,7 @@ import { PreGameService } from './pregame/service';
 import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
 import { setupRiot } from './riot/setup';
+import { runAssistant, runAssistantIdle } from './assistant/run';
 import { ProxyMonitor, riotAction } from './access/monitor';
 import { SecretsStore, applySecrets } from './settings/secrets';
 import { SettingsStore } from './settings/store';
@@ -379,11 +379,12 @@ const { app } = await buildApp({
   jungle: new JungleRoutes(metaStore, currentPatch),
   augments: new AugmentService(metaStore, currentPatch, () => augmentCatalog.get()),
   ...(llmClient ? { stt: (audio: Buffer, mime: string) => llmClient.transcribe(audio, mime) } : {}),
-  assistant: async (question: string) => {
+  assistant: async ({ question, timers }) => {
     const snap = state.snapshot;
-    if (!snap) return { answer: 'Esto funciona durante la partida.', source: 'none' as const };
+    if (!snap) return runAssistantIdle();
     const d = ddragon.get(config.ddragonLocale);
     const items = d?.items ?? [];
+    const spellName = (k: string) => CALLOUT_SPELLS.find((x) => x.key === k)?.name ?? k;
     const ctx = buildAssistantContext({
       snapshot: snap,
       recommendation: state.recommendation,
@@ -393,35 +394,16 @@ const { app } = await buildApp({
       itemName: (id) => items.find((i) => i.id === normalizeItemId(id))?.name ?? 'un ítem',
       spellName: (id) => d?.spells.find((s) => s.key === id)?.name ?? `hechizo ${id}`,
       runeName: (id) => personalNames.keystone(id),
+      timers: timers.map((t) => ({ ...t, spell: spellName(t.spell) })),
+      profile: settings.get().metaProfile,
     });
-    const rule = answerFromRules(question, ctx);
-    if (rule) return { answer: rule, source: 'datos' as const };
-    if (!llmClient)
-      return {
-        answer:
-          'No tengo IA configurada para responder eso. Probá con: «qué me armo», «cuándo vuelve el dragón» o «qué runas uso».',
-        source: 'none' as const,
-      };
-    try {
-      const { data } = await llmClient.chatJson({
-        system: ASSISTANT_SYSTEM,
-        user: JSON.stringify({ pregunta: question, contexto: ctx }),
-        name: 'respuesta_del_asistente',
-        jsonSchema: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['answer'],
-          properties: { answer: { type: 'string' } },
-        },
-        schema: AssistantAnswer,
-      });
-      return { answer: data.answer, source: 'ia' as const };
-    } catch {
-      return {
-        answer: 'No pude consultar a la IA ahora. Probá de nuevo en un rato.',
-        source: 'none' as const,
-      };
-    }
+    return runAssistant({
+      question,
+      ctx,
+      roster: rosterFromSnapshot(snap),
+      nowSec: snap.gameTime,
+      llm: llmClient,
+    });
   },
   lan: {
     token: lanToken,

@@ -984,6 +984,74 @@ async function layout(page, label, { vertical }) {
     await r.ctx.close();
   }
 
+  // 17 · Asistente de voz y texto (v0.9.3): reglas primero, confirmación visible con Deshacer, consultas con los timers anotados
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    const q = r.page;
+    await goto(q, 'samira-sin-saltos', 600);
+    await dock(q, 'voz').catch(() => {});
+    const say = async (t) => {
+      await T(q, 'assistant-input').fill(t);
+      await T(q, 'assistant-send').click();
+      await q
+        .waitForSelector('[data-testid="assistant-reply"],[data-testid="assistant-ask"]', {
+          timeout: 6000,
+        })
+        .catch(() => {});
+      await q.waitForTimeout(250);
+    };
+    await say('syndra gastó flash');
+    const anote = await text(q, 'assistant-reply');
+    ok(
+      '17 · «syndra gastó flash» anota: «Anoté: Syndra · Destello · vuelve …»',
+      /^Anoté: Syndra · Destello · vuelve \d+:\d{2} ✓/.test(anote ?? ''),
+      anote ?? 'sin respuesta',
+    );
+    ok('17 · La confirmación trae «Deshacer»', (await T(q, 'assistant-undo').count()) === 1);
+    ok(
+      '17 · El timer queda anotado en la lista',
+      /Syndra/.test((await q.locator('[data-testid="voice-commands"]').innerText()) ?? ''),
+    );
+    await T(q, 'assistant-undo').click();
+    await q.waitForTimeout(300);
+    ok(
+      '17 · «Deshacer» saca el timer',
+      (await text(q, 'assistant-reply'))?.startsWith('Deshecho') === true,
+    );
+    await say('zed tiene flash?');
+    const consulta = await text(q, 'assistant-reply');
+    ok(
+      '17 · «¿zed tiene flash?» se contesta con los timers (no anotó nada)',
+      /Zed: no anoté que haya gastado Destello/.test(consulta ?? ''),
+      consulta ?? '',
+    );
+    await say('zed gasto flas');
+    ok(
+      '17 · Errores de transcripción («zed gasto flas») igual anotan a Zed',
+      /^Anoté: Zed · Destello/.test((await text(q, 'assistant-reply')) ?? ''),
+      (await text(q, 'assistant-reply')) ?? '',
+    );
+    await say('cuándo sale el dragón');
+    ok(
+      '17 · Preguntas de objetivos las contestan las reglas con los datos',
+      /dragón/i.test((await text(q, 'assistant-reply')) ?? ''),
+      (await text(q, 'assistant-reply')) ?? '',
+    );
+    await say('contame un chiste');
+    ok(
+      '17 · Lo que no entiende no inventa (IA simulada: «no tengo ese dato»)',
+      /no tengo ese dato|No entendí/i.test((await text(q, 'assistant-reply')) ?? ''),
+      (await text(q, 'assistant-reply')) ?? '',
+    );
+    await q.screenshot({ path: path.join(OUT, '19-asistente.png') });
+    ok(
+      '17 · Asistente: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
+    await r.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844
