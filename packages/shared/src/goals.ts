@@ -39,7 +39,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export const GOAL_DEFS: Record<GoalType, Def> = {
   cs_per_min: {
-    label: (t) => `${t.toLocaleString('es-MX')} de CS/min en promedio`,
+    label: (t) => `${t.toLocaleString('es-AR')} de CS/min en promedio`,
     direction: 'min',
     unit: 'CS/min',
     step: 0.5,
@@ -50,7 +50,7 @@ export const GOAL_DEFS: Record<GoalType, Def> = {
   },
   deaths_per_game: {
     label: (t) =>
-      `Morir menos de ${count(t, 'vez', 'veces', t.toLocaleString('es-MX'))} por partida`,
+      `Morir menos de ${count(t, 'vez', 'veces', t.toLocaleString('es-AR'))} por partida`,
     direction: 'max',
     unit: 'muertes/partida',
     step: 0.5,
@@ -61,7 +61,7 @@ export const GOAL_DEFS: Record<GoalType, Def> = {
   },
   early_deaths: {
     label: (t) =>
-      `Morir como máximo ${count(t, 'vez', 'veces', t.toLocaleString('es-MX'))} antes del minuto 15 por partida`,
+      `Morir como máximo ${count(t, 'vez', 'veces', t.toLocaleString('es-AR'))} antes del minuto 15 por partida`,
     direction: 'max',
     unit: 'muertes/partida',
     step: 0.5,
@@ -168,7 +168,7 @@ export function proposeGoals(
       type: 'cs_per_min',
       target,
       gap: (o.csRef - cs) / o.csRef,
-      why: `Hoy vas en ${cs.toLocaleString('es-MX')} de CS/min (referencia ${r1(o.csRef).toLocaleString('es-MX')})`,
+      why: `Hoy vas en ${cs.toLocaleString('es-AR')} de CS/min (referencia ${r1(o.csRef).toLocaleString('es-AR')})`,
     });
   }
   const deaths = m('deaths_per_game');
@@ -178,7 +178,7 @@ export function proposeGoals(
       type: 'deaths_per_game',
       target,
       gap: (deaths - target) / deaths,
-      why: `Venís muriendo ${count(deaths, 'vez', 'veces', deaths.toLocaleString('es-MX'))} por partida`,
+      why: `Venís muriendo ${count(deaths, 'vez', 'veces', deaths.toLocaleString('es-AR'))} por partida`,
     });
   }
   const early = m('early_deaths');
@@ -187,7 +187,7 @@ export function proposeGoals(
       type: 'early_deaths',
       target: 1,
       gap: early / 4,
-      why: `Venís muriendo ${count(early, 'vez', 'veces', early.toLocaleString('es-MX'))} antes del minuto 15`,
+      why: `Venís muriendo ${count(early, 'vez', 'veces', early.toLocaleString('es-AR'))} antes del minuto 15`,
     });
   const gd = last.reduce((a, g) => a + g.deathsWithGold, 0);
   if (last.length >= GOAL_MIN_GAMES && gd >= 2)

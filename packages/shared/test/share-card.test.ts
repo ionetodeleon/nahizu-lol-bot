@@ -36,7 +36,7 @@ describe('tarjeta de fin de partida', () => {
     const m = cardModel(analysis());
     expect(m.title).toBe('VICTORIA');
     expect(m.kda).toBe('12 / 2 / 9');
-    expect(m.kdaRatio).toBe('10.5 KDA');
+    expect(m.kdaRatio).toBe('10,5 KDA');
     expect(m.stats).toEqual([
       { label: 'CS/min', value: '8.1' },
       { label: 'Duración', value: '31:00' },

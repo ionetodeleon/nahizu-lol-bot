@@ -88,6 +88,19 @@ jobs:
         shell: pwsh
         run: ./scripts/test-nsis-hook.ps1
 
+  # Atajos globales en Windows de verdad: RegisterHotKey (lo que usa el plugin por debajo) registra F9 y rechaza repetirla.
+  hotkeys-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registro real de un atajo global
+        shell: pwsh
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --test src/hotkeys.rs -o "$env:RUNNER_TEMP\hotkeys-tests.exe"
+          & "$env:RUNNER_TEMP\hotkeys-tests.exe"
+          if ($LASTEXITCODE -ne 0) { throw "falló el registro de atajos globales en Windows" }
+
   desktop-checks:
     runs-on: ubuntu-latest
     steps:
@@ -113,6 +126,15 @@ jobs:
         run: |
           rustc --test src/ports.rs -o "$RUNNER_TEMP/ports-tests"
           if ! out=$("$RUNNER_TEMP/ports-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"
+      - name: Atajos globales (lista, choques con el LoL y log; Rust sin Tauri)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --test src/hotkeys.rs -o "$RUNNER_TEMP/hotkeys-tests"
+          if ! out=$("$RUNNER_TEMP/hotkeys-tests" 2>&1); then
             echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
             exit 1
           fi

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PERSONAL } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
-import { POSITION_LABEL } from '@/lib/format';
+import { POSITION_LABEL, pct } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import {
   usePersonal,
@@ -12,8 +12,6 @@ import {
   type PersonalTable,
 } from '@/lib/usePersonal';
 import { count } from '@lolcoach/shared';
-
-const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)} %`);
 
 function Table({
   title,
@@ -51,10 +49,12 @@ function Table({
                   className={`py-1.5 text-right ${few ? 'text-dim' : ''}`}
                   data-tip={few ? 'Muestra chica: dato preliminar' : undefined}
                 >
-                  {pct(r.winrate)}
+                  {r.winrate === null ? '—' : pct(r.winrate, 0)}
                   {few ? '*' : ''}
                 </td>
-                <td className="py-1.5 text-right text-dim">{pct(r.metaWinrate)}</td>
+                <td className="py-1.5 text-right text-dim">
+                  {r.metaWinrate === null ? '—' : pct(r.metaWinrate, 0)}
+                </td>
                 <td
                   className={`py-1.5 text-right font-semibold ${
                     r.diff === null || few

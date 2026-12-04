@@ -481,8 +481,8 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 225. **Teclas globales**: la tecla para hablar (F9) y confirmar/descartar (F10/F8) usan `tauri-plugin-global-shortcut` (valen con el juego en primer plano; solo registran teclas, nunca envían nada al juego). Una letra suelta no puede ser global (se bloquearía en todo Windows, también en el chat del juego): en la app se vuelve a la tecla por defecto. Tonos de inicio y fin con WebAudio. En el navegador y el simulador siguen valiendo con la ventana enfocada. Con «Pantalla completa» exclusiva la tecla y el tono andan pero la ventana queda tapada (el onboarding lo avisa); no se pudo probar con el juego real.
 226. **Plurales**: un único helper (`packages/shared/src/plural.ts`, `Intl.PluralRules`): `count(n, 'muerte', 'muertes')`. El admin tiene una copia mínima (se compila aislado). `plural.test.ts` revisa las etiquetas con 0, 0,5, 1, 1,5, 2… y escanea el código: no se acepta `${n} muertes` armado a mano. «High elo» reemplaza a «Alto elo» en lo visible (el id `high_elo` no cambia).
 
-
 ## 227 — Caos trabado: el descubrimiento solo veía solo/dúo; colas activas configurables
+
 - **Causa raíz:** `RiotApi.matchIds` pone `queue=420` por defecto, y `discoverQueues` lo llamaba «sin filtro» sin pasar nada: solo veía partidas de solo/dúo (`queuesSeen` = solo la 420). Por eso ningún modo parecía tener partidas recientes y `huntSkipped` salteaba la búsqueda de Caos para siempre.
 - `matchIds({ queue: null })` ahora significa SIN filtro de cola (el descubrimiento lo usa; mira 12 jugadores de ARAM y hasta 40 partidas por plataforma).
 - `META_ACTIVE_QUEUES` (workflow, por defecto `2400`): un modo con una cola activa nunca se saltea ni se apaga; se busca con presupuesto fijo (`META_HUNT_PLAYERS`, 300 jugadores de ARAM por plataforma, antes 80).
@@ -517,3 +517,21 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 - `understand()` (shared) resuelve por reglas campeón (10 de la partida, nombre completo/primera palabra, errores de transcripción por distancia de edición, roles «el jungla/mi adc»), hechizo (con jerga y fuzzy), verbo/pregunta y minuto. Empate de nombres → pregunta «¿Jinx o Jhin?» con botones.
 - `/api/assistant` devuelve una intención estructurada (`spell_used`, `spell_query`, `build_question`, `matchup_question`, `objective_query`, `unknown`); la app ejecuta (anota el timer, «Anoté: Jinx · Destello · vuelve 14:32 ✓» con Deshacer). La IA entra solo si las reglas no alcanzan, con el contexto completo (10 jugadores, timers, build, meta con `n`, perfil) y salida validada con zod; un campeón inventado se descarta.
 - Evaluación: 227 frases; antes 76,7 % → después 97,8 % solo con reglas (100 % en lo que cubren, test en CI). Corrida diaria contra la IA real (secret `LLM_API_KEY`), falla bajo 95 %. Reporte en `docs/assistant-eval-report.md`.
+
+## 232 · Resumen de fin de partida fijo hasta cerrarlo (v0.9.3)
+
+- La vista `post_game` queda «fijada» (`endOpen` en `page.tsx`) aunque el cliente pase a lobby, cola o champ select: solo se cierra con «Volver al lobby»/«Cerrar» (o «Ir al champ select» si empezó uno nuevo: aviso `pg-new-champselect`). Empezar una partida real (`in_game`/`loading`) sí lo cierra.
+- Se reabre desde el perfil (botón `open-postgame`, «Mis partidas analizadas») con la última partida guardada. En la herramienta de práctica el resumen es simple: duración y build, sin análisis de rivales.
+- Verificado en sim-verify sección 18 (escenario `practica-resumen-simple`).
+
+## 233 · Push-to-talk global registrado desde Rust (v0.9.3)
+
+- El registro lo hace Rust (`register_hotkeys` en `lib.rs`, plugin `global-shortcut`) y avisa a la web con el evento `nahizu-hotkey` ({accel, state}); antes se registraba desde JS y no llegaba nada con el juego en foco. Cada intento (ok o error con motivo) queda en `hotkeys.log` junto a `server.log`.
+- Configuración → Teclas de voz: «Probar tecla» espera 8 s a que llegue la tecla del sistema; avisa si no se pudo registrar y si choca con una tecla del LoL (F1–F5, Tab, Esc, Enter, F12, Ctrl+Q/W/E/R y Ctrl+1–4; solo aviso).
+- Migración: quien tenía F1 (el LoL la usa para elegir aliados) pasa a la tecla por defecto (F9).
+- CI: `hotkeys.rs` se prueba sola en Linux y en Windows (`RegisterHotKey` real: acepta F9 y rechaza repetirla). Límite honesto: el registro con el plugin y la ventana de Tauri solo se puede comprobar en una máquina Windows real.
+
+## 234 · Íconos siempre con nombre y números en español (v0.9.3)
+
+- Todo `GameImage` lleva el nombre (campeón, ítem, runa, hechizo, aumento) como tooltip; sim-verify sección 19 falla si queda alguno sin nombre.
+- Formato único (`lib/format.ts`): `num` («2.256»), `dec` («3,1») y `pct` («49,6 %») con locale `es-AR` (coma decimal, punto de miles; `es-MX` usa punto decimal). Los textos de `packages/shared` usan el mismo locale. Sin winrates de Aumentos/Arena (sigue `SHOW_AUGMENT_WINRATES=false`).

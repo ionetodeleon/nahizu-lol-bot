@@ -45,7 +45,7 @@ describe('anti-tilt', () => {
     const a = tiltAdvice(seguidas, NOW);
     expect(a).toMatchObject({ show: true, reason: 'long' });
     expect(a.sessionHours).toBeGreaterThan(3);
-    expect(a.suggestion).toMatch(/hace \d+(\.\d)? h/);
+    expect(a.suggestion).toMatch(/hace \d+(,\d)? h/);
     // Con una pausa de 2 h en el medio, la sesión actual es corta.
     const conPausa = [g(10, true), g(65, true), g(300, true), g(355, true), g(410, true)];
     expect(tiltAdvice(conPausa, NOW).show).toBe(false);

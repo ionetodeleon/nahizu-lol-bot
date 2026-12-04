@@ -47,7 +47,7 @@ export type MatchupSheet = z.infer<typeof MatchupSheet>;
 const CC_WORDS =
   /aturd|inmoviliz|ancla|silenci|por los aires|atrapa|arrastr|empuj|miedo|encant|ralentiz|petrific/i;
 const clip = (s: string, n = 120) => (s.length <= n ? s : `${s.slice(0, n - 1).trimEnd()}…`);
-const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
+const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-AR');
 
 /** La habilidad de las normales (Q/W/E) a esquivar: la primera que aturde, ancla o frena; si no hay, la Q. */
 export function keySpellOf(spells: readonly SpellFact[]): SpellFact | null {

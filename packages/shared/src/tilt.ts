@@ -110,7 +110,7 @@ export function tiltAdvice(
       : reason === 'four_of_five'
         ? 'Perdiste 4 de las últimas 5. ¿Tomás un descanso corto?'
         : reason === 'long'
-          ? `Venís jugando hace ${hours.toLocaleString('es-MX')} h. ¿Una pausa para estirar y tomar agua?`
+          ? `Venís jugando hace ${hours.toLocaleString('es-AR')} h. ¿Una pausa para estirar y tomar agua?`
           : '';
   return {
     show: reason !== null,

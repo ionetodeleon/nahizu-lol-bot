@@ -73,7 +73,7 @@ export function cardModel(
     championName: a.championName,
     role: ROLE_ES[a.role.toLowerCase()] ?? '',
     kda: `${a.kda.kills} / ${a.kda.deaths} / ${a.kda.assists}`,
-    kdaRatio: `${(Math.round(ratio * 10) / 10).toLocaleString('es-MX')} KDA`,
+    kdaRatio: `${(Math.round(ratio * 10) / 10).toLocaleString('es-AR')} KDA`,
     score,
     stats: [
       { label: 'CS/min', value: a.metrics.csPerMin === null ? '—' : String(a.metrics.csPerMin) },

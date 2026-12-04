@@ -5,6 +5,7 @@
 //! **supervisa** (lo vuelve a levantar si se cae o si la pantalla de configuración pide reiniciarlo para aplicar keys nuevas)
 //! y lo cierra al salir. Las keys y los datos viven en la carpeta de datos de la app, nunca dentro del instalador.
 
+mod hotkeys;
 mod ports;
 mod procwait;
 
@@ -267,6 +268,60 @@ fn open_log_dir(app: AppHandle) -> Result<(), String> {
     std::process::Command::new(cmd).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// Registra los atajos GLOBALES desde Rust (reemplaza a los anteriores) y deja cada resultado en `hotkeys.log`. Al apretar/soltar una tecla avisa a la web
+/// con el evento `nahizu-hotkey` ({accel, state}). Solo reserva teclas para esta app: nunca envía teclas ni clics al juego. Devuelve, por tecla,
+/// `{accel, ok, error, clash}` (`clash` = por qué choca con el LoL, si choca).
+#[tauri::command]
+fn register_hotkeys(app: AppHandle, accels: Vec<String>) -> Vec<serde_json::Value> {
+    use tauri::Emitter;
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let gs = app.global_shortcut();
+    let log_file = app.path().app_log_dir().ok().map(|d| {
+        let _ = fs::create_dir_all(&d);
+        d.join("hotkeys.log")
+    });
+    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let log = |what: &str, accel: &str, r: Result<(), &str>| {
+        if let Some(f) = &log_file {
+            if fs::metadata(f).map(|m| m.len() > 200_000).unwrap_or(false) {
+                let _ = fs::remove_file(f);
+            }
+            append_log(f, hotkeys::log_line(now(), what, accel, r).as_bytes());
+        }
+    };
+    if let Err(e) = gs.unregister_all() {
+        log("desregistro", "todas", Err(&e.to_string()));
+    }
+    let mut out = Vec::new();
+    for accel in hotkeys::clean(&accels) {
+        let clash = hotkeys::lol_clash(&accel);
+        let handle = app.clone();
+        let name = accel.clone();
+        let res = gs.on_shortcut(accel.as_str(), move |_app, _sc, event| {
+            let state = if event.state == ShortcutState::Pressed { "Pressed" } else { "Released" };
+            let _ = handle.emit("nahizu-hotkey", serde_json::json!({ "accel": name, "state": state }));
+        });
+        match &res {
+            Ok(()) => log("registro", &accel, Ok(())),
+            Err(e) => log("registro", &accel, Err(&e.to_string())),
+        }
+        out.push(serde_json::json!({
+            "accel": accel,
+            "ok": res.is_ok(),
+            "error": res.as_ref().err().map(|e| e.to_string()),
+            "clash": clash,
+        }));
+    }
+    out
+}
+
+/// Suelta todos los atajos globales (al cerrar la pantalla de voz o al cambiar de teclas).
+#[tauri::command]
+fn unregister_hotkeys(app: AppHandle) {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let _ = app.global_shortcut().unregister_all();
+}
+
 pub fn run() {
     let supervisor = Arc::new(Supervisor::default());
     let sup_setup = supervisor.clone();
@@ -277,7 +332,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(supervisor.clone())
         .manage(exit_install.clone())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir])
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, register_hotkeys, unregister_hotkeys])
         // Una sola instancia: dos servers pelearían por el puerto. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

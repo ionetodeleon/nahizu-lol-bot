@@ -1,12 +1,51 @@
 import { isTauri } from './tauri';
 
 /**
- * Atajos GLOBALES de la app de escritorio (plugin `global-shortcut` de Tauri): funcionan con el juego en primer plano (en «Sin bordes»).
+ * Atajos GLOBALES de la app de escritorio: los registra RUST (comando `register_hotkeys`, con log en `hotkeys.log`) y avisa por el evento
+ * `nahizu-hotkey` al apretar y al soltar (mantener para hablar). Funcionan con el juego en primer plano (en «Sin bordes»).
  * Solo registran teclas en el sistema para ESTA app: nunca envían teclas ni clics al juego (regla de Riot).
- * Cada atajo avisa al apretarse y al soltarse (mantener para hablar). Si una tecla no se puede registrar (otra app la usa), se informa.
+ * Si una tecla no se puede registrar (otra app la usa), se informa el motivo.
  */
 export interface GlobalHandle {
   dispose: () => void;
+}
+
+/** Resultado del registro de una tecla (lo que devuelve Rust). */
+export interface HotkeyRegistration {
+  accel: string;
+  ok: boolean;
+  error: string | null;
+  /** Por qué choca con una tecla del LoL (solo aviso). */
+  clash: string | null;
+}
+
+/** Lo último que registró Rust (para mostrarlo en Configuración). */
+let lastRegistration: HotkeyRegistration[] = [];
+export const readRegistration = (): HotkeyRegistration[] => lastRegistration;
+
+/**
+ * «Probar tecla»: espera hasta `ms` a que llegue UN aviso de esa tecla desde el sistema (la tecla ya está registrada por la voz).
+ * `true` si llegó: el atajo global anda de punta a punta. En el navegador no hay atajos globales: devuelve `false`.
+ */
+export async function waitForHotkey(accel: string, ms = 8000): Promise<boolean> {
+  if (!isTauri()) return false;
+  const { listen } = await import('@tauri-apps/api/event');
+  return new Promise<boolean>((resolve) => {
+    let off: (() => void) | null = null;
+    const finish = (v: boolean) => {
+      off?.();
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(false), ms);
+    void listen<{ accel: string; state: string }>('nahizu-hotkey', ({ payload }) => {
+      if (payload.accel === accel && payload.state === 'Pressed') {
+        clearTimeout(timer);
+        finish(true);
+      }
+    }).then((u) => {
+      off = u;
+    });
+  });
 }
 
 export async function registerGlobalHotkeys(
@@ -14,35 +53,42 @@ export async function registerGlobalHotkeys(
   onDown: (accel: string) => void,
   onUp: (accel: string) => void,
   onFail: (accel: string, error: string) => void,
+  onResult?: (r: HotkeyRegistration[]) => void,
 ): Promise<GlobalHandle> {
-  const done: string[] = [];
-  let disposed = false;
   if (!isTauri()) return { dispose: () => {} };
-  const gs = await import('@tauri-apps/plugin-global-shortcut');
+  const { invoke } = await import('@tauri-apps/api/core');
+  const { listen } = await import('@tauri-apps/api/event');
   const down = new Set<string>();
-  for (const accel of new Set(accels)) {
-    try {
-      await gs.register(accel, (event) => {
-        // Windows repite el aviso mientras se mantiene apretada: solo cuenta el primero. Soltar libera.
-        if (event.state === 'Pressed') {
-          if (down.has(accel)) return;
-          down.add(accel);
-          onDown(accel);
-        } else {
-          if (!down.delete(accel)) return;
-          onUp(accel);
-        }
-      });
-      done.push(accel);
-    } catch (err) {
-      onFail(accel, err instanceof Error ? err.message : String(err));
-    }
+  const unlisten = await listen<{ accel: string; state: 'Pressed' | 'Released' }>(
+    'nahizu-hotkey',
+    ({ payload }) => {
+      // Windows repite el aviso mientras se mantiene apretada: solo cuenta el primero. Soltar libera.
+      if (payload.state === 'Pressed') {
+        if (down.has(payload.accel)) return;
+        down.add(payload.accel);
+        onDown(payload.accel);
+      } else {
+        if (!down.delete(payload.accel)) return;
+        onUp(payload.accel);
+      }
+    },
+  );
+  let disposed = false;
+  try {
+    const res = await invoke<HotkeyRegistration[]>('register_hotkeys', { accels: [...accels] });
+    lastRegistration = res;
+    window.dispatchEvent(new Event('nahizu:hotkey-registration'));
+    onResult?.(res);
+    for (const r of res) if (!r.ok) onFail(r.accel, r.error ?? 'No se pudo registrar.');
+  } catch (err) {
+    for (const a of accels) onFail(a, err instanceof Error ? err.message : String(err));
   }
   return {
     dispose: () => {
       if (disposed) return;
       disposed = true;
-      for (const a of done) void gs.unregister(a).catch(() => {});
+      unlisten();
+      void invoke('unregister_hotkeys').catch(() => {});
       // Si seguía apretada al desregistrar, se da por soltada.
       for (const a of down) onUp(a);
     },

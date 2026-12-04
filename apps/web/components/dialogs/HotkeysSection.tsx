@@ -3,7 +3,8 @@
 import { useExpiring } from '@/lib/noticeTiming';
 
 import { useEffect, useState } from 'react';
-import { accelFromEvent, isGlobalSafe, prettyAccel } from '@/lib/hotkeys';
+import { accelFromEvent, isGlobalSafe, lolClash, prettyAccel } from '@/lib/hotkeys';
+import { readRegistration, waitForHotkey, type HotkeyRegistration } from '@/lib/globalHotkeys';
 import { isTauri } from '@/lib/tauri';
 import {
   DEFAULT_HOTKEYS,
@@ -26,6 +27,19 @@ export function HotkeysSection() {
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
   const { value: warn, set: setWarn, hover: warnHover } = useExpiring<string>();
   const [sound, setSound] = useState(true);
+  const [reg, setReg] = useState<HotkeyRegistration[]>([]);
+  const [probe, setProbe] = useState<Partial<Record<keyof Hotkeys, 'wait' | 'ok' | 'no'>>>({});
+  useEffect(() => {
+    const read = () => setReg(readRegistration());
+    read();
+    window.addEventListener('nahizu:hotkey-registration', read);
+    return () => window.removeEventListener('nahizu:hotkey-registration', read);
+  }, []);
+  const test = async (k: keyof Hotkeys) => {
+    setProbe((p) => ({ ...p, [k]: 'wait' }));
+    const got = await waitForHotkey(keys[k]);
+    setProbe((p) => ({ ...p, [k]: got ? 'ok' : 'no' }));
+  };
   useEffect(() => {
     setKeys(readHotkeys());
     setSound(readPttSound());
@@ -76,8 +90,46 @@ export function HotkeysSection() {
           >
             {capturing === k ? 'Apretá una tecla…' : prettyAccel(keys[k])}
           </button>
+          {isTauri() && (
+            <button
+              type="button"
+              onClick={() => void test(k)}
+              className="rounded-lg border border-line px-2 py-1 text-xs"
+              data-testid={`hotkey-test-${k}`}
+              disabled={probe[k] === 'wait'}
+            >
+              {probe[k] === 'wait' ? 'Apretala ahora…' : 'Probar tecla'}
+            </button>
+          )}
         </div>
       ))}
+      {isTauri() &&
+        (Object.keys(LABEL) as Array<keyof Hotkeys>).map((k) => {
+          const r = reg.find((x) => x.accel === keys[k]);
+          const clash = r?.clash ?? lolClash(keys[k]);
+          const msgs: string[] = [];
+          if (r && !r.ok)
+            msgs.push(
+              `«${prettyAccel(keys[k])}» no se pudo registrar${r.error ? `: ${r.error}` : ''}. Probá con otra tecla.`,
+            );
+          if (clash)
+            msgs.push(`«${prettyAccel(keys[k])}» choca con el LoL: ${clash}. Mejor usá otra.`);
+          if (probe[k] === 'ok') msgs.push(`«${prettyAccel(keys[k])}»: llegó la tecla, anda ✓`);
+          if (probe[k] === 'no')
+            msgs.push(
+              `«${prettyAccel(keys[k])}»: no llegó nada en 8 segundos. Abrí la carpeta de logs (hotkeys.log) o probá otra tecla.`,
+            );
+          return msgs.map((m) => (
+            <p
+              key={`${k}-${m}`}
+              className={`text-xs ${m.endsWith('✓') ? 'text-ok' : 'text-bad'}`}
+              role="status"
+              data-testid={`hotkey-status-${k}`}
+            >
+              {m}
+            </p>
+          ));
+        })}
       <label className="flex items-center gap-2">
         <input
           type="checkbox"

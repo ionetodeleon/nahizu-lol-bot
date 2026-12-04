@@ -16,8 +16,7 @@ import type { DdragonMaps } from '@/lib/useDdragon';
 import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
 import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
-
-const pct = (n: number) => `${Math.round(n * 100)}%`;
+import { pct } from '@/lib/format';
 
 function Icon({
   src,

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 export const fmtDate = (ms: number | null | undefined): string =>
   ms
-    ? new Date(ms).toLocaleString('es-MX', {
+    ? new Date(ms).toLocaleString('es-AR', {
         timeZone: 'America/Argentina/Buenos_Aires',
         dateStyle: 'short',
         timeStyle: 'short',

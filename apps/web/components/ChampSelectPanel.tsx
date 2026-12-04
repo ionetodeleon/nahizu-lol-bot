@@ -41,10 +41,10 @@ function roleText(
     const label = POSITION_LABEL[inferred.role] ?? inferred.role;
     const pct = Math.round(inferred.confidence * 100);
     const alt = inferred.alternatives
-      .map((a) => `${POSITION_LABEL[a.role] ?? a.role} ${Math.round(a.confidence * 100)}%`)
+      .map((a) => `${POSITION_LABEL[a.role] ?? a.role} ${Math.round(a.confidence * 100)} %`)
       .join(' · ');
     return {
-      text: inferred.known ? label : `≈ ${label} (${pct}%)`,
+      text: inferred.known ? label : `≈ ${label} (${pct} %)`,
       ...(alt ? { title: `También podría ser: ${alt}` } : {}),
     };
   }
@@ -118,7 +118,7 @@ export function ChampSelectPanel({
         <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden data-testid="splash">
           <GameImage
             src={splashUrl(mine.id)}
-            alt=""
+            alt={mine.name}
             className="size-full object-cover object-top"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/65 to-bg" />
@@ -174,7 +174,7 @@ export function ChampSelectPanel({
                     <div className="text-2xl font-bold">{c?.name ?? `#${o.championId}`}</div>
                     {!o.known && (
                       <div className="text-sm text-dim">
-                        ≈ {Math.round(o.confidence * 100)}% seguro
+                        ≈ {Math.round(o.confidence * 100)} % seguro
                       </div>
                     )}
                   </div>

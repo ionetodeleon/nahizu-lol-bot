@@ -33,10 +33,10 @@ export function teamTraits(t: ThreatProfile): Trait[] {
   const top = Math.max(ad, ap);
   if (top > 0)
     out.push({
-      text: `${Math.round(top * 100)}% daño ${ap > ad ? 'mágico' : 'físico'}`,
+      text: `${Math.round(top * 100)} % daño ${ap > ad ? 'mágico' : 'físico'}`,
       tone: top >= 0.6 ? 'bad' : 'neutral',
     });
-  if (tr >= 0.15) out.push({ text: `${Math.round(tr * 100)}% daño verdadero`, tone: 'bad' });
+  if (tr >= 0.15) out.push({ text: `${Math.round(tr * 100)} % daño verdadero`, tone: 'bad' });
   if (t.tanks.length > 0)
     out.push({
       text: `${t.tanks.length} ${t.tanks.length === 1 ? 'tanque' : 'tanques'}`,

@@ -156,7 +156,30 @@ export default function HomePage() {
   const lastMode = useRef<string | null>(null);
   if (state.snapshot) lastMode.current = state.snapshot.gameMode;
   const c = state.connections;
-  const view = deriveViewState(c?.lcu, state.phase);
+  const rawView = deriveViewState(c?.lcu, state.phase);
+  // El resumen de fin de partida se queda hasta que el usuario lo cierre (aunque el cliente vuelva al lobby, entre en cola o abra otro champ select).
+  const [endOpen, setEndOpen] = useState(false);
+  useEffect(() => {
+    if (rawView === 'post_game') setEndOpen(true);
+    else if (rawView === 'in_game' || rawView === 'loading') setEndOpen(false);
+  }, [rawView]);
+  const view = endOpen && rawView !== 'in_game' && rawView !== 'loading' ? 'post_game' : rawView;
+  // Qué se jugó (el fin de partida ya no tiene snapshot): para el resumen simple de la Herramienta de práctica.
+  const lastGame = useRef<{
+    mode: string;
+    champion: string;
+    durationSec: number;
+    items: number[];
+  } | null>(null);
+  if (state.snapshot) {
+    const me = state.snapshot.players.find((p) => p.isActive);
+    lastGame.current = {
+      mode: state.snapshot.gameMode,
+      champion: me?.championName ?? '',
+      durationSec: state.snapshot.gameTime,
+      items: (me?.items ?? []).map((i) => i.id),
+    };
+  }
   // Versión nueva: se revisa al abrir y cada 2 h, nunca en medio de una partida.
   const upd = useUpdater(
     view === 'in_game' || view === 'loading',
@@ -294,6 +317,16 @@ export default function HomePage() {
                       {label}
                     </button>
                   ))}
+                  {view === 'lobby' && (
+                    <button
+                      type="button"
+                      onClick={() => setEndOpen(true)}
+                      className="ml-auto rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-dim hover:text-ink"
+                      data-testid="open-postgame"
+                    >
+                      Mis partidas analizadas
+                    </button>
+                  )}
                 </nav>
               )}
               {!state.serverUp ? (
@@ -353,7 +386,15 @@ export default function HomePage() {
                   }
                 />
               ) : (
-                <PostGameScreen maps={maps} riotId={who} gameMode={lastMode.current} />
+                <PostGameScreen
+                  maps={maps}
+                  riotId={who}
+                  gameMode={lastMode.current}
+                  onClose={() => setEndOpen(false)}
+                  closeLabel={rawView === 'post_game' ? 'Volver al lobby' : 'Cerrar'}
+                  newChampSelect={rawView === 'champ_select'}
+                  practice={lastGame.current?.mode === 'PRACTICETOOL' ? lastGame.current : null}
+                />
               )}
             </main>
             {showSide && (

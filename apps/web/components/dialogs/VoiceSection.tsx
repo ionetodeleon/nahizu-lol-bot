@@ -1,5 +1,6 @@
 'use client';
 
+import { dec } from '@/lib/format';
 import { useVoice } from '@/components/ui/VoiceProvider';
 
 /** Avisos por voz: activar, elegir la voz, volumen, velocidad y probar. Qué avisos hablan o se ven: `NoticesSection`. */
@@ -71,7 +72,7 @@ export function VoiceSection() {
               />
             </label>
             <label className="flex flex-col gap-1 text-xs text-dim">
-              Velocidad (×{settings.rate.toFixed(2)})
+              Velocidad (×{dec(settings.rate, 2)})
               <input
                 type="range"
                 min={0.6}

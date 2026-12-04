@@ -130,7 +130,7 @@ export interface AnalyzeOptions {
 }
 
 const minute = (t: number) => Math.floor(t / 60);
-const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-MX');
+const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es-AR');
 const GOLD_DEATH = 1500;
 const IDLE_GOLD = 1300;
 const IDLE_SEC = 90;
@@ -183,7 +183,7 @@ export function analyzeGame(g: GameRecord, o: AnalyzeOptions): PostGameAnalysis 
       kind: 'bad',
       type: 'gold_death',
       minute: minute(d.t),
-      text: `Min ${minute(d.t)}: moriste con ${Math.round(d.gold).toLocaleString('es-MX')} de oro sin gastar. Volvé a base antes de pelear con tanto encima.`,
+      text: `Min ${minute(d.t)}: moriste con ${Math.round(d.gold).toLocaleString('es-AR')} de oro sin gastar. Volvé a base antes de pelear con tanto encima.`,
     });
   if (deathsBefore15 >= 3)
     add({
@@ -204,7 +204,7 @@ export function analyzeGame(g: GameRecord, o: AnalyzeOptions): PostGameAnalysis 
       kind: 'bad',
       type: 'late_buy',
       minute: minute(t),
-      text: `Min ${minute(t)}: tuviste más de ${IDLE_GOLD.toLocaleString('es-MX')} de oro parado por más de ${IDLE_SEC} s sin comprar.`,
+      text: `Min ${minute(t)}: tuviste más de ${IDLE_GOLD.toLocaleString('es-AR')} de oro parado por más de ${IDLE_SEC} s sin comprar.`,
     });
   if (csPerMin !== null && ref) {
     if (csPerMin < ref.csPerMin * 0.85)

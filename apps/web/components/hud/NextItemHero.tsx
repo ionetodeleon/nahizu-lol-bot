@@ -7,7 +7,7 @@ import {
   type Notice,
 } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
-import { itemName, num } from '@/lib/format';
+import { itemName, num, pct, dec } from '@/lib/format';
 import { GameImage } from '@/components/ui/GameImage';
 import { count, plural } from '@lolcoach/shared';
 
@@ -37,7 +37,7 @@ function SampleChip({ sample }: { sample: ItemRecommendation['sample'] }) {
   return (
     <div className="num flex items-center gap-2 text-sm text-dim" data-testid="sample">
       <span>n={num(sample.games)}</span>
-      {sample.winrate !== null && <span>· {Math.round(sample.winrate * 100)}% de victorias</span>}
+      {sample.winrate !== null && <span>· {pct(sample.winrate)} de victorias</span>}
       {sample.preliminary && (
         <span
           className="rounded bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent"
@@ -83,7 +83,11 @@ function SlotOptions({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps
             key={o.itemId}
             className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${chosen ? 'border-accent/60 bg-accent/10 text-ink' : 'border-line text-dim'}`}
           >
-            {it && <GameImage src={it.icon} alt="" className="size-6 rounded" />}
+            {it && <GameImage
+                src={it.icon}
+                alt={itemName(maps, o.itemId)}
+                className="size-6 rounded"
+              />}
             <span>{itemName(maps, o.itemId)}</span>
             <span className="font-semibold">{Math.round(o.winrate * 100)}%</span>
             <span className="text-xs">n={num(o.games)}</span>
@@ -375,7 +379,7 @@ export function NextItemHero({
                 {b.item && (
                   <GameImage
                     src={b.item.icon}
-                    alt=""
+                    alt={itemName(maps, b.id)}
                     className="size-8 rounded border border-line"
                   />
                 )}
@@ -515,7 +519,7 @@ export function HeroNotices({ rec, maps }: { rec: ItemRecommendation; maps: Ddra
           }
         >
           {rec.ai.state === 'used'
-            ? `✦ Justificación de la IA${rec.ai.latencyMs !== undefined ? ` · ${(rec.ai.latencyMs / 1000).toFixed(1)} s` : ''}`
+            ? `✦ Justificación de la IA${rec.ai.latencyMs !== undefined ? ` · ${dec(rec.ai.latencyMs / 1000)} s` : ''}`
             : rec.ai.message}
         </p>
       )}

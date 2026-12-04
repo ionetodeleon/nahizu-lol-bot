@@ -4,6 +4,7 @@ import {
   accelFromEvent,
   effectiveHotkeys,
   isGlobalSafe,
+  lolClash,
   prettyAccel,
 } from '../lib/hotkeys';
 
@@ -53,5 +54,17 @@ describe('atajos (aceleradores)', () => {
     expect(prettyAccel('F9')).toBe('F9');
     expect(prettyAccel('Ctrl+Shift+KeyV')).toBe('Ctrl + Shift + V');
     expect(prettyAccel('Alt+Digit1')).toBe('Alt + 1');
+  });
+
+  it('migra la tecla para hablar F1 (el LoL la usa para elegir aliados) a la de ahora', () => {
+    expect(effectiveHotkeys({ ptt: 'F1' }, true).ptt).toBe('F9');
+    expect(effectiveHotkeys({ ptt: 'F7' }, true).ptt).toBe('F7');
+    expect(effectiveHotkeys({ confirm: 'F1' }, true).confirm).toBe('F1');
+  });
+
+  it('avisa cuando una tecla choca con el LoL, no con las de por defecto', () => {
+    expect(lolClash('F2')).toMatch(/aliados/);
+    expect(lolClash('Ctrl+KeyQ')).toMatch(/habilidades/);
+    for (const k of Object.values(DEFAULT_HOTKEYS)) expect(lolClash(k)).toBeNull();
   });
 });

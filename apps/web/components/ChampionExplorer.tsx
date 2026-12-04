@@ -7,7 +7,7 @@ import {
   type ClientCommand,
   type MetaProfile,
 } from '@lolcoach/shared';
-import { POSITION_LABEL, num } from '@/lib/format';
+import { POSITION_LABEL, num, pct } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { useChampionDetail, useTierList, type ExplorerRow, type TierRow } from '@/lib/useExplorer';
 import { usePersonal, type PersonalTable } from '@/lib/usePersonal';
@@ -18,7 +18,6 @@ import { count } from '@lolcoach/shared';
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
   r === '' ? 'Todos los roles' : (POSITION_LABEL[r.toLowerCase()] ?? r);
-const pct = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString('es-MX')} %`;
 
 type SortKey = 'winrate' | 'share' | 'games';
 
@@ -109,7 +108,7 @@ function Detail({
           ← Volver
         </button>
         {champ && (
-          <GameImage src={champ.icon} alt="" className="size-14 rounded-xl border border-line" />
+          <GameImage src={champ.icon} alt={champ.name} className="size-14 rounded-xl border border-line" />
         )}
         <div>
           <h2 className="text-2xl font-bold">
@@ -152,7 +151,7 @@ function Detail({
               <p className="num text-sm" data-testid="exp-mine">
                 Jugaste {count(mine.games, 'partida', 'partidas')} con este campeón.
                 {mine.keystone[0] &&
-                  ` Tu runa clave más usada: ${rune(Number(mine.keystone[0].key))?.name ?? mine.keystone[0].key} (${Math.round((mine.keystone[0].winrate ?? 0) * 100)} % en ${mine.keystone[0].games}${mine.keystone[0].diff !== null ? `, ${mine.keystone[0].diff > 0 ? '+' : ''}${Math.round(mine.keystone[0].diff * 100)} contra la meta` : ''}).`}
+                  ` Tu runa clave más usada: ${rune(Number(mine.keystone[0].key))?.name ?? mine.keystone[0].key} (${pct(mine.keystone[0].winrate ?? 0)} en ${num(mine.keystone[0].games)}${mine.keystone[0].diff !== null ? `, ${mine.keystone[0].diff > 0 ? '+' : ''}${Math.round(mine.keystone[0].diff * 100)} contra la meta` : ''}).`}
               </p>
             </Block>
           )}
@@ -434,7 +433,7 @@ export function ChampionExplorer({
                       {c && (
                         <GameImage
                           src={c.icon}
-                          alt=""
+                          alt={c.name}
                           className="size-8 rounded-md border border-line"
                         />
                       )}

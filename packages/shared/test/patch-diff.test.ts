@@ -38,12 +38,12 @@ describe('resumen del parche: diff', () => {
     const a = items(3400, 'Daño de crítico', { FlatPhysicalDamageMod: 65 });
     expect(
       diffItems(a, items(3300, 'Daño de crítico', { FlatPhysicalDamageMod: 60 }))[0]!.lines,
-    ).toEqual(['Precio: 3,400 → 3,300', 'Daño de ataque: 65 → 60']);
+    ).toEqual(['Precio: 3.400 → 3.300', 'Daño de ataque: 65 → 60']);
     expect(
       diffItems(a, items(3400, 'Ahora <b>más</b> daño', { FlatPhysicalDamageMod: 65 }))[0]!.lines,
     ).toEqual(['La descripción cambió: «Ahora más daño»']);
     expect(diffItems(a, items(3300, 'otra', { FlatPhysicalDamageMod: 65 }))[0]!.lines).toEqual([
-      'Precio: 3,400 → 3,300',
+      'Precio: 3.400 → 3.300',
       'La descripción también cambió',
     ]);
     expect(diffItems(a, a)).toEqual([]);

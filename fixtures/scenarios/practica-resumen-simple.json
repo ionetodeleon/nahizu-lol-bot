@@ -1,0 +1,367 @@
+{
+  "name": "practica-resumen-simple",
+  "title": "Herramienta de práctica: resumen simple al terminar",
+  "description": "Partida en la Herramienta de práctica: al terminar el resumen muestra solo duración y build, sin análisis de rivales, y se queda hasta que lo cierres.",
+  "me": {
+    "champion": "Samira",
+    "position": "bottom"
+  },
+  "allies": [
+    {
+      "champion": "Leona",
+      "position": "utility"
+    },
+    {
+      "champion": "Ornn",
+      "position": "top"
+    },
+    {
+      "champion": "Ahri",
+      "position": "middle"
+    },
+    {
+      "champion": "Vi",
+      "position": "jungle"
+    }
+  ],
+  "enemies": [
+    {
+      "champion": "Zed"
+    },
+    {
+      "champion": "Syndra"
+    },
+    {
+      "champion": "Darius"
+    },
+    {
+      "champion": "Veigar"
+    },
+    {
+      "champion": "Warwick"
+    }
+  ],
+  "game": {
+    "frames": [
+      {
+        "t": 300,
+        "gold": 400,
+        "me": {
+          "level": 3,
+          "items": [
+            1055,
+            2003
+          ]
+        },
+        "enemies": [
+          {
+            "level": 3,
+            "items": [
+              1055
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1054
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1056
+            ]
+          },
+          {
+            "level": 3,
+            "items": [
+              1055
+            ]
+          }
+        ],
+        "note": "Línea"
+      },
+      {
+        "t": 480,
+        "gold": 1150,
+        "me": {
+          "level": 5,
+          "items": [
+            1055,
+            2003,
+            1036
+          ]
+        },
+        "note": "Primer componente: Espada larga"
+      },
+      {
+        "t": 600,
+        "gold": 300,
+        "me": {
+          "level": 6,
+          "items": [
+            1055,
+            1036,
+            1037
+          ]
+        },
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1052
+            ]
+          },
+          {
+            "items": [
+              1054,
+              1029
+            ]
+          },
+          {
+            "items": [
+              1056,
+              1026
+            ]
+          },
+          {
+            "items": [
+              1055,
+              1036
+            ]
+          }
+        ],
+        "note": "Compré Picacha: la Espada larga la comparten varios ítems"
+      },
+      {
+        "t": 780,
+        "gold": 900,
+        "me": {
+          "level": 7,
+          "items": [
+            1055,
+            1036,
+            1037,
+            1018
+          ]
+        },
+        "enemies": [
+          {
+            "items": [
+              1055,
+              1036,
+              1038
+            ]
+          },
+          {
+            "items": [
+              3020,
+              1052
+            ]
+          },
+          {
+            "items": [
+              1054,
+              1029,
+              1031
+            ]
+          },
+          {
+            "items": [
+              3020,
+              1026
+            ]
+          },
+          {
+            "items": [
+              1055,
+              1036
+            ]
+          }
+        ],
+        "note": "Compré Capa de Agilidad"
+      },
+      {
+        "t": 900,
+        "gold": 1100,
+        "me": {
+          "level": 9,
+          "kills": 2,
+          "items": [
+            1036,
+            1037,
+            1018,
+            3006
+          ]
+        },
+        "enemies": [
+          {
+            "kills": 1,
+            "items": [
+              3142
+            ]
+          },
+          {
+            "items": [
+              3020,
+              1052,
+              1026
+            ]
+          },
+          {
+            "items": [
+              3047,
+              1031
+            ]
+          },
+          {
+            "items": [
+              3020,
+              3089
+            ]
+          },
+          {
+            "kills": 1,
+            "items": [
+              3071
+            ]
+          }
+        ],
+        "note": "Botas"
+      },
+      {
+        "t": 1080,
+        "gold": 1600,
+        "me": {
+          "level": 11,
+          "kills": 3,
+          "items": [
+            1036,
+            1037,
+            1018,
+            3006,
+            1038
+          ]
+        },
+        "enemies": [
+          {
+            "kills": 3,
+            "items": [
+              3142,
+              3814
+            ]
+          },
+          {
+            "items": [
+              3020,
+              3089
+            ]
+          },
+          {
+            "items": [
+              3047,
+              3143
+            ]
+          },
+          {
+            "kills": 2,
+            "items": [
+              3020,
+              3089,
+              1058
+            ]
+          },
+          {
+            "kills": 2,
+            "items": [
+              3071,
+              3053
+            ]
+          }
+        ],
+        "note": "Segundo componente grande"
+      },
+      {
+        "t": 1260,
+        "gold": 3100,
+        "me": {
+          "level": 13,
+          "kills": 4,
+          "items": [
+            3031,
+            3006,
+            1018
+          ]
+        },
+        "enemies": [
+          {
+            "kills": 4,
+            "items": [
+              3142,
+              3814,
+              3047
+            ]
+          },
+          {
+            "items": [
+              3020,
+              3089,
+              3116
+            ]
+          },
+          {
+            "items": [
+              3047,
+              3143
+            ]
+          },
+          {
+            "kills": 2,
+            "items": [
+              3020,
+              3089,
+              3135
+            ]
+          },
+          {
+            "kills": 3,
+            "items": [
+              3071,
+              3053
+            ]
+          }
+        ],
+        "note": "Primer legendario completo"
+      },
+      {
+        "t": 1440,
+        "gold": 900,
+        "me": {
+          "level": 14,
+          "kills": 4,
+          "items": [
+            3031,
+            6676,
+            3006
+          ]
+        },
+        "note": "Segundo legendario"
+      }
+    ],
+    "mode": "PRACTICETOOL"
+  },
+  "maxFlipFlops": 99,
+  "expect": []
+}

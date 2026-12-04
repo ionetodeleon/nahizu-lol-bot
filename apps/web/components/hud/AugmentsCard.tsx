@@ -11,7 +11,7 @@ import {
   type AugmentTier,
   type LiveSnapshot,
 } from '@lolcoach/shared';
-import { itemName } from '@/lib/format';
+import { itemName, pct, num } from '@/lib/format';
 import { useAugments } from '@/lib/useAugments';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
@@ -24,8 +24,6 @@ const TIER_STYLE: Record<AugmentTier, string> = {
 const RARITY_DOT = { silver: 'bg-dim', gold: 'bg-accent', prismatic: 'bg-fuchsia-400' } as const;
 import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
-
-const pct = (x: number) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 
 function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
   return (
@@ -57,7 +55,8 @@ function Row({ r, highlight }: { r: AugmentRow; highlight?: boolean }) {
         )}
       </span>
       <span className="shrink-0 tabular-nums text-sm text-dim">
-        {SHOW_AUGMENT_WINRATES ? `${pct(r.winrate)}${r.preliminary ? '*' : ''} · ` : ''}n={r.games}
+        {SHOW_AUGMENT_WINRATES ? `${pct(r.winrate)}${r.preliminary ? '*' : ''} · ` : ''}n=
+        {num(r.games)}
         {' · '}uso {pct(r.pickrate)}
       </span>
     </li>
@@ -203,7 +202,7 @@ export function AugmentsCard({
                 {itemName(maps, i.id)}{' '}
                 <span className="tabular-nums text-dim">
                   {SHOW_AUGMENT_WINRATES ? `${pct(i.winrate)} · ` : ''}uso{' '}
-                  {pct(i.games / Math.max(1, data.games))} · n={i.games}
+                  {pct(i.games / Math.max(1, data.games))} · n={num(i.games)}
                 </span>
               </li>
             ))}
@@ -219,7 +218,7 @@ export function AugmentsCard({
                 {maps.champions.get(p.championId)?.name ?? `Campeón ${p.championId}`}{' '}
                 <span className="tabular-nums text-dim">
                   {SHOW_AUGMENT_WINRATES ? `${pct(p.winrate)} · ` : ''}uso{' '}
-                  {pct(p.games / Math.max(1, data.games))} · n={p.games}
+                  {pct(p.games / Math.max(1, data.games))} · n={num(p.games)}
                 </span>
               </li>
             ))}

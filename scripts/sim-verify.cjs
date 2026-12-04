@@ -432,7 +432,11 @@ async function layout(page, label, { vertical }) {
     String(await p.locator('[data-testid="history-row"]').count()),
   );
   const score = await p.locator('[data-testid="history-score"]').first().innerText();
-  ok('9 · Lobby: puntaje 0–10 en cada partida', Number(score) >= 0 && Number(score) <= 10, score);
+  ok(
+    '9 · Lobby: puntaje 0–10 en cada partida',
+    Number(score.replace(',', '.')) >= 0 && Number(score.replace(',', '.')) <= 10,
+    score,
+  );
   await p.locator('[data-testid="history-row"] button').first().click();
   ok('9 · Lobby: detalle expandible', (await T(p, 'history-detail').count()) === 1, '');
   ok(
@@ -856,7 +860,8 @@ async function layout(page, label, { vertical }) {
     );
     ok('14 · Tour corto: ofrece «Ver todo»', (await T(r.page, 'tour-see-all').count()) === 1);
     await T(r.page, 'tour-short-done').click();
-    // Burbuja de ayuda: una sola, se cierra y no vuelve.
+    // Burbuja de ayuda: una sola, se cierra y no vuelve. (Si quedó un resumen de fin de partida abierto, se cierra antes: ahora se queda hasta cerrarlo.)
+    if ((await T(r.page, 'pg-close').count()) > 0) await T(r.page, 'pg-close').click();
     await post({ action: 'phase', phase: 'ChampSelect' });
     await post({ action: 'csStep', step: 3 });
     await T(r.page, 'screen-tip')
@@ -867,11 +872,15 @@ async function layout(page, label, { vertical }) {
       (await r.page.locator('[data-testid="screen-tip"]').count()) === 1,
     );
     await T(r.page, 'screen-tip').click();
+    await r.page
+      .waitForSelector('[data-testid="screen-tip"]', { state: 'detached', timeout: 5000 })
+      .catch(() => {});
     await r.page.waitForTimeout(600);
     const seen = await (await fetch(`${SERVER}/api/settings`)).json();
     ok(
       '14 · La burbuja se cierra y no vuelve',
       (await T(r.page, 'screen-tip').count()) === 0 && seen.tipsSeen.includes('champ_select'),
+      `tips=${await T(r.page, 'screen-tip').count()} seen=${JSON.stringify(seen.tipsSeen)}`,
     );
     // Se puede volver a ver desde Configuración.
     await r.page
@@ -1049,6 +1058,90 @@ async function layout(page, label, { vertical }) {
       r.errors.length === 0,
       r.errors.slice(0, 3).join(' | '),
     );
+    await r.ctx.close();
+  }
+
+  // 18 · Resumen de fin de partida (v0.9.3): se queda hasta cerrarlo, aviso de nuevo champ select, reabrir desde el lobby, simple en práctica
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    const q = r.page;
+    await goto(q, 'samira-sin-saltos', 900);
+    await post({ action: 'phase', phase: 'EndOfGame' });
+    await q.waitForSelector('[data-testid="postgame-screen"]', { timeout: 8000 }).catch(() => {});
+    ok('18 · Fin de partida: aparece el resumen', (await T(q, 'postgame-screen').count()) === 1);
+    ok('18 · Tiene «Volver al lobby»', /Volver al lobby/.test((await text(q, 'pg-close')) ?? ''));
+    await post({ action: 'phase', phase: 'Lobby' });
+    await q.waitForTimeout(1500);
+    ok(
+      '18 · El cliente vuelve al lobby y el resumen SIGUE',
+      (await T(q, 'postgame-screen').count()) === 1,
+    );
+    await post({ action: 'load', name: 'samira-champ-select' });
+    await post({ action: 'phase', phase: 'ChampSelect' });
+    await post({ action: 'csStep', step: 3 });
+    await q
+      .waitForSelector('[data-testid="pg-new-champselect"]', { timeout: 8000 })
+      .catch(() => {});
+    ok(
+      '18 · Empieza un champ select: el resumen sigue y avisa «Ir al champ select»',
+      (await T(q, 'pg-new-champselect').count()) === 1,
+    );
+    await q.screenshot({ path: path.join(OUT, '20-resumen-aviso-champ-select.png') });
+    await T(q, 'pg-go-champselect').click();
+    await q.waitForTimeout(800);
+    ok(
+      '18 · «Ir al champ select» cierra el resumen y muestra el champ select',
+      (await T(q, 'postgame-screen').count()) === 0 && (await T(q, 'pregame').count()) > 0,
+    );
+    await post({ action: 'phase', phase: 'Lobby' });
+    await q.waitForTimeout(1200);
+    await T(q, 'open-postgame').click();
+    ok(
+      '18 · Se vuelve a abrir desde el lobby («Mis partidas analizadas»)',
+      (await T(q, 'postgame-screen').count()) === 1,
+    );
+    await T(q, 'pg-close').click();
+    ok('18 · «Cerrar» lo cierra', (await T(q, 'postgame-screen').count()) === 0);
+    // Herramienta de práctica: resumen simple.
+    await goto(q, 'practica-resumen-simple', 600);
+    await post({ action: 'phase', phase: 'EndOfGame' });
+    await q.waitForSelector('[data-testid="pg-practice"]', { timeout: 8000 }).catch(() => {});
+    ok(
+      '18 · Práctica: resumen simple (duración y build), sin análisis de rivales',
+      (await T(q, 'pg-practice').count()) === 1 && (await T(q, 'pg-point').count()) === 0,
+    );
+    await q.screenshot({ path: path.join(OUT, '21-resumen-practica.png') });
+    ok(
+      '18 · Resumen: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
+    await r.ctx.close();
+  }
+
+  // 19 · Íconos con nombre (v0.9.3): ningún ícono del juego sin nombre para el tooltip, ni en el HUD ni en el champ select; y números en español
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    for (const [scn, label] of [
+      ['samira-ranuras-meta', 'En juego'],
+      ['samira-champ-select', 'Champ select'],
+    ]) {
+      await goto(r.page, scn, 1500);
+      const unnamed = await r.page.evaluate(() =>
+        [...document.querySelectorAll('img')]
+          .filter(
+            (i) => !i.getAttribute('alt') && !i.getAttribute('title') && !i.closest('[data-tip]'),
+          )
+          .map((i) => i.src)
+          .slice(0, 5),
+      );
+      ok(`19 · ${label}: todos los íconos tienen nombre`, unnamed.length === 0, unnamed.join(' '));
+      const bad = await r.page.evaluate(() => {
+        const txt = document.body.innerText;
+        return [...txt.matchAll(/\d+\.\d+ ?%|n=\d{4,}/g)].map((m) => m[0]).slice(0, 5);
+      });
+      ok(`19 · ${label}: números en formato español`, bad.length === 0, bad.join(' '));
+    }
     await r.ctx.close();
   }
 

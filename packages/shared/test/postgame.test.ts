@@ -66,7 +66,7 @@ describe('análisis post-partida', () => {
     });
     const dead = a.bad.find((b) => b.type === 'gold_death')!;
     expect(dead.minute).toBe(14);
-    expect(dead.text).toMatch(/Min 14.*1,700 de oro/);
+    expect(dead.text).toMatch(/Min 14.*1\.700 de oro/);
     expect(a.bad.some((b) => b.type === 'early_deaths')).toBe(true);
   });
 

@@ -12,6 +12,12 @@ const KIND: Record<PatchChange['kind'], string> = {
 };
 
 function Icon({ c, maps }: { c: PatchChange; maps: DdragonMaps }) {
+  const name =
+    c.kind === 'champion'
+      ? maps.champions.get(c.id)?.name
+      : c.kind === 'item'
+        ? maps.items.get(c.id)?.name
+        : maps.runes.get(c.id)?.name;
   const src =
     c.kind === 'champion'
       ? maps.champions.get(c.id)?.icon
@@ -19,7 +25,7 @@ function Icon({ c, maps }: { c: PatchChange; maps: DdragonMaps }) {
         ? maps.items.get(c.id)?.icon
         : maps.runes.get(c.id)?.icon;
   return src ? (
-    <GameImage src={src} alt="" className="size-9 rounded-lg border border-line" />
+    <GameImage src={src} alt={name ?? ''} className="size-9 rounded-lg border border-line" />
   ) : (
     <span className="size-9 rounded-lg border border-dashed border-line" aria-hidden="true" />
   );
@@ -87,11 +93,11 @@ export function PatchScreen({
                 <li key={i.championId} className="num flex items-center gap-2 text-sm">
                   <span className="font-semibold">{i.name}</span>
                   <span className="text-dim">
-                    winrate {i.from.toLocaleString('es-MX')} % → {i.to.toLocaleString('es-MX')} %
+                    winrate {i.from.toLocaleString('es-AR')} % → {i.to.toLocaleString('es-AR')} %
                   </span>
                   <span className={d >= 0 ? 'text-ok' : 'text-bad'}>
                     ({d > 0 ? '+' : ''}
-                    {(Math.round(d * 10) / 10).toLocaleString('es-MX')})
+                    {(Math.round(d * 10) / 10).toLocaleString('es-AR')})
                   </span>
                 </li>
               );

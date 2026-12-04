@@ -51,7 +51,7 @@ function Goal({
       <p className="num text-xs text-dim">
         {g.current === null
           ? 'Todavía sin partidas analizadas esta semana'
-          : `Esta semana: ${g.current.toLocaleString('es-MX')} ${g.unit} en ${g.games} ${g.games === 1 ? 'partida' : 'partidas'}`}
+          : `Esta semana: ${g.current.toLocaleString('es-AR')} ${g.unit} en ${g.games} ${g.games === 1 ? 'partida' : 'partidas'}`}
         {g.games > 0 && g.games < GOAL_MIN_GAMES
           ? ` (con ${count(GOAL_MIN_GAMES, 'partida', 'partidas')} se confirma)`
           : ''}
@@ -209,7 +209,7 @@ export function GoalsCard() {
                   {g.label}:{' '}
                   {g.current === null
                     ? 'sin datos'
-                    : `${g.current.toLocaleString('es-MX')} ${g.unit}`}{' '}
+                    : `${g.current.toLocaleString('es-AR')} ${g.unit}`}{' '}
                   {g.done
                     ? '· cumplido'
                     : g.status === 'pending'

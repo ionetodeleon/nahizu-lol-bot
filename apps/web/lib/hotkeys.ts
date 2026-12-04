@@ -42,6 +42,25 @@ export function isBareTypingKey(accel: string): boolean {
 /** Un acelerador es seguro como atajo global si no es una tecla suelta de escribir. */
 export const isGlobalSafe = (accel: string): boolean => !isBareTypingKey(accel);
 
+/** Por qué una tecla choca con el LoL o con Windows (solo aviso; el mismo criterio que `hotkeys.rs`). `null` si no choca. */
+export function lolClash(accel: string): string | null {
+  const fixed: Record<string, string> = {
+    F1: 'el LoL usa F1–F5 para elegir aliados',
+    F2: 'el LoL usa F1–F5 para elegir aliados',
+    F3: 'el LoL usa F1–F5 para elegir aliados',
+    F4: 'el LoL usa F1–F5 para elegir aliados',
+    F5: 'el LoL usa F1–F5 para elegir aliados',
+    Tab: 'el LoL usa Tab para el marcador',
+    Escape: 'el LoL usa Esc para el menú',
+    Enter: 'el LoL usa Enter para el chat',
+    F12: 'F12 suele ser captura de Steam/GeForce y herramientas de desarrollo',
+  };
+  if (fixed[accel]) return fixed[accel];
+  if (/^Ctrl\+(Key[QWER]|Digit[1-4])$/i.test(accel))
+    return 'el LoL usa Ctrl+Q/W/E/R y Ctrl+1–4 para subir habilidades';
+  return null;
+}
+
 /** «F9», «Ctrl + Shift + V». */
 export function prettyAccel(accel: string): string {
   return accel
@@ -57,6 +76,8 @@ export function effectiveHotkeys(saved: Partial<Hotkeys>, desktop: boolean): Hot
     const v = saved[k];
     if (typeof v !== 'string' || !v) continue;
     if (desktop && !isGlobalSafe(v)) continue;
+    // Migración: F1 fue la tecla para hablar por defecto, pero en el LoL elige al aliado: pasa a la de ahora.
+    if (k === 'ptt' && v === 'F1') continue;
     out[k] = v;
   }
   return out;

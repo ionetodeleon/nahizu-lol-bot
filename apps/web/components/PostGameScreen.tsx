@@ -293,7 +293,18 @@ export function PostGameScreen({
   maps,
   riotId = null,
   gameMode = null,
+  onClose,
+  closeLabel = 'Cerrar',
+  newChampSelect = false,
+  practice = null,
 }: {
+  /** Cierra el resumen (se queda hasta que el usuario lo cierre). */
+  onClose?: (() => void) | undefined;
+  closeLabel?: string;
+  /** Empezó otro champ select mientras se miraba el resumen: se avisa y se ofrece ir. */
+  newChampSelect?: boolean;
+  /** Herramienta de práctica: resumen simple (duración y build), sin análisis de rivales. */
+  practice?: { champion: string; durationSec: number; items: number[] } | null;
   maps: DdragonMaps;
   riotId?: string | null;
   /** Modo de la última partida (para el HUD personalizado por modo). */
@@ -308,6 +319,23 @@ export function PostGameScreen({
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-3 sm:p-6" data-testid="postgame-screen">
+      {newChampSelect && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5"
+          role="status"
+          data-testid="pg-new-champselect"
+        >
+          <span className="font-semibold">Empezó un nuevo champ select.</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-bg"
+            data-testid="pg-go-champselect"
+          >
+            Ir al champ select
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Fin de partida">
         {(
           [
@@ -330,9 +358,46 @@ export function PostGameScreen({
             {label}
           </button>
         ))}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:border-accent hover:text-accent"
+            data-testid="pg-close"
+          >
+            {closeLabel}
+          </button>
+        )}
       </div>
 
-      {tab === 'esta' ? (
+      {tab === 'esta' && practice ? (
+        <Card title="Herramienta de práctica" testId="pg-practice">
+          <p className="text-lg">
+            {practice.champion} · <span className="num">{mmss(practice.durationSec)}</span> de
+            práctica
+          </p>
+          <div className="mt-3 flex flex-wrap gap-1.5" data-testid="pg-practice-build">
+            {practice.items.length === 0 ? (
+              <span className="text-dim">No armaste ítems.</span>
+            ) : (
+              practice.items.map((id, i) => {
+                const it = maps.items.get(id);
+                return (
+                  <GameImage
+                    key={`${id}-${i}`}
+                    src={it?.icon}
+                    alt={it?.name ?? 'Ítem'}
+                    className="size-10 rounded border border-line"
+                  />
+                );
+              })
+            )}
+          </div>
+          <p className="mt-3 text-sm text-dim">
+            En la práctica no hay rivales reales: no se hace análisis.
+          </p>
+        </Card>
+      ) : tab === 'esta' ? (
         shown ? (
           <>
             {hud.has('end-errors') && <Analysis a={shown} maps={maps} />}

@@ -20,7 +20,7 @@ const repo = process.env.RELEASES_REPO ?? 'nahizu-lol-bot-releases';
 out(`Armo la semilla desde ${dbFile} …`);
 const s = await buildSeed(dbFile, gz);
 out(
-  `${s.matches.toLocaleString('es-MX')} partidas · ${s.participants.toLocaleString('es-MX')} participantes · ${(s.rawBytes / 1048576).toFixed(0)} MB → ${(s.gzBytes / 1048576).toFixed(0)} MB comprimida (${gz})`,
+  `${s.matches.toLocaleString('es-AR')} partidas · ${s.participants.toLocaleString('es-AR')} participantes · ${(s.rawBytes / 1048576).toFixed(0)} MB → ${(s.gzBytes / 1048576).toFixed(0)} MB comprimida (${gz})`,
 );
 if (process.argv.includes('--dry-run')) {
   out('--dry-run: no se subió nada.');

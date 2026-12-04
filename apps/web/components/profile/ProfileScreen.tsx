@@ -22,7 +22,7 @@ import {
   type ProfileData,
   type ProfileMatch,
 } from '@lolcoach/shared';
-import { POSITION_LABEL, itemName, num } from '@/lib/format';
+import { POSITION_LABEL, itemName, num, pct, dec } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
@@ -43,7 +43,6 @@ const TIER_ES: Record<string, string> = {
   CHALLENGER: 'Retador',
 };
 const tierName = (t: string, d: string) => `${TIER_ES[t] ?? t}${d && d !== 'NA' ? ` ${d}` : ''}`;
-const pct = (n: number) => `${Math.round(n * 100)}%`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function ago(ms: number, now: number): string {
   const h = Math.max(0, now - ms) / 3_600_000;
@@ -278,10 +277,10 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
           <div className="font-semibold">
             {m.kills}/{m.deaths}/{m.assists}
           </div>
-          <div className="text-xs text-dim">KDA {kdaOf(m).toFixed(1)}</div>
+          <div className="text-xs text-dim">KDA {dec(kdaOf(m), 1)}</div>
         </div>
         <div className="num min-w-[4.5rem] text-sm">
-          {csPerMin(m).toFixed(1)} <span className="text-xs text-dim">CS/min</span>
+          {dec(csPerMin(m), 1)} <span className="text-xs text-dim">CS/min</span>
         </div>
         <div className="flex flex-1 flex-wrap items-center gap-1.5">
           {bs.map((b) => (
@@ -300,7 +299,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
           title="Puntaje de desempeño (0–10)"
           data-testid="history-score"
         >
-          {score.toFixed(1)}
+          {dec(score, 1)}
         </span>
       </button>
       {open && (
@@ -494,7 +493,7 @@ function DuosCard() {
             >
               <span className="min-w-0 break-words font-semibold">{d.name}</span>
               <span className="num shrink-0 text-dim">
-                {count(d.games, 'partida', 'partidas')} · {pct(d.winrate)}
+                {count(d.games, 'partida', 'partidas')} · {pct(d.winrate, 0)}
               </span>
             </li>
           ))}
@@ -585,7 +584,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
             <div className="mt-4">
               <div className="num flex flex-wrap justify-between gap-x-4 text-sm">
                 <span>
-                  {solo.wins}V {solo.losses}D · {pct(total ? solo.wins / total : 0)} de victorias
+                  {solo.wins}V {solo.losses}D · {pct(total ? solo.wins / total : 0, 0)} de victorias
                 </span>
                 <span className="text-dim">
                   {solo.hotStreak ? '🔥 En racha · ' : ''}
@@ -604,7 +603,7 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
               >
                 <div
                   className="h-full bg-ok"
-                  style={{ width: pct(total ? solo.wins / total : 0) }}
+                  style={{ width: `${Math.round((total ? solo.wins / total : 0) * 100)}%` }}
                 />
               </div>
             </div>
@@ -630,13 +629,10 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           ) : (
             <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
               {[
-                ['Victorias', `${s.wins}V ${s.games - s.wins}D · ${pct(s.winrate)}`],
-                ['KDA', s.kda.toFixed(2)],
-                [
-                  'Promedio',
-                  `${s.kills.toFixed(1)}/${s.deaths.toFixed(1)}/${s.assists.toFixed(1)}`,
-                ],
-                ['CS/min', s.csPerMin.toFixed(1)],
+                ['Victorias', `${s.wins}V ${s.games - s.wins}D · ${pct(s.winrate, 0)}`],
+                ['KDA', dec(s.kda, 2)],
+                ['Promedio', `${dec(s.kills, 1)}/${dec(s.deaths, 1)}/${dec(s.assists, 1)}`],
+                ['CS/min', dec(s.csPerMin, 1)],
                 [
                   'Racha',
                   s.streak > 0
@@ -724,8 +720,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
                       </span>
                     </td>
                     <td>{c.games}</td>
-                    <td>{pct(c.winrate)}</td>
-                    <td className="text-right">{c.kda.toFixed(1)}</td>
+                    <td>{pct(c.winrate, 0)}</td>
+                    <td className="text-right">{dec(c.kda, 1)}</td>
                   </tr>
                 );
               })}
@@ -742,11 +738,14 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
                 <div className="flex justify-between">
                   <span>{POSITION_LABEL[r.role] ?? 'Sin rol'}</span>
                   <span className="num text-dim">
-                    {r.games} · {pct(r.share)}
+                    {r.games} · {pct(r.share, 0)}
                   </span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-line">
-                  <div className="h-full bg-accent" style={{ width: pct(r.share) }} />
+                  <div
+                    className="h-full bg-accent"
+                    style={{ width: `${Math.round(r.share * 100)}%` }}
+                  />
                 </div>
               </li>
             ))}

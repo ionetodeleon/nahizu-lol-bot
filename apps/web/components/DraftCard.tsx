@@ -19,7 +19,7 @@ function Row({
       data-tip={tip || undefined}
     >
       {c ? (
-        <GameImage src={c.icon} alt="" className="size-10 rounded-lg border border-line" />
+        <GameImage src={c.icon} alt={c.name} className="size-10 rounded-lg border border-line" />
       ) : (
         <span className="size-10 rounded-lg border border-dashed border-line" aria-hidden="true" />
       )}

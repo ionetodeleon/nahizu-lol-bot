@@ -70,7 +70,7 @@ const ITEM_STAT: Record<string, string> = {
   FlatHPRegenMod: 'Regeneración de vida',
 };
 
-const num = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString('es-MX');
+const num = (n: number) => (Math.round(n * 1000) / 1000).toLocaleString('es-AR');
 const strip = (s: string) =>
   s
     .replace(/<[^>]+>/g, ' ')

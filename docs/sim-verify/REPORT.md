@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-04T00:04:58.751Z
+Corrida: 2026-12-04T00:33:55.655Z
 
-**140/141 comprobaciones OK**
+**153/154 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -13,14 +13,14 @@ Corrida: 2026-12-04T00:04:58.751Z
 | ✅ | 2 · Botas del Berserker: no recomienda botas de nuevo | Filo del Infinito |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no avisa "faltan botas" |  |
 | ✅ | 2 · Grebas de Armacero (mejora por misión): no recomienda botas de nuevo | Filo del Infinito |
-| ✅ | 2b · build completa: la tarjeta dice «Tu build está completa» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 400 de oro + 2,310 por la venta · cuesta  |
+| ✅ | 2b · build completa: la tarjeta dice «Tu build está completa» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 400 de oro + 2.310 por la venta · cuesta  |
 | ✅ | 2b · build completa: sugiere «Vendé X → comprá Y» con motivo y oro | Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial |
 | ✅ | 2b · build completa: sin «te faltan…», «Próximo ítem» ni «Todavía no te alcanza» | TU BUILD ESTÁ COMPLETA → Vendé Recuerdos de Lord Dominik → comprá Cimitarra Mercurial El 82% del daño rival es mágico. 4 |
 | ✅ | 2b · sin cambios que valgan la pena: «Build completa ✓» | TU BUILD ESTÁ COMPLETA Build completa ✓ No hay un cambio que valga la pena contra el equipo rival: seguí con esta build. |
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
+Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -30,7 +30,7 @@ Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 5 · Sin ids pelados en lo que se muestra | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
 | ✅ | 5 · Sin "vendió" por fundir componentes ni consumibles |  |
 | ✅ | 5 · Sin "ítem desconocido" | Samira · nivel 5 · min 18:00 Simulador#LAS · MODO MOCK ? 🔇 |
-| ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99% seguro |
+| ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99 % seguro |
 | ✅ | 6 · Champ select: tarjeta de recomendación |  |
 | ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
 | ✅ | 6 · "Importar todo" deja Destello en D | D=4 F=7 |
@@ -39,7 +39,7 @@ Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 6 · "Importar todo" deja Destello en F | D=7 F=4 |
 | ✅ | 6 · "Importar todo" activa la página de runas (F) | Nahizu Sensei – Samira · sets 1 |
 | ✅ | 6 · Resultado visible en la app (F) | ✓ Importé runas, hechizos e item set de Samira |
-| ✅ | 7 · Con varias opciones la IA se usa y la tarjeta lo dice | ✦ Justificación de la IA · 0.0 s |
+| ✅ | 7 · Con varias opciones la IA se usa y la tarjeta lo dice | ✦ Justificación de la IA · 0,0 s |
 | ✅ | 7 · Con una sola opción dice "no hace falta" | IA: una sola opción en este paso, no hace falta consultarla. |
 | ✅ | Meta · muestra "Builds (estándar) · Esmeralda+ · n=" | Builds (estándar) · Esmeralda+ · n=640 |
 | ✅ | Meta · el interruptor cambia a High elo | High elo · Maestro+ (la2, na1, kr) · n=210 |
@@ -59,21 +59,21 @@ Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
-| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53% de victorias 🔥 En racha · Mejor rango: Platin |
+| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mejor rango: Plati |
 | ✅ | 9 · Lobby: gráfico de LP |  |
 | ✅ | 9 · Lobby: resumen de las últimas 20 |  |
 | ✅ | 9 · Lobby: radar de desempeño |  |
 | ✅ | 9 · Lobby: tabla de campeones con Samira primera |  |
 | ✅ | 9 · Lobby: 10 partidas en la primera página | 10 |
-| ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9.4 |
+| ❌ | 9 · Lobby: puntaje 0–10 en cada partida | 9,4 |
 | ✅ | 9 · Lobby: detalle expandible |  |
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
-| ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3.86 PROMEDIO 7.4/4.3/9.2 CS/MIN 6.8 RACHA 2 victorias |
+| ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3,86 PROMEDIO 7,4/4,3/9,2 CS/MIN 6,8 RACHA 2 victorias |
 | ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
 | ✅ | 9 · Lobby: radar contra la referencia real de tu liga | DA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 12600 partidas de la meta). |
 | ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
 | ✅ | 9 · Lobby: maestrías (5) |  |
-| ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71% Bruno#LAS 10 partidas · 70% Dante#LAS 10 partidas · |
+| ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71 % Bruno#LAS 10 partidas · 70 % Dante#LAS 10 partidas |
 | ✅ | 9 · Lobby: detalle con el rival de línea | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). RIVAL DE LÍNEA · JINX (GALA#NA1) Vos Rival KDA 11/2/8  |
 | ✅ | 9 · Lobby: participación en los asesinatos | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). |
 | ✅ | 9 · Lobby: paginado (página 2 de 2, 10 filas) | Página 2 de 2 |
@@ -119,13 +119,13 @@ n=13 · uso 10,8 % |
 | ✅ | 14 · «Listo»: queda marcado como hecho y se cierra |  |
 | ✅ | 14 · Tour corto: ofrece «Ver todo» |  |
 | ✅ | 14 · Champ select: aparece una sola burbuja de ayuda |  |
-| ✅ | 14 · La burbuja se cierra y no vuelve |  |
+| ✅ | 14 · La burbuja se cierra y no vuelve | tips=0 seen=["champ_select"] |
 | ✅ | 14 · Configuración: «Ver la introducción» la reabre |  |
 | ✅ | 14 · Introducción: sin errores de consola |  |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2811 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2812 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |
@@ -136,10 +136,23 @@ n=13 · uso 10,8 % |
 | ✅ | 17 · El timer queda anotado en la lista |  |
 | ✅ | 17 · «Deshacer» saca el timer |  |
 | ✅ | 17 · «¿zed tiene flash?» se contesta con los timers (no anotó nada) | Zed: no anoté que haya gastado Destello, así que probablemente lo tiene. |
-| ❌ | 17 · Errores de transcripción («yed gasto flas») igual anotan a Zed | [IA simulada] No tengo ese dato en la partida. ✨ IA |
+| ✅ | 17 · Errores de transcripción («zed gasto flas») igual anotan a Zed | Anoté: Zed · Destello · vuelve 15:00 ✓ Deshacer |
 | ✅ | 17 · Preguntas de objetivos las contestan las reglas con los datos | El dragón está disponible. Van 0 a 0 en dragones. con los datos de la app |
 | ✅ | 17 · Lo que no entiende no inventa (IA simulada: «no tengo ese dato») | [IA simulada] No tengo ese dato en la partida. ✨ IA |
 | ✅ | 17 · Asistente: sin errores de consola |  |
+| ✅ | 18 · Fin de partida: aparece el resumen |  |
+| ✅ | 18 · Tiene «Volver al lobby» |  |
+| ✅ | 18 · El cliente vuelve al lobby y el resumen SIGUE |  |
+| ✅ | 18 · Empieza un champ select: el resumen sigue y avisa «Ir al champ select» |  |
+| ✅ | 18 · «Ir al champ select» cierra el resumen y muestra el champ select |  |
+| ✅ | 18 · Se vuelve a abrir desde el lobby («Mis partidas analizadas») |  |
+| ✅ | 18 · «Cerrar» lo cierra |  |
+| ✅ | 18 · Práctica: resumen simple (duración y build), sin análisis de rivales |  |
+| ✅ | 18 · Resumen: sin errores de consola |  |
+| ✅ | 19 · En juego: todos los íconos tienen nombre |  |
+| ✅ | 19 · En juego: números en formato español |  |
+| ✅ | 19 · Champ select: todos los íconos tienen nombre |  |
+| ✅ | 19 · Champ select: números en formato español |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |
