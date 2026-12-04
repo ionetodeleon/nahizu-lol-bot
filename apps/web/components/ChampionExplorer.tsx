@@ -108,7 +108,11 @@ function Detail({
           ← Volver
         </button>
         {champ && (
-          <GameImage src={champ.icon} alt={champ.name} className="size-14 rounded-xl border border-line" />
+          <GameImage
+            src={champ.icon}
+            alt={champ.name}
+            className="size-14 rounded-xl border border-line"
+          />
         )}
         <div>
           <h2 className="text-2xl font-bold">

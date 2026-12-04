@@ -42,21 +42,21 @@ export const CALLOUT_SPELLS = [
     id: 'SummonerExhaust',
     short: 'exh',
     name: 'Extenuación',
-    words: ['exhaust', 'extenuacion', 'agotar', 'agotamiento', 'exh'],
+    words: ['exhaust', 'extenuacion', 'agotar', 'agotamiento', 'extenuar', 'exh'],
   },
   {
     key: 'cleanse',
     id: 'SummonerBoost',
     short: 'limpiar',
     name: 'Limpiar',
-    words: ['cleanse', 'limpiar', 'limpieza'],
+    words: ['cleanse', 'limpiar', 'limpieza', 'purificar'],
   },
   {
     key: 'smite',
     id: 'SummonerSmite',
     short: 'castigo',
     name: 'Castigo',
-    words: ['smite', 'castigo'],
+    words: ['smite', 'castigo', 'aplastar'],
   },
   {
     key: 'ghost',
@@ -168,6 +168,20 @@ export function findEnemy(text: string, enemies: readonly CalloutEnemy[]): numbe
       }
   }
   return best ? best.i : null;
+}
+
+/**
+ * El hechizo de un nombre que muestra la partida («Destello», «Aplastar», «Prender», «SummonerFlash»…): para dibujar los 2 hechizos de cada rival.
+ * `null` si no se reconoce (ese hechizo no tiene timer: ej. Fantasma sí, pero uno nuevo que no conocemos no).
+ */
+export function spellFromName(name: string): CalloutSpell | null {
+  const n = squash(name).replace(/^summoner(?=.)/, '');
+  if (!n) return null;
+  for (const s of CALLOUT_SPELLS) {
+    if (squash(s.id.replace('Summoner', '')) === n || squash(s.name) === n) return s.key;
+    if ((s.words as readonly string[]).some((w) => w.length > 1 && squash(w) === n)) return s.key;
+  }
+  return null;
 }
 
 /** El hechizo que se nombra (sinónimos en español e inglés; «f» solo si va suelto). */

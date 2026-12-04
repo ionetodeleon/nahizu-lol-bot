@@ -1145,6 +1145,58 @@ async function layout(page, label, { vertical }) {
     await r.ctx.close();
   }
 
+  // 20 · Timers de hechizos a mano desde el panel de enemigos (v0.9.4): click = gastado ahora, otro click corrige o borra; Simple y Completo, sin scroll
+  {
+    const r = await open(browser, { width: 1920, height: 1080 });
+    const put = (patch) =>
+      fetch(`${SERVER}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+    for (const [preset, label] of [
+      ['simple', 'Simple'],
+      ['full', 'Completo'],
+    ]) {
+      await put({ hudPreset: preset, powerWindows: false });
+      await goto(r.page, 'samira-ranuras-meta', 1500);
+      const icons = r.page.locator('[data-testid="enemy-spell"]');
+      ok(
+        `20 · ${label}: cada rival muestra sus 2 hechizos`,
+        (await icons.count()) === 10,
+        String(await icons.count()),
+      );
+      await layout(r.page, `20 · ${label} 1920×1080`, { vertical: true });
+      const first = icons.first();
+      await first.click();
+      await r.page.waitForTimeout(500);
+      ok(
+        `20 · ${label}: click = arranca la cuenta sobre el ícono`,
+        (await first.getAttribute('data-state')) === 'cooling' &&
+          /\d/.test((await first.locator('[data-testid="enemy-spell-clock"]').innerText()) ?? ''),
+      );
+      await first.click();
+      await r.page
+        .waitForSelector('[data-testid="enemy-spell-menu"]', { timeout: 3000 })
+        .catch(() => {});
+      ok(
+        `20 · ${label}: otro click abre corregir/borrar`,
+        (await T(r.page, 'enemy-spell-menu').count()) === 1,
+      );
+      await r.page.screenshot({ path: path.join(OUT, `22-timers-manual-${preset}.png`) });
+      await T(r.page, 'enemy-spell-remove').click();
+      await r.page.waitForTimeout(400);
+      ok(`20 · ${label}: «Borrar» lo quita`, (await first.getAttribute('data-state')) === 'idle');
+    }
+    ok(
+      '20 · Timers a mano: sin errores de consola',
+      r.errors.length === 0,
+      r.errors.slice(0, 3).join(' | '),
+    );
+    await put({ hudPreset: 'simple' });
+    await r.ctx.close();
+  }
+
   await big.ctx.close();
 
   // 8 · Teléfono 390×844

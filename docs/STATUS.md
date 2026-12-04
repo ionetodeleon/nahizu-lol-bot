@@ -26,7 +26,8 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 
 ## 1. A medias o sin terminar
 - [ ] **Conteos de Caos y Arena sin confirmar:** la corrida `47049477585` todavía no corrió (ver arriba). Hasta que termine no puedo decir si Arena (cola 1740) y Caos (búsqueda de jugadores) ya juntan partidas.
-- [ ] **v0.9.3** (tour, proxy fijo + diagnóstico, puerto/cierre limpio, avisos 3 s, asistente nuevo, resumen fijo, PTT global desde Rust, íconos y números): publicada cuando `latest.json` diga 0.9.3.
+- [x] **v0.9.3 publicada** (tour, proxy fijo + diagnóstico, puerto/cierre limpio, avisos 3 s, asistente nuevo, resumen fijo, PTT global desde Rust, íconos y números): publicada cuando `latest.json` diga 0.9.3.
+- [ ] **v0.9.4** (timers de hechizos con un click en el panel de enemigos): publicada cuando `latest.json` diga 0.9.4.
 - [x] **v0.9.2 publicada** (incluye todo lo de la 0.9.1, que se saltó). `latest.json` en 0.9.2.
 - [ ] **Tabla de `GITHUB_STEP_SUMMARY` nunca vista en una corrida real** (solo probada en un test); la corrida `47048648295` ya incluye el código y debería mostrarla en su pestaña Summary.
 - [ ] **Jade (4320):** no se confirmó su `gameMode` ni si es de la Grieta; hoy la app avisa «sin datos». Falta la fila de `queues:list` (columna de modo).

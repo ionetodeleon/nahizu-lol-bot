@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-04T00:43:52.603Z
+Corrida: 2026-12-04T02:05:03.134Z
 
-**154/154 comprobaciones OK**
+**171/171 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -125,7 +125,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2821 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2812 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |
@@ -153,6 +153,23 @@ n=13 · uso 10,8 % |
 | ✅ | 19 · En juego: números en formato español |  |
 | ✅ | 19 · Champ select: todos los íconos tienen nombre |  |
 | ✅ | 19 · Champ select: números en formato español |  |
+| ✅ | 20 · Simple: cada rival muestra sus 2 hechizos | 10 |
+| ✅ | 20 · Simple 1920×1080: sin scroll horizontal | 1920/1920 |
+| ✅ | 20 · Simple 1920×1080: sin scroll vertical | 1080/1080 |
+| ✅ | 20 · Simple 1920×1080: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
+| ✅ | 20 · Simple 1920×1080: sin texto cortado |  |
+| ✅ | 20 · Simple: click = arranca la cuenta sobre el ícono |  |
+| ✅ | 20 · Simple: otro click abre corregir/borrar |  |
+| ✅ | 20 · Simple: «Borrar» lo quita |  |
+| ✅ | 20 · Completo: cada rival muestra sus 2 hechizos | 10 |
+| ✅ | 20 · Completo 1920×1080: sin scroll horizontal | 1920/1920 |
+| ✅ | 20 · Completo 1920×1080: sin scroll vertical | 1080/1080 |
+| ✅ | 20 · Completo 1920×1080: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
+| ✅ | 20 · Completo 1920×1080: sin texto cortado |  |
+| ✅ | 20 · Completo: click = arranca la cuenta sobre el ícono |  |
+| ✅ | 20 · Completo: otro click abre corregir/borrar |  |
+| ✅ | 20 · Completo: «Borrar» lo quita |  |
+| ✅ | 20 · Timers a mano: sin errores de consola |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

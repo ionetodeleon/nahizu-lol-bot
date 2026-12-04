@@ -1,6 +1,6 @@
 [package]
 name = "nahizu-sensei"
-version = "0.9.3"
+version = "0.9.4"
 description = "Nahizu Sensei: asistente de runas, hechizos e ítems en tiempo real"
 edition = "2021"
 rust-version = "1.77"

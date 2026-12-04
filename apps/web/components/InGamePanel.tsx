@@ -22,10 +22,11 @@ import { useDuo } from '@/lib/useDuo';
 import { DuoCard } from './hud/DuoCard';
 import { PeaksTimeline, PowerCard } from './hud/PowerCard';
 import { VoiceCommands } from './hud/VoiceCommands';
+import { useCallouts } from '@/lib/useCallouts';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildPath } from './hud/BuildPath';
-import { EnemyRow } from './hud/EnemyRow';
+import { EnemyRow, EnemySpellStrip } from './hud/EnemyRow';
 import {
   BuildDetails,
   HeroNotices,
@@ -78,6 +79,8 @@ export function InGamePanel({
   const showPower = powerWindows && hud.has('power');
   const power = usePower(snapshot, maps, powerWindows);
   const duo = useDuo();
+  // Timers de hechizos enemigos (a mano o por voz): los comparten el panel de enemigos y la pestaña Voz.
+  const callouts = useCallouts(snapshot, maps);
   const winState = power.window?.state ?? null;
   const setWin = duo.setWindow;
   useEffect(() => setWin(winState), [winState, setWin]);
@@ -195,7 +198,9 @@ export function InGamePanel({
     {
       id: 'voz',
       label: 'Voz',
-      node: <VoiceCommands snapshot={snapshot} maps={maps} sttAvailable={sttAvailable ?? false} />,
+      node: (
+        <VoiceCommands snapshot={snapshot} sttAvailable={sttAvailable ?? false} co={callouts} />
+      ),
     },
   ];
   // El preset y lo que el usuario eligió deciden qué pestañas hay y en qué orden (dentro de la zona secundaria).
@@ -257,6 +262,9 @@ export function InGamePanel({
         </div>
       </div>
       <div className={`flex shrink-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
+        {!hud.has('enemies') && enemies.length > 0 && (
+          <EnemySpellStrip enemies={enemies} maps={maps} spellTimers={callouts} compact={compact} />
+        )}
         {mainOrder.map((id) =>
           id === 'power' ? (
             showPower && <PowerCard key="power" window={power.window} />
@@ -267,6 +275,7 @@ export function InGamePanel({
               threat={threat}
               maps={maps}
               compact={compact}
+              spellTimers={callouts}
             />
           ),
         )}

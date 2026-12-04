@@ -535,3 +535,9 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 
 - Todo `GameImage` lleva el nombre (campeón, ítem, runa, hechizo, aumento) como tooltip; sim-verify sección 19 falla si queda alguno sin nombre.
 - Formato único (`lib/format.ts`): `num` («2.256»), `dec` («3,1») y `pct` («49,6 %») con locale `es-AR` (coma decimal, punto de miles; `es-MX` usa punto decimal). Los textos de `packages/shared` usan el mismo locale. Sin winrates de Aumentos/Arena (sigue `SHOW_AUGMENT_WINRATES=false`).
+
+## 235 · Timers de hechizos con un click desde el panel de enemigos (v0.9.4)
+
+- Cada rival muestra sus 2 hechizos como íconos (`SpellIcons` en `EnemyRow.tsx`; el nombre de la Live API se reconoce con `spellFromName`). Click = «lo gastó ahora»: arranca la cuenta regresiva sobre el ícono y avisa cuando vuelve (mismo `useCallouts.start` que la voz: Botas jonias de la lucidez y minuto de la partida). Con el timer en marcha, otro click abre «Gastado hace 10/20/30 s» (corrige) o «Borrar».
+- 100 % manual (regla de Riot): no se deduce nada de la pantalla. `useCallouts` se sube a `InGamePanel` y lo comparten el panel de enemigos y la pestaña Voz.
+- En el HUD Simple (que no muestra la fila de enemigos) aparece `EnemySpellStrip`, una tira de una línea con los 5 rivales y sus hechizos; en Completo van dentro de la tarjeta de cada rival. Verificado en sim-verify sección 20 a 1920×1080 sin scroll, en los dos presets.

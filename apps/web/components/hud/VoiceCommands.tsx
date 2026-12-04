@@ -7,8 +7,7 @@ import { CALLOUT_SPELLS, chatLine, clock, type LiveSnapshot } from '@lolcoach/sh
 import { useToast } from '@/components/ui/Toast';
 import { useVoice } from '@/components/ui/VoiceProvider';
 import { SERVER_URL } from '@/lib/config';
-import { useCallouts } from '@/lib/useCallouts';
-import type { DdragonMaps } from '@/lib/useDdragon';
+import type { useCallouts } from '@/lib/useCallouts';
 import { prettyAccel } from '@/lib/hotkeys';
 import { defaultHotkeySource, usePushToTalk } from '@/lib/usePushToTalk';
 
@@ -20,17 +19,17 @@ const spellName = (k: string) => CALLOUT_SPELLS.find((s) => s.key === k)?.name ?
  */
 export function VoiceCommands({
   snapshot,
-  maps,
   sttAvailable,
+  co,
 }: {
   snapshot: LiveSnapshot;
-  maps: DdragonMaps;
+  /** Los timers de hechizos (compartidos con el panel de enemigos). */
+  co: ReturnType<typeof useCallouts>;
   /** ¿El server tiene IA para pasar la voz a texto (Whisper)? */
   sttAvailable: boolean;
 }) {
   const { toast } = useToast();
   const { say } = useVoice();
-  const co = useCallouts(snapshot, maps);
   const [text, setText] = useState('');
   const {
     value: reply,

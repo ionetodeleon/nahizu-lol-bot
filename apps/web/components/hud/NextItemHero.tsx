@@ -83,11 +83,9 @@ function SlotOptions({ rec, maps }: { rec: ItemRecommendation; maps: DdragonMaps
             key={o.itemId}
             className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${chosen ? 'border-accent/60 bg-accent/10 text-ink' : 'border-line text-dim'}`}
           >
-            {it && <GameImage
-                src={it.icon}
-                alt={itemName(maps, o.itemId)}
-                className="size-6 rounded"
-              />}
+            {it && (
+              <GameImage src={it.icon} alt={itemName(maps, o.itemId)} className="size-6 rounded" />
+            )}
             <span>{itemName(maps, o.itemId)}</span>
             <span className="font-semibold">{Math.round(o.winrate * 100)}%</span>
             <span className="text-xs">n={num(o.games)}</span>
