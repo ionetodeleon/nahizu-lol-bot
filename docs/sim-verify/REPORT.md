@@ -1,6 +1,6 @@
 # Verificación del simulador
 
-Corrida: 2026-12-04T02:05:03.134Z
+Corrida: 2026-12-04T02:36:06.519Z
 
 **171/171 comprobaciones OK**
 
@@ -125,7 +125,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2812 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2815 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

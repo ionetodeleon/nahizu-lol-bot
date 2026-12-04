@@ -541,3 +541,13 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 - Cada rival muestra sus 2 hechizos como íconos (`SpellIcons` en `EnemyRow.tsx`; el nombre de la Live API se reconoce con `spellFromName`). Click = «lo gastó ahora»: arranca la cuenta regresiva sobre el ícono y avisa cuando vuelve (mismo `useCallouts.start` que la voz: Botas jonias de la lucidez y minuto de la partida). Con el timer en marcha, otro click abre «Gastado hace 10/20/30 s» (corrige) o «Borrar».
 - 100 % manual (regla de Riot): no se deduce nada de la pantalla. `useCallouts` se sube a `InGamePanel` y lo comparten el panel de enemigos y la pestaña Voz.
 - En el HUD Simple (que no muestra la fila de enemigos) aparece `EnemySpellStrip`, una tira de una línea con los 5 rivales y sus hechizos; en Completo van dentro de la tarjeta de cada rival. Verificado en sim-verify sección 20 a 1920×1080 sin scroll, en los dos presets.
+
+## 236 · Tecla para hablar: motor siempre montado, alternar, grabación desde Rust y log por etapa (v0.9.5)
+
+Causas encontradas (la v0.9.3 solo había movido el registro a Rust y no las tocó):
+- **El registro dependía de la pestaña Voz**: el hook vivía dentro de `VoiceCommands`, que solo se monta si la pestaña Voz está activa; en el HUD Simple no existe. Ahora hay un motor de voz (`VoiceCommands engine`) siempre montado en la partida, con aviso flotante (escuchando, respuesta, «¿X gastó Y?»); la pestaña Voz ya no registra teclas.
+- **Registros que se pisaban** (regresión de la 0.9.3): `register_hotkeys` hacía `unregister_all`, así que confirmar/descartar borraban la tecla para hablar. Ahora cada «dueño» reemplaza solo lo suyo.
+- **Sin evento de soltar** (`RegisterHotKey`): modo **Alternar** por defecto (una vez empieza, otra termina) y, para las teclas F, Rust mira el estado de la tecla (`GetAsyncKeyState`, solo lectura, sin hooks ni inyección) para avisar «soltada» y permitir «Mantener».
+- **Micrófono pausado en el webview sin foco**: la grabación la hace Rust (cpal/WASAPI → WAV 16 kHz mono, `mic_start`/`mic_stop`), solo el micrófono predeterminado y solo mientras se escucha; si falla, vuelve al micrófono del webview. Si el volumen medio es ~0, avisa que el micrófono grabó en silencio.
+- **Log por etapa** en `hotkeys.log`: `tecla ↓/↑` → `grabación empezó/terminó (ms, KB, volumen)` → `envío` → `respuesta` (ms, texto) o `ERROR`.
+- Verificación honesta: la lógica pura (WAV, remuestreo, teclas) tiene tests en CI; el código de Windows (cpal, `GetAsyncKeyState`) compila para `x86_64-pc-windows-gnu` en aislado, pero la captura real con el LoL al frente solo se puede confirmar en una PC con Windows.

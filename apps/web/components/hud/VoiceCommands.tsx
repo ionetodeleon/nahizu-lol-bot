@@ -9,8 +9,9 @@ import { useVoice } from '@/components/ui/VoiceProvider';
 import { SERVER_URL } from '@/lib/config';
 import type { useCallouts } from '@/lib/useCallouts';
 import { prettyAccel } from '@/lib/hotkeys';
-import { defaultHotkeySource, usePushToTalk } from '@/lib/usePushToTalk';
+import { defaultHotkeySource, usePushToTalk, type HotkeySource } from '@/lib/usePushToTalk';
 
+const NO_HOTKEYS: HotkeySource = { subscribe: () => () => {} };
 const spellName = (k: string) => CALLOUT_SPELLS.find((s) => s.key === k)?.name ?? k;
 
 /**
@@ -21,12 +22,15 @@ export function VoiceCommands({
   snapshot,
   sttAvailable,
   co,
+  engine = false,
 }: {
   snapshot: LiveSnapshot;
   /** Los timers de hechizos (compartidos con el panel de enemigos). */
   co: ReturnType<typeof useCallouts>;
   /** ¿El server tiene IA para pasar la voz a texto (Whisper)? */
   sttAvailable: boolean;
+  /** `true` = el motor de voz: siempre montado durante la partida, registra las teclas globales y muestra su aviso flotante. Si no, es el panel de la pestaña Voz (sin teclas globales: no se registran dos veces). */
+  engine?: boolean;
 }) {
   const { toast } = useToast();
   const { say } = useVoice();
@@ -47,6 +51,7 @@ export function VoiceCommands({
   const ptt = usePushToTalk({
     gameTime: () => timeRef.current,
     serverStt: sttAvailable,
+    source: engine ? defaultHotkeySource() : NO_HOTKEYS,
     onError: (m) => toast('error', m),
     onTranscript: (t, at) => void submit(t, at),
   });
@@ -119,7 +124,7 @@ export function VoiceCommands({
   const { confirm: confirmKey, discard: discardKey } = ptt.hotkeys;
   useEffect(
     () =>
-      defaultHotkeySource().subscribe(
+      (engine ? defaultHotkeySource() : NO_HOTKEYS).subscribe(
         (accel) => {
           if (accel === confirmKey) confirmRef.current.confirm();
           else if (accel === discardKey) confirmRef.current.discard();
@@ -132,66 +137,8 @@ export function VoiceCommands({
     [confirmKey, discardKey],
   );
 
-  const timerOf = (enemy: number, spell: string) =>
-    co.timers.find((t) => t.enemy === enemy && t.spell === spell);
-  const enemies = co.enemies;
-  return (
-    <section
-      className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-3.5"
-      aria-label="Voz y asistente"
-      data-testid="voice-commands"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
-          Voz y asistente
-        </h3>
-        <span className="text-xs text-dim" data-testid="ptt-hint">
-          Mantené{' '}
-          <kbd className="rounded border border-line px-1.5">{prettyAccel(ptt.hotkeys.ptt)}</kbd> y
-          hablá
-        </span>
-        <button
-          type="button"
-          onPointerDown={() => void ptt.start()}
-          onPointerUp={() => ptt.stop()}
-          onPointerLeave={() => ptt.stop()}
-          className={`ml-auto rounded-full border px-3 py-1 text-sm font-semibold ${ptt.state === 'recording' ? 'border-bad bg-bad/15 text-bad' : 'border-line hover:border-accent'}`}
-          aria-label="Mantener apretado para hablar"
-          data-testid="ptt-button"
-        >
-          {ptt.state === 'recording'
-            ? '● Escuchando…'
-            : ptt.state === 'transcribing'
-              ? 'Procesando…'
-              : '🎤 Hablar'}
-        </button>
-      </div>
-
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(text);
-        }}
-      >
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Preguntá (¿qué me armo contra Malphite?) o anotá («jhin gastó flash»)"
-          aria-label="Pregunta o anotación"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-sm"
-          maxLength={300}
-          data-testid="assistant-input"
-        />
-        <button
-          type="submit"
-          disabled={busy || !text.trim()}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg"
-          data-testid="assistant-send"
-        >
-          {busy ? <span className="spinner" aria-hidden="true" /> : 'Enviar'}
-        </button>
-      </form>
+  const feedback = (
+    <>
       {ask && (
         <div
           className="flex flex-wrap items-center gap-2"
@@ -253,7 +200,11 @@ export function VoiceCommands({
           </span>
         </p>
       )}
-
+    </>
+  );
+  // Los «¿X gastó Y?» pendientes los muestra siempre el motor de voz (un solo lugar, aunque la pestaña Voz esté cerrada).
+  const pendingEl = (
+    <>
       {co.pending.map((p) => (
         <div
           key={p.id}
@@ -281,6 +232,94 @@ export function VoiceCommands({
           </button>
         </div>
       ))}
+    </>
+  );
+  const timerOf = (enemy: number, spell: string) =>
+    co.timers.find((t) => t.enemy === enemy && t.spell === spell);
+  const enemies = co.enemies;
+  if (engine) {
+    const busyNow = ptt.state !== 'idle';
+    const anything = busyNow || reply || ask || co.pending.length > 0;
+    if (!anything) return null;
+    return (
+      <div
+        className="pointer-events-auto fixed bottom-4 right-4 z-[60] flex max-w-md flex-col gap-2 rounded-xl border border-line bg-raised p-3 text-sm shadow-2xl"
+        data-testid="voice-engine"
+        role="status"
+      >
+        {busyNow && (
+          <span
+            className={`font-semibold ${ptt.state === 'recording' ? 'text-bad' : 'text-dim'}`}
+            data-testid="voice-engine-state"
+          >
+            {ptt.state === 'recording'
+              ? `● Escuchando… (${prettyAccel(ptt.hotkeys.ptt)} ${ptt.mode === 'toggle' ? 'otra vez para terminar' : 'soltala para terminar'})`
+              : 'Procesando…'}
+          </span>
+        )}
+        {feedback}
+        {pendingEl}
+      </div>
+    );
+  }
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-3.5"
+      aria-label="Voz y asistente"
+      data-testid="voice-commands"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
+          Voz y asistente
+        </h3>
+        <span className="text-xs text-dim" data-testid="ptt-hint">
+          Mantené{' '}
+          <kbd className="rounded border border-line px-1.5">{prettyAccel(ptt.hotkeys.ptt)}</kbd> y
+          hablá
+        </span>
+        <button
+          type="button"
+          onPointerDown={() => void ptt.start()}
+          onPointerUp={() => ptt.stop()}
+          onPointerLeave={() => ptt.stop()}
+          className={`ml-auto rounded-full border px-3 py-1 text-sm font-semibold ${ptt.state === 'recording' ? 'border-bad bg-bad/15 text-bad' : 'border-line hover:border-accent'}`}
+          aria-label="Mantener apretado para hablar"
+          data-testid="ptt-button"
+        >
+          {ptt.state === 'recording'
+            ? '● Escuchando…'
+            : ptt.state === 'transcribing'
+              ? 'Procesando…'
+              : '🎤 Hablar'}
+        </button>
+      </div>
+
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(text);
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Preguntá (¿qué me armo contra Malphite?) o anotá («jhin gastó flash»)"
+          aria-label="Pregunta o anotación"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-sm"
+          maxLength={300}
+          data-testid="assistant-input"
+        />
+        <button
+          type="submit"
+          disabled={busy || !text.trim()}
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg"
+          data-testid="assistant-send"
+        >
+          {busy ? <span className="spinner" aria-hidden="true" /> : 'Enviar'}
+        </button>
+      </form>
+      {feedback}
 
       <ul className="flex flex-col gap-1.5" data-testid="callouts">
         {enemies.map((e, i) => {

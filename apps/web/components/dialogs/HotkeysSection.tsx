@@ -9,7 +9,10 @@ import { isTauri } from '@/lib/tauri';
 import {
   DEFAULT_HOTKEYS,
   readHotkeys,
+  readPttMode,
   readPttSound,
+  savePttMode,
+  type PttMode,
   saveHotkeys,
   savePttSound,
   type Hotkeys,
@@ -27,6 +30,7 @@ export function HotkeysSection() {
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
   const { value: warn, set: setWarn, hover: warnHover } = useExpiring<string>();
   const [sound, setSound] = useState(true);
+  const [pttMode, setPttMode] = useState<PttMode>('toggle');
   const [reg, setReg] = useState<HotkeyRegistration[]>([]);
   const [probe, setProbe] = useState<Partial<Record<keyof Hotkeys, 'wait' | 'ok' | 'no'>>>({});
   useEffect(() => {
@@ -43,6 +47,7 @@ export function HotkeysSection() {
   useEffect(() => {
     setKeys(readHotkeys());
     setSound(readPttSound());
+    setPttMode(readPttMode());
   }, []);
   useEffect(() => {
     if (!capturing) return;
@@ -130,6 +135,25 @@ export function HotkeysSection() {
             </p>
           ));
         })}
+      {isTauri() && (
+        <div className="flex items-center justify-between gap-3" data-testid="ptt-mode">
+          <span>Cómo usar la tecla para hablar</span>
+          <select
+            value={pttMode}
+            onChange={(e) => {
+              const m = e.target.value as PttMode;
+              setPttMode(m);
+              savePttMode(m);
+            }}
+            className="rounded-lg border border-line bg-bg px-2 py-1"
+            aria-label="Cómo usar la tecla para hablar"
+            data-testid="ptt-mode-select"
+          >
+            <option value="toggle">Alternar: una vez empieza, otra vez termina</option>
+            <option value="hold">Mantener apretada</option>
+          </select>
+        </div>
+      )}
       <label className="flex items-center gap-2">
         <input
           type="checkbox"
@@ -151,8 +175,8 @@ export function HotkeysSection() {
         {isTauri()
           ? 'Estas teclas valen con el juego en primer plano (en «Sin bordes»): la app solo las reserva para ella, nunca le manda teclas ni clics al LoL. Esa tecla no llega al juego mientras la app esté abierta. '
           : 'En el navegador estas teclas valen con la ventana enfocada; en la app de escritorio son globales. '}
-        Esc cancela. Solo se graba tu micrófono mientras mantenés apretada la tecla para hablar;
-        nada del sistema ni de Discord.
+        Esc cancela. Solo se graba tu micrófono mientras escuchás (entre que empezás y terminás de
+        hablar); nada del sistema ni de Discord.
       </p>
     </fieldset>
   );

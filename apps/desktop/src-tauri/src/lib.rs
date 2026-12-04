@@ -6,6 +6,9 @@
 //! y lo cierra al salir. Las keys y los datos viven en la carpeta de datos de la app, nunca dentro del instalador.
 
 mod hotkeys;
+mod mic;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod recorder;
 mod ports;
 mod procwait;
 
@@ -268,58 +271,145 @@ fn open_log_dir(app: AppHandle) -> Result<(), String> {
     std::process::Command::new(cmd).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Registra los atajos GLOBALES desde Rust (reemplaza a los anteriores) y deja cada resultado en `hotkeys.log`. Al apretar/soltar una tecla avisa a la web
-/// con el evento `nahizu-hotkey` ({accel, state}). Solo reserva teclas para esta app: nunca envía teclas ni clics al juego. Devuelve, por tecla,
-/// `{accel, ok, error, clash}` (`clash` = por qué choca con el LoL, si choca).
+/// Atajos registrados por cada «dueño» (la tecla para hablar y las de confirmar/descartar se registran por separado: cada dueño reemplaza SOLO lo suyo).
+#[derive(Default)]
+struct Hotkeys(Mutex<std::collections::HashMap<String, Vec<String>>>);
+
+/// Una línea en `hotkeys.log` (junto a `server.log`): cada etapa de la tecla para hablar (tecla → grabación → envío → respuesta) y cada registro.
+fn hotkey_log(app: &AppHandle, line: &str) {
+    if let Ok(dir) = app.path().app_log_dir() {
+        let _ = fs::create_dir_all(&dir);
+        let f = dir.join("hotkeys.log");
+        if fs::metadata(&f).map(|m| m.len() > 200_000).unwrap_or(false) {
+            let _ = fs::remove_file(&f);
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        append_log(&f, format!("[{now}] {line}").as_bytes());
+    }
+}
+
+/// ¿Sigue apretada la tecla? `RegisterHotKey` solo avisa al apretar (no al soltar), así que se consulta el estado de la tecla (solo lectura: no se
+/// engancha ni se envía nada). Fuera de Windows no se sabe: se usa el modo alternar.
+#[cfg(windows)]
+fn key_is_down(vk: u32) -> bool {
+    unsafe { (windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
+}
+#[cfg(not(windows))]
+fn key_is_down(_vk: u32) -> bool {
+    false
+}
+
+/// Registra los atajos GLOBALES de un dueño desde Rust (reemplaza solo los que ese dueño tenía) y deja cada resultado en `hotkeys.log`. Al apretar
+/// avisa a la web con el evento `nahizu-hotkey` ({accel, state}); al soltar, también (se detecta mirando el estado de la tecla, porque el sistema no lo
+/// avisa). Solo reserva teclas para esta app: nunca envía teclas ni clics al juego. Devuelve, por tecla, `{accel, ok, error, clash, hold}`
+/// (`clash` = por qué choca con el LoL; `hold` = se puede saber cuándo se suelta: si no, la voz usa el modo alternar).
 #[tauri::command]
-fn register_hotkeys(app: AppHandle, accels: Vec<String>) -> Vec<serde_json::Value> {
+fn register_hotkeys(app: AppHandle, owner: String, accels: Vec<String>, state: tauri::State<'_, Hotkeys>) -> Vec<serde_json::Value> {
     use tauri::Emitter;
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
     let gs = app.global_shortcut();
-    let log_file = app.path().app_log_dir().ok().map(|d| {
-        let _ = fs::create_dir_all(&d);
-        d.join("hotkeys.log")
-    });
-    let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let log = |what: &str, accel: &str, r: Result<(), &str>| {
-        if let Some(f) = &log_file {
-            if fs::metadata(f).map(|m| m.len() > 200_000).unwrap_or(false) {
-                let _ = fs::remove_file(f);
-            }
-            append_log(f, hotkeys::log_line(now(), what, accel, r).as_bytes());
-        }
-    };
-    if let Err(e) = gs.unregister_all() {
-        log("desregistro", "todas", Err(&e.to_string()));
+    let mut owners = state.0.lock().unwrap();
+    for old in owners.remove(&owner).unwrap_or_default() {
+        let _ = gs.unregister(old.as_str());
     }
     let mut out = Vec::new();
+    let mut mine = Vec::new();
     for accel in hotkeys::clean(&accels) {
         let clash = hotkeys::lol_clash(&accel);
-        let handle = app.clone();
-        let name = accel.clone();
+        let vk = hotkeys::vk_for(&accel).filter(|_| cfg!(windows));
+        let (handle, name) = (app.clone(), accel.clone());
         let res = gs.on_shortcut(accel.as_str(), move |_app, _sc, event| {
-            let state = if event.state == ShortcutState::Pressed { "Pressed" } else { "Released" };
-            let _ = handle.emit("nahizu-hotkey", serde_json::json!({ "accel": name, "state": state }));
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            hotkey_log(&handle, &format!("tecla ↓ {name}"));
+            let _ = handle.emit("nahizu-hotkey", serde_json::json!({ "accel": name, "state": "Pressed" }));
+            if let Some(vk) = vk {
+                let (h, n) = (handle.clone(), name.clone());
+                std::thread::spawn(move || {
+                    let t0 = Instant::now();
+                    // Windows repite el aviso mientras se mantiene: espera a que se suelte de verdad (tope 2 min por si queda trabada).
+                    std::thread::sleep(Duration::from_millis(60));
+                    while key_is_down(vk) && t0.elapsed() < Duration::from_secs(120) {
+                        std::thread::sleep(Duration::from_millis(15));
+                    }
+                    hotkey_log(&h, &format!("tecla ↑ {n} ({} ms)", t0.elapsed().as_millis()));
+                    let _ = h.emit("nahizu-hotkey", serde_json::json!({ "accel": n, "state": "Released" }));
+                });
+            }
         });
-        match &res {
-            Ok(()) => log("registro", &accel, Ok(())),
-            Err(e) => log("registro", &accel, Err(&e.to_string())),
+        let line = match &res {
+            Ok(()) => hotkeys::log_line(0, &format!("registro [{owner}]"), &accel, Ok(())),
+            Err(e) => hotkeys::log_line(0, &format!("registro [{owner}]"), &accel, Err(&e.to_string())),
+        };
+        hotkey_log(&app, line.trim_start_matches("[0] "));
+        if res.is_ok() {
+            mine.push(accel.clone());
         }
         out.push(serde_json::json!({
             "accel": accel,
             "ok": res.is_ok(),
             "error": res.as_ref().err().map(|e| e.to_string()),
             "clash": clash,
+            "hold": vk.is_some(),
         }));
     }
+    owners.insert(owner, mine);
     out
 }
 
-/// Suelta todos los atajos globales (al cerrar la pantalla de voz o al cambiar de teclas).
+/// Suelta los atajos globales de un dueño (al cerrar la pantalla de voz o al cambiar de teclas).
 #[tauri::command]
-fn unregister_hotkeys(app: AppHandle) {
+fn unregister_hotkeys(app: AppHandle, owner: String, state: tauri::State<'_, Hotkeys>) {
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
-    let _ = app.global_shortcut().unregister_all();
+    for old in state.0.lock().unwrap().remove(&owner).unwrap_or_default() {
+        let _ = app.global_shortcut().unregister(old.as_str());
+    }
+}
+
+/// Una etapa de la tecla para hablar que pasa en la web (envío al server, respuesta, errores): va al mismo log.
+#[tauri::command]
+fn ptt_log(app: AppHandle, stage: String, detail: String) {
+    hotkey_log(&app, &format!("voz · {stage}: {detail}"));
+}
+
+/// Empieza a grabar el micrófono desde Rust (no depende del foco de la ventana). Devuelve el nombre del dispositivo.
+#[tauri::command]
+fn mic_start(app: AppHandle, mic: tauri::State<'_, mic::Mic>) -> Result<String, String> {
+    match mic.start() {
+        Ok(name) => {
+            hotkey_log(&app, &format!("voz · grabación empezó con «{name}»"));
+            Ok(name)
+        }
+        Err(e) => {
+            hotkey_log(&app, &format!("voz · grabación ERROR {e}"));
+            Err(e)
+        }
+    }
+}
+
+/// Termina de grabar y devuelve el WAV (16 kHz mono) en base64, con la duración y el volumen medio (para ver si el micrófono estaba mudo).
+#[tauri::command]
+fn mic_stop(app: AppHandle, mic: tauri::State<'_, mic::Mic>) -> Result<serde_json::Value, String> {
+    use base64::Engine;
+    match mic.stop() {
+        Ok(c) => {
+            hotkey_log(
+                &app,
+                &format!("voz · grabación terminó: {} ms, {} KB, volumen {:.3}{}", c.ms, c.wav.len() / 1024, c.volume, if c.volume < 0.002 { " (¡SILENCIO: revisá el micrófono!)" } else { "" }),
+            );
+            Ok(serde_json::json!({
+                "wavBase64": base64::engine::general_purpose::STANDARD.encode(&c.wav),
+                "ms": c.ms,
+                "volume": c.volume,
+                "device": c.device,
+            }))
+        }
+        Err(e) => {
+            hotkey_log(&app, &format!("voz · grabación ERROR al terminar: {e}"));
+            Err(e)
+        }
+    }
 }
 
 pub fn run() {
@@ -332,7 +422,9 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(supervisor.clone())
         .manage(exit_install.clone())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, register_hotkeys, unregister_hotkeys])
+        .manage(Hotkeys::default())
+        .manage(mic::Mic::default())
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, register_hotkeys, unregister_hotkeys, ptt_log, mic_start, mic_stop])
         // Una sola instancia: dos servers pelearían por el puerto. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

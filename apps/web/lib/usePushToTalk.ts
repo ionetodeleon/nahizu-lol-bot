@@ -9,6 +9,44 @@ export type { Hotkeys };
 export { DEFAULT_HOTKEYS };
 const KEY = 'nahizu:hotkeys';
 const SOUND_KEY = 'nahizu:ptt-sound';
+const MODE_KEY = 'nahizu:ptt-mode';
+
+/** Cómo se usa la tecla para hablar en la app de escritorio: `toggle` = una vez empieza y otra vez termina (no depende de detectar cuándo se suelta); `hold` = mantener apretada. */
+export type PttMode = 'toggle' | 'hold';
+export function readPttMode(): PttMode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'hold' ? 'hold' : 'toggle';
+  } catch {
+    return 'toggle';
+  }
+}
+export function savePttMode(m: PttMode): void {
+  try {
+    localStorage.setItem(MODE_KEY, m);
+    window.dispatchEvent(new Event('nahizu:hotkeys'));
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+/** Una etapa de la voz al log de la app (`hotkeys.log`): tecla → grabación → envío → respuesta. Sin app de escritorio no hace nada. */
+export async function pttLog(stage: string, detail: string): Promise<void> {
+  if (!isTauri()) return;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('ptt_log', { stage, detail });
+  } catch {
+    /* el log nunca debe romper la voz */
+  }
+}
+
+/** Un WAV en base64 (lo que devuelve la grabación de Rust) como Blob. */
+function wavBlob(b64: string): Blob {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: 'audio/wav' });
+}
 
 /** Los atajos guardados ya saneados para el entorno (en la app de escritorio, sin letras sueltas). */
 export function readHotkeys(): Hotkeys {
@@ -126,7 +164,7 @@ export const globalHotkeys: HotkeySource = {
   subscribe(onDown, onUp, accels = [], onFail = () => {}) {
     let handle: { dispose: () => void } | null = null;
     let cancelled = false;
-    void registerGlobalHotkeys(accels, onDown, onUp, onFail).then((h) => {
+    void registerGlobalHotkeys(accels.join('|'), accels, onDown, onUp, onFail).then((h) => {
       if (cancelled) h.dispose();
       else handle = h;
     });
@@ -174,11 +212,17 @@ export function usePushToTalk(o: {
     null,
   );
   const ocr = useRef<{ stop: () => void; at: number } | null>(null);
+  /** Grabación hecha por Rust (no depende del foco de la ventana). */
+  const native = useRef<{ at: number } | null>(null);
+  const [mode, setMode] = useState<PttMode>('toggle');
   const cb = useRef(o);
   cb.current = o;
 
   useEffect(() => {
-    const read = () => setHotkeys(readHotkeys());
+    const read = () => {
+      setHotkeys(readHotkeys());
+      setMode(readPttMode());
+    };
     read();
     window.addEventListener('nahizu:hotkeys', read);
     return () => window.removeEventListener('nahizu:hotkeys', read);
@@ -186,6 +230,8 @@ export function usePushToTalk(o: {
 
   const send = useCallback(async (blob: Blob, at: number) => {
     setState('transcribing');
+    const t0 = Date.now();
+    void pttLog('envío', `${Math.round(blob.size / 1024)} KB (${blob.type}) al server`);
     try {
       const { SERVER_URL } = await import('./config');
       const res = await fetch(`${SERVER_URL}/api/stt`, {
@@ -195,9 +241,11 @@ export function usePushToTalk(o: {
       });
       const json = (await res.json()) as { text?: string; error?: string };
       if (!res.ok) throw new Error(json.error ?? 'No pude pasar tu voz a texto.');
+      void pttLog('respuesta', `${Date.now() - t0} ms · «${(json.text ?? '').slice(0, 60)}»`);
       if (json.text?.trim()) cb.current.onTranscript(json.text.trim(), at);
       else cb.current.onError('No te escuché. Mantené apretada la tecla mientras hablás.');
     } catch (err) {
+      void pttLog('respuesta ERROR', err instanceof Error ? err.message : String(err));
       cb.current.onError(err instanceof Error ? err.message : 'No pude pasar tu voz a texto.');
     } finally {
       setState('idle');
@@ -205,8 +253,24 @@ export function usePushToTalk(o: {
   }, []);
 
   const start = useCallback(async () => {
-    if (rec.current || ocr.current) return;
+    if (rec.current || ocr.current || native.current) return;
     const at = cb.current.gameTime();
+    // App de escritorio: el micrófono lo graba Rust (el webview pausa el audio cuando la ventana no tiene el foco, con el juego al frente).
+    if (isTauri() && cb.current.serverStt) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke<string>('mic_start');
+        native.current = { at };
+        setState('recording');
+        playPttCue('start');
+        return;
+      } catch (err) {
+        void pttLog(
+          'grabación nativa no disponible',
+          `${String(err)} · uso el micrófono del webview`,
+        );
+      }
+    }
     if (!cb.current.serverStt) {
       // Sin Whisper: reconocimiento del navegador.
       const w = window as unknown as {
@@ -261,6 +325,30 @@ export function usePushToTalk(o: {
   }, [send]);
 
   const stop = useCallback(() => {
+    if (native.current) {
+      const { at } = native.current;
+      native.current = null;
+      playPttCue('stop');
+      setState('transcribing');
+      void (async () => {
+        try {
+          const { invoke } = await import('@tauri-apps/api/core');
+          const r = await invoke<{ wavBase64: string; ms: number; volume: number }>('mic_stop');
+          if (r.volume < 0.002) {
+            setState('idle');
+            cb.current.onError(
+              'El micrófono grabó en silencio. Revisá en Windows que sea el micrófono predeterminado y que no esté silenciado.',
+            );
+            return;
+          }
+          await send(wavBlob(r.wavBase64), at);
+        } catch (err) {
+          setState('idle');
+          cb.current.onError(`No pude grabar tu voz: ${String(err)}`);
+        }
+      })();
+      return;
+    }
     if (rec.current?.mr.state === 'recording') {
       rec.current.mr.stop();
       playPttCue('stop');
@@ -274,15 +362,25 @@ export function usePushToTalk(o: {
   useEffect(
     () =>
       source.subscribe(
-        (accel) => accel === hotkeys.ptt && void start(),
-        (accel) => (accel === hotkeys.ptt || accel === '*') && stop(),
+        (accel) => {
+          if (accel !== hotkeys.ptt) return;
+          // Modo alternar (app de escritorio): una vez empieza, otra vez termina. Mantener solo si el sistema avisa cuándo se suelta.
+          if (isTauri() && mode === 'toggle') {
+            if (rec.current || ocr.current || native.current) stop();
+            else void start();
+          } else void start();
+        },
+        (accel) => {
+          if (isTauri() && mode === 'toggle') return;
+          if (accel === hotkeys.ptt || accel === '*') stop();
+        },
         [hotkeys.ptt],
         (accel, error) =>
           cb.current.onError(
             `No pude reservar la tecla ${accel} para hablar con el juego abierto (${error}). Elegí otra en Configuración → Teclas de voz.`,
           ),
       ),
-    [source, hotkeys.ptt, start, stop],
+    [source, hotkeys.ptt, start, stop, mode],
   );
-  return { state, hotkeys, start, stop };
+  return { state, hotkeys, start, stop, mode };
 }

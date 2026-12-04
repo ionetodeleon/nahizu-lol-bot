@@ -280,6 +280,13 @@ export function InGamePanel({
           ),
         )}
       </div>
+      {/* Motor de voz: siempre montado en la partida (en el HUD Simple no hay pestaña Voz y la tecla para hablar igual tiene que andar). */}
+      <VoiceCommands
+        snapshot={snapshot}
+        sttAvailable={sttAvailable ?? false}
+        co={callouts}
+        engine
+      />
       <HudDock
         tabs={tabs}
         compact={compact}

@@ -142,3 +142,12 @@ jobs:
             exit 1
           fi
           echo "$out"
+      - name: Audio de la voz (WAV, mono, remuestreo; Rust sin Tauri)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --edition 2021 --test src/recorder.rs -o "$RUNNER_TEMP/recorder-tests"
+          if ! out=$("$RUNNER_TEMP/recorder-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"

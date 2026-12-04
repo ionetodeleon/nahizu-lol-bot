@@ -17,6 +17,8 @@ export interface HotkeyRegistration {
   error: string | null;
   /** Por qué choca con una tecla del LoL (solo aviso). */
   clash: string | null;
+  /** Se puede saber cuándo se suelta (si no, la voz usa el modo alternar). */
+  hold: boolean;
 }
 
 /** Lo último que registró Rust (para mostrarlo en Configuración). */
@@ -49,6 +51,7 @@ export async function waitForHotkey(accel: string, ms = 8000): Promise<boolean> 
 }
 
 export async function registerGlobalHotkeys(
+  owner: string,
   accels: readonly string[],
   onDown: (accel: string) => void,
   onUp: (accel: string) => void,
@@ -75,7 +78,10 @@ export async function registerGlobalHotkeys(
   );
   let disposed = false;
   try {
-    const res = await invoke<HotkeyRegistration[]>('register_hotkeys', { accels: [...accels] });
+    const res = await invoke<HotkeyRegistration[]>('register_hotkeys', {
+      owner,
+      accels: [...accels],
+    });
     lastRegistration = res;
     window.dispatchEvent(new Event('nahizu:hotkey-registration'));
     onResult?.(res);
@@ -88,7 +94,7 @@ export async function registerGlobalHotkeys(
       if (disposed) return;
       disposed = true;
       unlisten();
-      void invoke('unregister_hotkeys').catch(() => {});
+      void invoke('unregister_hotkeys', { owner }).catch(() => {});
       // Si seguía apretada al desregistrar, se da por soltada.
       for (const a of down) onUp(a);
     },

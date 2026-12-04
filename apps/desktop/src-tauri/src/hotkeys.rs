@@ -23,6 +23,18 @@ pub fn lol_clash(accel: &str) -> Option<&'static str> {
     }
 }
 
+/// Código de tecla virtual de Windows para saber si sigue apretada (`GetAsyncKeyState`): solo las teclas F (F1–F24), que son las que usamos para hablar.
+/// Con modificadores (`Ctrl+F9`) cuenta la tecla principal. `None` = no se puede saber cuándo se suelta (entonces se usa el modo alternar).
+pub fn vk_for(accel: &str) -> Option<u32> {
+    let key = accel.rsplit('+').next()?.trim();
+    let n: u32 = key.strip_prefix('F')?.parse().ok()?;
+    if (1..=24).contains(&n) {
+        Some(0x70 + n - 1)
+    } else {
+        None
+    }
+}
+
 /// La lista sin vacíos ni repetidos, en el mismo orden.
 pub fn clean(accels: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -55,6 +67,16 @@ mod tests {
         assert!(lol_clash("F8").is_none());
         assert!(lol_clash("Ctrl+KeyQ").is_some());
         assert!(lol_clash("Ctrl+Shift+KeyV").is_none());
+    }
+
+    #[test]
+    fn las_teclas_f_tienen_codigo_virtual() {
+        assert_eq!(vk_for("F9"), Some(0x78));
+        assert_eq!(vk_for("F1"), Some(0x70));
+        assert_eq!(vk_for("Ctrl+F9"), Some(0x78));
+        assert_eq!(vk_for("F24"), Some(0x87));
+        assert_eq!(vk_for("F25"), None);
+        assert_eq!(vk_for("Ctrl+KeyV"), None);
     }
 
     #[test]
