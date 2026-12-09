@@ -33,6 +33,9 @@ const SCREENS = [
         localStorage.setItem('nahizu:hudDock', JSON.stringify({ open: true }));
       } catch {}
     });
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
     await page.goto(WEB);
     for (const [name, s] of SCREENS) {
       if (s.preset) await put({ hudPreset: s.preset, hudCustom: {} });
@@ -43,8 +46,14 @@ const SCREENS = [
       if (s.phase === 'EndOfGame') await post({ action: 'phase', phase: 'EndOfGame' });
       await page.waitForTimeout(1800);
       await page.screenshot({ path: path.join(OUT, `${w}x${h}-${name}.png`) });
-      console.log('✓', `${w}x${h}-${name}`);
+      const q = await page.evaluate(() => ({
+        broken: [...document.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth === 0 && i.src.startsWith('http')).length,
+        fallback: [...document.querySelectorAll('[data-img-fallback]')].filter((e) => !(e.getAttribute('aria-label') || '').includes('(simulado)')).length,
+        hscroll: document.scrollingElement.scrollWidth > document.scrollingElement.clientWidth + 1,
+      }));
+      console.log(q.broken || q.hscroll ? '✗' : q.fallback ? '~' : '✓', `${w}x${h}-${name}`, q.broken ? `rotas ${q.broken}` : '', q.fallback ? `reemplazo ${q.fallback} (íconos que el simulador no trae)` : '', q.hscroll ? 'scroll horizontal' : '');
     }
+    console.log(errs.length ? '✗' : '✓', `${w}x${h} errores de consola: ${errs.length}`, errs.slice(0, 3).join(' | ').slice(0, 300));
     await ctx.close();
   }
   await put({ hudPreset: 'full', hudCustom: {} });

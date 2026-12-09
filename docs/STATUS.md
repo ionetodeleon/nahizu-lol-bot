@@ -25,7 +25,9 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - Línea de meta en «Acerca de» y resumen en `GITHUB_STEP_SUMMARY`.
 
 ## Rediseño (referencia U.GG, sin release hasta terminar la Parte 9)
-Hecho y subido: Parte 0 (tokens y kit), 1 (shell), 2 (champ select con pestañas, temporizador, mejores picks, lectura del lobby, Equipamiento), 3 (partida con panel BUILD/Cara a cara y aliados), 4 (perfil con paneles del kit e ítems en cada fila).
+Hecho y subido: Partes 0 a 9. 0 tokens y kit · 1 shell · 2 champ select (pestañas, temporizador, mejores picks, lectura del lobby, Equipamiento) · 3 partida con panel BUILD/Cara a cara y aliados · 4 perfil · 5 campeones · 6 resumen de partida · 7 configuración agrupada y paleta común · 8 celular y sitio · 9 capturas de todas las pantallas en 5 tamaños (`docs/redesign-shots/despues`, sin imágenes rotas ni errores de consola; los íconos que el simulador no trae salen marcados «~»).
+Lista para publicar como v0.10.0 (notas en `docs/releases/v0.10.0.md`, falta `node scripts/set-version.mjs 0.10.0`, CI en verde y el workflow `release.yml`); **no se publicó**. v0.9.7 tampoco, y va incluida en 0.10.0.
+No hecho del rediseño: pestañas de Configuración como paneles separados, «Novedades» rehecha, «Aprender el campeón», comparación lado a lado Recomendado/High elo, 4.º–6.º con WR en champ select, tarjetas por jugador con rango/WR, arrastrar roles.
 Pendiente de probar con el juego abierto (no se puede desde el sandbox):
 - El temporizador de champ select usa `timer.adjustedTimeLeftInPhase` de la LCU: confirmar que cuenta bien en un draft real y en ARAM/Arena.
 - Datos que hoy no llegan y por eso no están en pantalla: rango/WR/partidas por jugador en las tarjetas de la partida, «Cara a cara» por jugador, reordenar roles arrastrando, hechizos y runas por partida en el historial, y abrir el perfil de otro jugador desde el buscador.

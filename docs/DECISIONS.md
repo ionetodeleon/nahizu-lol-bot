@@ -624,3 +624,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 247. Rediseño Parte 8: celular y sitio público
 - Celular: la fila de build deja el texto a todo el ancho (la lista de ítems arriba, el «por qué» abajo) y los rivales van en una columna (dos columnas partían los nombres letra por letra). La barra lateral pasa abajo como barra horizontal.
 - Sitio público con la misma paleta; capturas de la web y de `docs/riot-screenshots` regeneradas con la interfaz nueva (`scripts/site-shots.cjs`).
+
+## 248. Rediseño Parte 9: calidad y cierre
+- Capturas de cada pantalla/fase en 1280×720, 1366×768, 1920×1080, 2560×1440 y 390×844 (`docs/redesign-shots/despues`, con `antes` de referencia): 0 imágenes rotas, 0 errores de consola, sin scroll horizontal. El script marca con «~» los íconos que solo faltan en el simulador (runas y aumentos de mentira), que con Data Dragon real existen.
+- Accesibilidad: foco visible global, navegación por teclado en la barra lateral (botones con `aria-label`/`aria-current` y tooltip), pestañas con `role="tab"`, tablas con `aria-sort`.
+- Release: notas de v0.10.0 listas; no se publica hasta que el usuario lo autorice (el despacho de `release.yml` ya fue denegado una vez).
