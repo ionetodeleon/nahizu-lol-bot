@@ -88,7 +88,7 @@ export async function renderShareCard(
   const accent = win === null ? '#8e9ab2' : win ? '#3ddc97' : '#ff5c6c';
 
   // Fondo: el splash del campeón con una capa oscura para que el texto se lea.
-  ctx.fillStyle = '#090c12';
+  ctx.fillStyle = '#0e0f1c';
   ctx.fillRect(0, 0, w, h);
   if (splash) cover(ctx, splash, w, h);
   const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -139,7 +139,7 @@ export async function renderShareCard(
   ctx.beginPath();
   ctx.arc(cx, cy, 90, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.strokeStyle = '#f0b232';
+  ctx.strokeStyle = '#f5b841';
   ctx.beginPath();
   ctx.arc(cx, cy, 90, -Math.PI / 2, -Math.PI / 2 + (model.score / 10) * Math.PI * 2);
   ctx.stroke();
@@ -156,7 +156,7 @@ export async function renderShareCard(
   let bx = pad;
   const by = kdaY + 120;
   for (const b of model.badges) {
-    bx += chip(ctx, b, bx, by, '#f0b232') + 16;
+    bx += chip(ctx, b, bx, by, '#f5b841') + 16;
     if (bx > w - pad - 200) break;
   }
 

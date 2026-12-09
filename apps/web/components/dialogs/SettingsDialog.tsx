@@ -7,6 +7,7 @@ import type { AccessStatus } from '@/lib/useAccess';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { useToast } from '@/components/ui/Toast';
 import { Dialog } from './Dialog';
+import { SectionTitle } from '@/components/ui/kit/Panel';
 import { LanSection } from './LanSection';
 import { DuoSection } from './DuoSection';
 import { HotkeysSection } from './HotkeysSection';
@@ -205,6 +206,7 @@ export function SettingsDialog({
   return (
     <Dialog title="Configuración" onClose={onClose} testId="settings-dialog">
       <div className="flex flex-col gap-5">
+        <SectionTitle>General</SectionTitle>
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-semibold">Región (para el scouting y la meta)</span>
           <select
@@ -238,6 +240,7 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <SectionTitle>HUD en partida</SectionTitle>
         <HudSection settings={settings} putSetting={putSetting} />
 
         <label className="flex items-start gap-3 rounded-lg border border-line bg-raised p-3 text-sm">
@@ -258,6 +261,7 @@ export function SettingsDialog({
           </span>
         </label>
 
+        <SectionTitle>Privacidad y bienestar</SectionTitle>
         <label className="flex items-start gap-3 rounded-lg border border-line bg-raised p-3 text-sm">
           <input
             type="checkbox"
@@ -327,6 +331,7 @@ export function SettingsDialog({
           </div>
         </fieldset>
 
+        <SectionTitle>Voz, avisos y atajos</SectionTitle>
         <VoiceSection />
         <NoticesSection />
 
@@ -334,6 +339,7 @@ export function SettingsDialog({
 
         <DuoSection />
 
+        <SectionTitle>Conexión y datos</SectionTitle>
         <LanSection enabled={settings?.lanAccess ?? false} ip={settings?.lanIp ?? null} />
 
         <label className="flex items-start gap-3 text-sm">
@@ -420,6 +426,7 @@ export function SettingsDialog({
             />
           </div>
         )}
+        <SectionTitle>Diagnóstico</SectionTitle>
         <DiagnosticsSection />
         {onShowIntro && (
           <button

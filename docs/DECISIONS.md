@@ -615,3 +615,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 245. Rediseño Parte 5: campeones con el kit
 - Tier list: tabla con encabezado fijo y colores de win rate del kit (azul ≥ 52 %, rojo ≤ 48 %); filtros por rol y perfil/modo y búsqueda se mantienen. Ficha del campeón con el layout de Equipamiento: árbol de runas de la página más jugada, cadena del core con flechas, prioridad de habilidades; «Tu build personal» sigue comparando con la meta.
 - Sin letras de tier (S/A/B…): no hay un criterio medible detrás y no lo inventamos. «Aprender el campeón» queda para una versión posterior (necesita contenido propio, no datos de la meta).
+
+## 246. Rediseño Partes 6 y 7: resumen de partida, configuración y paleta común
+- El resumen de fin de partida usa `Panel` (sigue hasta que el usuario lo cierra). Configuración: mismo diálogo con encabezados de grupo (General, HUD en partida, Privacidad y bienestar, Voz/avisos/atajos, Conexión y datos, Diagnóstico) y cada opción conserva su línea de ayuda; los `data-testid` no cambian.
+- Paleta única (`#0e0f1c`, dorado `#f5b841`, azul `#4d8dff`) también en el panel de admin, el sitio público, el manifiesto y la tarjeta para compartir. El tour con spotlight ya cubría las pantallas nuevas (356/356).
+- Las pestañas de Configuración como paneles separados y la «Novedades» rehecha quedan para después: cambiarían el orden en que el sim y el tour llegan a cada opción.

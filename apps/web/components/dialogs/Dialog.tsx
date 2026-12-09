@@ -62,10 +62,10 @@ export function Dialog({
         aria-label={title}
         tabIndex={-1}
         data-testid={testId}
-        className="max-h-full w-full max-w-xl overflow-y-auto rounded-2xl border border-line bg-panel p-5 shadow-2xl sm:p-7 outline-none"
+        className="max-h-full w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-panel p-5 shadow-2xl sm:p-7 outline-none"
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+          <h2 className="text-xl font-bold tracking-tight">{title}</h2>
           <button
             type="button"
             onClick={onClose}

@@ -2,13 +2,15 @@
 
 /* Mismo diseño que la app: dorado = acción, rojo = alerta, verde = ok, el resto neutro. */
 @theme {
-  --color-bg: #090c12;
-  --color-panel: #121722;
-  --color-raised: #182032;
-  --color-line: #232c3f;
-  --color-ink: #f1f4fa;
-  --color-dim: #8e9ab2;
-  --color-accent: #f0b232;
+  --color-bg: #0e0f1c;
+  --color-panel: #171a2e;
+  --color-panel2: #1d2140;
+  --color-raised: #1f2342;
+  --color-line: #2a2f4d;
+  --color-ink: #f4f6ff;
+  --color-dim: #8f98ba;
+  --color-accent: #f5b841;
+  --color-ally: #4d8dff;
   --color-ok: #3ddc97;
   --color-bad: #ff5c6c;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
