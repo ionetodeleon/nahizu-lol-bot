@@ -1,9 +1,9 @@
 # Estado de Nahizu Sensei
 
-_Una sola página. Se actualiza cada vez que se termina algo. Última actualización: 2026-12-04 (v0.9.3 lista para publicar)._
+_Una sola página. Se actualiza cada vez que se termina algo. Última actualización: 2026-12-09 (v0.10.0 publicada)._
 
 ## Versión y datos
-- **Última versión publicada:** **v0.9.2** (la v0.9.1 se saltó: nunca se publicó; la 0.9.2 trae todo lo suyo, ver `docs/releases/v0.9.2.md`) (Parte 1 del Backlog v4 + meta en «Acerca de»; `latest.json` en 0.9.2). Anterior: v0.8.1. Notas en `docs/releases/`.
+- **Última versión publicada:** **v0.10.0** (rediseño completo + letras de tier, buscador de jugadores, Cara a cara, Configuración en pestañas; `latest.json` en 0.10.0, release de Windows en verde; notas en `docs/releases/v0.10.0.md`). Incluye lo de la v0.9.7, que nunca se publicó aparte. Anterior: v0.9.2.
 - **Meta (release `meta`, parche 16.23, última corrida publicada: 2026-12-03 04:09 UTC, 12 min):** Estándar 43.977 partidas · High elo 16.717 · **ARAM 618 (100 campeones con muestra, publicado)** · **Caos, URF y Arena: 0** (sin muestra, no se publican). Esa corrida es **anterior** a los arreglos de modos. Corridas en curso/en cola al cerrar: `47048648295` (lanzada por vos sobre `4b2c8ee`, sin la cola 1740 ni la búsqueda de jugadores) y `47049477585` (sobre `5bcb8ae`, **la que sí confirma Caos y Arena**; espera su turno por la `concurrency`). Detalle en `meta-status.json` del release `meta` (`lastRun.modes`, `queuesSeen`, `extraQueues`, `lastSeen`).
 - **Modos (según `pnpm queues:list` real):** Arena → la cola activa es la **1740** (la meta buscaba 1700/1710): corregido. Caos → la 2400 está activa, pero las semillas no la juegan: ahora hay búsqueda de jugadores (`huntMode`). URF → solo 740/741 (Clash, no se recolecta): en espera hasta que vuelva. Swiftplay (480) = Grieta; **Jade (4320)** = modo nuevo sin datos (por confirmar su `gameMode`). Detalle en DECISIONS 219. Resultado de la corrida de prueba: ver abajo.
 - **Cron de la meta:** el `schedule` de GitHub nunca corrió (aun con `META_CRON_ENABLED=1`). Reemplazado por `/api/cron/meta` en el proxy, que lanza `workflow_dispatch`: **cron-job.org cada 6 h** (principal) + Vercel Cron diario `23 3 * * *` (respaldo, porque Hobby no admite más; DECISIONS 216, `docs/PROXY.md`). **Falta cargar `CRON_SECRET` y `META_DISPATCH_TOKEN` en Vercel y crear el job en cron-job.org**. El colector de tu PC ya está cortado.
@@ -24,9 +24,9 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - v4-1 onboarding · v4-2 HUD con presets · v4-3 presupuesto de avisos.
 - Línea de meta en «Acerca de» y resumen en `GITHUB_STEP_SUMMARY`.
 
-## Rediseño (referencia U.GG, sin release hasta terminar la Parte 9)
+## Rediseño (referencia U.GG) — publicado en v0.10.0
 Hecho y subido: Partes 0 a 9. 0 tokens y kit · 1 shell · 2 champ select (pestañas, temporizador, mejores picks, lectura del lobby, Equipamiento) · 3 partida con panel BUILD/Cara a cara y aliados · 4 perfil · 5 campeones · 6 resumen de partida · 7 configuración agrupada y paleta común · 8 celular y sitio · 9 capturas de todas las pantallas en 5 tamaños (`docs/redesign-shots/despues`, sin imágenes rotas ni errores de consola; los íconos que el simulador no trae salen marcados «~»).
-Lista para publicar como v0.10.0 (notas en `docs/releases/v0.10.0.md`, falta `node scripts/set-version.mjs 0.10.0`, CI en verde y el workflow `release.yml`); **no se publicó**. v0.9.7 tampoco, y va incluida en 0.10.0.
+Publicado como v0.10.0 (CI en verde, `release.yml` verde, `latest.json` en 0.10.0). La v0.9.7 nunca salió aparte y va incluida.
 Después del rediseño y antes de v0.10.0 se terminó con datos que ya existían (DECISIONS 249–257): letras de tier (S+ a C) con win rate, pick rate y ban rate · Recomendado vs High elo lado a lado · ítems 4.º–6.º con win rate y n (en Arena/aumentos solo % de uso) · arrastrar para corregir roles rivales · hechizos y runas por partida en el historial · buscador de jugadores por Riot ID (misma pantalla de perfil) · tarjetas de rival con rango/WR y «Cara a cara» campeón contra campeón con n y aviso de muestra chica · Configuración en seis pestañas · «Novedades» rehecha · arreglo del «No encontré la cuenta» (validación del proxy rechazaba etiquetas con tildes).
 Sigue sin hacerse: «Aprender el campeón».
 Pendiente de probar con el juego abierto o contra Riot real (no se puede desde el sandbox):
