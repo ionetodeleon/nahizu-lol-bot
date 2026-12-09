@@ -601,3 +601,9 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Columna derecha: tabla de mejores picks (los del coach de draft, ordenable por win rate, partidas y puntaje) y «Lectura del lobby» (reparto mágico/físico estimado con el perfil de Data Dragon, tanques y asesinos de lo que ya es visible). Estimación, no cálculo de daño; solo campeones visibles, nunca invocadores.
 - Equipamiento reescrito con el kit: árbol de runas completo con las elegidas resaltadas, prioridad + grilla de habilidades (solo los 3 primeros niveles y la R, sin inventar el resto), hechizos, y el item set en cadenas (Iniciales, Core con flechas, Botas, Situacionales). Recomendado/High elo sigue en el selector de perfil de la meta.
 - Pendiente real (necesita datos nuevos del server): comparación lado a lado Recomendado vs High elo y opciones 4.º/5.º/6.º con WR en el champ select.
+
+## 243. Rediseño Parte 3: partida en vivo con panel «BUILD: <ROL>» y tu equipo
+- En pantallas grandes (no compacto) el HUD se divide: izquierda, tu equipo (nivel, KDA, 3 ítems) y los rivales con sus hechizos clickeables (timers manuales sin cambios) más el dock de avisos/voz; derecha, panel «BUILD: <ROL>» con pestañas Build (prioridad de habilidades, grilla 1–18 con el nivel actual y «Subí la X», core y opciones) y Cara a cara (ficha del matchup).
+- En compacto (1366×768, 1280×720 o ventana angosta) todo sigue como antes: build y matchup en las pestañas del dock, sin panel lateral ni fila de aliados, para no romper «sin scroll».
+- La grilla de habilidades solo marca lo que se sabe (la R en 6/11/16): la Live API no da el orden por nivel ni los íconos de habilidades.
+- Pendiente (necesita datos que hoy no llegan): rango/WR/partidas de cada jugador en las tarjetas, «Cara a cara» por jugador y reordenar roles arrastrando; toasts de 3 s y voz flotante ya existen.

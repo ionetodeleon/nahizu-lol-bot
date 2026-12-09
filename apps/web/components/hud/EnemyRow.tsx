@@ -293,7 +293,7 @@ export function EnemyRow({
               key={p.name}
               className={`flex flex-col rounded-xl border bg-panel ${compact ? 'gap-1 p-2' : 'gap-1.5 p-2.5'} ${p.isDead ? 'opacity-50' : ''} ${info?.labels.includes('main_threat') ? 'border-bad/50' : 'border-line'}`}
             >
-              <div className="flex items-center gap-3">
+              <div className={`flex items-center gap-x-3 gap-y-1.5 ${compact ? '' : 'flex-wrap'}`}>
                 {champion ? (
                   <GameImage
                     src={champion.icon}
@@ -306,7 +306,7 @@ export function EnemyRow({
                     aria-hidden
                   />
                 )}
-                <div className="min-w-0">
+                <div className={compact ? 'min-w-0' : ''}>
                   <div className="break-words font-semibold">
                     {champion?.name ?? p.championName}
                   </div>
@@ -351,6 +351,58 @@ export function EnemyRow({
                       ?
                     </span>
                   );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Tu equipo en una fila (solo pantallas grandes): campeón, nivel, KDA e ítems. Vos con borde dorado. */
+export function AllyRow({ allies, maps }: { allies: LivePlayer[]; maps: DdragonMaps }) {
+  return (
+    <section aria-label="Tu equipo" data-testid="allies">
+      <ul className="grid grid-cols-5 gap-3">
+        {allies.map((p) => {
+          const champion = p.championId !== null ? maps.champions.get(p.championId) : undefined;
+          const items = p.items.filter((i) => {
+            const k = maps.items.get(normalizeItemId(i.id))?.kind;
+            return k !== 'trinket' && k !== 'consumable';
+          });
+          return (
+            <li
+              key={p.name}
+              className={`flex items-center gap-2 rounded-xl border bg-panel p-2 ${p.isDead ? 'opacity-50' : ''} ${p.isActive ? 'border-accent/70' : 'border-line border-l-2 border-l-ally/70'}`}
+              data-testid="ally"
+            >
+              {champion && (
+                <GameImage
+                  src={champion.icon}
+                  alt={champion.name}
+                  className="size-9 shrink-0 rounded-lg border border-line"
+                />
+              )}
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="text-sm font-semibold">{champion?.name ?? p.championName}</div>
+                <div className="num text-xs text-dim">
+                  nv. {p.level} · {p.kills}/{p.deaths}/{p.assists}
+                </div>
+              </div>
+              <div className="flex shrink-0 gap-0.5">
+                {items.slice(0, 3).map((i) => {
+                  const it = maps.items.get(normalizeItemId(i.id));
+                  return it ? (
+                    <GameImage
+                      key={`${i.slot}-${i.id}`}
+                      src={it.icon}
+                      alt={it.name}
+                      title={it.name}
+                      className="size-5 rounded border border-line"
+                    />
+                  ) : null;
                 })}
               </div>
             </li>

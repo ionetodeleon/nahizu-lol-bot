@@ -26,7 +26,8 @@ import { useCallouts } from '@/lib/useCallouts';
 import { ObjectivesStrip } from './hud/ObjectivesStrip';
 import { useChime } from '@/lib/useChime';
 import { BuildRow } from './hud/BuildRow';
-import { EnemyRow, EnemySpellStrip } from './hud/EnemyRow';
+import { BuildSidePanel } from './hud/BuildSidePanel';
+import { AllyRow, EnemyRow, EnemySpellStrip } from './hud/EnemyRow';
 import { BuildDetails, HeroNotices, heroNoticeLines, noticeSignature } from './hud/NextItemHero';
 import { useVoice } from '@/components/ui/VoiceProvider';
 import { killTimes } from '@lolcoach/shared';
@@ -107,6 +108,7 @@ export function InGamePanel({
   const me = snapshot.players.find((p) => p.isActive);
   const withAugments = augmentProfileForMode(snapshot.gameMode) !== null;
   const enemies = snapshot.players.filter((p) => me && p.team !== me.team);
+  const allies = snapshot.players.filter((p) => me && p.team === me.team);
 
   if (!supported)
     return (
@@ -123,6 +125,8 @@ export function InGamePanel({
       </div>
     );
 
+  // En pantallas grandes la build y el cara a cara viven en el panel derecho; en compacto siguen en las pestañas de abajo.
+  const sidePanel = !compact && !!recommendation && hud.has('build');
   const noticeSig = recommendation ? noticeSignature(recommendation) : '';
   const hasNotice = noticeSig.replace(/\|/g, '') !== '';
   const jungleOpening = me?.position === 'jungle' && snapshot.gameTime < 150;
@@ -209,6 +213,7 @@ export function InGamePanel({
     voz: 'voz',
   };
   const tabs = allTabs
+    .filter((t) => !(sidePanel && (t.id === 'build' || t.id === 'matchup')))
     .filter((t) => hud.has(TAB_WIDGET[t.id] ?? t.id))
     .sort((a, b) => hud.rank(TAB_WIDGET[a.id] ?? a.id) - hud.rank(TAB_WIDGET[b.id] ?? b.id));
   const mainOrder = (['power', 'enemies'] as const)
@@ -217,6 +222,14 @@ export function InGamePanel({
 
   // Prioridad de arriba hacia abajo: timers de objetivos → próximo ítem + «Comprá ahora» + habilidad → estado de la pelea →
   // lo secundario en pestañas plegables. En pantalla de escritorio nada se desplaza; en el celular se apila y se desplaza.
+  const dock = (
+    <HudDock
+      tabs={tabs}
+      compact={compact}
+      {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: hasNotice ? 'avisos' : 'build' })}
+      tall={withAugments && tabs.some((t) => t.id === 'aug')}
+    />
+  );
   return (
     <div
       className={`flex flex-1 flex-col lg:min-h-0 lg:overflow-hidden ${compact ? 'gap-1.5 p-1.5' : 'gap-3 p-3 sm:p-4'}`}
@@ -240,23 +253,54 @@ export function InGamePanel({
       ) : (
         <p className="text-lg text-dim">Calculando la recomendación…</p>
       )}
-      <div className={`flex shrink-0 flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}>
-        {!hud.has('enemies') && enemies.length > 0 && (
-          <EnemySpellStrip enemies={enemies} maps={maps} spellTimers={callouts} compact={compact} />
-        )}
-        {mainOrder.map((id) =>
-          id === 'power' ? (
-            showPower && <PowerCard key="power" window={power.window} />
-          ) : (
-            <EnemyRow
-              key="enemies"
+      <div
+        className={
+          sidePanel
+            ? 'grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_26rem] xl:overflow-hidden'
+            : 'contents'
+        }
+        data-testid="hud-main"
+      >
+        <div
+          className={`flex min-w-0 flex-col ${sidePanel ? 'min-h-0' : 'shrink-0'} ${compact ? 'gap-1.5' : 'gap-2'}`}
+        >
+          {!hud.has('enemies') && enemies.length > 0 && (
+            <EnemySpellStrip
               enemies={enemies}
-              threat={threat}
               maps={maps}
-              compact={compact}
               spellTimers={callouts}
+              compact={compact}
             />
-          ),
+          )}
+          {sidePanel && allies.length > 0 && <AllyRow allies={allies} maps={maps} />}
+          {mainOrder.map((id) =>
+            id === 'power' ? (
+              showPower && <PowerCard key="power" window={power.window} />
+            ) : (
+              <EnemyRow
+                key="enemies"
+                enemies={enemies}
+                threat={threat}
+                maps={maps}
+                compact={compact}
+                spellTimers={callouts}
+              />
+            ),
+          )}
+          {sidePanel && dock}
+        </div>
+        {sidePanel && recommendation && (
+          <div className="relative hidden min-h-0 xl:block">
+            <div className="absolute inset-0 flex flex-col">
+              <BuildSidePanel
+                rec={recommendation}
+                me={me}
+                maps={maps}
+                snapshot={snapshot}
+                matchup={matchup ?? null}
+              />
+            </div>
+          </div>
         )}
       </div>
       {/* Motor de voz: siempre montado en la partida (en el HUD Simple no hay pestaña Voz y la tecla para hablar igual tiene que andar). */}
@@ -266,12 +310,7 @@ export function InGamePanel({
         co={callouts}
         engine
       />
-      <HudDock
-        tabs={tabs}
-        compact={compact}
-        {...(withAugments ? { defaultTab: 'aug' } : { defaultTab: hasNotice ? 'avisos' : 'build' })}
-        tall={withAugments && tabs.some((t) => t.id === 'aug')}
-      />
+      {!sidePanel && dock}
     </div>
   );
 }

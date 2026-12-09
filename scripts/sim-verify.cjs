@@ -47,6 +47,8 @@ async function open(browser, viewport) {
 }
 // Abre una pestaña del dock del HUD (lo secundario va plegado en pantallas chicas).
 const dock = async (page, tab) => {
+  // En pantallas grandes la build vive en el panel derecho («Build: <rol>»), no en el dock.
+  if (tab === 'build' && (await page.locator('[data-testid="build-side"]').count())) return;
   await page.waitForSelector(`[data-testid="dock-tab-${tab}"]`, { timeout: 10000 });
   await page.$eval(`[data-testid="dock-tab-${tab}"]`, (e) => e.click());
   await page.waitForTimeout(250);

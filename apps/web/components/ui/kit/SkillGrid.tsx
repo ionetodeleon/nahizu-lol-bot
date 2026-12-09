@@ -60,7 +60,7 @@ export function SkillGrid({
             {Array.from({ length: 18 }, (_, i) => (
               <th
                 key={i}
-                className={`num size-5 min-w-5 font-medium ${current === i + 1 ? 'text-accent' : 'text-dim'}`}
+                className={`num size-[18px] min-w-[18px] font-medium ${current === i + 1 ? 'text-accent' : 'text-dim'}`}
               >
                 {i + 1}
               </th>
@@ -79,7 +79,7 @@ export function SkillGrid({
                 return (
                   <td
                     key={i}
-                    className={`size-5 min-w-5 border border-line/70 text-center ${
+                    className={`size-[18px] min-w-[18px] border border-line/70 text-center ${
                       set ? 'bg-ally/25 font-bold text-ink' : current === lvl ? 'bg-accent/10' : ''
                     }`}
                   >
