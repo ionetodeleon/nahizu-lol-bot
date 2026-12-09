@@ -400,6 +400,8 @@ export default function HomePage() {
                     recommendation={state.recommendation}
                     threat={state.threat}
                     matchup={state.matchup}
+                    scouting={state.scouting}
+                    metaProfile={state.settings?.metaProfile ?? 'standard'}
                     history={state.history}
                     sttAvailable={sttAvailable}
                     powerWindows={state.settings?.powerWindows === true}

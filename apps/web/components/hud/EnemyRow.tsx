@@ -279,7 +279,10 @@ export function EnemyRow({
       className={`flex flex-col ${compact ? 'gap-1.5' : 'gap-2'}`}
     >
       {threat && <TraitChips traits={teamTraits(threat)} />}
-      <ul className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="enemies">
+      <ul
+        className="grid grid-cols-1 gap-3 min-[520px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+        data-testid="enemies"
+      >
         {enemies.map((p) => {
           const champion = p.championId !== null ? maps.champions.get(p.championId) : undefined;
           const info = threat?.enemies.find((e) => e.name === p.name);

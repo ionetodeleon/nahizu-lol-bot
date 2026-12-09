@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-09T22:24:58.516Z
+Corrida: 2026-12-09T22:31:41.337Z
 
-**177/178 comprobaciones OK**
+**180/180 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -23,7 +23,7 @@ Corrida: 2026-12-09T22:24:58.516Z
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Ya tenés partes de Recordatorio Mortal, pero primero termin |
+Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -46,6 +46,8 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 7 · Con una sola opción dice "no hace falta" | IA: una sola opción en este paso, no hace falta consultarla. |
 | ✅ | Meta · muestra "Builds (estándar) · Esmeralda+ · n=" | Builds (estándar) · Esmeralda+ · n=640 |
 | ✅ | Meta · el interruptor cambia a High elo | High elo · Maestro+ (la2, na1, kr) · n=210 |
+| ✅ | 8 · Cara a cara: una tarjeta por rival (5) | 5 |
+| ✅ | 8 · Cara a cara: cada tarjeta dice el matchup o que no hay datos (nunca en blanco) |  |
 | ✅ | 8 · 1920×1080 En juego: sin scroll horizontal | 1920/1920 |
 | ✅ | 8 · 1920×1080 En juego: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
@@ -87,7 +89,7 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
 | ✅ | 9 · 1920×1080 Lobby: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
-| ❌ | 8 · 1920×1080: sin errores de consola | Failed to load resource: the server responded with a status of 404 (Not Found) |
+| ✅ | 8 · 1920×1080: sin errores de consola |  |
 | ✅ | 10 · Arena: tarjeta de aumentos con datos del campeón | champion |
 | ✅ | 10 · Arena: sin opciones ofrecidas la Live API no inventa (hay tier list) |  |
 | ✅ | 10 · Arena: ítems de Arena y compañeros de dúo |  |
@@ -132,7 +134,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2815 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2810 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

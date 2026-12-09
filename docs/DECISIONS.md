@@ -659,3 +659,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - La barra de búsqueda reconoce «Nombre#TAG» y ofrece «Ver el perfil de…»; abre la misma `ProfileScreen` con `lookupId`. Servidor: `GET /api/lookup?riotId=` → `LookupService` (account-v1 → league-v4 + maestría + match-v5 de las últimas 10 partidas solo/dúo; 12–13 pedidos, con caché de 5 min). Reutiliza `splitRiotId` (espacios, tildes, invisibles).
 - Muestra rango, resumen, historial (con hechizos/runas/ítems), campeones, roles y maestría. Oculta lo que es solo del dueño (LP histórico, metas, foco, dúos). Nivel desconocido → no se muestra.
 - «No encontré la cuenta» responde 200 con `{error, code}` (resultado normal, no falla). Sin key de Riot: «hace falta la conexión con Riot». Solo datos públicos; en el simulador usa `sim/fake-lookup.ts` (Hide on bush#KR1).
+
+## 256. Cara a cara por jugador (scouting + meta)
+- Pestaña «Cara a cara» del panel BUILD: debajo de la ficha del rival de línea, una tarjeta por rival (`FaceToFace`): campeón, Riot ID si el juego lo muestra, rango y win rate de clasificatoria (scouting) y cómo le va a MI campeón contra el suyo en la meta guardada (`GET /api/champions/:id/:role/vs?opponents=`, categoría `matchup`).
+- No hay datos de enfrentamientos de jugadores concretos: solo campeón contra campeón con n. Si la meta no lo tiene, lo dice («Sin datos de X contra Y»); con muestra menor al mínimo de la meta, aviso «muestra chica». Sin rango (sin key de Riot) dice «Rango no disponible». Nada de win rate de aumentos/ítems de Arena.

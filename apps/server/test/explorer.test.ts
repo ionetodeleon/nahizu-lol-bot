@@ -100,4 +100,15 @@ describe('ChampionExplorer', () => {
     // Un campeón sin datos devuelve ceros, no rompe.
     expect(ex.detail(999, 'TOP', 'standard').games).toBe(0);
   });
+
+  it('cara a cara: win rate y n contra cada rival; sin datos → games 0; muestra chica → no fiable', () => {
+    const ex = new ChampionExplorer(seed(), () => '16.23');
+    const r = ex.matchupsVs(777, 'MIDDLE', [134, 999], 'standard');
+    expect(r.minSample).toBe(10);
+    expect(r.rows[0]).toMatchObject({ opponentId: 134, games: 40, reliable: true });
+    expect(r.rows[0]!.winrate).toBeCloseTo(0.6, 5);
+    expect(r.rows[1]).toEqual({ opponentId: 999, games: 0, winrate: 0, reliable: false });
+    // Campeón sin partidas en el rol: todo en cero, sin romper.
+    expect(ex.matchupsVs(5, 'MIDDLE', [134], 'standard').rows[0]!.games).toBe(0);
+  });
 });

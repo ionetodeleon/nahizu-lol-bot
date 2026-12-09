@@ -8,6 +8,7 @@ import {
   type HistoryEntry,
   type ItemRecommendation,
   type LiveSnapshot,
+  type ScoutedPlayer,
   type MatchupSheet,
   type ThreatProfile,
 } from '@lolcoach/shared';
@@ -51,6 +52,8 @@ export function InGamePanel({
   powerWindows = false,
   soundOn,
   onRecalculate,
+  scouting = [],
+  metaProfile = 'standard',
 }: {
   snapshot: LiveSnapshot | null;
   maps: DdragonMaps;
@@ -66,6 +69,9 @@ export function InGamePanel({
   powerWindows?: boolean;
   soundOn: boolean;
   onRecalculate?: (() => void) | undefined;
+  /** Scouting de los jugadores con nombre visible (rango y win rate para las tarjetas de «Cara a cara»). */
+  scouting?: ScoutedPlayer[];
+  metaProfile?: string;
 }) {
   const compact = useCompact();
   const hud = useHud('game', snapshot?.gameMode);
@@ -298,6 +304,8 @@ export function InGamePanel({
                 maps={maps}
                 snapshot={snapshot}
                 matchup={matchup ?? null}
+                scouting={scouting}
+                profile={metaProfile}
               />
             </div>
           </div>

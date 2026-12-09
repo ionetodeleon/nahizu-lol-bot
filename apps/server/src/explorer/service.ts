@@ -112,6 +112,25 @@ export class ChampionExplorer {
   }
 
   /** Detalle de un campeón: runas, hechizos, iniciales, core, botas, ranuras 4–6, habilidades y emparejamientos. */
+  /**
+   * Cara a cara: cómo le va a `championId` (en `role`) contra cada campeón rival de la lista, de la meta guardada (`matchup`).
+   * `games: 0` = sin datos de ese enfrentamiento. `reliable` = muestra suficiente; si no, la pantalla avisa que es chica.
+   */
+  matchupsVs(championId: number, role: string, opponents: number[], profile: MetaProfile) {
+    const patch = this.store.patches(championId, role, profile)[0] ?? this.patchFor(profile);
+    const all = this.store.stats({ patch, championId, role, profile }, 'matchup');
+    return {
+      patch,
+      minSample: this.store.opts.minSample,
+      rows: opponents.map((opponentId) => {
+        const s = all.find((x) => x.key === String(opponentId));
+        return s
+          ? { opponentId, games: s.games, winrate: s.winrate, reliable: s.reliable }
+          : { opponentId, games: 0, winrate: 0, reliable: false };
+      }),
+    };
+  }
+
   detail(championId: number, role: string, profile: MetaProfile) {
     const patch = this.store.patches(championId, role, profile)[0] ?? this.patchFor(profile);
     const g = { patch, championId, role, profile };

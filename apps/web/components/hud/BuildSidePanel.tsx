@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import type { ItemRecommendation, LivePlayer, LiveSnapshot, MatchupSheet } from '@lolcoach/shared';
+import type {
+  ItemRecommendation,
+  LivePlayer,
+  LiveSnapshot,
+  MatchupSheet,
+  ScoutedPlayer,
+} from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { POSITION_LABEL } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
@@ -9,6 +15,7 @@ import { PillTabs } from '@/components/ui/kit/Tabs';
 import { SkillBadge, SkillGrid, SkillPriority } from '@/components/ui/kit/SkillGrid';
 import { MatchupCard } from '@/components/MatchupCard';
 import { BuildDetails } from './NextItemHero';
+import { FaceToFace } from './FaceToFace';
 
 type SideTab = 'build' | 'face';
 
@@ -22,13 +29,18 @@ export function BuildSidePanel({
   maps,
   snapshot,
   matchup,
+  scouting = [],
+  profile = 'standard',
 }: {
   rec: ItemRecommendation;
   me: LivePlayer | undefined;
   maps: DdragonMaps;
   snapshot: LiveSnapshot;
   matchup: MatchupSheet | null;
+  scouting?: ScoutedPlayer[];
+  profile?: string;
 }) {
+  const enemies = snapshot.players.filter((p) => me && p.team !== me.team && !p.isBot);
   const [tab, setTab] = useState<SideTab>('build');
   const role = me?.position ? (POSITION_LABEL[me.position.toLowerCase()] ?? me.position) : null;
   const hint = rec.skill ?? null;
@@ -79,13 +91,24 @@ export function BuildSidePanel({
               <BuildDetails rec={rec} maps={maps} />
             </Panel>
           </div>
-        ) : matchup ? (
-          <MatchupCard sheet={matchup} compact />
         ) : (
-          <p className="text-sm text-dim">
-            Todavía no tengo la ficha de este emparejamiento. Aparece cuando se ve tu rival de
-            línea.
-          </p>
+          <div className="flex flex-col gap-3">
+            {matchup ? (
+              <MatchupCard sheet={matchup} compact />
+            ) : (
+              <p className="text-sm text-dim">
+                Todavía no tengo la ficha de este emparejamiento. Aparece cuando se ve tu rival de
+                línea.
+              </p>
+            )}
+            <FaceToFace
+              me={me}
+              enemies={enemies}
+              scouting={scouting}
+              maps={maps}
+              profile={profile}
+            />
+          </div>
         )}
       </div>
     </aside>

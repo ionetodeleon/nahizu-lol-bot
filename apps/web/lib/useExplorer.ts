@@ -100,3 +100,36 @@ export function useChampionDetail(
   }, [sel?.championId, sel?.role, profile]);
   return detail;
 }
+
+export interface VsRow {
+  opponentId: number;
+  games: number;
+  winrate: number;
+  reliable: boolean;
+}
+export interface MatchupsVs {
+  patch: string;
+  minSample: number;
+  rows: VsRow[];
+}
+
+/** Cómo le va a mi campeón contra cada rival (de la meta guardada). `undefined` = cargando; `null` = sin respuesta. */
+export function useMatchupsVs(
+  sel: { championId: number; role: string } | null,
+  opponents: number[],
+  profile: string,
+) {
+  const [vs, setVs] = useState<MatchupsVs | null | undefined>(undefined);
+  const key = opponents.join(',');
+  useEffect(() => {
+    if (!sel || opponents.length === 0) return setVs(undefined);
+    let live = true;
+    void get<MatchupsVs>(
+      `/api/champions/${sel.championId}/${sel.role}/vs?profile=${profile}&opponents=${key}`,
+    ).then((j) => live && setVs(j));
+    return () => {
+      live = false;
+    };
+  }, [sel?.championId, sel?.role, key, profile]);
+  return vs;
+}

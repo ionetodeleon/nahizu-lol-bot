@@ -414,6 +414,25 @@ async function layout(page, label, { vertical }) {
   await T(p, 'meta-profile-standard').click();
   await settle(p, 1500);
 
+  // 8 · Cara a cara por jugador (tarjetas de rivales con rango y matchup de la meta)
+  await goto(p, 'samira-ranuras-meta', 1500);
+  await T(p, 'side-tabs').getByRole('tab', { name: 'Cara a cara' }).click();
+  await p.waitForSelector('[data-testid="face-player"]', { timeout: 8000 });
+  await settle(p, 800);
+  ok(
+    '8 · Cara a cara: una tarjeta por rival (5)',
+    (await p.locator('[data-testid="face-player"]').count()) === 5,
+    String(await p.locator('[data-testid="face-player"]').count()),
+  );
+  ok(
+    '8 · Cara a cara: cada tarjeta dice el matchup o que no hay datos (nunca en blanco)',
+    (await p.$$eval('[data-testid="face-vs"]', (els) =>
+      els.every((e) => /contra|Sin datos|Buscando/.test(e.textContent ?? '')),
+    )),
+    '',
+  );
+  await T(p, 'side-tabs').getByRole('tab', { name: 'Build' }).click();
+
   // 8 · Layout 1920×1080
   for (const [scenario, t, label] of [
     ['samira-ranuras-meta', 1500, 'En juego'],

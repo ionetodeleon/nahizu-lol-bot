@@ -586,6 +586,27 @@ export async function buildApp(
     },
   );
 
+  // Cara a cara: mi campeón contra cada rival (de la meta guardada). `?opponents=1,2,3`.
+  app.get<{
+    Params: { id: string; role: string };
+    Querystring: { profile?: string; opponents?: string };
+  }>('/api/champions/:id/:role/vs', async (req, reply) => {
+    const id = Number(req.params.id);
+    const opponents = (req.query.opponents ?? '')
+      .split(',')
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .slice(0, 10);
+    if (!deps.explorer || !Number.isInteger(id) || id <= 0)
+      return reply.code(404).send({ error: 'No tengo datos de ese campeón.' });
+    return deps.explorer.matchupsVs(
+      id,
+      req.params.role.toUpperCase(),
+      opponents,
+      profileOf(req.query.profile),
+    );
+  });
+
   // Build personal: mis campeones con partidas, la tabla de un campeón/rol y «actualizar mis partidas».
   app.get('/api/personal', async () => ({
     total: deps.personal?.total() ?? 0,
