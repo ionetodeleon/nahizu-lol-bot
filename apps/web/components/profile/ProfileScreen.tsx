@@ -28,6 +28,7 @@ import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
+import { useLookup } from '@/lib/useLookup';
 import { GameImage } from '@/components/ui/GameImage';
 import { Panel } from '@/components/ui/kit/Panel';
 
@@ -540,8 +541,22 @@ function DuosCard() {
 }
 
 /** Pantalla de lobby = tu perfil (rango, últimas partidas, desempeño). Todo viene del cliente de LoL: no necesita key de Riot. */
-export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
-  const { data, loading, error } = useProfile(true);
+export function ProfileScreen({
+  maps,
+  lookupId = null,
+  onCloseLookup,
+}: {
+  maps: DdragonMaps;
+  /** Riot ID de otro jugador (buscador): muestra su perfil con la misma pantalla, sin lo que es solo tuyo (metas, foco, dúos). */
+  lookupId?: string | null;
+  onCloseLookup?: () => void;
+}) {
+  const own = useProfile(!lookupId);
+  const other = useLookup(lookupId);
+  const external = lookupId !== null;
+  const data = external ? other.data : own.data;
+  const loading = external ? other.loading : own.loading;
+  const error = external ? !!other.error : own.error;
   const postFocus = usePostGameFocus(true);
   const [page, setPage] = useState(0);
   const now = data?.updatedAt ?? 0;
@@ -550,6 +565,26 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
     [data],
   );
   if (loading && !data) return <Skeleton />;
+  if (external && !data)
+    return (
+      <div
+        className="flex flex-1 flex-col items-start justify-center gap-3 p-6 sm:p-12"
+        data-testid="lookup-error"
+      >
+        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{lookupId}</h2>
+        <p className="max-w-2xl text-lg text-dim" role="alert">
+          {other.error ?? 'No encontré a ese jugador.'}
+        </p>
+        <button
+          type="button"
+          onClick={onCloseLookup}
+          className="rounded-lg border border-line px-4 py-2 text-sm font-semibold hover:border-accent"
+          data-testid="lookup-back"
+        >
+          ← Volver a mi perfil
+        </button>
+      </div>
+    );
   if (!data || !data.available)
     return (
       <div
@@ -597,12 +632,24 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
-                Tu perfil
+                {external ? 'Perfil de jugador' : 'Tu perfil'}
               </div>
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {data.summoner ? `${data.summoner.gameName}#${data.summoner.tagLine}` : 'Invocador'}
               </h2>
-              {data.summoner && <div className="text-sm text-dim">Nivel {data.summoner.level}</div>}
+              {data.summoner && data.summoner.level > 0 && (
+                <div className="text-sm text-dim">Nivel {data.summoner.level}</div>
+              )}
+              {external && (
+                <button
+                  type="button"
+                  onClick={onCloseLookup}
+                  className="mt-2 rounded-lg border border-line px-3 py-1 text-xs font-semibold hover:border-accent"
+                  data-testid="lookup-back"
+                >
+                  ← Volver a mi perfil
+                </button>
+              )}
             </div>
             {solo ? (
               <div className="text-right">
@@ -646,9 +693,11 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           )}
         </section>
 
-        <Card title="Historial de LP" testId="profile-lp">
-          <LpChart data={data} />
-        </Card>
+        {!external && (
+          <Card title="Historial de LP" testId="profile-lp">
+            <LpChart data={data} />
+          </Card>
+        )}
 
         <Card
           title={
@@ -685,8 +734,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           )}
         </Card>
 
-        <GoalsCard />
-        <FocusCard matches={matches} reference={data.reference} post={postFocus} />
+        {!external && <GoalsCard />}
+        {!external && <FocusCard matches={matches} reference={data.reference} post={postFocus} />}
 
         <Card title="Historial de partidas" testId="profile-history">
           <ul className="flex flex-col gap-2">
@@ -765,8 +814,8 @@ export function ProfileScreen({ maps }: { maps: DdragonMaps }) {
           </table>
         </Card>
         <MasteryCard masteries={data.masteries} maps={maps} />
-        <MyStatsCard maps={maps} />
-        <DuosCard />
+        {!external && <MyStatsCard maps={maps} />}
+        {!external && <DuosCard />}
         <Card title="Roles" testId="profile-roles">
           <ul className="flex flex-col gap-2 text-sm">
             {roles.map((r) => (

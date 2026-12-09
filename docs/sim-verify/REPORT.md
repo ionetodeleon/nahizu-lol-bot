@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-09T21:10:16.846Z
+Corrida: 2026-12-09T22:24:58.516Z
 
-**174/174 comprobaciones OK**
+**177/178 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -64,6 +64,10 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
 | ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mejor rango: Plati |
 | ✅ | 9 · Lobby: gráfico de LP |  |
+| ✅ | 9 · Historial: hechizos y runas por partida |  |
+| ✅ | 9 · Buscador: ofrece «Ver el perfil de» |  |
+| ✅ | 9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas) | PERFIL DE JUGADOR Hide on bush#KR1 ← Volver a mi perfil Solo/Dúo Diamante II 47 PL 142V 118D · 55 %  |
+| ✅ | 9 · Buscador: cuenta inexistente → mensaje claro | Nadie#0000 No encontré a Nadie#0000 en esta región. Revisá el nombre, la etiqueta y la región. ← Volver a mi perfil |
 | ✅ | 9 · Lobby: resumen de las últimas 20 |  |
 | ✅ | 9 · Lobby: radar de desempeño |  |
 | ✅ | 9 · Lobby: tabla de campeones con Samira primera |  |
@@ -83,7 +87,7 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
 | ✅ | 9 · 1920×1080 Lobby: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 9 · 1920×1080 Lobby: sin texto cortado |  |
-| ✅ | 8 · 1920×1080: sin errores de consola |  |
+| ❌ | 8 · 1920×1080: sin errores de consola | Failed to load resource: the server responded with a status of 404 (Not Found) |
 | ✅ | 10 · Arena: tarjeta de aumentos con datos del campeón | champion |
 | ✅ | 10 · Arena: sin opciones ofrecidas la Live API no inventa (hay tier list) |  |
 | ✅ | 10 · Arena: ítems de Arena y compañeros de dúo |  |
@@ -128,7 +132,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2808 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2815 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

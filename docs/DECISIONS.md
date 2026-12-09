@@ -654,3 +654,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 254. Historial con hechizos y runas por partida
 - `ProfileMatch` suma `spells` (ids D/F) y `runes` (`keystoneId`, `primaryStyleId`, `subStyleId`), leídos de la LCU (`spell1Id/2Id`, `perk0`, `perkPrimaryStyle/SubStyle`); `null`/vacío si el origen no los trae. Solo ids: nombres e íconos salen de Data Dragon. Cada fila del historial muestra los dos hechizos y la runa clave + árbol secundario.
 - Las partidas siguen pidiéndose al cliente (y cacheándose en el servicio), no se persisten en la base: no hay datos nuevos en disco.
+
+## 255. Buscador de jugadores por Riot ID
+- La barra de búsqueda reconoce «Nombre#TAG» y ofrece «Ver el perfil de…»; abre la misma `ProfileScreen` con `lookupId`. Servidor: `GET /api/lookup?riotId=` → `LookupService` (account-v1 → league-v4 + maestría + match-v5 de las últimas 10 partidas solo/dúo; 12–13 pedidos, con caché de 5 min). Reutiliza `splitRiotId` (espacios, tildes, invisibles).
+- Muestra rango, resumen, historial (con hechizos/runas/ítems), campeones, roles y maestría. Oculta lo que es solo del dueño (LP histórico, metas, foco, dúos). Nivel desconocido → no se muestra.
+- «No encontré la cuenta» responde 200 con `{error, code}` (resultado normal, no falla). Sin key de Riot: «hace falta la conexión con Riot». Solo datos públicos; en el simulador usa `sim/fake-lookup.ts` (Hide on bush#KR1).

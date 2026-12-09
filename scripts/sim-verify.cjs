@@ -439,6 +439,34 @@ async function layout(page, label, { vertical }) {
   );
   ok('9 · Lobby: gráfico de LP', (await T(p, 'profile-lp-chart').count()) > 0, '');
   ok(
+    '9 · Historial: hechizos y runas por partida',
+    (await T(p, 'history-loadout').count()) > 0,
+    '',
+  );
+  // Buscador de jugadores (Riot ID con espacio) → misma pantalla de perfil.
+  await T(p, 'global-search').fill('Hide on bush#KR1');
+  ok('9 · Buscador: ofrece «Ver el perfil de»', (await T(p, 'search-player').count()) > 0, '');
+  await T(p, 'search-player').locator('button').click();
+  await p.waitForSelector('[data-testid="profile-rank"]', { timeout: 10000 });
+  ok(
+    '9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas)',
+    /Hide on bush#KR1/.test((await text(p, 'profile-rank')) ?? '') &&
+      /Diamante II/.test((await text(p, 'profile-rank')) ?? '') &&
+      (await p.locator('[data-testid="history-row"]').count()) === 10,
+    (await text(p, 'profile-rank'))?.slice(0, 100) ?? '',
+  );
+  await T(p, 'lookup-back').click();
+  await T(p, 'global-search').fill('Nadie#0000');
+  await T(p, 'search-player').locator('button').click();
+  await p.waitForSelector('[data-testid="lookup-error"]', { timeout: 10000 });
+  ok(
+    '9 · Buscador: cuenta inexistente → mensaje claro',
+    /No encontré a Nadie#0000/.test((await text(p, 'lookup-error')) ?? ''),
+    (await text(p, 'lookup-error')) ?? '',
+  );
+  await T(p, 'lookup-back').click();
+  await settle(p, 800);
+  ok(
     '9 · Lobby: resumen de las últimas 20',
     /20 partidas/i.test(
       (await T(p, 'profile-summary')

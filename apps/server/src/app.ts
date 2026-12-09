@@ -27,6 +27,7 @@ import type { ChampionExplorer } from './explorer/service';
 import type { PersonalService } from './personal/service';
 import type { PostGameService } from './postgame/service';
 import type { ProfileService } from './profile/service';
+import type { LookupService } from './lookup/service';
 import type { AccessStore } from './access/store';
 import type { ProxyMonitor } from './access/monitor';
 import type { AssistantReply } from './assistant/run';
@@ -60,6 +61,7 @@ export interface AppDeps {
   logTail?: () => string[];
   /** Perfil del jugador (pantalla de lobby). */
   profile?: ProfileService;
+  lookup?: LookupService;
   /** Análisis de fin de partida e historial («Mis partidas»). */
   postgame?: PostGameService;
   /** Voz a texto (tecla para hablar): audio → texto. Sin IA configurada, no existe. */
@@ -378,6 +380,19 @@ export async function buildApp(
         updatedAt: Date.now(),
       };
     return svc.get(req.query.force === '1');
+  });
+
+  // Buscador: perfil de cualquier jugador por Riot ID (account-v1 → league-v4 → match-v5). Solo datos públicos.
+  app.get<{ Querystring: { riotId?: string } }>('/api/lookup', async (req, reply) => {
+    const r = await (deps.lookup?.lookup(req.query.riotId ?? '') ??
+      Promise.resolve({
+        ok: false as const,
+        code: 'no_key' as const,
+        message: 'La búsqueda de jugadores no está disponible.',
+      }));
+    if (r.ok) return r.profile;
+    // 200 con `error`: «no encontré la cuenta» es un resultado normal de buscar, no una falla (y no ensucia la consola del navegador).
+    return reply.code(200).send({ error: r.message, code: r.code });
   });
 
   // Fin de partida: el último análisis, el historial («Mis partidas»), el progreso entre partidas y el foco para la próxima.

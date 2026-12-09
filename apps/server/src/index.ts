@@ -56,6 +56,8 @@ import { seedSimMeta } from './sim/seed-meta';
 import { SimService } from './sim/service';
 import { GamePipeline } from './pipeline';
 import { ScoutingService } from './scouting/service';
+import { LookupService } from './lookup/service';
+import { fakeLookupApi } from './sim/fake-lookup';
 import { PreGameService } from './pregame/service';
 import { RuneAdvisor } from './pregame/rune-advisor';
 import { patchOf } from './riot/endpoints';
@@ -371,6 +373,9 @@ const { app } = await buildApp({
     fakeLcu ? fakeLcu.windowMode() : ((await lcu?.api?.windowMode()) ?? null),
   logTail: () => logRing.tail(80),
   profile,
+  get lookup() {
+    return lookup; // se crea más abajo (necesita el cliente de Riot)
+  },
   postgame,
   personal,
   collectMine,
@@ -499,6 +504,11 @@ const scouting = new ScoutingService({
     const list = ddragon.get(config.ddragonLocale)?.champions;
     return list ? new Map(list.map((c) => [c.key, c])) : undefined;
   },
+  log,
+});
+const lookup = new LookupService({
+  api: fakeLcu ? fakeLookupApi : riot?.api,
+  platform: () => settings.get().region,
   log,
 });
 state.snapshotListener = (snap) => safe('Scouting', () => scouting.onSnapshot(snap));

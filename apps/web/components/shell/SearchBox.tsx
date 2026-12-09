@@ -27,6 +27,8 @@ export function SearchBox({
     onSearch(text.trim());
     setQ('');
   };
+  // «Nombre#TAG» = jugador (se abre su perfil); cualquier otra cosa busca un campeón.
+  const looksLikeRiotId = /^.+#[\p{L}\p{N}]{2,}$/u.test(q.trim());
   return (
     <div className="relative w-full max-w-md" role="search">
       <label htmlFor={id} className="sr-only">
@@ -66,7 +68,24 @@ export function SearchBox({
           {region}
         </span>
       </div>
-      {hits.length > 0 && (
+      {looksLikeRiotId && (
+        <ul
+          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-line bg-raised shadow-xl"
+          data-testid="search-player"
+        >
+          <li>
+            <button
+              type="button"
+              onClick={() => go(q)}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-panel2"
+            >
+              Ver el perfil de <strong className="truncate">{q.trim()}</strong>
+              <span className="ml-auto text-xs text-dim">{region}</span>
+            </button>
+          </li>
+        </ul>
+      )}
+      {hits.length > 0 && !looksLikeRiotId && (
         <ul
           className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-lg border border-line bg-raised shadow-xl"
           role="listbox"

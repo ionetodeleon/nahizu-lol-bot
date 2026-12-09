@@ -201,7 +201,12 @@ export default function HomePage() {
   // Sección elegida a mano en la barra lateral (`null` = la app sigue sola la fase del cliente).
   const [section, setSection] = useState<Exclude<SectionId, 'live' | 'home'> | null>(null);
   const [champQuery, setChampQuery] = useState('');
-  useEffect(() => setSection(null), [rawView]); // al cambiar de fase, vuelve a seguir la fase
+  /** Riot ID que se está mirando desde el buscador (null = nada). */
+  const [lookupId, setLookupId] = useState<string | null>(null);
+  useEffect(() => {
+    setSection(null);
+    setLookupId(null);
+  }, [rawView]); // al cambiar de fase, vuelve a seguir la fase
   const patchSummary = usePatchSummary();
 
   const navItems: NavItem[] = [
@@ -246,6 +251,7 @@ export default function HomePage() {
             items={navItems}
             active={activeSection}
             onSelect={(id) => {
+              setLookupId(null);
               if (id === 'history') {
                 setSection(null);
                 setEndOpen(true);
@@ -264,6 +270,11 @@ export default function HomePage() {
               champions={maps.champions}
               region={REGION_LABEL[state.settings?.region ?? 'la2'] ?? 'LAS'}
               onSearch={(q) => {
+                if (/^.+#[\p{L}\p{N}]{2,}$/u.test(q)) {
+                  setLookupId(q);
+                  return;
+                }
+                setLookupId(null);
                 setChampQuery(q);
                 setSection('champions');
               }}
@@ -323,7 +334,13 @@ export default function HomePage() {
                 {state.serverUp && view !== 'client_closed' && (
                   <PageHeader
                     title={
-                      section === 'champions' ? 'Campeones' : section === 'patch' ? 'Parche' : title
+                      lookupId
+                        ? 'Jugador'
+                        : section === 'champions'
+                          ? 'Campeones'
+                          : section === 'patch'
+                            ? 'Parche'
+                            : title
                     }
                     subtitle={state.mock ? 'MODO MOCK' : null}
                   />
@@ -336,6 +353,12 @@ export default function HomePage() {
                       ? 'Cliente detectado, conectando…'
                       : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
                   </Message>
+                ) : lookupId ? (
+                  <ProfileScreen
+                    maps={maps}
+                    lookupId={lookupId}
+                    onCloseLookup={() => setLookupId(null)}
+                  />
                 ) : section === 'patch' ? (
                   <PatchScreen summary={patchSummary} maps={maps} />
                 ) : section === 'champions' ? (
