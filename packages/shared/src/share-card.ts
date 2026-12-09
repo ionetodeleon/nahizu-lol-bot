@@ -46,6 +46,8 @@ export function asProfileMatch(a: PostGameAnalysis): ProfileMatch {
     cs: Math.round((a.metrics.csPerMin ?? 0) * minutes),
     durationSec: a.durationSec,
     items: [],
+    spells: [],
+    runes: null,
     createdAt: 0,
   };
 }

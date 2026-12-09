@@ -39,11 +39,16 @@ export function fakeMatchHistory(now = Date.now()): unknown {
         participants: [
           {
             championId: champ,
+            spell1Id: lane === 'JUNGLE' ? 11 : 4,
+            spell2Id: lane === 'UTILITY' ? 3 : lane === 'JUNGLE' ? 4 : 14,
             timeline: {
               lane: lane === 'UTILITY' ? 'BOTTOM' : lane,
               role: lane === 'UTILITY' ? 'DUO_SUPPORT' : 'SOLO',
             },
             stats: {
+              perk0: 8112,
+              perkPrimaryStyle: 8100,
+              perkSubStyle: 8300,
               win,
               kills: k,
               deaths: d,

@@ -134,8 +134,13 @@ describe('lectura de la LCU', () => {
             participants: [
               {
                 championId: 40,
+                spell1Id: 4,
+                spell2Id: 3,
                 timeline: { lane: 'BOTTOM', role: 'DUO_SUPPORT' },
                 stats: {
+                  perk0: 8214,
+                  perkPrimaryStyle: 8200,
+                  perkSubStyle: 8300,
                   win: true,
                   kills: 1,
                   deaths: 2,
@@ -161,6 +166,8 @@ describe('lectura de la LCU', () => {
       items: [3003],
       vision: 70,
       win: true,
+      spells: [4, 3],
+      runes: { keystoneId: 8214, primaryStyleId: 8200, subStyleId: 8300 },
     });
     expect(parseMatchHistory(null)).toEqual([]);
     expect(parseMatchHistory({ games: { games: [{ gameId: 1 }] } })).toEqual([]);

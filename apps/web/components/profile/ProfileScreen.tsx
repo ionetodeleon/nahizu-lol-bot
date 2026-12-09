@@ -265,6 +265,32 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
         className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-3 text-left"
       >
         <Icon src={champ?.icon} alt={champ?.name ?? `Campeón ${m.championId}`} size="size-12" />
+        <div className="flex items-center gap-1" data-testid="history-loadout">
+          <div className="flex flex-col gap-0.5">
+            {m.spells.slice(0, 2).map((id) => (
+              <Icon
+                key={id}
+                src={maps.spells.get(id)?.icon}
+                alt={maps.spells.get(id)?.name ?? `Hechizo ${id}`}
+                size="size-5"
+              />
+            ))}
+          </div>
+          {m.runes && (
+            <div className="flex flex-col gap-0.5">
+              <Icon
+                src={maps.runes.get(m.runes.keystoneId)?.icon}
+                alt={maps.runes.get(m.runes.keystoneId)?.name ?? `Runa ${m.runes.keystoneId}`}
+                size="size-5"
+              />
+              <Icon
+                src={maps.trees.get(m.runes.subStyleId)?.icon}
+                alt={maps.trees.get(m.runes.subStyleId)?.name ?? `Árbol ${m.runes.subStyleId}`}
+                size="size-5"
+              />
+            </div>
+          )}
+        </div>
         <div className="min-w-[6.5rem]">
           <div className={`text-sm font-bold ${m.win ? 'text-ally' : 'text-bad'}`}>
             {m.win ? 'Victoria' : 'Derrota'}

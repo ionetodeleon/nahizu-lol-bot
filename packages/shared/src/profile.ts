@@ -25,6 +25,17 @@ export const ProfileMatch = z.object({
   createdAt: z.number(),
   /** Asesinatos totales de tu equipo (si se conocen: sale del detalle de la partida). Sirve para la participación en las muertes. */
   teamKills: z.number().int().optional(),
+  /** Hechizos de invocador (ids), en el orden D, F. Vacío si el origen no los trae. */
+  spells: z.array(z.number().int()).default([]),
+  /** Runa clave y estilos (árbol principal y secundario). Solo ids: los nombres e íconos salen de Data Dragon. */
+  runes: z
+    .object({
+      keystoneId: z.number().int(),
+      primaryStyleId: z.number().int(),
+      subStyleId: z.number().int(),
+    })
+    .nullable()
+    .default(null),
 });
 export type ProfileMatch = z.infer<typeof ProfileMatch>;
 
@@ -382,6 +393,15 @@ export function parseMatchHistory(raw: unknown): ProfileMatch[] {
       vision: s.visionScore === undefined ? undefined : num(s.visionScore),
       items,
       createdAt: num(g.gameCreation),
+      spells: [num(p.spell1Id), num(p.spell2Id)].filter((id) => id > 0),
+      runes:
+        num(s.perk0) > 0
+          ? {
+              keystoneId: num(s.perk0),
+              primaryStyleId: num(s.perkPrimaryStyle),
+              subStyleId: num(s.perkSubStyle),
+            }
+          : null,
     });
     if (parsed.success) out.push(parsed.data);
   }

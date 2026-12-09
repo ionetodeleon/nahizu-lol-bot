@@ -650,3 +650,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 253. Corregir roles rivales arrastrando
 - En «Equipo rival» (champ select) cada fila sin rol confirmado se puede arrastrar sobre otra (o usar ▲/▼, que sirve en celular y con teclado) para intercambiar los roles mostrados. Lógica pura en `lib/roleSwap.ts` (con test). Deshacer el intercambio borra la corrección. Se marca «(corregido)».
 - Solo cambia lo que ves; las recomendaciones del servidor siguen usando lo inferido. Se descarta al terminar la selección. Los rivales siguen como «Rival 1…5».
+
+## 254. Historial con hechizos y runas por partida
+- `ProfileMatch` suma `spells` (ids D/F) y `runes` (`keystoneId`, `primaryStyleId`, `subStyleId`), leídos de la LCU (`spell1Id/2Id`, `perk0`, `perkPrimaryStyle/SubStyle`); `null`/vacío si el origen no los trae. Solo ids: nombres e íconos salen de Data Dragon. Cada fila del historial muestra los dos hechizos y la runa clave + árbol secundario.
+- Las partidas siguen pidiéndose al cliente (y cacheándose en el servicio), no se persisten en la base: no hay datos nuevos en disco.
