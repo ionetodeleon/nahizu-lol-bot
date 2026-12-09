@@ -589,3 +589,9 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - «Mi perfil» y «Builds» quedan para las Partes 4 y 5; el encabezado de champ select con círculos de bans/picks y timer llega con la Parte 2.
 - Los `data-testid` de las pestañas anteriores se mantienen en la barra lateral (tour y sim siguen válidos). `devIndicators: false` en dev para que el indicador de Next no tape el botón inferior.
 - BuildRow: tope de caracteres bajado (88/62) porque la columna es más angosta con la barra lateral.
+
+## 241. Rediseño Parte 2: champ select en tres columnas con pestañas Bans · Pick · Equipamiento
+- Cabecera con los bans (círculos grises), tu campeón y el rival de línea; columna izquierda con los dos equipos en filas (azul/rojo); centro con pestañas. La pestaña sigue la fase del coach de draft (`ban` → Bans, `pick` → Pick, resto → Equipamiento) hasta que el usuario elige una a mano.
+- Los rivales siguen como «Rival 1…5»: se muestra el campeón (visible en el juego), nunca el invocador.
+- No hay temporizador: el estado de la LCU que leemos no trae el tiempo restante y no lo inventamos.
+- Pendiente de esta parte (se hace con datos nuevos del server): tabla de mejores picks, lobby insights, comparador Recomendado/High elo en columnas, orden de habilidades y cadena de core dentro de la pestaña (hoy reutiliza PreGameCard).

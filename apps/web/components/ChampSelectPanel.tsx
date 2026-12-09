@@ -11,6 +11,10 @@ import { POSITION_LABEL, splashUrl } from '@/lib/format';
 import { JungleRouteCard } from './JungleRouteCard';
 import { AugmentsCard } from './hud/AugmentsCard';
 import { GameImage } from '@/components/ui/GameImage';
+import { useEffect, useState } from 'react';
+import { PillTabs } from '@/components/ui/kit/Tabs';
+
+type CsTab = 'bans' | 'pick' | 'loadout';
 
 type Champions = ReadonlyMap<number, Champion>;
 
@@ -51,22 +55,31 @@ function roleText(
   return { text: p.championId || p.championPickIntent ? 'Rol sin definir' : 'Sin elegir' };
 }
 
-function TeamRow({
+function TeamColumn({
   title,
+  tone,
   players,
   champions,
   inferred = [],
+  rivalLabels = false,
 }: {
   title: string;
+  tone: 'blue' | 'red';
   players: ChampSelectPlayer[];
   champions: Champions;
   inferred?: InferredEnemyRole[];
+  /** Los rivales se muestran como «Rival 1…5»: nunca se des-anonimiza el champ select. */
+  rivalLabels?: boolean;
 }) {
   return (
-    <div>
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-dim">{title}</h3>
-      <ul className="flex flex-wrap gap-3">
-        {players.map((p) => {
+    <section aria-label={title} data-testid={`team-${tone}`}>
+      <h3
+        className={`mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] ${tone === 'blue' ? 'text-ally' : 'text-bad'}`}
+      >
+        {title}
+      </h3>
+      <ul className="flex flex-col gap-1.5">
+        {players.map((p, i) => {
           const id = p.championId || p.championPickIntent;
           const champion = id ? champions.get(id) : undefined;
           const r = roleText(
@@ -74,16 +87,59 @@ function TeamRow({
             inferred.find((e) => e.cellId === p.cellId),
           );
           return (
-            <li key={p.cellId} className="flex flex-col items-center gap-1">
-              <Portrait champion={champion} size="size-14" />
-              <span className="text-xs text-dim" title={r.title} data-testid="role-label">
-                {r.text}
-                {p.championId && p.locked ? ' ✓' : ''}
-              </span>
+            <li
+              key={p.cellId}
+              className={`flex items-center gap-2.5 rounded-lg border bg-panel px-2 py-1.5 ${
+                p.isLocalPlayer ? 'border-accent/70' : 'border-line'
+              } ${tone === 'blue' ? 'border-l-2 border-l-ally/70' : 'border-l-2 border-l-bad/70'}`}
+              data-testid="team-row"
+            >
+              <Portrait champion={champion} size="size-10" />
+              <div className="min-w-0 flex-1 leading-tight">
+                <div className="truncate text-sm font-semibold">
+                  {p.isLocalPlayer ? 'Vos' : rivalLabels ? `Rival ${i + 1}` : `Aliado ${i + 1}`}
+                  {champion ? ` · ${champion.name}` : ''}
+                </div>
+                <div className="truncate text-xs text-dim" title={r.title} data-testid="role-label">
+                  {r.text}
+                  {p.championId && p.locked ? ' ✓' : ''}
+                </div>
+              </div>
             </li>
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+function BanStrip({ bans, champions }: { bans: number[]; champions: Champions }) {
+  const list = bans.filter((b) => b > 0);
+  return (
+    <div className="flex items-center gap-2" data-testid="ban-strip">
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-dim">Bans</span>
+      {list.length === 0 ? (
+        <span className="text-xs text-dim">Todavía no hay bans</span>
+      ) : (
+        <ul className="flex items-center gap-1">
+          {list.map((id, i) => {
+            const c = champions.get(id);
+            return (
+              <li key={`${id}-${i}`} title={c ? `Baneado: ${c.name}` : 'Baneado'}>
+                {c ? (
+                  <GameImage
+                    src={c.icon}
+                    alt={`Baneado: ${c.name}`}
+                    className="size-7 rounded-full border border-bad/60 opacity-70 grayscale"
+                  />
+                ) : (
+                  <span className="block size-7 rounded-full border border-dashed border-line" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -95,6 +151,7 @@ export function ChampSelectPanel({
   pregame,
   draft,
   matchup,
+  draftPhase,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
@@ -106,13 +163,23 @@ export function ChampSelectPanel({
   draft?: React.ReactNode;
   /** Ficha del matchup (debajo de las runas). */
   matchup?: React.ReactNode;
+  /** Fase que ve el coach de draft (`ban` / `pick` / `locked`), para elegir la pestaña inicial. */
+  draftPhase?: string | null | undefined;
 }) {
   const hud = useHud('select', state ? gameModeForQueue(state.queueId) : null);
-  if (!state) return <p className="text-lg text-dim">Preparando la selección…</p>;
+  const auto: CsTab = draftPhase === 'ban' ? 'bans' : draftPhase === 'pick' ? 'pick' : 'loadout';
+  const [tab, setTab] = useState<CsTab>(auto);
+  const [touched, setTouched] = useState(false);
+  // La pestaña sigue la fase del draft hasta que el usuario elige una a mano.
+  useEffect(() => {
+    if (!touched) setTab(auto);
+  }, [auto, touched]);
+  if (!state) return <p className="p-6 text-lg text-dim">Preparando la selección…</p>;
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
   const lane = state.laneOpponents ?? [];
+  const mode = gameModeForQueue(state.queueId);
   return (
-    <div className="relative flex flex-col gap-6 p-4 sm:gap-8 sm:p-8">
+    <div className="relative flex flex-col gap-4 p-4 sm:px-6" data-testid="champ-select">
       {/* Splash art del campeón de fondo, con capa oscura para mantener el contraste. */}
       {mine && (
         <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden data-testid="splash">
@@ -121,19 +188,19 @@ export function ChampSelectPanel({
             alt={mine.name}
             className="size-full object-cover object-top"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/65 to-bg" />
-          <div className="absolute inset-0 bg-gradient-to-r from-bg/90 via-bg/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-bg/60 via-bg/85 to-bg" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg/95 via-bg/60 to-bg/30" />
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
-        <div className="flex items-center gap-5">
-          <Portrait champion={mine} size="size-20 sm:size-28" />
-          <div>
-            <div className="text-sm font-semibold uppercase tracking-wide text-dim">Tu campeón</div>
-            <div className="break-words text-2xl font-bold sm:text-3xl">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2" data-testid="cs-header">
+        <BanStrip bans={state.bans} champions={champions} />
+        <div className="flex items-center gap-3 text-sm">
+          <Portrait champion={mine} size="size-9" />
+          <div className="leading-tight">
+            <div className="font-semibold">
               {mine?.name ?? (state.myChampionId ? `#${state.myChampionId}` : 'Sin elegir')}
             </div>
-            <div className="text-lg text-dim">
+            <div className="text-xs text-dim">
               {POSITION_LABEL[state.myPosition] ?? 'Posición sin asignar'} ·{' '}
               {state.myChampionLocked
                 ? 'Bloqueado'
@@ -142,38 +209,28 @@ export function ChampSelectPanel({
                   : 'Elegí un campeón'}
             </div>
           </div>
-        </div>
-        <span className="text-2xl font-bold text-dim">vs</span>
-        <div className="flex items-center gap-5">
+          <span className="text-dim">vs</span>
           {lane.length === 0 ? (
-            <>
-              <Portrait champion={undefined} size="size-28" />
-              <div>
-                <div className="text-sm font-semibold uppercase tracking-wide text-dim">
-                  Rival de línea
-                </div>
-                <div className="text-3xl font-bold">Todavía no se ve</div>
-              </div>
-            </>
+            <span className="text-xs text-dim">Rival de línea: todavía no se ve</span>
           ) : (
             lane.map((o) => {
               const c = champions.get(o.championId);
               return (
                 <div
                   key={o.championId}
-                  className="flex items-center gap-4"
+                  className="flex items-center gap-2"
                   data-testid="lane-opponent"
                 >
-                  <Portrait champion={c} size={lane.length > 1 ? 'size-20' : 'size-28'} />
-                  <div>
-                    <div className="text-sm font-semibold uppercase tracking-wide text-dim">
+                  <Portrait champion={c} size="size-9" />
+                  <div className="leading-tight">
+                    <div className="text-xs text-dim">
                       {lane.length > 1
                         ? `Rival · ${POSITION_LABEL[o.role] ?? o.role}`
                         : 'Rival de línea'}
                     </div>
-                    <div className="text-2xl font-bold">{c?.name ?? `#${o.championId}`}</div>
+                    <div className="text-sm font-semibold">{c?.name ?? `#${o.championId}`}</div>
                     {!o.known && (
-                      <div className="text-sm text-dim">
+                      <div className="text-[11px] text-dim">
                         ≈ {Math.round(o.confidence * 100)} % seguro
                       </div>
                     )}
@@ -184,27 +241,72 @@ export function ChampSelectPanel({
           )}
         </div>
       </div>
-      <div className="flex gap-16">
-        <TeamRow title="Tu equipo" players={state.myTeam} champions={champions} />
-        <TeamRow
-          title="Equipo rival"
-          players={state.theirTeam}
-          champions={champions}
-          inferred={state.enemyRoles ?? []}
-        />
+      <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3">
+          <TeamColumn tone="blue" title="Tu equipo" players={state.myTeam} champions={champions} />
+          <TeamColumn
+            tone="red"
+            title="Equipo rival"
+            players={state.theirTeam}
+            champions={champions}
+            inferred={state.enemyRoles ?? []}
+            rivalLabels
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <PillTabs<CsTab>
+            label="Etapas de la selección"
+            testId="cs-tabs"
+            value={tab}
+            onChange={(t) => {
+              setTouched(true);
+              setTab(t);
+            }}
+            tabs={[
+              { id: 'bans', label: 'Bans', dot: draftPhase === 'ban' },
+              { id: 'pick', label: 'Pick', dot: draftPhase === 'pick' },
+              { id: 'loadout', label: 'Equipamiento' },
+            ]}
+          />
+          {tab === 'bans' &&
+            (hud.has('sel-draft') && draftPhase === 'ban' ? (
+              draft
+            ) : (
+              <p className="rounded-xl border border-line bg-panel/80 p-4 text-sm text-dim">
+                {draftPhase === 'ban'
+                  ? 'Los bans sugeridos están ocultos en tu HUD.'
+                  : 'La fase de bans terminó o todavía no empezó. Los bans de la partida están arriba.'}
+              </p>
+            ))}
+          {tab === 'pick' &&
+            (hud.has('sel-draft') && draftPhase === 'pick' ? (
+              draft
+            ) : (
+              <p className="rounded-xl border border-line bg-panel/80 p-4 text-sm text-dim">
+                {draftPhase === 'locked'
+                  ? 'Ya bloqueaste tu campeón: mirá la pestaña Equipamiento.'
+                  : 'Todavía no es tu turno de elegir. Cuando lo sea, te sugiero picks acá.'}
+              </p>
+            ))}
+          {tab === 'loadout' && (
+            <>
+              {hud.has('sel-jungla') && state.myPosition === 'jungle' && state.myChampionId > 0 && (
+                <JungleRouteCard championId={state.myChampionId} side={state.mySide} active />
+              )}
+              {hud.has('sel-aug') && maps && state.myChampionId > 0 && mode === 'CHERRY' && (
+                <AugmentsCard
+                  gameMode="CHERRY"
+                  championId={state.myChampionId}
+                  maps={maps}
+                  compact
+                />
+              )}
+              {pregame}
+              {hud.has('sel-matchup') && matchup}
+            </>
+          )}
+        </div>
       </div>
-      {hud.has('sel-draft') && draft}
-      {hud.has('sel-jungla') && state.myPosition === 'jungle' && state.myChampionId > 0 && (
-        <JungleRouteCard championId={state.myChampionId} side={state.mySide} active />
-      )}
-      {hud.has('sel-aug') &&
-        maps &&
-        state.myChampionId > 0 &&
-        gameModeForQueue(state.queueId) === 'CHERRY' && (
-          <AugmentsCard gameMode="CHERRY" championId={state.myChampionId} maps={maps} compact />
-        )}
-      {pregame}
-      {hud.has('sel-matchup') && matchup}
     </div>
   );
 }
