@@ -611,3 +611,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 244. Rediseño Parte 4: perfil con el lenguaje del kit
 - Las tarjetas del perfil usan `Panel` (mismo título con barra dorada), las filas del historial muestran victoria en azul y derrota en rojo con los ítems en la fila (el detalle sigue al abrir). Todo lo que ya existía (LP, últimas 20, radar, campeones, maestrías, objetivos, foco, «Jugaste con») se mantiene.
 - Abrir el perfil de cualquier jugador desde el buscador y los hechizos/runas por partida necesitan datos que el recolector no guarda hoy; quedan anotados en STATUS.
+
+## 245. Rediseño Parte 5: campeones con el kit
+- Tier list: tabla con encabezado fijo y colores de win rate del kit (azul ≥ 52 %, rojo ≤ 48 %); filtros por rol y perfil/modo y búsqueda se mantienen. Ficha del campeón con el layout de Equipamiento: árbol de runas de la página más jugada, cadena del core con flechas, prioridad de habilidades; «Tu build personal» sigue comparando con la meta.
+- Sin letras de tier (S/A/B…): no hay un criterio medible detrás y no lo inventamos. «Aprender el campeón» queda para una versión posterior (necesita contenido propio, no datos de la meta).

@@ -14,6 +14,11 @@ import { usePersonal, type PersonalTable } from '@/lib/usePersonal';
 import { useEffect } from 'react';
 import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
+import { Panel } from '@/components/ui/kit/Panel';
+import { RuneTree } from '@/components/ui/kit/RuneTree';
+import { SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
+import { ItemChain } from '@/components/ui/kit/ItemChain';
+import { TEXT, wrTone } from '@/components/ui/kit/tone';
 
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
@@ -22,12 +27,7 @@ const roleLabel = (r: string) =>
 type SortKey = 'winrate' | 'share' | 'games';
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-3.5">
-      <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-dim">{title}</h4>
-      {children}
-    </section>
-  );
+  return <Panel title={title}>{children}</Panel>;
 }
 
 function Stat({ r, children }: { r: ExplorerRow; children: React.ReactNode }) {
@@ -161,6 +161,17 @@ function Detail({
           )}
           <div className="grid gap-3 lg:grid-cols-2">
             <Block title="Runas">
+              {(() => {
+                const top = d.runePages[0] ? parseRunePageKey(d.runePages[0].key) : null;
+                return top ? (
+                  <RuneTree
+                    primary={maps.trees.get(top.primaryStyleId)}
+                    secondary={maps.trees.get(top.subStyleId)}
+                    selected={[...top.primaryPerkIds, ...top.subPerkIds]}
+                    shards={top.shardIds}
+                  />
+                ) : null;
+              })()}
               <ul className="flex flex-col gap-2">
                 {d.runePages.map((p) => {
                   const parsed = parseRunePageKey(p.key);
@@ -207,6 +218,12 @@ function Detail({
               </ul>
             </Block>
             <Block title="Core y botas">
+              <ItemChain
+                items={d.core.slice(0, 3).map((c) => ({ id: Number(c.key) }))}
+                itemMap={maps.items}
+                size="md"
+                testId="exp-core-chain"
+              />
               <ul className="flex flex-col gap-2">
                 {d.core.map((c) => (
                   <Stat key={`${c.step}-${c.key}`} r={c}>
@@ -247,7 +264,11 @@ function Detail({
               <ul className="flex flex-col gap-2">
                 {d.skillOrder.map((s) => (
                   <Stat key={s.key} r={s}>
-                    <span className="num font-semibold">{s.key.split('>').join(' › ')}</span>
+                    <SkillPriority
+                      order={s.key
+                        .split('>')
+                        .filter((k): k is SkillKey => ['Q', 'W', 'E', 'R'].includes(k))}
+                    />
                   </Stat>
                 ))}
               </ul>
@@ -407,60 +428,62 @@ export function ChampionExplorer({
             : 'Ningún campeón coincide con la búsqueda.'}
         </p>
       ) : (
-        <table className="num w-full text-left text-sm" data-testid="exp-table">
-          <thead className="border-b border-line text-xs">
-            <tr>
-              <th scope="col" className="px-2 py-2 font-normal text-dim">
-                Campeón
-              </th>
-              {!modeProfile && (
+        <div className="overflow-auto rounded-lg border border-line bg-panel">
+          <table className="num w-full text-left text-sm" data-testid="exp-table">
+            <thead className="sticky top-0 border-b border-line bg-panel text-xs uppercase tracking-wide">
+              <tr>
                 <th scope="col" className="px-2 py-2 font-normal text-dim">
-                  Rol
+                  Campeón
                 </th>
-              )}
-              {th('winrate', 'Victorias')}
-              {th('share', 'Uso en el rol')}
-              {th('games', 'Partidas')}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r: TierRow) => {
-              const c = maps.champions.get(r.championId);
-              return (
-                <tr
-                  key={`${r.championId}-${r.role}`}
-                  className="border-b border-line/60 hover:bg-raised/50"
-                >
-                  <td className="px-2 py-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setSel({ championId: r.championId, role: r.role })}
-                      className="flex items-center gap-2 rounded-md text-left hover:text-accent"
-                      data-testid="exp-champ"
-                    >
-                      {c && (
-                        <GameImage
-                          src={c.icon}
-                          alt={c.name}
-                          className="size-8 rounded-md border border-line"
-                        />
-                      )}
-                      <span className="font-semibold">{c?.name ?? `#${r.championId}`}</span>
-                    </button>
-                  </td>
-                  {!modeProfile && <td className="px-2 py-1.5 text-dim">{roleLabel(r.role)}</td>}
-                  <td
-                    className={`px-2 py-1.5 text-right font-semibold ${r.winrate >= 0.52 ? 'text-ok' : r.winrate <= 0.48 ? 'text-bad' : ''}`}
+                {!modeProfile && (
+                  <th scope="col" className="px-2 py-2 font-normal text-dim">
+                    Rol
+                  </th>
+                )}
+                {th('winrate', 'Victorias')}
+                {th('share', 'Uso en el rol')}
+                {th('games', 'Partidas')}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r: TierRow) => {
+                const c = maps.champions.get(r.championId);
+                return (
+                  <tr
+                    key={`${r.championId}-${r.role}`}
+                    className="border-b border-line/60 hover:bg-raised/50"
                   >
-                    {pct(r.winrate)}
-                  </td>
-                  <td className="px-2 py-1.5 text-right text-dim">{pct(r.share)}</td>
-                  <td className="px-2 py-1.5 text-right text-dim">{num(r.games)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    <td className="px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSel({ championId: r.championId, role: r.role })}
+                        className="flex items-center gap-2 rounded-md text-left hover:text-accent"
+                        data-testid="exp-champ"
+                      >
+                        {c && (
+                          <GameImage
+                            src={c.icon}
+                            alt={c.name}
+                            className="size-8 rounded-md border border-line"
+                          />
+                        )}
+                        <span className="font-semibold">{c?.name ?? `#${r.championId}`}</span>
+                      </button>
+                    </td>
+                    {!modeProfile && <td className="px-2 py-1.5 text-dim">{roleLabel(r.role)}</td>}
+                    <td
+                      className={`px-2 py-1.5 text-right font-semibold ${TEXT[wrTone(r.winrate)]}`}
+                    >
+                      {pct(r.winrate)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right text-dim">{pct(r.share)}</td>
+                    <td className="px-2 py-1.5 text-right text-dim">{num(r.games)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className="text-xs text-dim">
         Datos de la meta guardada en este equipo (parche {tier?.patch || '—'}). El porcentaje de
