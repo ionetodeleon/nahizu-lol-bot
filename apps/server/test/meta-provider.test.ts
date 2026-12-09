@@ -106,8 +106,9 @@ describe('MetaService', () => {
     add(2, 1, { itemsFinal: [3031] }, '16.23');
     store.aggregateAll();
     expect(svc('16.23').forChampion(777, 'middle')!.info).toMatchObject({
-      patch: '16.22',
-      games: 40,
+      patch: '16.23',
+      alsoPatch: '16.22',
+      games: 42,
       fallback: true,
       currentPatch: '16.23',
       currentGames: 2,

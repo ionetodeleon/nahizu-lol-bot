@@ -128,7 +128,13 @@ export function buildPreGame(
   const notes: string[] = [];
   const g =
     resolved && picked
-      ? { patch: resolved.patch, championId, role, profile: picked.profile }
+      ? {
+          patch: resolved.patch,
+          alsoPatch: resolved.alsoPatch,
+          championId,
+          role,
+          profile: picked.profile,
+        }
       : null;
   const metaInfo: MetaInfo | null =
     resolved && picked
@@ -138,6 +144,7 @@ export function buildPreGame(
           fallback: resolved.fallback,
           currentPatch: resolved.currentPatch,
           currentGames: resolved.currentGames,
+          alsoPatch: resolved.alsoPatch ?? null,
           ...deps.meta.profileInfo(
             championId,
             role,
@@ -154,7 +161,9 @@ export function buildPreGame(
     );
   if (resolved?.fallback)
     notes.push(
-      `Todavía hay pocos datos del parche ${patchLabel(resolved.currentPatch)}: uso el ${patchLabel(resolved.patch)} (${count(resolved.games, 'partida', 'partidas')}).`,
+      resolved.alsoPatch
+        ? `Todavía hay pocos datos del parche ${patchLabel(resolved.currentPatch)}: sumo el ${patchLabel(resolved.patch)} y el ${patchLabel(resolved.alsoPatch)} (${count(resolved.games, 'partida', 'partidas')}).`
+        : `Todavía hay pocos datos del parche ${patchLabel(resolved.currentPatch)}: uso el ${patchLabel(resolved.patch)} (${count(resolved.games, 'partida', 'partidas')}).`,
     );
 
   // ── Runas

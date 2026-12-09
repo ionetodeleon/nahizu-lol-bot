@@ -96,6 +96,8 @@ export const MetaInfo = z.object({
   currentPatch: z.string(),
   /** Partidas que hay del parche actual (para el aviso de fallback). */
   currentGames: z.number().int(),
+  /** Parche anterior que se sumó porque el actual no alcanzaba la muestra (siempre los dos últimos, nunca más); `null` si se usó uno solo. */
+  alsoPatch: z.string().nullable().default(null),
   /** Perfil de la meta usado ("Builds (estándar)" o "High elo") y cómo se llama ("Builds (estándar) · Esmeralda+"). */
   profile: MetaProfile.default('standard'),
   profileName: z.string().default(''),

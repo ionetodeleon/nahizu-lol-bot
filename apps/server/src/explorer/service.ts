@@ -136,11 +136,11 @@ export class ChampionExplorer {
     const g = { patch, championId, role, profile };
     const total = this.store.total(g);
     const top = (c: MetaCategory, limit: number, ctx = '') =>
-      this.store.stats(g, c, { limit, ctx }).map(row);
+      this.store.stats(g, c, { limit, ctx, onlyReliable: true }).map(row);
     const slots = [4, 5, 6].map((slot) => ({
       slot,
       options: this.store
-        .stats(g, 'slot_item')
+        .stats(g, 'slot_item', { onlyReliable: true })
         .filter((s) => s.key.startsWith(`${slot}:`))
         .slice(0, 6)
         .map((s) => ({ ...row(s), key: s.key.split(':')[1]! })),

@@ -102,7 +102,13 @@ export class MetaService {
       if (other === profile) continue;
       const r = this.store.resolvePatch(championId, role, patch, other);
       if (!r) continue;
-      const theirs = this.store.coreSlots({ patch: r.patch, championId, role, profile: other });
+      const theirs = this.store.coreSlots({
+        patch: r.patch,
+        alsoPatch: r.alsoPatch,
+        championId,
+        role,
+        profile: other,
+      });
       const a = (mine?.ids ?? []).join(',');
       const b = (theirs?.ids ?? []).join(',');
       others.push({
@@ -134,7 +140,13 @@ export class MetaService {
       this.cache.delete(key);
       return null;
     }
-    const g = { patch: resolved.patch, championId, role, profile };
+    const g = {
+      patch: resolved.patch,
+      alsoPatch: resolved.alsoPatch,
+      championId,
+      role,
+      profile,
+    };
     const total = this.store.total(g);
     const index = (ctx: string) =>
       new Map(this.store.stats(g, 'item', { ctx }).map((s) => [s.key, s]));
@@ -158,7 +170,13 @@ export class MetaService {
       m = new Map(
         this.store
           .stats(
-            { patch: d.resolved.patch, championId: d.championId, role: d.role, profile: d.profile },
+            {
+              patch: d.resolved.patch,
+              alsoPatch: d.resolved.alsoPatch,
+              championId: d.championId,
+              role: d.role,
+              profile: d.profile,
+            },
             'item',
             {
               ctx: tag,
@@ -275,6 +293,7 @@ export class MetaService {
     };
     const g = {
       patch: data.resolved.patch,
+      alsoPatch: data.resolved.alsoPatch,
       championId: data.championId,
       role: data.role,
       profile: data.profile,
@@ -351,7 +370,7 @@ export class MetaService {
       const start = this.store.stats(g, 'skill_start', { limit: 1, onlyReliable: true })[0];
       return order ? { order: order.key, start: start?.key ?? '', games: order.games } : undefined;
     };
-    const { patch, games, fallback, currentPatch, currentGames } = data.resolved;
+    const { patch, alsoPatch, games, fallback, currentPatch, currentGames } = data.resolved;
     return {
       provider,
       info: {
@@ -360,6 +379,7 @@ export class MetaService {
         fallback,
         currentPatch,
         currentGames,
+        alsoPatch: alsoPatch ?? null,
         ...this.profileInfo(championId, role, picked.profile, picked.fallback, notice),
       },
     };

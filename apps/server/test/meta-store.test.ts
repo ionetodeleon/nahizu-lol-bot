@@ -219,13 +219,35 @@ describe('MetaStore — parche vigente o anterior', () => {
   it('sin muestra en el actual cae al parche anterior y lo marca (para el aviso de la UI)', () => {
     addGames('16.22', 8);
     addGames('16.23', 1);
+    // 1 partida del actual no alcanza: se suman los DOS últimos parches (nunca más).
     expect(store.resolvePatch(777, 'MIDDLE', '16.23')).toEqual({
-      patch: '16.22',
-      games: 8,
+      patch: '16.23',
+      alsoPatch: '16.22',
+      games: 9,
       fallback: true,
       currentPatch: '16.23',
       currentGames: 1,
     });
+  });
+
+  it('sin datos del actual usa el anterior solo; con tres parches flacos no baja a uno viejo', () => {
+    addGames('16.22', 8);
+    expect(store.resolvePatch(777, 'MIDDLE', '16.23')).toMatchObject({
+      patch: '16.22',
+      games: 8,
+      fallback: true,
+    });
+    const s2 = new MetaStore(openMemoryDb(), { minSample: 5 });
+    for (const [patch, n] of [
+      ['16.21', 9],
+      ['16.22', 2],
+      ['16.23', 2],
+    ] as const)
+      for (let i = 0; i < n; i++)
+        s2.insertMatch({ ...base, patch, matchId: `${patch}-${i}` }, [row({ win: i % 2 === 0 })]);
+    s2.aggregateAll();
+    // 16.23 (2) + 16.22 (2) = 4 < 5 y 16.21 NO se mezcla: sin parche usable.
+    expect(s2.resolvePatch(777, 'MIDDLE', '16.23')).toBeNull();
   });
 
   it('elige el anterior MÁS RECIENTE con muestra y nunca uno posterior al actual', () => {

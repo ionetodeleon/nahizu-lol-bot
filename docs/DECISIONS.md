@@ -667,3 +667,10 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 257. Configuración en pestañas y «Novedades» nueva
 - Configuración: seis pestañas (General, HUD en partida, Privacidad y bienestar, Voz y atajos, Conexión y datos, Diagnóstico), cada una un `role="tabpanel"`. Todos los paneles quedan montados y solo el activo se ve (`hidden`), así los campos no pierden lo escrito. Mensajes, «Guardar» y «Reiniciar» quedan fuera de los paneles, siempre visibles. El tour abre solo la pestaña que contiene el objetivo; `sim-verify` usa el helper `tab()`.
 - Novedades: `lib/news.ts` (`WHATS_NEW`, lo más nuevo primero, con tipo Nuevo/Mejora/Arreglo) y `NewsDialog`. La campana y «Ver novedades» abren el diálogo (ya no un mini-tour) y lo marcan como visto. Una instalación nueva no recibe el aviso. Los mini-tours de `NEWS` siguen disponibles desde Ayuda.
+
+## 258. Auditoría de builds: piso por paso, 2 parches máximo, botas por timeline
+- Core: cada paso exige la muestra mínima (30), no 3 partidas. Un paso sin muestra no se recomienda (el core puede tener 2 legendarios).
+- Parche: el vigente; si falta muestra, se suman los dos últimos parches con datos (`MetaInfo.alsoPatch`, aviso «sumo el X y el Y»); si tampoco alcanza no hay recomendación. Nunca se baja a un parche más viejo.
+- Botas: respaldo desde el timeline (nivel 2+ comprada) cuando el inventario final no las trae (los tiradores salían ~100 % sin botas). Lo ya guardado no se recalcula.
+- El detalle del explorador filtra por muestra fiable (antes un set de 7 partidas con win rate alto desplazaba al más jugado).
+- No se pudo comparar contra U.GG/MetaSRC (Cloudflare bloquea clientes automáticos; no se evade ni se scrapea desde la app/proxy). Detalle y límites en `docs/AUDITORIA-BUILDS.md`.

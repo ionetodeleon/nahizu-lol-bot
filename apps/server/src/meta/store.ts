@@ -44,6 +44,8 @@ export interface BenchSample {
 
 export interface Group {
   patch: string;
+  /** Segundo parche, SOLO cuando el vigente no alcanza la muestra: se suman los dos últimos (nunca más de dos). */
+  alsoPatch?: string | undefined;
   championId: number;
   role: string;
   /** Perfil de la meta (por defecto `standard`). */
@@ -66,6 +68,8 @@ export interface MatchRow {
 
 export interface ResolvedPatch {
   patch: string;
+  /** Parche anterior sumado porque el vigente no alcanzaba (los dos últimos, nunca más). */
+  alsoPatch?: string;
   /** Partidas de ese campeón/rol en ese parche. */
   games: number;
   /** `true` si no alcanzó la muestra en el parche actual y se usa uno anterior. */
@@ -76,6 +80,12 @@ export interface ResolvedPatch {
 }
 
 const groupKey = (g: Group) => `${g.patch}|${prof(g)}|${g.championId}|${g.role}`;
+/** Parches de un grupo (1 o 2) y su `IN (?, ?)`. */
+const patchesOf = (g: Group): string[] => (g.alsoPatch ? [g.patch, g.alsoPatch] : [g.patch]);
+const patchIn = (g: Group): string =>
+  `patch IN (${patchesOf(g)
+    .map(() => '?')
+    .join(', ')})`;
 
 export interface CoreStep {
   id: number;
@@ -589,7 +599,7 @@ export class MetaStore {
           .filter((n) => Number.isInteger(n) && n > 0),
         win: r.win as number,
       }));
-    computeCoreSteps(coreData).forEach((st, k) => {
+    computeCoreSteps(coreData, { minGames: this.opts.minSample }).forEach((st, k) => {
       acc.set(`core_step\u0000${k + 1}:${st.id}\u0000`, {
         category: 'core_step',
         // `paso:ítem:partidas que llegaron al paso`: el tercer dato permite saber la proporción de compras con el core ya guardado/importado
@@ -827,10 +837,10 @@ export class MetaStore {
   total(g: Group): { games: number; wins: number } {
     const r = this.db
       .prepare(
-        "SELECT games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = 'total'",
+        `SELECT COALESCE(SUM(games), 0) AS games, COALESCE(SUM(wins), 0) AS wins FROM meta_agg WHERE ${patchIn(g)} AND profile = ? AND champion_id = ? AND role = ? AND category = 'total'`,
       )
-      .get(g.patch, prof(g), g.championId, g.role) as { games: number; wins: number } | undefined;
-    return r ?? { games: 0, wins: 0 };
+      .get(...patchesOf(g), prof(g), g.championId, g.role) as { games: number; wins: number };
+    return r;
   }
 
   /** Los campeón/rol más jugados (con orden de compra) de un parche y perfil, para el chequeo automático del core. */
@@ -851,9 +861,9 @@ export class MetaStore {
     const rows = (
       this.db
         .prepare(
-          "SELECT first3 FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
+          `SELECT first3 FROM meta_participants WHERE ${patchIn(g)} AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''`,
         )
-        .all(g.patch, prof(g), g.championId, g.role) as Array<{ first3: string }>
+        .all(...patchesOf(g), prof(g), g.championId, g.role) as Array<{ first3: string }>
     ).map((r) => r.first3.split('>').map(Number));
     const out: number[] = [];
     for (let k = 0; k < 3; k++) {
@@ -1001,7 +1011,8 @@ export class MetaStore {
     currentPatch: string,
     profile: MetaProfile = DEFAULT_PROFILE,
   ): ResolvedPatch | null {
-    const currentGames = this.total({ patch: currentPatch, championId, role, profile }).games;
+    const gamesOf = (patch: string) => this.total({ patch, championId, role, profile }).games;
+    const currentGames = gamesOf(currentPatch);
     if (currentGames >= this.opts.minSample)
       return {
         patch: currentPatch,
@@ -1010,13 +1021,26 @@ export class MetaStore {
         currentPatch,
         currentGames,
       };
-    for (const patch of this.patches(championId, role, profile)) {
-      if (comparePatches(patch, currentPatch) >= 0) continue;
-      const games = this.total({ patch, championId, role, profile }).games;
-      if (games >= this.opts.minSample)
-        return { patch, games, fallback: true, currentPatch, currentGames };
-    }
-    return null;
+    // Solo los dos últimos parches con datos (el vigente cuenta si tiene alguna partida): nunca se mezclan más ni se baja a uno viejo.
+    const last = this.patches(championId, role, profile).filter(
+      (p) => comparePatches(p, currentPatch) <= 0,
+    );
+    const [first, second] = last;
+    if (!first) return null;
+    const firstGames = first === currentPatch ? currentGames : gamesOf(first);
+    if (firstGames >= this.opts.minSample)
+      return {
+        patch: first,
+        games: firstGames,
+        fallback: first !== currentPatch,
+        currentPatch,
+        currentGames,
+      };
+    if (!second) return null;
+    const both = firstGames + gamesOf(second);
+    return both >= this.opts.minSample
+      ? { patch: first, alsoPatch: second, games: both, fallback: true, currentPatch, currentGames }
+      : null;
   }
 
   /** Rol en el que más se juega un campeón en un parche (para partidas sin posición asignada). `null` si no hay datos. */
@@ -1052,9 +1076,12 @@ export class MetaStore {
     const data = (
       this.db
         .prepare(
-          "SELECT first3, win FROM meta_participants WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''",
+          `SELECT first3, win FROM meta_participants WHERE ${patchIn(g)} AND profile = ? AND champion_id = ? AND role = ? AND first3 IS NOT NULL AND first3 != ''`,
         )
-        .all(g.patch, prof(g), g.championId, g.role) as Array<{ first3: string; win: number }>
+        .all(...patchesOf(g), prof(g), g.championId, g.role) as Array<{
+        first3: string;
+        win: number;
+      }>
     ).map((r) => ({
       ids: r.first3
         .split('>')
@@ -1062,7 +1089,11 @@ export class MetaStore {
         .filter((n) => Number.isInteger(n) && n > 0),
       win: r.win,
     }));
-    const steps = data.length > 0 ? computeCoreSteps(data, o) : this.storedCore(g);
+    // Piso por paso = la muestra mínima de la meta: un legendario con menos partidas que eso no se recomienda como parte del core.
+    const steps =
+      data.length > 0
+        ? computeCoreSteps(data, { minGames: this.opts.minSample, ...o })
+        : this.storedCore(g);
     if (steps.length === 0) return undefined;
     return {
       ids: steps.map((x) => x.id),
@@ -1148,9 +1179,9 @@ export class MetaStore {
     const total = this.total(g).games;
     const rows = this.db
       .prepare(
-        'SELECT key, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category = ? AND ctx = ?',
+        `SELECT key, SUM(games) AS games, SUM(wins) AS wins FROM meta_agg WHERE ${patchIn(g)} AND profile = ? AND champion_id = ? AND role = ? AND category = ? AND ctx = ? GROUP BY key`,
       )
-      .all(g.patch, prof(g), g.championId, g.role, category, o.ctx ?? '') as Array<{
+      .all(...patchesOf(g), prof(g), g.championId, g.role, category, o.ctx ?? '') as Array<{
       key: string;
       games: number;
       wins: number;

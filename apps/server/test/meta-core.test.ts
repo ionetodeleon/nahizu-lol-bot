@@ -67,7 +67,9 @@ describe('core de la meta ítem por ítem (el bug: first3 entero nunca llegaba a
     expect(core.ids[0]).toBe(3031);
     expect(core.steps[0]!.games).toBeGreaterThanOrEqual(30);
     expect(core.reliable).toBe(true);
-    expect(core.ids).toHaveLength(3);
+    // Piso por paso = muestra mínima: el tercer legendario nunca llega a 30 partidas (14/11/8), así que el core es de 2.
+    expect(core.ids).toEqual([3031, 3036]);
+    expect(core.steps[1]!.games).toBe(33);
     expect(core.rows).toBe(59);
   });
 

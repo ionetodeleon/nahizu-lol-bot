@@ -62,6 +62,28 @@ describe('ítems finales', () => {
   });
 });
 
+describe('botas por timeline (respaldo)', () => {
+  it('toma las botas de nivel 2+ compradas aunque no estén en el inventario final', () => {
+    const T2 = mkTimeline([
+      ev.buy(3, 1001, 300_000),
+      ev.buy(3, 3047, 400_000),
+      ev.buy(3, 3031, 600_000),
+    ]);
+    expect(summarizeTimeline(T2, 3, INDEX).boots).toBe(3047);
+    expect(summarizeTimeline(mkTimeline([ev.buy(3, 1001, 300_000)]), 3, INDEX).boots).toBe(0);
+  });
+
+  it('el core solo cuenta legendarios: nunca componentes ni botas', () => {
+    const T3 = mkTimeline([
+      ev.buy(3, 1036, 8_000),
+      ev.buy(3, 3047, 300_000),
+      ev.buy(3, 3340, 310_000),
+      ev.buy(3, 3031, 600_000),
+    ]);
+    expect(summarizeTimeline(T3, 3, INDEX).first3).toBe('3031');
+  });
+});
+
 describe('timeline de un participante', () => {
   const T = mkTimeline([
     // iniciales (≤ 60 s): Doran's, poción, centinela; y una compra tardía
@@ -100,6 +122,7 @@ describe('timeline de un participante', () => {
   it('sin eventos del participante → todo vacío', () => {
     expect(summarizeTimeline(T, 9, INDEX)).toEqual({
       startItems: '',
+      boots: 0,
       first3: '',
       skillOrder: '',
       skillStart: '',

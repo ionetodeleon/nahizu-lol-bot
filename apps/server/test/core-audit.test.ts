@@ -39,7 +39,7 @@ const audit = () => auditCores({ store, patch: '26.23', champions: new Map() });
 describe('auditCores', () => {
   it('avisa cuando el core por win rate difiere del más comprado (el caso Zed)', () => {
     add(60, 12, '6693>3158>6694'); // lo más comprado, win rate 20 %
-    add(25, 13, '6695>3142>6694'); // intermedio
+    add(35, 18, '6695>3142>6694'); // intermedio
     add(40, 36, '6692>3142>6694'); // menos comprado, win rate 90 %
     const [r] = audit();
     expect(r!.popularCore).toEqual([6693, 3158, 6694]);

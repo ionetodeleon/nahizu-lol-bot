@@ -66,6 +66,8 @@ export function finalBoots(p: MatchParticipant, items: ItemIndex): number {
 export interface TimelineSummary {
   /** Compras de los primeros 60 s (sin el amuleto), ordenadas. */
   startItems: string;
+  /** Botas de nivel 2+ compradas (la última que quedó tras los deshacer); 0 si no compró. Respaldo cuando el inventario final no las muestra (p. ej. las vendió o se rellenó con otros ítems). */
+  boots: number;
   /** Primeros 6 legendarios comprados, en orden: `a>b>c>d>e>f` (el core son los 3 primeros; el resto alimenta las ranuras 4–6). Vacío si no compró ninguno. */
   first3: string;
   /** Orden de maxeo: `Q>E>W` (por quién llega antes a nivel 5). */
@@ -112,6 +114,14 @@ export function summarizeTimeline(
     if (items.get(p.id)?.kind === 'legendary' && !legendaries.includes(p.id))
       legendaries.push(p.id);
 
+  let boots = 0;
+  for (const p of purchases) {
+    let item = items.get(p.id);
+    if (item?.kind !== 'boots' || item.goldTotal < 900) continue;
+    while (item && isFreeUpgrade(item, items)) item = items.get(item.from[0] ?? -1);
+    if (item) boots = item.id;
+  }
+
   // Habilidades: solo subidas normales de Q/W/E/R.
   const points: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const reached5: Record<number, number> = {};
@@ -141,6 +151,7 @@ export function summarizeTimeline(
 
   return {
     startItems,
+    boots,
     first3: legendaries.slice(0, 6).join('>'),
     skillOrder: order.join('>'),
     skillStart: letters.slice(0, 3).join(''),
@@ -253,7 +264,7 @@ export function participantRow(
     keystone: runes.keystone,
     shards: runes.shards,
     spells: spellsKey(p),
-    boots: finalBoots(p, ctx.items),
+    boots: finalBoots(p, ctx.items) || (t?.boots ?? 0),
     itemsFinal: ctx.arena ? arenaItems(p) : finalLegendaries(p, ctx.items),
     enemyTags: ctx.arena ? [] : (tags ?? []),
     startItems: t?.startItems ?? null,
