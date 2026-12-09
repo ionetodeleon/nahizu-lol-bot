@@ -42,3 +42,4 @@ export * from './hud';
 export * from './notices';
 export * from './meta-line';
 export * from './plural';
+export * from './tier';

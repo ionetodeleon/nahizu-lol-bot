@@ -634,3 +634,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - El proxy validaba el tag del Riot ID con `\w` (solo ASCII): un tag con tilde, ñ o de otro alfabeto daba 400 y la app lo mostraba como cuenta no encontrada. Ahora acepta letras y números Unicode (2–16). El nombre con espacios ya pasaba (se codifica `%20` y el proxy lo reenvía sin tocar).
 - `splitRiotId` normaliza (NFC), quita marcas invisibles (bidi, ancho cero, NBSP) y recorta espacios: la Live API a veces las trae y Riot contesta 404.
 - Tests: Riot ID con espacio, con tilde, con tag con ñ y con marcas invisibles, de punta a punta por el proxy (la URL que llega a Riot lleva `Hide%20on%20bush`). Sigue sin confirmarse contra Riot real: la causa exacta del 404 original se confirma con el log de la próxima partida (el diagnóstico 404 de v0.9.6 distingue proxy de Riot).
+
+## 250. Letras de tier y ban rate
+- La API de Riot sí trae los bans de cada equipo en match-v5 (`info.teams[].bans`): el colector ahora los guarda (tablas `meta_bans` y `meta_ban_matches`, por parche y perfil, solo clasificatoria). Hasta juntar 30 partidas con bans el ban rate es `null` y la tabla muestra «—».
+- Letra de tier por percentil del puntaje dentro de cada rol: 5 % S+, 15 % S, 25 % A, 30 % B, 25 % C. Puntaje = 50 % win rate (límite inferior de Wilson, normalizado entre los campeones del rol) + 30 % pick rate + 20 % ban rate; sin bans, 65 % / 35 %. Con menos de 10 campeones en el rol no se reparten letras. La tabla lo explica al pie y marca cuándo la letra no usó bans.
+- La meta ya publicada (seeds) no trae bans: se llenan solos con las partidas nuevas del colector. Tests: `tier.test.ts`, `bans.test.ts`.

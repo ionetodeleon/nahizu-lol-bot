@@ -18,13 +18,30 @@ import { Panel } from '@/components/ui/kit/Panel';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
-import { TEXT, wrTone } from '@/components/ui/kit/tone';
+import { TEXT, TIER_CLASS, wrTone } from '@/components/ui/kit/tone';
 
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
   r === '' ? 'Todos los roles' : (POSITION_LABEL[r.toLowerCase()] ?? r);
 
-type SortKey = 'winrate' | 'share' | 'games';
+type SortKey = 'tier' | 'winrate' | 'share' | 'banRate' | 'games';
+const TIER_RANK: Record<string, number> = { 'S+': 5, S: 4, A: 3, B: 2, C: 1 };
+
+function TierBadge({ tier }: { tier: TierRow['tier'] }) {
+  return tier ? (
+    <span
+      className={`inline-grid h-6 min-w-8 place-items-center rounded border px-1 text-xs font-bold ${TIER_CLASS[tier]}`}
+      title="Letra de tier: win rate (ajustado por n), pick rate y ban rate, por percentil dentro del rol"
+      data-testid="tier-badge"
+    >
+      {tier}
+    </span>
+  ) : (
+    <span className="text-dim" title="Pocos campeones con muestra para repartir letras">
+      —
+    </span>
+  );
+}
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return <Panel title={title}>{children}</Panel>;
@@ -117,11 +134,13 @@ function Detail({
         <div>
           <h2 className="text-2xl font-bold">
             {champ?.name ?? `#${sel.championId}`}{' '}
-            <span className="text-lg font-normal text-dim">· {roleLabel(sel.role)}</span>
+            <span className="text-lg font-normal text-dim">· {roleLabel(sel.role)}</span>{' '}
+            {d && <TierBadge tier={d.tier} />}
           </h2>
           {d && (
             <p className="num text-sm text-dim">
-              {pct(d.winrate)} de victorias · n={num(d.games)} · parche {d.patch} ·{' '}
+              {pct(d.winrate)} de victorias · n={num(d.games)}
+              {d.banRate !== null && ` · ${pct(d.banRate)} de bans`} · parche {d.patch} ·{' '}
               {PROFILE_NAME[d.profile as MetaProfile] ?? d.profile}
             </p>
           )}
@@ -339,7 +358,13 @@ export function ChampionExplorer({
       (r) =>
         !needle || (maps.champions.get(r.championId)?.name ?? '').toLowerCase().includes(needle),
     );
-    return [...list].sort((a, b) => (a[sort.key] - b[sort.key]) * sort.dir);
+    const val = (r: TierRow) =>
+      sort.key === 'tier'
+        ? (TIER_RANK[r.tier ?? ''] ?? 0)
+        : sort.key === 'banRate'
+          ? (r.banRate ?? -1)
+          : r[sort.key];
+    return [...list].sort((a, b) => (val(a) - val(b)) * sort.dir);
   }, [tier, q, sort, maps.champions]);
 
   if (sel)
@@ -440,8 +465,10 @@ export function ChampionExplorer({
                     Rol
                   </th>
                 )}
+                {th('tier', 'Tier')}
                 {th('winrate', 'Victorias')}
                 {th('share', 'Uso en el rol')}
+                {th('banRate', 'Bans')}
                 {th('games', 'Partidas')}
               </tr>
             </thead>
@@ -471,12 +498,18 @@ export function ChampionExplorer({
                       </button>
                     </td>
                     {!modeProfile && <td className="px-2 py-1.5 text-dim">{roleLabel(r.role)}</td>}
+                    <td className="px-2 py-1.5 text-right">
+                      <TierBadge tier={r.tier} />
+                    </td>
                     <td
                       className={`px-2 py-1.5 text-right font-semibold ${TEXT[wrTone(r.winrate)]}`}
                     >
                       {pct(r.winrate)}
                     </td>
                     <td className="px-2 py-1.5 text-right text-dim">{pct(r.share)}</td>
+                    <td className="px-2 py-1.5 text-right text-dim">
+                      {r.banRate === null ? '—' : pct(r.banRate)}
+                    </td>
                     <td className="px-2 py-1.5 text-right text-dim">{num(r.games)}</td>
                   </tr>
                 );
@@ -486,8 +519,12 @@ export function ChampionExplorer({
         </div>
       )}
       <p className="text-xs text-dim">
-        Datos de la meta guardada en este equipo (parche {tier?.patch || '—'}). El porcentaje de
-        bans no está disponible: la API de Riot no lo informa por partida.
+        Datos de la meta guardada en este equipo (parche {tier?.patch || '—'}). La letra de tier
+        sale del win rate (ajustado por cantidad de partidas), el uso en el rol y{' '}
+        {tier?.usedBans
+          ? 'el ban rate'
+          : 'el ban rate cuando haya bans guardados (todavía no: se juntan con las partidas nuevas, así que por ahora la letra usa solo win rate y uso)'}
+        .
       </p>
     </div>
   );

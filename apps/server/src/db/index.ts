@@ -379,6 +379,25 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       CREATE INDEX IF NOT EXISTS idx_mode_seeds_due ON meta_mode_seeds (platform, mode, checked_at);
     `,
   },
+  {
+    id: 15,
+    sql: `
+      -- Ban rate de la tier list: cuántas veces se baneó cada campeón y de cuántas partidas de clasificatoria (por parche y perfil).
+      CREATE TABLE IF NOT EXISTS meta_bans (
+        patch TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        champion_id INTEGER NOT NULL,
+        bans INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (patch, profile, champion_id)
+      );
+      CREATE TABLE IF NOT EXISTS meta_ban_matches (
+        patch TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        matches INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (patch, profile)
+      );
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

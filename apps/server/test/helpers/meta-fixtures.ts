@@ -64,6 +64,8 @@ export function mkMatch(o: {
   /** gameCreation (ms). */
   created?: number;
   participants: MatchParticipant[];
+  /** Bans por equipo (ids de campeón). */
+  bans?: number[][];
 }): Match {
   return {
     metadata: { matchId: o.id },
@@ -74,6 +76,7 @@ export function mkMatch(o: {
       ...(o.gameMode ? { gameMode: o.gameMode } : {}),
       gameDuration: o.duration ?? 1800,
       participants: o.participants,
+      teams: (o.bans ?? []).map((b) => ({ bans: b.map((championId) => ({ championId })) })),
     },
   };
 }

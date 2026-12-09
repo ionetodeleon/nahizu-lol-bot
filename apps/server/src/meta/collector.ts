@@ -405,6 +405,13 @@ export class MetaCollector {
       }),
     );
     const touched = store.insertMatch({ ...base, hasTimeline: timeline !== null }, rows, member);
+    // Ban rate: solo clasificatoria (los demás modos no tienen fase de bans).
+    if (!modeProfile)
+      store.addBans(
+        patch,
+        member.profiles.length ? member.profiles : ['standard'],
+        match.info.teams.flatMap((t) => t.bans.map((b) => b.championId)),
+      );
     // Referencia por liga: lo que hizo CADA participante de esta partida nueva (todos de una liga parecida a la del jugador recolectado).
     if (member.tier)
       for (const p of match.info.participants)

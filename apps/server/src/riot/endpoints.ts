@@ -140,6 +140,10 @@ export const Match = z.object({
     gameMode: z.string().optional(),
     gameDuration: z.number(),
     participants: z.array(MatchParticipant),
+    /** Bans de cada equipo (clasificatoria): sirven para el ban rate de la tier list. `championId` -1 = sin ban. */
+    teams: z
+      .array(z.object({ bans: z.array(z.object({ championId: z.number().int() })).default([]) }))
+      .default([]),
   }),
 });
 export type Match = z.infer<typeof Match>;

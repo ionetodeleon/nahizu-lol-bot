@@ -155,6 +155,41 @@ export class MetaStore {
       .all() as unknown as Array<{ championId: number; role: string; games: number; wins: number }>;
   }
 
+  /** Suma los bans de una partida de clasificatoria nueva (una vez por perfil al que sirve). Sin bans (-1) no cuenta el ban pero sí la partida. */
+  addBans(patch: string, profiles: MetaProfile[], championIds: number[]): void {
+    const ids = [...new Set(championIds.filter((id) => id > 0))];
+    this.db.transaction(() => {
+      for (const profile of profiles) {
+        this.db
+          .prepare(
+            'INSERT INTO meta_ban_matches (patch, profile, matches) VALUES (?, ?, 1) ON CONFLICT (patch, profile) DO UPDATE SET matches = matches + 1',
+          )
+          .run(patch, profile);
+        for (const id of ids)
+          this.db
+            .prepare(
+              'INSERT INTO meta_bans (patch, profile, champion_id, bans) VALUES (?, ?, ?, 1) ON CONFLICT (patch, profile, champion_id) DO UPDATE SET bans = bans + 1',
+            )
+            .run(patch, profile, id);
+      }
+    })();
+  }
+
+  /** Ban rate por campeón de un parche y perfil; `null` si todavía no se juntaron partidas con bans (la meta vieja no los traía). */
+  banRates(
+    patch: string,
+    profile: MetaProfile,
+  ): { matches: number; rates: Map<number, number> } | null {
+    const m = this.db
+      .prepare('SELECT matches FROM meta_ban_matches WHERE patch = ? AND profile = ?')
+      .get(patch, profile) as { matches: number } | undefined;
+    if (!m || m.matches < 30) return null;
+    const rows = this.db
+      .prepare('SELECT champion_id AS id, bans FROM meta_bans WHERE patch = ? AND profile = ?')
+      .all(patch, profile) as Array<{ id: number; bans: number }>;
+    return { matches: m.matches, rates: new Map(rows.map((r) => [r.id, r.bans / m.matches])) };
+  }
+
   hasMatch(matchId: string): boolean {
     return (
       this.db.prepare('SELECT 1 FROM meta_matches WHERE match_id = ?').get(matchId) !== undefined

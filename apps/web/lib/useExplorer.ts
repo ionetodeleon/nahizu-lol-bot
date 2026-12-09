@@ -14,6 +14,8 @@ export interface TierRow {
   games: number;
   winrate: number;
   share: number;
+  banRate: number | null;
+  tier: 'S+' | 'S' | 'A' | 'B' | 'C' | null;
 }
 export interface ExplorerRow {
   key: string;
@@ -27,6 +29,9 @@ export interface ChampionDetail {
   patch: string;
   profile: string;
   role: string;
+  tier: TierRow['tier'];
+  banRate: number | null;
+  usedBans: boolean;
   games: number;
   winrate: number;
   runePages: ExplorerRow[];
@@ -53,7 +58,12 @@ const get = async <T>(path: string): Promise<T | null> => {
 /** Perfiles con datos y tier list del perfil/rol elegido (de la meta guardada: anda sin internet). */
 export function useTierList(profile: string, role: string) {
   const [profiles, setProfiles] = useState<ExplorerProfile[] | null>(null);
-  const [tier, setTier] = useState<{ patch: string; rows: TierRow[] } | null>(null);
+  const [tier, setTier] = useState<{
+    patch: string;
+    rows: TierRow[];
+    usedBans?: boolean;
+    banMatches?: number;
+  } | null>(null);
   useEffect(() => {
     void get<{ profiles: ExplorerProfile[] }>('/api/champions/profiles').then((j) =>
       setProfiles(j?.profiles ?? []),
@@ -62,7 +72,7 @@ export function useTierList(profile: string, role: string) {
   useEffect(() => {
     let live = true;
     setTier(null);
-    void get<{ patch: string; rows: TierRow[] }>(
+    void get<{ patch: string; rows: TierRow[]; usedBans?: boolean; banMatches?: number }>(
       `/api/champions?profile=${profile}${role ? `&role=${role}` : ''}`,
     ).then((j) => live && setTier(j ?? { patch: '', rows: [] }));
     return () => {

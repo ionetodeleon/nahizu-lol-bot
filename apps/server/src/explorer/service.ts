@@ -1,5 +1,5 @@
 import type { MetaCategory, MetaStore } from '../meta/store';
-import type { MetaProfile } from '@lolcoach/shared';
+import { tierLetters, type MetaProfile, type TierLetter } from '@lolcoach/shared';
 import type { MetaStat } from '../meta/stats';
 
 export interface ExplorerRow {
@@ -19,6 +19,10 @@ export interface TierRow {
   winrate: number;
   /** Parte de las partidas del rol que juega este campeón (uso en el rol). */
   share: number;
+  /** Ban rate del campeón en el parche (todas las partidas de clasificatoria); `null` si todavía no hay bans guardados. */
+  banRate: number | null;
+  /** Letra de tier (S+ a C) dentro de su rol; `null` si hay pocos campeones para repartir letras. */
+  tier: TierLetter | null;
 }
 
 const row = (s: MetaStat): ExplorerRow => ({
@@ -58,23 +62,53 @@ export class ChampionExplorer {
   }
 
   /** Tier list: todos los campeones con muestra mínima, de cualquier rol o de uno, con winrate y uso en el rol. */
-  tierList(profile: MetaProfile, role: string | null): { patch: string; rows: TierRow[] } {
+  tierList(
+    profile: MetaProfile,
+    role: string | null,
+  ): { patch: string; rows: TierRow[]; usedBans: boolean; banMatches: number } {
     const patch = this.patchFor(profile);
     const all = this.store.roleTotals(patch, profile);
     const perRole = new Map<string, number>();
     for (const r of all) perRole.set(r.role, (perRole.get(r.role) ?? 0) + r.games);
     const min = this.store.opts.minSample;
-    const rows = all
-      .filter((r) => r.games >= min && (!role || r.role === role))
+    const bans = this.store.banRates(patch, profile);
+    const base = all
+      .filter((r) => r.games >= min)
       .map((r) => ({
         championId: r.championId,
         role: r.role,
         games: r.games,
+        wins: r.wins,
         winrate: r.games > 0 ? r.wins / r.games : 0,
         share: r.games / Math.max(1, perRole.get(r.role) ?? 1),
+        banRate: bans ? (bans.rates.get(r.championId) ?? 0) : null,
+      }));
+    // Las letras se reparten dentro de cada rol (el pick rate es la parte del rol), aunque después se filtre por uno.
+    const tiers = new Map<string, TierLetter>();
+    let usedBans = false;
+    for (const rl of new Set(base.map((r) => r.role))) {
+      const res = tierLetters(
+        base
+          .filter((r) => r.role === rl)
+          .map((r) => ({
+            key: `${r.championId}`,
+            games: r.games,
+            wins: r.wins,
+            pickRate: r.share,
+            banRate: r.banRate,
+          })),
+      );
+      usedBans ||= res.usedBans;
+      for (const [k, v] of res.tiers) tiers.set(`${rl}:${k}`, v.letter);
+    }
+    const rows: TierRow[] = base
+      .filter((r) => !role || r.role === role)
+      .map(({ wins: _w, ...r }) => ({
+        ...r,
+        tier: tiers.get(`${r.role}:${r.championId}`) ?? null,
       }))
       .sort((a, b) => b.winrate - a.winrate);
-    return { patch, rows };
+    return { patch, rows, usedBans, banMatches: bans?.matches ?? 0 };
   }
 
   /** Detalle de un campeón: runas, hechizos, iniciales, core, botas, ranuras 4–6, habilidades y emparejamientos. */
@@ -97,10 +131,15 @@ export class ChampionExplorer {
       .filter((s) => s.games >= Math.max(10, this.store.opts.minSample / 2))
       .map(row);
     const byWr = [...matchups].sort((a, b) => b.winrate - a.winrate);
+    const tl = this.tierList(profile, role);
+    const mine = tl.rows.find((r) => r.championId === championId);
     return {
       patch,
       profile,
       role,
+      tier: mine?.tier ?? null,
+      banRate: mine?.banRate ?? null,
+      usedBans: tl.usedBans,
       games: total.games,
       winrate: total.games > 0 ? total.wins / total.games : 0,
       runePages: top('rune_page', 5),

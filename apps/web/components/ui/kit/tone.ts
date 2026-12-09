@@ -25,3 +25,12 @@ export const CHIP: Record<Tone, string> = {
 
 /** Winrate (0–1) → tono: ≥52 % azul, ≤48 % rojo, el resto neutro. */
 export const wrTone = (wr: number): Tone => (wr >= 0.52 ? 'ally' : wr <= 0.48 ? 'bad' : 'neutral');
+
+/** Color de la letra de tier: S+ y S dorado (marca), A azul, B neutro, C apagado. */
+export const TIER_CLASS: Record<'S+' | 'S' | 'A' | 'B' | 'C', string> = {
+  'S+': 'border-accent bg-accent/20 text-accent',
+  S: 'border-accent/60 bg-accent/10 text-accent',
+  A: 'border-ally/50 bg-ally/10 text-ally',
+  B: 'border-line bg-panel2 text-ink',
+  C: 'border-line bg-panel text-dim',
+};
