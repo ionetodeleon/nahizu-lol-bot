@@ -172,6 +172,6 @@ export class LanServer {
 function deny(res: http.ServerResponse): void {
   res.writeHead(401, { 'content-type': 'text/html; charset=utf-8' });
   res.end(
-    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#090c12;color:#f1f4fa;padding:2rem"><h1>Nahizu Sensei</h1><p>Escaneá el código QR que muestra la app de escritorio (Configuración → Celular) para entrar.</p>',
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#0e0f1c;color:#f4f6ff;padding:2rem"><h1>Nahizu Sensei</h1><p>Escaneá el código QR que muestra la app de escritorio (Configuración → Celular) para entrar.</p>',
   );
 }

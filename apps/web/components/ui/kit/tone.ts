@@ -1,0 +1,27 @@
+/** Tonos con significado (ver globals.css): azul = mío/alto, rojo = rival/bajo, dorado = marca y recomendado, verde = ventaja. */
+export type Tone = 'ally' | 'bad' | 'accent' | 'ok' | 'neutral';
+
+export const TEXT: Record<Tone, string> = {
+  ally: 'text-ally',
+  bad: 'text-bad',
+  accent: 'text-accent',
+  ok: 'text-ok',
+  neutral: 'text-ink',
+};
+export const BG: Record<Tone, string> = {
+  ally: 'bg-ally',
+  bad: 'bg-bad',
+  accent: 'bg-accent',
+  ok: 'bg-ok',
+  neutral: 'bg-dim',
+};
+export const CHIP: Record<Tone, string> = {
+  ally: 'border-ally/40 bg-ally/10 text-ally',
+  bad: 'border-bad/40 bg-bad/10 text-bad',
+  accent: 'border-accent/40 bg-accent/10 text-accent',
+  ok: 'border-ok/40 bg-ok/10 text-ok',
+  neutral: 'border-line bg-panel2 text-dim',
+};
+
+/** Winrate (0–1) → tono: ≥52 % azul, ≤48 % rojo, el resto neutro. */
+export const wrTone = (wr: number): Tone => (wr >= 0.52 ? 'ally' : wr <= 0.48 ? 'bad' : 'neutral');
