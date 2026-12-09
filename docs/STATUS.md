@@ -27,32 +27,14 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 ## Rediseño (referencia U.GG, sin release hasta terminar la Parte 9)
 Hecho y subido: Partes 0 a 9. 0 tokens y kit · 1 shell · 2 champ select (pestañas, temporizador, mejores picks, lectura del lobby, Equipamiento) · 3 partida con panel BUILD/Cara a cara y aliados · 4 perfil · 5 campeones · 6 resumen de partida · 7 configuración agrupada y paleta común · 8 celular y sitio · 9 capturas de todas las pantallas en 5 tamaños (`docs/redesign-shots/despues`, sin imágenes rotas ni errores de consola; los íconos que el simulador no trae salen marcados «~»).
 Lista para publicar como v0.10.0 (notas en `docs/releases/v0.10.0.md`, falta `node scripts/set-version.mjs 0.10.0`, CI en verde y el workflow `release.yml`); **no se publicó**. v0.9.7 tampoco, y va incluida en 0.10.0.
-No hecho del rediseño: pestañas de Configuración como paneles separados, «Novedades» rehecha, «Aprender el campeón», comparación lado a lado Recomendado/High elo, 4.º–6.º con WR en champ select, tarjetas por jugador con rango/WR, arrastrar roles.
-Pendiente de probar con el juego abierto (no se puede desde el sandbox):
+Después del rediseño y antes de v0.10.0 se terminó con datos que ya existían (DECISIONS 249–257): letras de tier (S+ a C) con win rate, pick rate y ban rate · Recomendado vs High elo lado a lado · ítems 4.º–6.º con win rate y n (en Arena/aumentos solo % de uso) · arrastrar para corregir roles rivales · hechizos y runas por partida en el historial · buscador de jugadores por Riot ID (misma pantalla de perfil) · tarjetas de rival con rango/WR y «Cara a cara» campeón contra campeón con n y aviso de muestra chica · Configuración en seis pestañas · «Novedades» rehecha · arreglo del «No encontré la cuenta» (validación del proxy rechazaba etiquetas con tildes).
+Sigue sin hacerse: «Aprender el campeón».
+Pendiente de probar con el juego abierto o contra Riot real (no se puede desde el sandbox):
 - El temporizador de champ select usa `timer.adjustedTimeLeftInPhase` de la LCU: confirmar que cuenta bien en un draft real y en ARAM/Arena.
-- Datos que hoy no llegan y por eso no están en pantalla: rango/WR/partidas por jugador en las tarjetas de la partida, «Cara a cara» por jugador, reordenar roles arrastrando, hechizos y runas por partida en el historial, y abrir el perfil de otro jugador desde el buscador.
-
-## 1. A medias o sin terminar
-- [ ] **Conteos de Caos y Arena sin confirmar:** la corrida `47049477585` todavía no corrió (ver arriba). Hasta que termine no puedo decir si Arena (cola 1740) y Caos (búsqueda de jugadores) ya juntan partidas.
-- [x] **v0.9.3 publicada** (tour, proxy fijo + diagnóstico, puerto/cierre limpio, avisos 3 s, asistente nuevo, resumen fijo, PTT global desde Rust, íconos y números): publicada cuando `latest.json` diga 0.9.3.
-- [x] **v0.9.4 publicada** (timers de hechizos con un click en el panel de enemigos): publicada cuando `latest.json` diga 0.9.4.
-- [x] **v0.9.5 publicada** (tecla para hablar: motor siempre montado, alternar, grabación desde Rust, log por etapa): publicada cuando `latest.json` diga 0.9.5. Falta confirmarla en una PC con Windows y el LoL al frente.
-- [x] **v0.9.6 publicada** (desvíos de ítems en ranuras 4–6, fuente/n del core, auditoría del core, scouting con motivo, «próximo pico»): publicada cuando `latest.json` diga 0.9.6. Falta confirmar el scouting con una partida real.
-- [ ] **v0.9.7** (core por popularidad + win rate 50/50, HUD con la build en una fila, tour y capturas nuevos): publicada cuando `latest.json` diga 0.9.7.
-- [x] **v0.9.2 publicada** (incluye todo lo de la 0.9.1, que se saltó). `latest.json` en 0.9.2.
-- [ ] **Tabla de `GITHUB_STEP_SUMMARY` nunca vista en una corrida real** (solo probada en un test); la corrida `47048648295` ya incluye el código y debería mostrarla en su pestaña Summary.
-- [ ] **Jade (4320):** no se confirmó su `gameMode` ni si es de la Grieta; hoy la app avisa «sin datos». Falta la fila de `queues:list` (columna de modo).
-- [x] Panel de admin: último disparo del cron y colas vistas por modo (en Meta). Hecho en v0.9.1 (sale con el próximo deploy del admin).
-- [x] `schedule` de `meta.yml` borrado (dispara el cron externo).
-- [ ] Lista de tareas interna con entradas viejas (#10, #12–#14); no afectan al producto.
-
-## Infraestructura y CI
-- `pnpm typecheck` (lo que corre el CI) compila todos los paquetes y además cada proyecto de Vercel (proxy, sitio, admin) **aislado y con tsconfig autocontenido**, para que ningún deploy compile en modo no estricto sin que nos enteremos (DECISIONS 217-218; `scripts/check-vercel-isolated.mjs`).
-- Un deploy del proxy (`f7e1865`) falló por eso; corregido en `877a70e` (ver «Lo que tenés que hacer»).
-- **Deploys de Vercel (tope de 100/día en Hobby):** cada `vercel.json` (proxy, sitio, admin) tiene `ignoreCommand`: solo se construye `main` y solo si cambiaron las carpetas del proyecto (admin también mira `apps/proxy/src`). Un push que toca solo la app de escritorio, el servidor o los docs no gasta deploys (DECISIONS 220). Un deploy fallido no se reintenta solo si el siguiente commit no toca el proyecto: usar «Redeploy».
-
-## En pausa
-- **Backlog v4 Parte 2** (v4-4 modo streamer, v4-5 inglés/portugués, v4-6 rendimiento, v4-7 «¿por qué?»/«no me sirvió», v4-8 confianza/borrar datos, v4-9 atajos) y **Parte 3**. No empezadas; decisión del usuario.
+- **Scouting «No encontré la cuenta»:** la causa real contra Riot no está confirmada. Se corrigió la validación del proxy (etiquetas con tildes → 400) y la normalización de Riot ID; si en la partida real sigue fallando, el log dice si el 404 vino del proxy o de Riot.
+- **Buscador de jugadores:** solo probado con datos falsos del simulador (`Hide on bush#KR1`); contra Riot real gasta ~13 pedidos por búsqueda (caché de 5 min).
+- **Letras de tier:** el ban rate se junta desde esta versión (match-v5 `teams[].bans`); hasta que el colector acumule ≥30 partidas con bans, las letras usan solo win rate y pick rate (65/35). En el simulador casi no se ven (hay <10 campeones por rol).
+- Los roles rivales corregidos a mano solo cambian lo que se muestra, no la recomendación del servidor.
 
 ## 2. Hecho pero NO probado contra lo real
 - **Vercel:** `/api/cron/meta` (con `CRON_SECRET`), el cron diario de respaldo, el `ignoreCommand` de los tres proyectos y los `tsconfig` autocontenidos. Todo se simuló localmente (tests con fetch falso, copia aislada con `tsc`, repo temporal para el `git diff`); el único build real fue el que falló y ya se corrigió.
