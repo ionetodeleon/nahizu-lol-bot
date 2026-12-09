@@ -8,6 +8,7 @@ import { ShareCard } from './ShareCard';
 import { useHud } from '@/lib/useHud';
 import { usePostGame, type PostGameListItem } from '@/lib/usePostGame';
 import { GameImage } from '@/components/ui/GameImage';
+import { Panel } from '@/components/ui/kit/Panel';
 
 const mmss = (s: number) => clock(s);
 
@@ -21,10 +22,9 @@ function Card({
   testId?: string;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-4 sm:p-5" data-testid={testId}>
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">{title}</h3>
+    <Panel title={title} {...(testId ? { testId } : {})} className="gap-3 p-4">
       {children}
-    </section>
+    </Panel>
   );
 }
 
