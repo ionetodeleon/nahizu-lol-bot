@@ -643,3 +643,6 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 251. Equipamiento: «Recomendado vs High elo» lado a lado
 - Pestaña nueva en la tarjeta de pre-partida (`pregame-view`): «Mi recomendación» / «Recomendado vs High elo». La segunda lee los dos perfiles ya guardados en la meta (`standard`, `high_elo`) con `useChampionDetail` y los muestra en dos columnas (runas, hechizos, iniciales, core+botas, habilidades), marcando «distinto» donde difieren.
 - Solo informa: no cambia el perfil activo (eso sigue en el selector). Si un perfil no tiene muestra, dice «todavía no hay muestra» en vez de inventar. Sin winrate de aumentos/ítems de Arena.
+
+## 252. Ítems 4.º–6.º en el champ select
+- Panel «Ítems 4.º a 6.º» (`LateItems`) en la tarjeta de pre-partida: las 4 mejores opciones por ranura de la meta (`slot_item`) con win rate y n (marca «muestra chica» si no es fiable). Con `usageOnly` (Arena/aumentos) muestra solo «% de uso», sin win rate, por la política de Riot.

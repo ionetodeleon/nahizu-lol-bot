@@ -17,6 +17,7 @@ import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
 import { pct } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
+import { LateItems } from './LateItems';
 import { ProfileCompare } from './ProfileCompare';
 import { PillTabs } from '@/components/ui/kit/Tabs';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
@@ -338,6 +339,14 @@ export function PreGameCard({
             ))}
           </ul>
         </Panel>
+        <div className="mt-4">
+          <LateItems
+            championId={rec.championId}
+            role={rec.position}
+            profile={rec.meta?.profile ?? 'standard'}
+            maps={maps}
+          />
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
