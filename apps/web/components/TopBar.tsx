@@ -1,9 +1,10 @@
 'use client';
 
-import type { ConnectionDetails, ConnectionStatus } from '@lolcoach/shared';
+import type { Champion, ConnectionDetails, ConnectionStatus } from '@lolcoach/shared';
 import { useState } from 'react';
 import { ConnectionDots } from './ConnectionDots';
 import { HelpMenu } from './tour/HelpMenu';
+import { SearchBox } from './shell/SearchBox';
 
 function IconButton({
   label,
@@ -33,52 +34,69 @@ function IconButton({
 }
 
 /** Barra superior: marca + título contextual de una línea a la izquierda; conexiones, sonido y menús como iconos discretos a la derecha. */
+/** Región de la cuenta en la sigla que usan los jugadores. */
+export const REGION_LABEL: Record<string, string> = {
+  la1: 'LAN',
+  la2: 'LAS',
+  na1: 'NA',
+  br1: 'BR',
+  euw1: 'EUW',
+  eun1: 'EUNE',
+  kr: 'KR',
+  jp1: 'JP',
+  oc1: 'OCE',
+  tr1: 'TR',
+  ru: 'RU',
+};
+
+/**
+ * Barra superior: buscador a la izquierda; a la derecha novedades, reportar, configuración, sonido, ayuda, avatar con Riot ID y estado en vivo
+ * («En el lobby», «Selección de campeones», «En partida») y los puntitos de conexión. La marca y la navegación viven en la barra lateral.
+ */
 export function TopBar({
-  title,
-  subtitle,
+  riotId,
+  liveLabel,
+  champions,
+  region,
+  onSearch,
   connections,
   connectionDetails,
   soundOn,
   onToggleSound,
   onOpenSettings,
-  onOpenAbout,
+  onOpenNews,
+  onOpenReport,
   updateVersion,
   onUpdate,
+  mock,
 }: {
-  title: string;
-  subtitle?: string | null | undefined;
+  riotId: string | null;
+  /** Estado en vivo: «En el lobby», «Selección de campeones», «En partida»… */
+  liveLabel: string;
+  champions: ReadonlyMap<number, Champion>;
+  region: string;
+  onSearch: (query: string) => void;
   connections: ConnectionStatus | null;
   connectionDetails?: ConnectionDetails | undefined;
   soundOn: boolean;
   onToggleSound: () => void;
   onOpenSettings?: (() => void) | undefined;
-  onOpenAbout?: (() => void) | undefined;
+  onOpenNews?: (() => void) | undefined;
+  onOpenReport?: (() => void) | undefined;
   /** Hay una versión nueva (solo en la app de escritorio): botón discreto que lleva a "Acerca de". */
   updateVersion?: string | null | undefined;
   onUpdate?: (() => void) | undefined;
+  mock?: boolean;
 }) {
   const [help, setHelp] = useState(false);
+  const initials = (riotId ?? 'NS').slice(0, 2).toUpperCase();
   return (
-    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line/70 px-4 py-2 sm:px-6">
-      <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1 sm:gap-4">
-        {/* Logo (variante B: se lee bien a 32 px) */}
-        <img
-          src="/icon-b.svg"
-          alt="Nahizu Sensei"
-          title="Nahizu Sensei"
-          width={32}
-          height={32}
-          className="size-8 shrink-0"
-        />
-        <h1
-          className="num min-w-0 break-words text-base font-semibold tracking-tight sm:truncate sm:text-xl"
-          data-testid="context-title"
-        >
-          {title}
-        </h1>
-        {subtitle && <span className="hidden truncate text-sm text-dim md:inline">{subtitle}</span>}
-      </div>
-      <div className="flex shrink-0 items-center gap-4">
+    <header
+      className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line/70 bg-bg px-4 py-2 sm:px-6"
+      data-testid="top-bar"
+    >
+      <SearchBox champions={champions} region={region} onSearch={onSearch} />
+      <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0 sm:flex-nowrap">
         {updateVersion && (
           <button
             type="button"
@@ -89,12 +107,22 @@ export function TopBar({
             Actualización {updateVersion}
           </button>
         )}
-        <ConnectionDots status={connections} details={connectionDetails} />
-        <div className="relative flex items-center gap-2">
-          <IconButton label="Ayuda" onClick={() => setHelp((h) => !h)} pressed={help}>
-            ?
-          </IconButton>
-          {help && <HelpMenu onClose={() => setHelp(false)} />}
+        <div className="relative flex flex-wrap items-center gap-1.5">
+          {onOpenNews && (
+            <IconButton label="Novedades" onClick={onOpenNews}>
+              🔔
+            </IconButton>
+          )}
+          {onOpenReport && (
+            <IconButton label="Reportar un problema" onClick={onOpenReport}>
+              ⚑
+            </IconButton>
+          )}
+          {onOpenSettings && (
+            <IconButton label="Configuración" onClick={onOpenSettings}>
+              ⚙
+            </IconButton>
+          )}
           <IconButton
             label={soundOn ? 'Sonido activado' : 'Sonido apagado'}
             onClick={onToggleSound}
@@ -102,17 +130,29 @@ export function TopBar({
           >
             {soundOn ? '🔊' : '🔇'}
           </IconButton>
-          {onOpenSettings && (
-            <IconButton label="Configuración" onClick={onOpenSettings}>
-              ⚙
-            </IconButton>
-          )}
-          {onOpenAbout && (
-            <IconButton label="Acerca de" onClick={onOpenAbout}>
-              ⓘ
-            </IconButton>
-          )}
+          <IconButton label="Ayuda" onClick={() => setHelp((h) => !h)} pressed={help}>
+            ?
+          </IconButton>
+          {help && <HelpMenu onClose={() => setHelp(false)} />}
         </div>
+        <div className="flex items-center gap-2" data-testid="me-chip">
+          <span
+            className="grid size-9 place-items-center rounded-full border border-accent/60 bg-accent/15 text-xs font-bold text-accent"
+            aria-hidden
+          >
+            {initials}
+          </span>
+          <div className="flex flex-col leading-tight">
+            <span className="max-w-40 truncate text-sm font-semibold" data-testid="me-riot-id">
+              {riotId ?? 'Sin sesión'}
+            </span>
+            <span className="text-[11px] text-ok" data-testid="live-state">
+              {liveLabel}
+              {mock ? ' · MODO MOCK' : ''}
+            </span>
+          </div>
+        </div>
+        <ConnectionDots status={connections} details={connectionDetails} />
       </div>
     </header>
   );

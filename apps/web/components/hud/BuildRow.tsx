@@ -89,7 +89,7 @@ export function BuildRow({
       : { id: -1, state: 'empty' };
 
   // La línea tiene que entrar entera (sin «…» del CSS): si no cabe, se suelta primero la frase del motivo y, si aún no entra, se corta con «…» explícito.
-  const maxChars = compact ? 70 : 105;
+  const maxChars = compact ? 62 : 88;
   const fit = (text: string) =>
     text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}…`;
   const whyFull = (s: Slot): string => {

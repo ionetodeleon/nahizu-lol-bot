@@ -36,3 +36,21 @@ export function contextTitle(o: {
       return 'Esperando al cliente de LoL';
   }
 }
+
+/** Estado en vivo para la barra superior («En el lobby», «Selección de campeones», «En partida»…). */
+export function liveLabel(view: ViewState): string {
+  switch (view) {
+    case 'in_game':
+      return 'En partida';
+    case 'champ_select':
+      return 'Selección de campeones';
+    case 'loading':
+      return 'Cargando la partida';
+    case 'post_game':
+      return 'Fin de la partida';
+    case 'lobby':
+      return 'En el lobby';
+    default:
+      return 'Cliente cerrado';
+  }
+}

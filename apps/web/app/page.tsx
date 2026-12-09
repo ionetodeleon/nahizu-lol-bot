@@ -30,7 +30,10 @@ import { ReportDialog } from '@/components/dialogs/ReportDialog';
 import { SettingsDialog } from '@/components/dialogs/SettingsDialog';
 import { TopBar } from '@/components/TopBar';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { contextTitle } from '@/lib/title';
+import { contextTitle, liveLabel } from '@/lib/title';
+import { Sidebar, type NavItem, type SectionId } from '@/components/shell/Sidebar';
+import { PageHeader } from '@/components/shell/PageHeader';
+import { REGION_LABEL } from '@/components/TopBar';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 import { UpgradeRequired } from '@/components/UpgradeRequired';
 import { useAccess } from '@/lib/useAccess';
@@ -195,10 +198,31 @@ export default function HomePage() {
   useWakeLock(state.serverUp && (view === 'in_game' || view === 'loading'));
   // Explorador de campeones: disponible en el lobby y en el champ select (ahí ofrece «Importar runas»).
   const sttAvailable = useSttAvailable();
-  const [explore, setExplore] = useState(false);
-  const [patchTab, setPatchTab] = useState(false);
+  // Sección elegida a mano en la barra lateral (`null` = la app sigue sola la fase del cliente).
+  const [section, setSection] = useState<Exclude<SectionId, 'live' | 'home'> | null>(null);
+  const [champQuery, setChampQuery] = useState('');
+  useEffect(() => setSection(null), [rawView]); // al cambiar de fase, vuelve a seguir la fase
   const patchSummary = usePatchSummary();
-  const canExplore = state.serverUp && (view === 'lobby' || view === 'champ_select');
+
+  const navItems: NavItem[] = [
+    { id: 'live', label: 'Partida actual', testId: 'tab-main' },
+    { id: 'home', label: 'Inicio', testId: 'tab-home' },
+    { id: 'champions', label: 'Campeones', testId: 'tab-champions' },
+    {
+      id: 'patch',
+      label: 'Parche',
+      testId: 'tab-patch',
+      dot: !!patchSummary && patchSummary.mineCount > 0,
+    },
+    { id: 'history', label: 'Historial', testId: 'open-postgame' },
+  ];
+  const activeSection: SectionId =
+    section ??
+    (view === 'post_game' && rawView !== 'post_game'
+      ? 'history'
+      : view === 'lobby' || view === 'client_closed'
+        ? 'home'
+        : 'live');
 
   // Versión por debajo de la mínima del proxy: pantalla bloqueante con un solo botón.
   if (state.serverUp && access?.mode === 'proxy' && access.blocked)
@@ -217,210 +241,186 @@ export default function HomePage() {
         me={who}
         maps={maps}
       >
-        <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
-          <TopBar
-            title={title}
-            subtitle={[who, state.mock ? 'MODO MOCK' : null].filter(Boolean).join(' · ') || null}
-            connections={c}
-            connectionDetails={state.connectionDetails}
-            soundOn={soundOn}
-            onToggleSound={() => setSoundOn(!soundOn)}
+        <div className="flex min-h-screen flex-col-reverse lg:h-screen lg:flex-row lg:overflow-hidden">
+          <Sidebar
+            items={navItems}
+            active={activeSection}
+            onSelect={(id) => {
+              if (id === 'history') {
+                setSection(null);
+                setEndOpen(true);
+              } else if (id === 'live' || id === 'home') {
+                setSection(null);
+                setEndOpen(false);
+              } else setSection(id);
+            }}
             onOpenSettings={() => setDialog('settings')}
             onOpenAbout={() => setDialog('about')}
-            updateVersion={upd.update?.version ?? null}
-            onUpdate={upd.reopen}
           />
-          <VoiceUnlock />
-          {dialog === 'settings' && (
-            <SettingsDialog
-              settings={state.settings}
-              access={access}
-              onSignOut={signOut}
-              onShowIntro={() => {
-                setDialog(null);
-                startTour('full');
+          <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
+            <TopBar
+              riotId={who}
+              liveLabel={liveLabel(view)}
+              champions={maps.champions}
+              region={REGION_LABEL[state.settings?.region ?? 'la2'] ?? 'LAS'}
+              onSearch={(q) => {
+                setChampQuery(q);
+                setSection('champions');
               }}
-              onClose={() => setDialog(null)}
+              connections={c}
+              connectionDetails={state.connectionDetails}
+              soundOn={soundOn}
+              onToggleSound={() => setSoundOn(!soundOn)}
+              onOpenSettings={() => setDialog('settings')}
+              onOpenNews={() => startTour('news', { newsId: NEWS[NEWS.length - 1]?.id ?? '' })}
+              onOpenReport={() => setDialog('report')}
+              updateVersion={upd.update?.version ?? null}
+              onUpdate={upd.reopen}
+              mock={state.mock}
             />
-          )}
-          {dialog === 'about' && (
-            <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
-          )}
-          {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
-          {live.serverUp && live.settings && !live.settings.onboarded && !tour.run && (
-            <TourLauncher
-              settings={live.settings}
-              onSkip={() => void putSettings({ onboarded: true, newsSeen: NEWS.map((n) => n.id) })}
-            />
-          )}
-          <TourOverlay settings={live.settings} />
-          <TourShortEnd />
-          {live.serverUp && live.settings?.onboarded && !tour.run && !dialog && (
-            <NewsOffer seen={live.settings.newsSeen} />
-          )}
-          {state.serverUp && !dialog && !tour.run && (
-            <ScreenTip view={view} settings={state.settings} />
-          )}
-          <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-            <main
-              className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"
-              aria-live="polite"
-              data-view={view}
-            >
-              {(view === 'lobby' || view === 'champ_select') && state.serverUp && (
-                <TiltBanner settings={state.settings} />
-              )}
-              {canExplore && (
-                <nav
-                  className="flex gap-2 px-3 pt-3 sm:px-6"
-                  role="tablist"
-                  aria-label="Secciones"
-                  data-testid="view-tabs"
-                >
-                  {(
-                    [
-                      [false, view === 'lobby' ? 'Perfil' : 'Champ select'],
-                      [true, 'Campeones'],
-                      ...(view === 'lobby'
-                        ? ([
-                            [
-                              'patch',
-                              `Parche${patchSummary && patchSummary.mineCount > 0 ? ` (${patchSummary.mineCount})` : ''}`,
-                            ],
-                          ] as const)
-                        : []),
-                    ] as const
-                  ).map(([isExplore, label]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      role="tab"
-                      aria-selected={
-                        isExplore === 'patch' ? patchTab : isExplore === explore && !patchTab
-                      }
-                      onClick={() => {
-                        setPatchTab(isExplore === 'patch');
-                        setExplore(isExplore === true);
-                      }}
-                      className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${
-                        (isExplore === 'patch' ? patchTab : isExplore === explore && !patchTab)
-                          ? 'border-accent/60 bg-accent/10 text-accent'
-                          : 'border-line text-dim hover:text-ink'
-                      }`}
-                      data-testid={
-                        isExplore === 'patch'
-                          ? 'tab-patch'
-                          : isExplore
-                            ? 'tab-champions'
-                            : 'tab-main'
-                      }
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  {view === 'lobby' && (
-                    <button
-                      type="button"
-                      onClick={() => setEndOpen(true)}
-                      className="ml-auto rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-dim hover:text-ink"
-                      data-testid="open-postgame"
-                    >
-                      Mis partidas analizadas
-                    </button>
-                  )}
-                </nav>
-              )}
-              {!state.serverUp ? (
-                <ServerDown />
-              ) : view === 'client_closed' ? (
-                <Message title="Abrí el cliente de League of Legends">
-                  {c?.lcu === 'connecting'
-                    ? 'Cliente detectado, conectando…'
-                    : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
-                </Message>
-              ) : canExplore && view === 'lobby' && patchTab ? (
-                <PatchScreen summary={patchSummary} maps={maps} />
-              ) : canExplore && explore ? (
-                <ChampionExplorer
-                  maps={maps}
-                  champSelectChampion={
-                    view === 'champ_select' ? (state.champSelect?.myChampionId ?? null) : null
-                  }
-                  send={state.send}
-                />
-              ) : view === 'lobby' ? (
-                <ProfileScreen maps={maps} />
-              ) : view === 'champ_select' ? (
-                <ChampSelectPanel
-                  state={state.champSelect}
-                  champions={maps.champions}
-                  maps={maps}
-                  draft={<DraftCard advice={state.draft} champions={maps.champions} />}
-                  matchup={<MatchupCard sheet={state.matchup} />}
-                  pregame={
-                    <PreGameCard
-                      rec={state.pregame}
-                      maps={maps}
-                      settings={state.settings}
-                      importResult={state.importResult}
-                      send={state.send}
-                    />
-                  }
-                />
-              ) : view === 'loading' ? (
-                <Message title="Cargando la partida…" />
-              ) : view === 'in_game' ? (
-                <InGamePanel
-                  snapshot={state.snapshot}
-                  maps={maps}
-                  recommendation={state.recommendation}
-                  threat={state.threat}
-                  matchup={state.matchup}
+            <VoiceUnlock />
+            {dialog === 'settings' && (
+              <SettingsDialog
+                settings={state.settings}
+                access={access}
+                onSignOut={signOut}
+                onShowIntro={() => {
+                  setDialog(null);
+                  startTour('full');
+                }}
+                onClose={() => setDialog(null)}
+              />
+            )}
+            {dialog === 'about' && (
+              <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
+            )}
+            {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
+            {live.serverUp && live.settings && !live.settings.onboarded && !tour.run && (
+              <TourLauncher
+                settings={live.settings}
+                onSkip={() =>
+                  void putSettings({ onboarded: true, newsSeen: NEWS.map((n) => n.id) })
+                }
+              />
+            )}
+            <TourOverlay settings={live.settings} />
+            <TourShortEnd />
+            {live.serverUp && live.settings?.onboarded && !tour.run && !dialog && (
+              <NewsOffer seen={live.settings.newsSeen} />
+            )}
+            {state.serverUp && !dialog && !tour.run && (
+              <ScreenTip view={view} settings={state.settings} />
+            )}
+            <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+              <main
+                className="flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-y-auto"
+                aria-live="polite"
+                data-view={view}
+              >
+                {(view === 'lobby' || view === 'champ_select') && state.serverUp && (
+                  <TiltBanner settings={state.settings} />
+                )}
+                {state.serverUp && view !== 'client_closed' && (
+                  <PageHeader
+                    title={
+                      section === 'champions' ? 'Campeones' : section === 'patch' ? 'Parche' : title
+                    }
+                    subtitle={state.mock ? 'MODO MOCK' : null}
+                  />
+                )}
+                {!state.serverUp ? (
+                  <ServerDown />
+                ) : view === 'client_closed' ? (
+                  <Message title="Abrí el cliente de League of Legends">
+                    {c?.lcu === 'connecting'
+                      ? 'Cliente detectado, conectando…'
+                      : 'No detecto el cliente. Apenas lo abras me conecto solo.'}
+                  </Message>
+                ) : section === 'patch' ? (
+                  <PatchScreen summary={patchSummary} maps={maps} />
+                ) : section === 'champions' ? (
+                  <ChampionExplorer
+                    maps={maps}
+                    champSelectChampion={
+                      view === 'champ_select' ? (state.champSelect?.myChampionId ?? null) : null
+                    }
+                    send={state.send}
+                    initialQuery={champQuery}
+                  />
+                ) : view === 'lobby' ? (
+                  <ProfileScreen maps={maps} />
+                ) : view === 'champ_select' ? (
+                  <ChampSelectPanel
+                    state={state.champSelect}
+                    champions={maps.champions}
+                    maps={maps}
+                    draft={<DraftCard advice={state.draft} champions={maps.champions} />}
+                    matchup={<MatchupCard sheet={state.matchup} />}
+                    pregame={
+                      <PreGameCard
+                        rec={state.pregame}
+                        maps={maps}
+                        settings={state.settings}
+                        importResult={state.importResult}
+                        send={state.send}
+                      />
+                    }
+                  />
+                ) : view === 'loading' ? (
+                  <Message title="Cargando la partida…" />
+                ) : view === 'in_game' ? (
+                  <InGamePanel
+                    snapshot={state.snapshot}
+                    maps={maps}
+                    recommendation={state.recommendation}
+                    threat={state.threat}
+                    matchup={state.matchup}
+                    history={state.history}
+                    sttAvailable={sttAvailable}
+                    powerWindows={state.settings?.powerWindows === true}
+                    soundOn={soundOn}
+                    onRecalculate={
+                      c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'
+                        ? () => state.send({ type: 'recalculate' })
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <PostGameScreen
+                    maps={maps}
+                    riotId={who}
+                    gameMode={lastMode.current}
+                    onClose={() => setEndOpen(false)}
+                    closeLabel={rawView === 'post_game' ? 'Volver al lobby' : 'Cerrar'}
+                    newChampSelect={rawView === 'champ_select'}
+                    practice={lastGame.current?.mode === 'PRACTICETOOL' ? lastGame.current : null}
+                  />
+                )}
+              </main>
+              {showSide && (
+                <SidePanel
+                  open={sideOpen}
+                  onToggle={() => setSideOpen(!sideOpen)}
+                  scouting={state.scouting}
+                  riotState={c?.riotApi}
                   history={state.history}
-                  sttAvailable={sttAvailable}
-                  powerWindows={state.settings?.powerWindows === true}
-                  soundOn={soundOn}
-                  onRecalculate={
-                    c?.llm === 'connected' || c?.llm === 'connecting' || c?.llm === 'configured'
-                      ? () => state.send({ type: 'recalculate' })
-                      : undefined
-                  }
-                />
-              ) : (
-                <PostGameScreen
+                  events={state.events}
                   maps={maps}
-                  riotId={who}
-                  gameMode={lastMode.current}
-                  onClose={() => setEndOpen(false)}
-                  closeLabel={rawView === 'post_game' ? 'Volver al lobby' : 'Cerrar'}
-                  newChampSelect={rawView === 'champ_select'}
-                  practice={lastGame.current?.mode === 'PRACTICETOOL' ? lastGame.current : null}
+                  compact={compactWindow}
                 />
               )}
-            </main>
-            {showSide && (
-              <SidePanel
-                open={sideOpen}
-                onToggle={() => setSideOpen(!sideOpen)}
-                scouting={state.scouting}
-                riotState={c?.riotApi}
-                history={state.history}
-                events={state.events}
-                maps={maps}
-                compact={compactWindow}
+            </div>
+            {upd.visible && upd.update && (
+              <UpdatePrompt
+                update={upd.update}
+                installing={upd.phase === 'installing'}
+                progress={upd.progress}
+                error={upd.error}
+                onNow={() => void upd.installNow()}
+                onLater={() => void upd.later()}
               />
             )}
           </div>
-          {upd.visible && upd.update && (
-            <UpdatePrompt
-              update={upd.update}
-              installing={upd.phase === 'installing'}
-              progress={upd.progress}
-              error={upd.error}
-              onNow={() => void upd.installNow()}
-              onLater={() => void upd.later()}
-            />
-          )}
         </div>
       </DuoProvider>
     </HudProvider>

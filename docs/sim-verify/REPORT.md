@@ -1,6 +1,6 @@
 # Verificación del simulador
 
-Corrida: 2026-12-09T18:50:40.813Z
+Corrida: 2026-12-09T19:06:47.128Z
 
 **174/174 comprobaciones OK**
 
@@ -23,7 +23,7 @@ Corrida: 2026-12-09T18:50:40.813Z
 | ✅ | 2c · la tecla para hablar por defecto es F9 | Mantené F9 y hablá |
 | ✅ | 2c · al apretar F9 muestra «Escuchando…» (o avisa por qué no puede grabar) | 🎤 Hablar / ✕
 AVISOS DE LA BUILD
-Ya tenés partes de Recordatorio Mortal, pero primero termin |
+Ya tenés partes de Danza Fantasma, pero primero terminá Fil |
 | ✅ | 2c · al soltar F9 deja de escuchar | 🎤 Hablar |
 | ✅ | 3 · Pyke 0/5/1 sin ítems: "Atrasado" y no "Amenaza" | Pyke 0/5/1 Atrasado |
 | ✅ | 3 · Pyke 8/1/4 con 3 ítems: "Amenaza" | Pyke 8/1/4 Amenaza Asesino |
@@ -32,7 +32,7 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 5 · El panel muestra la mejora por misión como mejora (no compra/venta) |  |
 | ✅ | 5 · Sin ids pelados en lo que se muestra | Filo del Infinito / IA: una sola opción en este paso, no hace falta consultarla. / Filo del Infinito / IA: una sola opción en este paso, no hace falta consultar |
 | ✅ | 5 · Sin "vendió" por fundir componentes ni consumibles |  |
-| ✅ | 5 · Sin "ítem desconocido" | Samira · nivel 5 · min 18:00 Simulador#LAS · MODO MOCK ? 🔇 |
+| ✅ | 5 · Sin "ítem desconocido" | Buscar un invocador o campeón LAS 🔔 ⚑ ⚙ 🔇 ? SI Simulador# |
 | ✅ | 6 · Champ select: muestra el rival de línea | RIVAL · INFERIOR Caitlyn ≈ 99 % seguro |
 | ✅ | 6 · Champ select: tarjeta de recomendación |  |
 | ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
@@ -128,7 +128,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2806 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2808 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

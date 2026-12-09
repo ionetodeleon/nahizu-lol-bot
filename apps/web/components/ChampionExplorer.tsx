@@ -294,15 +294,19 @@ export function ChampionExplorer({
   maps,
   champSelectChampion,
   send,
+  initialQuery = '',
 }: {
   maps: DdragonMaps;
   /** Campeón elegido en el champ select (para ofrecer «Importar runas»). */
   champSelectChampion: number | null;
   send: (c: ClientCommand) => void;
+  /** Texto que viene del buscador de la barra superior. */
+  initialQuery?: string;
 }) {
   const [profile, setProfile] = useState('standard');
   const [role, setRole] = useState('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
+  useEffect(() => setQ(initialQuery), [initialQuery]);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'winrate', dir: -1 });
   const [sel, setSel] = useState<{ championId: number; role: string } | null>(null);
   const { profiles, tier } = useTierList(profile, role);

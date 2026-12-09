@@ -21,7 +21,7 @@ export function stageLabel(rec: ItemRecommendation): string {
       return 'Botas';
     default:
       return rec.slot
-        ? `Ranura ${rec.slot} · opciones de la meta, ordenadas por el equipo enemigo`
+        ? `Ranura ${rec.slot} · opciones según el equipo enemigo`
         : 'Situacional · según el equipo enemigo';
   }
 }
