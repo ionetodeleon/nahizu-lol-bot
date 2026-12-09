@@ -639,3 +639,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - La API de Riot sí trae los bans de cada equipo en match-v5 (`info.teams[].bans`): el colector ahora los guarda (tablas `meta_bans` y `meta_ban_matches`, por parche y perfil, solo clasificatoria). Hasta juntar 30 partidas con bans el ban rate es `null` y la tabla muestra «—».
 - Letra de tier por percentil del puntaje dentro de cada rol: 5 % S+, 15 % S, 25 % A, 30 % B, 25 % C. Puntaje = 50 % win rate (límite inferior de Wilson, normalizado entre los campeones del rol) + 30 % pick rate + 20 % ban rate; sin bans, 65 % / 35 %. Con menos de 10 campeones en el rol no se reparten letras. La tabla lo explica al pie y marca cuándo la letra no usó bans.
 - La meta ya publicada (seeds) no trae bans: se llenan solos con las partidas nuevas del colector. Tests: `tier.test.ts`, `bans.test.ts`.
+
+## 251. Equipamiento: «Recomendado vs High elo» lado a lado
+- Pestaña nueva en la tarjeta de pre-partida (`pregame-view`): «Mi recomendación» / «Recomendado vs High elo». La segunda lee los dos perfiles ya guardados en la meta (`standard`, `high_elo`) con `useChampionDetail` y los muestra en dos columnas (runas, hechizos, iniciales, core+botas, habilidades), marcando «distinto» donde difieren.
+- Solo informa: no cambia el perfil activo (eso sigue en el selector). Si un perfil no tiene muestra, dice «todavía no hay muestra» en vez de inventar. Sin winrate de aumentos/ítems de Arena.

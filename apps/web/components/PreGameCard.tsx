@@ -17,6 +17,8 @@ import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
 import { pct } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
+import { ProfileCompare } from './ProfileCompare';
+import { PillTabs } from '@/components/ui/kit/Tabs';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { SkillGrid, SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
@@ -75,6 +77,7 @@ export function PreGameCard({
     hover: importHover,
   } = useExpiring<NonNullable<typeof importResult>>();
   const { toast } = useToast();
+  const [view, setView] = useState<'mine' | 'compare'>('mine');
   // Feedback inmediato: "Importando…" desde el click hasta que llega el resultado (o 10 s), y un aviso con el resultado.
   const [busy, setBusy] = useState<string | null>(null);
   const lastResult = useRef(importResult);
@@ -192,130 +195,150 @@ export function PreGameCard({
         </p>
       ))}
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Panel
-          title="Runas"
-          aside={
-            <button
-              type="button"
-              onClick={() => doImport('runes')}
-              disabled={busy !== null}
-              className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
-            >
-              {label('runes', 'Importar')}
-            </button>
-          }
-          testId="rune-panel"
-        >
-          <RuneTree
-            primary={treeOf(rec.runes.primaryStyleId)}
-            secondary={treeOf(rec.runes.subStyleId)}
-            selected={rec.runes.selectedPerkIds}
-            shards={rec.runes.statShardIds}
-          />
-          <p className="text-xs text-dim">
-            {rec.runeSource.kind === 'meta'
-              ? `${pct(rec.runeSource.winrate ?? 0)} de victorias · ${count(rec.runeSource.games, 'partida', 'partidas')}`
-              : 'Sin datos de la meta'}
-          </p>
-        </Panel>
-
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="mt-3">
+        <PillTabs<'mine' | 'compare'>
+          label="Recomendación o comparación de perfiles"
+          testId="pregame-view"
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: 'mine', label: 'Mi recomendación' },
+            { id: 'compare', label: 'Recomendado vs High elo' },
+          ]}
+        />
+      </div>
+      {view === 'compare' && (
+        <div className="mt-3">
+          <ProfileCompare championId={rec.championId} role={rec.position} maps={maps} />
+        </div>
+      )}
+      <div className={view === 'mine' ? '' : 'hidden'}>
+        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <Panel
-            title="Orden de habilidades"
-            aside={
-              rec.skillStart.length > 0 ? `primeros niveles: ${rec.skillStart.join(' ')}` : null
-            }
-            testId="skill-panel"
-          >
-            {rec.skillOrder.length > 0 ? (
-              <>
-                <SkillPriority order={rec.skillOrder} />
-                <SkillGrid levels={skillLevels(rec.skillStart)} />
-                <p className="sr-only" data-testid="skill-order">
-                  Habilidades: {rec.skillOrder.join(' > ')}
-                  {rec.skillStart.length > 0 && ` · primeros niveles: ${rec.skillStart.join(' ')}`}
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-dim">Sin datos de orden de habilidades.</p>
-            )}
-          </Panel>
-
-          <Panel
-            title="Hechizos"
+            title="Runas"
             aside={
               <button
                 type="button"
-                onClick={() => doImport('spells')}
+                onClick={() => doImport('runes')}
                 disabled={busy !== null}
                 className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
               >
-                {label('spells', 'Importar')}
+                {label('runes', 'Importar')}
               </button>
             }
+            testId="rune-panel"
           >
-            <div className="flex gap-4">
-              {[
-                ['D', d],
-                ['F', f],
-              ].map(([key, id]) => (
-                <div key={String(key)} className="flex flex-col items-center gap-1">
-                  <Icon
-                    src={spell(Number(id))?.icon}
-                    alt={spell(Number(id))?.name ?? `Hechizo ${id}`}
-                    size="size-11"
-                  />
-                  <span className="text-xs font-semibold text-dim">{key}</span>
-                </div>
-              ))}
-            </div>
-            {spellsApplied && (
-              <p
-                className={`text-sm ${spellsApplied.ok ? 'text-ok' : 'text-bad'}`}
-                data-testid="spells-in-client"
-              >
-                {spellsApplied.actual
-                  ? `En el cliente: D ${spell(spellsApplied.actual.d)?.name ?? spellsApplied.actual.d} · F ${spell(spellsApplied.actual.f)?.name ?? spellsApplied.actual.f}`
-                  : 'Importados (no pude leer qué quedó en el cliente)'}
-                {!spellsApplied.ok ? ' — no coincide con lo pedido' : ''}
-              </p>
-            )}
+            <RuneTree
+              primary={treeOf(rec.runes.primaryStyleId)}
+              secondary={treeOf(rec.runes.subStyleId)}
+              selected={rec.runes.selectedPerkIds}
+              shards={rec.runes.statShardIds}
+            />
+            <p className="text-xs text-dim">
+              {rec.runeSource.kind === 'meta'
+                ? `${pct(rec.runeSource.winrate ?? 0)} de victorias · ${count(rec.runeSource.games, 'partida', 'partidas')}`
+                : 'Sin datos de la meta'}
+            </p>
           </Panel>
-        </div>
-      </div>
 
-      <Panel
-        className="mt-4"
-        title="Build (item set)"
-        aside={
-          <button
-            type="button"
-            onClick={() => doImport('itemset')}
-            disabled={busy !== null}
-            className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
-          >
-            {label('itemset', 'Importar')}
-          </button>
-        }
-        testId="itemset-panel"
-      >
-        <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
-          {rec.itemSet.blocks.map((b) => (
-            <li key={b.name} className="flex flex-col gap-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-dim">
-                {b.name}
-              </span>
-              <ItemChain
-                items={b.itemIds.map((id) => ({ id }))}
-                itemMap={maps.items}
-                size="md"
-                arrows={/core|camino|build/i.test(b.name)}
-              />
-            </li>
-          ))}
-        </ul>
-      </Panel>
+          <div className="flex min-w-0 flex-col gap-4">
+            <Panel
+              title="Orden de habilidades"
+              aside={
+                rec.skillStart.length > 0 ? `primeros niveles: ${rec.skillStart.join(' ')}` : null
+              }
+              testId="skill-panel"
+            >
+              {rec.skillOrder.length > 0 ? (
+                <>
+                  <SkillPriority order={rec.skillOrder} />
+                  <SkillGrid levels={skillLevels(rec.skillStart)} />
+                  <p className="sr-only" data-testid="skill-order">
+                    Habilidades: {rec.skillOrder.join(' > ')}
+                    {rec.skillStart.length > 0 &&
+                      ` · primeros niveles: ${rec.skillStart.join(' ')}`}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-dim">Sin datos de orden de habilidades.</p>
+              )}
+            </Panel>
+
+            <Panel
+              title="Hechizos"
+              aside={
+                <button
+                  type="button"
+                  onClick={() => doImport('spells')}
+                  disabled={busy !== null}
+                  className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
+                >
+                  {label('spells', 'Importar')}
+                </button>
+              }
+            >
+              <div className="flex gap-4">
+                {[
+                  ['D', d],
+                  ['F', f],
+                ].map(([key, id]) => (
+                  <div key={String(key)} className="flex flex-col items-center gap-1">
+                    <Icon
+                      src={spell(Number(id))?.icon}
+                      alt={spell(Number(id))?.name ?? `Hechizo ${id}`}
+                      size="size-11"
+                    />
+                    <span className="text-xs font-semibold text-dim">{key}</span>
+                  </div>
+                ))}
+              </div>
+              {spellsApplied && (
+                <p
+                  className={`text-sm ${spellsApplied.ok ? 'text-ok' : 'text-bad'}`}
+                  data-testid="spells-in-client"
+                >
+                  {spellsApplied.actual
+                    ? `En el cliente: D ${spell(spellsApplied.actual.d)?.name ?? spellsApplied.actual.d} · F ${spell(spellsApplied.actual.f)?.name ?? spellsApplied.actual.f}`
+                    : 'Importados (no pude leer qué quedó en el cliente)'}
+                  {!spellsApplied.ok ? ' — no coincide con lo pedido' : ''}
+                </p>
+              )}
+            </Panel>
+          </div>
+        </div>
+
+        <Panel
+          className="mt-4"
+          title="Build (item set)"
+          aside={
+            <button
+              type="button"
+              onClick={() => doImport('itemset')}
+              disabled={busy !== null}
+              className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
+            >
+              {label('itemset', 'Importar')}
+            </button>
+          }
+          testId="itemset-panel"
+        >
+          <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+            {rec.itemSet.blocks.map((b) => (
+              <li key={b.name} className="flex flex-col gap-1">
+                <span className="text-xs font-semibold uppercase tracking-wide text-dim">
+                  {b.name}
+                </span>
+                <ItemChain
+                  items={b.itemIds.map((id) => ({ id }))}
+                  itemMap={maps.items}
+                  size="md"
+                  arrows={/core|camino|build/i.test(b.name)}
+                />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <label className="flex items-center gap-3 text-base">
