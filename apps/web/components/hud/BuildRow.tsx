@@ -183,7 +183,7 @@ export function BuildRow({
         <li className="mx-0.5 h-7 w-px bg-line" aria-hidden />
         {cell(boots, 'boots')}
       </ul>
-      <div className="flex min-w-0 flex-1 flex-col leading-tight">
+      <div className="flex min-w-0 flex-1 flex-col leading-tight max-sm:basis-full">
         <div
           className="text-xs font-semibold uppercase tracking-[0.12em] text-accent sm:truncate"
           data-testid="stage-label"

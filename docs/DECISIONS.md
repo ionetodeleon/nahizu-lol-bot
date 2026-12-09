@@ -620,3 +620,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - El resumen de fin de partida usa `Panel` (sigue hasta que el usuario lo cierra). Configuración: mismo diálogo con encabezados de grupo (General, HUD en partida, Privacidad y bienestar, Voz/avisos/atajos, Conexión y datos, Diagnóstico) y cada opción conserva su línea de ayuda; los `data-testid` no cambian.
 - Paleta única (`#0e0f1c`, dorado `#f5b841`, azul `#4d8dff`) también en el panel de admin, el sitio público, el manifiesto y la tarjeta para compartir. El tour con spotlight ya cubría las pantallas nuevas (356/356).
 - Las pestañas de Configuración como paneles separados y la «Novedades» rehecha quedan para después: cambiarían el orden en que el sim y el tour llegan a cada opción.
+
+## 247. Rediseño Parte 8: celular y sitio público
+- Celular: la fila de build deja el texto a todo el ancho (la lista de ítems arriba, el «por qué» abajo) y los rivales van en una columna (dos columnas partían los nombres letra por letra). La barra lateral pasa abajo como barra horizontal.
+- Sitio público con la misma paleta; capturas de la web y de `docs/riot-screenshots` regeneradas con la interfaz nueva (`scripts/site-shots.cjs`).
