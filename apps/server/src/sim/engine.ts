@@ -333,6 +333,7 @@ export function toChampSelect(
     enemyRoles: [],
     laneOpponents: [],
     bans: (step.bans ?? []).map((b) => id(b)).filter((x) => x > 0),
+    timer: { leftMs: locked ? 18000 : 24000, totalMs: 30000 },
     mySide: null,
     queueId: null,
   };

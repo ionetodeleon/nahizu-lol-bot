@@ -595,3 +595,9 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Los rivales siguen como «Rival 1…5»: se muestra el campeón (visible en el juego), nunca el invocador.
 - No hay temporizador: el estado de la LCU que leemos no trae el tiempo restante y no lo inventamos.
 - Pendiente de esta parte (se hace con datos nuevos del server): tabla de mejores picks, lobby insights, comparador Recomendado/High elo en columnas, orden de habilidades y cadena de core dentro de la pestaña (hoy reutiliza PreGameCard).
+
+## 242. Rediseño Parte 2 (cierre): temporizador, mejores picks, lectura del lobby y Equipamiento nuevo
+- `ChampSelectState.timer` (`leftMs`, `totalMs`) sale de `timer.adjustedTimeLeftInPhase` / `totalTimeInPhase` de la sesión de la LCU. La web cuenta hacia atrás sola desde que llega el dato; en rojo con ≤ 5 s.
+- Columna derecha: tabla de mejores picks (los del coach de draft, ordenable por win rate, partidas y puntaje) y «Lectura del lobby» (reparto mágico/físico estimado con el perfil de Data Dragon, tanques y asesinos de lo que ya es visible). Estimación, no cálculo de daño; solo campeones visibles, nunca invocadores.
+- Equipamiento reescrito con el kit: árbol de runas completo con las elegidas resaltadas, prioridad + grilla de habilidades (solo los 3 primeros niveles y la R, sin inventar el resto), hechizos, y el item set en cadenas (Iniciales, Core con flechas, Botas, Situacionales). Recomendado/High elo sigue en el selector de perfil de la meta.
+- Pendiente real (necesita datos nuevos del server): comparación lado a lado Recomendado vs High elo y opciones 4.º/5.º/6.º con WR en el champ select.

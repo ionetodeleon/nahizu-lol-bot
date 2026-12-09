@@ -444,7 +444,7 @@ function champSelect(name: string, enemies: Plan[]) {
     atMs,
     session: {
       localPlayerCellId: 2,
-      timer: { phase, adjustedTimeLeftInPhase: 20000 },
+      timer: { phase, adjustedTimeLeftInPhase: 20000, totalTimeInPhase: 30000 },
       myTeam: mine.map((_, i) =>
         lcuPlayer(
           i,

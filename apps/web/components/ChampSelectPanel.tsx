@@ -2,6 +2,7 @@ import type {
   Champion,
   ChampSelectPlayer,
   ChampSelectState,
+  DraftAdvice,
   InferredEnemyRole,
 } from '@lolcoach/shared';
 import { gameModeForQueue } from '@lolcoach/shared';
@@ -11,7 +12,8 @@ import { POSITION_LABEL, splashUrl } from '@/lib/format';
 import { JungleRouteCard } from './JungleRouteCard';
 import { AugmentsCard } from './hud/AugmentsCard';
 import { GameImage } from '@/components/ui/GameImage';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BestPicksTable, LobbyInsights } from './ChampSelectSide';
 import { PillTabs } from '@/components/ui/kit/Tabs';
 
 type CsTab = 'bans' | 'pick' | 'loadout';
@@ -113,6 +115,38 @@ function TeamColumn({
   );
 }
 
+/** Cuenta regresiva de la fase: parte de lo que dijo la LCU al leer la sesión y sigue sola cada segundo. */
+function PhaseTimer({ timer, phase }: { timer: ChampSelectState['timer']; phase: string }) {
+  const arrivedAt = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    arrivedAt.current = Date.now();
+    setNow(Date.now());
+  }, [timer?.leftMs, timer?.totalMs, phase]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  if (!timer) return null;
+  const left = Math.max(0, timer.leftMs - (now - arrivedAt.current));
+  const secs = Math.ceil(left / 1000);
+  const frac = timer.totalMs > 0 ? Math.min(1, left / timer.totalMs) : 0;
+  return (
+    <div
+      className="flex items-center gap-2"
+      data-testid="phase-timer"
+      title="Tiempo que queda en esta fase"
+    >
+      <span className={`num text-lg font-bold ${secs <= 5 ? 'text-bad' : 'text-ink'}`}>
+        0:{String(secs).padStart(2, '0')}
+      </span>
+      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-panel2" aria-hidden>
+        <span className="block h-full bg-accent" style={{ width: `${frac * 100}%` }} />
+      </span>
+    </div>
+  );
+}
+
 function BanStrip({ bans, champions }: { bans: number[]; champions: Champions }) {
   const list = bans.filter((b) => b > 0);
   return (
@@ -152,6 +186,7 @@ export function ChampSelectPanel({
   draft,
   matchup,
   draftPhase,
+  advice,
 }: {
   state: ChampSelectState | null;
   champions: Champions;
@@ -165,6 +200,7 @@ export function ChampSelectPanel({
   matchup?: React.ReactNode;
   /** Fase que ve el coach de draft (`ban` / `pick` / `locked`), para elegir la pestaña inicial. */
   draftPhase?: string | null | undefined;
+  advice?: DraftAdvice | null | undefined;
 }) {
   const hud = useHud('select', state ? gameModeForQueue(state.queueId) : null);
   const auto: CsTab = draftPhase === 'ban' ? 'bans' : draftPhase === 'pick' ? 'pick' : 'loadout';
@@ -193,6 +229,7 @@ export function ChampSelectPanel({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2" data-testid="cs-header">
+        <PhaseTimer timer={state.timer} phase={state.phase} />
         <BanStrip bans={state.bans} champions={champions} />
         <div className="flex items-center gap-3 text-sm">
           <Portrait champion={mine} size="size-9" />
@@ -241,7 +278,7 @@ export function ChampSelectPanel({
           )}
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-3">
           <TeamColumn tone="blue" title="Tu equipo" players={state.myTeam} champions={champions} />
           <TeamColumn
@@ -306,6 +343,10 @@ export function ChampSelectPanel({
             </>
           )}
         </div>
+        <aside className="flex min-w-0 flex-col gap-3 lg:col-span-2 2xl:col-span-1">
+          <BestPicksTable advice={advice ?? null} champions={champions} />
+          <LobbyInsights state={state} champions={champions} />
+        </aside>
       </div>
     </div>
   );

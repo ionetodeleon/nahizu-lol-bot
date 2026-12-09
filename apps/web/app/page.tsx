@@ -357,6 +357,7 @@ export default function HomePage() {
                     draft={<DraftCard advice={state.draft} champions={maps.champions} />}
                     matchup={<MatchupCard sheet={state.matchup} />}
                     draftPhase={state.draft?.phase ?? null}
+                    advice={state.draft}
                     pregame={
                       <PreGameCard
                         rec={state.pregame}

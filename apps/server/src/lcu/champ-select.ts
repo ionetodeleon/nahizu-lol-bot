@@ -39,7 +39,11 @@ const RawSession = z.object({
     .partial()
     .default({}),
   timer: z
-    .object({ phase: z.string().default('') })
+    .object({
+      phase: z.string().default(''),
+      adjustedTimeLeftInPhase: z.number(),
+      totalTimeInPhase: z.number(),
+    })
     .partial()
     .default({}),
 });
@@ -89,6 +93,13 @@ export function parseChampSelectSession(raw: unknown): ChampSelectState | undefi
     enemyRoles: [],
     laneOpponents: [],
     bans: [...(s.bans.myTeamBans ?? []), ...(s.bans.theirTeamBans ?? [])].filter((id) => id > 0),
+    timer:
+      s.timer.adjustedTimeLeftInPhase !== undefined && s.timer.totalTimeInPhase
+        ? {
+            leftMs: Math.max(0, s.timer.adjustedTimeLeftInPhase),
+            totalMs: s.timer.totalTimeInPhase,
+          }
+        : null,
     mySide: s.myTeam.some((p) => p.team === 1)
       ? 'blue'
       : s.myTeam.some((p) => p.team === 2)
