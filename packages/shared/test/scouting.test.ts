@@ -136,6 +136,17 @@ describe('etiquetas de scouting', () => {
     expect(splitRiotId('sinTag')).toBeNull();
   });
 
+  it('Riot ID con espacios, tildes y marcas invisibles', () => {
+    expect(splitRiotId('Hide on bush#KR1')).toEqual({ gameName: 'Hide on bush', tagLine: 'KR1' });
+    expect(splitRiotId('Ñandú Veloz#ÑAN')).toEqual({ gameName: 'Ñandú Veloz', tagLine: 'ÑAN' });
+    // «é» descompuesta (e + acento) y marcas bidi/ancho cero alrededor: se normaliza igual que lo guarda Riot.
+    expect(splitRiotId('\u2066Jose\u0301 Luis\u2069\u200B#LAS ')).toEqual({
+      gameName: 'José Luis',
+      tagLine: 'LAS',
+    });
+    expect(splitRiotId('   #LAS')).toBeNull();
+  });
+
   it('rango en es_MX (los altos no llevan división)', () => {
     expect(
       rankLabel({

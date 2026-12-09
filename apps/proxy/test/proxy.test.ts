@@ -502,3 +502,41 @@ describe('versión mínima de la app (426)', () => {
     expect((await healthCheck({})).minVersion).toBeNull();
   });
 });
+
+describe('proxy: cuenta por Riot ID', () => {
+  const enc = (n: string, t: string) =>
+    `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(n)}/${encodeURIComponent(t)}`;
+  it('acepta nombres con espacio y tags con tilde o ñ', () => {
+    for (const [n, t] of [
+      ['Hide on bush', 'KR1'],
+      ['Ñandú Veloz', 'ÑAN'],
+      ['José Luis', 'LAS'],
+    ] as const) {
+      const r = resolveRiot('americas', enc(n, t), new URLSearchParams());
+      expect(r && 'route' in r ? r.route.name : r).toBe('account/by-riot-id');
+    }
+  });
+  it('sigue rechazando lo raro', () => {
+    expect(resolveRiot('americas', enc('a', 'x y'), new URLSearchParams())).toEqual({
+      error: expect.stringContaining('inválidos'),
+    });
+    expect(resolveRiot('la2', enc('a', 'LAS'), new URLSearchParams())).toEqual({
+      error: expect.stringContaining('no sirve'),
+    });
+  });
+  it('llega a Riot con el nombre codificado (espacio = %20)', async () => {
+    const { deps, calls } = setup(
+      {},
+      () => new Response(JSON.stringify({ puuid: 'p' }), { status: 200 }),
+    );
+    const { token } = await member(deps);
+    const res = await handleRiot(
+      req(`/api/riot/americas${enc('Hide on bush', 'KR1')}`, token),
+      deps,
+    );
+    expect(res.status).toBe(200);
+    expect(calls.at(-1)).toBe(
+      'https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/Hide%20on%20bush/KR1',
+    );
+  });
+});

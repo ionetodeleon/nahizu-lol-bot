@@ -204,7 +204,16 @@ export function isScoutable(p: { name: string; isBot: boolean }): boolean {
 }
 
 export function splitRiotId(name: string): { gameName: string; tagLine: string } | null {
-  const i = name.lastIndexOf('#');
-  if (i <= 0 || i === name.length - 1) return null;
-  return { gameName: name.slice(0, i), tagLine: name.slice(i + 1) };
+  // La Live API a veces trae marcas invisibles (bidi, ancho cero, NBSP) o la tilde descompuesta: sin esto Riot contesta 404 aunque la cuenta exista.
+  const clean = name
+    .normalize('NFC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    .replace(/\u00A0/g, ' ')
+    .trim();
+  const i = clean.lastIndexOf('#');
+  if (i <= 0 || i === clean.length - 1) return null;
+  const gameName = clean.slice(0, i).trim();
+  const tagLine = clean.slice(i + 1).trim();
+  if (!gameName || !tagLine) return null;
+  return { gameName, tagLine };
 }

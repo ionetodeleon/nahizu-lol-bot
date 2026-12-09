@@ -629,3 +629,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Capturas de cada pantalla/fase en 1280×720, 1366×768, 1920×1080, 2560×1440 y 390×844 (`docs/redesign-shots/despues`, con `antes` de referencia): 0 imágenes rotas, 0 errores de consola, sin scroll horizontal. El script marca con «~» los íconos que solo faltan en el simulador (runas y aumentos de mentira), que con Data Dragon real existen.
 - Accesibilidad: foco visible global, navegación por teclado en la barra lateral (botones con `aria-label`/`aria-current` y tooltip), pestañas con `role="tab"`, tablas con `aria-sort`.
 - Release: notas de v0.10.0 listas; no se publica hasta que el usuario lo autorice (el despacho de `release.yml` ya fue denegado una vez).
+
+## 249. Scouting: causa probable del «No encontré la cuenta» y qué se corrigió
+- El proxy validaba el tag del Riot ID con `\w` (solo ASCII): un tag con tilde, ñ o de otro alfabeto daba 400 y la app lo mostraba como cuenta no encontrada. Ahora acepta letras y números Unicode (2–16). El nombre con espacios ya pasaba (se codifica `%20` y el proxy lo reenvía sin tocar).
+- `splitRiotId` normaliza (NFC), quita marcas invisibles (bidi, ancho cero, NBSP) y recorta espacios: la Live API a veces las trae y Riot contesta 404.
+- Tests: Riot ID con espacio, con tilde, con tag con ñ y con marcas invisibles, de punta a punta por el proxy (la URL que llega a Riot lleva `Hide%20on%20bush`). Sigue sin confirmarse contra Riot real: la causa exacta del 404 original se confirma con el log de la próxima partida (el diagnóstico 404 de v0.9.6 distingue proxy de Riot).

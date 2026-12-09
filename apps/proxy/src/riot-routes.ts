@@ -50,11 +50,12 @@ const riotName = z
   .min(1)
   .max(40)
   .regex(/^[^/?#\\]+$/);
+// Los tags de Riot pueden llevar letras con tilde, ñ o de otros alfabetos: `\w` solo conoce ASCII y los rechazaba (400 → «no encontré la cuenta»).
 const tag = z
   .string()
   .min(2)
-  .max(10)
-  .regex(/^[\w-]+$/);
+  .max(16)
+  .regex(/^[\p{L}\p{N}_-]+$/u);
 const queue = z.enum(['RANKED_SOLO_5x5', 'RANKED_FLEX_SR']);
 const tier = z.enum(['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND']);
 const division = z.enum(['I', 'II', 'III', 'IV']);
