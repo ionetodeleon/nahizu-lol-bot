@@ -646,3 +646,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 
 ## 252. Ítems 4.º–6.º en el champ select
 - Panel «Ítems 4.º a 6.º» (`LateItems`) en la tarjeta de pre-partida: las 4 mejores opciones por ranura de la meta (`slot_item`) con win rate y n (marca «muestra chica» si no es fiable). Con `usageOnly` (Arena/aumentos) muestra solo «% de uso», sin win rate, por la política de Riot.
+
+## 253. Corregir roles rivales arrastrando
+- En «Equipo rival» (champ select) cada fila sin rol confirmado se puede arrastrar sobre otra (o usar ▲/▼, que sirve en celular y con teclado) para intercambiar los roles mostrados. Lógica pura en `lib/roleSwap.ts` (con test). Deshacer el intercambio borra la corrección. Se marca «(corregido)».
+- Solo cambia lo que ves; las recomendaciones del servidor siguen usando lo inferido. Se descarta al terminar la selección. Los rivales siguen como «Rival 1…5».

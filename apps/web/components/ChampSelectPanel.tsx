@@ -15,6 +15,7 @@ import { GameImage } from '@/components/ui/GameImage';
 import { useEffect, useRef, useState } from 'react';
 import { BestPicksTable, LobbyInsights } from './ChampSelectSide';
 import { PillTabs } from '@/components/ui/kit/Tabs';
+import { effectiveRole, swapRoles, type RoleOverrides } from '@/lib/roleSwap';
 
 type CsTab = 'bans' | 'pick' | 'loadout';
 
@@ -41,8 +42,11 @@ function Portrait({
 function roleText(
   p: ChampSelectPlayer,
   inferred: InferredEnemyRole | undefined,
+  manual?: string,
 ): { text: string; title?: string } {
   if (POSITION_LABEL[p.position]) return { text: POSITION_LABEL[p.position]! };
+  if (manual)
+    return { text: `${POSITION_LABEL[manual] ?? manual} (corregido)`, title: 'Lo corregiste vos' };
   if (inferred) {
     const label = POSITION_LABEL[inferred.role] ?? inferred.role;
     const pct = Math.round(inferred.confidence * 100);
@@ -64,6 +68,8 @@ function TeamColumn({
   champions,
   inferred = [],
   rivalLabels = false,
+  overrides = {},
+  onSwap,
 }: {
   title: string;
   tone: 'blue' | 'red';
@@ -72,7 +78,11 @@ function TeamColumn({
   inferred?: InferredEnemyRole[];
   /** Los rivales se muestran como «Rival 1…5»: nunca se des-anonimiza el champ select. */
   rivalLabels?: boolean;
+  overrides?: RoleOverrides;
+  /** Arrastrar una fila sobre otra (o ↑/↓) intercambia sus roles: solo cambia lo que ves, no lo que recomienda el servidor. */
+  onSwap?: (from: number, to: number) => void;
 }) {
+  const [dragCell, setDragCell] = useState<number | null>(null);
   return (
     <section aria-label={title} data-testid={`team-${tone}`}>
       <h3
@@ -87,10 +97,25 @@ function TeamColumn({
           const r = roleText(
             p,
             inferred.find((e) => e.cellId === p.cellId),
+            overrides[p.cellId],
           );
+          const draggable = !!onSwap && !POSITION_LABEL[p.position];
           return (
             <li
               key={p.cellId}
+              draggable={draggable}
+              onDragStart={draggable ? () => setDragCell(p.cellId) : undefined}
+              onDragOver={draggable ? (e) => e.preventDefault() : undefined}
+              onDrop={
+                draggable
+                  ? (e) => {
+                      e.preventDefault();
+                      if (dragCell !== null && dragCell !== p.cellId) onSwap?.(dragCell, p.cellId);
+                      setDragCell(null);
+                    }
+                  : undefined
+              }
+              onDragEnd={() => setDragCell(null)}
               className={`flex items-center gap-2.5 rounded-lg border bg-panel px-2 py-1.5 ${
                 p.isLocalPlayer ? 'border-accent/70' : 'border-line'
               } ${tone === 'blue' ? 'border-l-2 border-l-ally/70' : 'border-l-2 border-l-bad/70'}`}
@@ -107,6 +132,28 @@ function TeamColumn({
                   {p.championId && p.locked ? ' ✓' : ''}
                 </div>
               </div>
+              {draggable && (
+                <div className="flex shrink-0 flex-col" data-testid="role-move">
+                  <button
+                    type="button"
+                    className="px-1 text-xs leading-none text-dim hover:text-text disabled:opacity-30"
+                    aria-label={`Subir el rol de Rival ${i + 1}`}
+                    disabled={i === 0}
+                    onClick={() => onSwap?.(p.cellId, players[i - 1]!.cellId)}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    className="px-1 text-xs leading-none text-dim hover:text-text disabled:opacity-30"
+                    aria-label={`Bajar el rol de Rival ${i + 1}`}
+                    disabled={i === players.length - 1}
+                    onClick={() => onSwap?.(p.cellId, players[i + 1]!.cellId)}
+                  >
+                    ▼
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}
@@ -210,7 +257,25 @@ export function ChampSelectPanel({
   useEffect(() => {
     if (!touched) setTab(auto);
   }, [auto, touched]);
+  const [overrides, setOverrides] = useState<RoleOverrides>({});
+  const active = state !== null;
+  // Las correcciones valen para esta selección: al cambiar de partida se descartan.
+  useEffect(() => setOverrides({}), [active]);
   if (!state) return <p className="p-6 text-lg text-dim">Preparando la selección…</p>;
+  const roleOf = (cellId: number) => {
+    const inf = state.enemyRoles?.find((e) => e.cellId === cellId)?.role;
+    const pos = state.theirTeam.find((q) => q.cellId === cellId)?.position;
+    return effectiveRole(cellId, pos || inf, overrides);
+  };
+  const swap = (from: number, to: number) =>
+    setOverrides((o) =>
+      swapRoles(
+        o,
+        { cellId: from, role: roleOf(from) },
+        { cellId: to, role: roleOf(to) },
+        (c) => state.enemyRoles?.find((e) => e.cellId === c)?.role,
+      ),
+    );
   const mine = state.myChampionId ? champions.get(state.myChampionId) : undefined;
   const lane = state.laneOpponents ?? [];
   const mode = gameModeForQueue(state.queueId);
@@ -288,6 +353,8 @@ export function ChampSelectPanel({
             champions={champions}
             inferred={state.enemyRoles ?? []}
             rivalLabels
+            overrides={overrides}
+            onSwap={swap}
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
