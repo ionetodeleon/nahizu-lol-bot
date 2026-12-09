@@ -57,7 +57,7 @@ const put = (body) =>
 
 async function run(browser, viewport) {
   const label = `${viewport.width}×${viewport.height}`;
-  await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], newsSeen: ['0.9.2'] });
+  await put({ hudPreset: 'full', onboarded: true, tipsSeen: ['*'], newsSeen: ['0.9.2', '0.10.0'] });
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
   for (const host of [
     'https://ddragon.leagueoflegends.com/**',

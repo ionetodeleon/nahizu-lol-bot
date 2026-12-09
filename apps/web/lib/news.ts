@@ -1,0 +1,89 @@
+/** «Novedades»: qué trae cada versión, en lenguaje de jugador. Lo más nuevo va primero. `id` = lo que se guarda en `newsSeen`. */
+export interface NewsItem {
+  kind: 'Nuevo' | 'Mejora' | 'Arreglo';
+  title: string;
+  text: string;
+}
+export interface NewsRelease {
+  id: string;
+  version: string;
+  headline: string;
+  items: NewsItem[];
+}
+
+export const WHATS_NEW: NewsRelease[] = [
+  {
+    id: '0.10.0',
+    version: '0.10.0',
+    headline: 'Rediseño completo y más datos de la meta',
+    items: [
+      {
+        kind: 'Nuevo',
+        title: 'Un diseño nuevo, con barra lateral y buscador',
+        text: 'Barra lateral de íconos, barra superior con buscador, estado de conexión y tu Riot ID. La pantalla de la fase actual se resalta sola, pero podés ir a cualquier sección y volver.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Buscador de jugadores',
+        text: 'Escribí un Riot ID (Nombre#TAG) y abrí su perfil: rango, últimas partidas con hechizos y runas, campeones y maestría. Necesita la conexión con Riot.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Letras de tier (S+ a C)',
+        text: 'En Campeones, cada campeón tiene su letra según win rate, pick rate y ban rate de la meta. Los bans se juntan de a poco: mientras no haya muestra, la letra usa solo win rate y pick rate.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Recomendado vs High elo, lado a lado',
+        text: 'En Equipamiento del champ select, una pestaña compara runas, hechizos, ítems y habilidades de los dos perfiles y marca qué cambia.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Ítems 4.º a 6.º con win rate y partidas',
+        text: 'Las opciones de cada ranura con su win rate y la cantidad de partidas (te avisa si la muestra es chica). En Arena y aumentos solo se muestra el % de uso.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Cara a cara por rival',
+        text: 'En partida, una tarjeta por rival con su rango y win rate, y cómo le va a tu campeón contra el suyo en la meta. Sin datos o con muestra chica, te lo dice.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Corregí los roles rivales arrastrando',
+        text: 'En la selección, arrastrá un rival sobre otro (o usá ▲ ▼) para intercambiar sus roles si la app se equivocó.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Historial con hechizos y runas',
+        text: 'Cada partida del historial muestra los hechizos y la runa clave que llevaste.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Configuración en pestañas',
+        text: 'General, HUD en partida, Privacidad y bienestar, Voz y atajos, Conexión y datos, y Diagnóstico, cada una en su panel.',
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Rivales con espacios o tildes en el nombre',
+        text: 'Se corrigió una validación que podía mostrar «No encontré la cuenta» para Riot IDs con caracteres que no eran ASCII.',
+      },
+    ],
+  },
+  {
+    id: '0.9.2',
+    version: '0.9.2',
+    headline: 'Tecla para hablar global y build completa',
+    items: [
+      {
+        kind: 'Nuevo',
+        title: 'Tecla para hablar global',
+        text: 'F9 anda con el juego en primer plano, con un tono al empezar y al terminar.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Build completa',
+        text: 'Con seis ítems te sugiere un intercambio solo si mejora claramente.',
+      },
+    ],
+  },
+];

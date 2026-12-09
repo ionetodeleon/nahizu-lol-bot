@@ -53,6 +53,11 @@ const dock = async (page, tab) => {
   await page.$eval(`[data-testid="dock-tab-${tab}"]`, (e) => e.click());
   await page.waitForTimeout(250);
 };
+// Configuración está en pestañas: abre la que contiene el control (los demás paneles quedan ocultos).
+const tab = async (page, tabId) => {
+  await T(page, `settings-tab-${tabId}`).click();
+  await page.waitForTimeout(120);
+};
 const settle = (page, ms = 1100) => page.waitForTimeout(ms);
 const T = (page, id) => page.locator(`[data-testid="${id}"]`).first();
 const text = async (page, id) =>
@@ -110,7 +115,7 @@ async function layout(page, label, { vertical }) {
       hudCustom: {},
       onboarded: true,
       tipsSeen: ['*'],
-      newsSeen: ['0.9.2'],
+      newsSeen: ['0.9.2', '0.10.0'],
     }),
   });
   const big = await open(browser, { width: 1920, height: 1080 });
@@ -709,6 +714,30 @@ async function layout(page, label, { vertical }) {
       .getByRole('button', { name: /Configuración|Ajustes/ })
       .first()
       .click();
+    ok(
+      '1 · Novedades: la campana abre el diálogo con la versión 0.10.0',
+      await (async () => {
+        await r.page.keyboard.press('Escape');
+        await r.page.getByRole('button', { name: 'Novedades' }).first().click();
+        await T(r.page, 'news-dialog').waitFor();
+        const items = await r.page.locator('[data-testid="news-item"]').count();
+        const has = (await T(r.page, 'news-0.10.0').count()) > 0;
+        await r.page.keyboard.press('Escape');
+        await r.page
+          .getByRole('button', { name: /Configuración|Ajustes/ })
+          .first()
+          .click();
+        return has && items >= 10;
+      })(),
+      '',
+    );
+    ok(
+      '1 · Configuración: 6 pestañas, solo un panel visible a la vez',
+      (await r.page.locator('[role="tab"][data-testid^="settings-tab-"]').count()) === 6 &&
+        (await r.page.locator('[role="tabpanel"]:visible').count()) === 1,
+      '',
+    );
+    await tab(r.page, 'privacy');
     const tel = T(r.page, 'telemetry');
     await tel.waitFor();
     ok(
@@ -753,6 +782,7 @@ async function layout(page, label, { vertical }) {
       .getByRole('button', { name: /Configuración|Ajustes/ })
       .first()
       .click();
+    await tab(r.page, 'hud');
     await T(r.page, 'hud-preset-custom').click();
     await T(r.page, 'hud-editor').waitFor();
     await r.page.$eval('[data-testid="hud-w-enemies"] input[type=checkbox]', (e) => e.click());
@@ -824,6 +854,7 @@ async function layout(page, label, { vertical }) {
       .getByRole('button', { name: /Configuración|Ajustes/ })
       .first()
       .click();
+    await tab(r.page, 'voice');
     await T(r.page, 'notices-section').waitFor();
     ok(
       '13 · Configuración: hay un modo por cada tipo de aviso',
@@ -962,6 +993,7 @@ async function layout(page, label, { vertical }) {
       .getByRole('button', { name: /Configuración|Ajustes/ })
       .first()
       .click();
+    await tab(r.page, 'diagnostic');
     await T(r.page, 'show-intro').click();
     await T(r.page, 'tour-card').waitFor();
     ok(
@@ -981,7 +1013,7 @@ async function layout(page, label, { vertical }) {
       onboarded: true,
       tipsSeen: ['*'],
       flashKey: 'D',
-      newsSeen: ['0.9.2'],
+      newsSeen: ['0.9.2', '0.10.0'],
     });
   }
 

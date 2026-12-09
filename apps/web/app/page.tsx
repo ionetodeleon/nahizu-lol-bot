@@ -18,6 +18,11 @@ import { HudProvider } from '@/lib/useHud';
 import { TourLauncher, TourOverlay, TourShortEnd } from '@/components/tour/TourOverlay';
 import { applyScene } from '@/lib/tour/scenes';
 import { NEWS } from '@/lib/tour/chapters';
+import { WHATS_NEW } from '@/lib/news';
+import { NewsDialog } from '@/components/dialogs/NewsDialog';
+
+/** Todas las novedades conocidas: una instalación nueva ya las vio (no se le ofrece «lo nuevo» de algo que nunca tuvo distinto). */
+const ALL_NEWS_IDS = [...new Set([...NEWS.map((n) => n.id), ...WHATS_NEW.map((n) => n.id)])];
 import { currentStep, setTourEndHandler, startTour, triedIt, useTour } from '@/lib/tour/tourStore';
 import { putSettings } from '@/lib/putSettings';
 import { ScreenTip } from '@/components/onboarding/ScreenTip';
@@ -54,8 +59,8 @@ function Message({ title, children }: { title: string; children?: React.ReactNod
 }
 
 /** Aviso discreto de «Novedades» (una vez por versión, solo después de actualizar). */
-function NewsOffer({ seen }: { seen: string[] }) {
-  const latest = NEWS[NEWS.length - 1];
+function NewsOffer({ seen, onOpen }: { seen: string[]; onOpen: () => void }) {
+  const latest = WHATS_NEW[0];
   const [hidden, setHidden] = useState(false);
   if (!latest || hidden || seen.includes(latest.id)) return null;
   return (
@@ -63,11 +68,13 @@ function NewsOffer({ seen }: { seen: string[] }) {
       className="toast-in fixed bottom-4 right-4 z-[70] flex max-w-xs flex-col gap-2 rounded-xl border border-accent/50 bg-raised p-3 text-sm shadow-2xl"
       data-testid="news-offer"
     >
-      <p>{latest.title}: mirá lo nuevo en 20 segundos.</p>
+      <p>
+        Novedades de la {latest.version}: {latest.headline}.
+      </p>
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => startTour('news', { newsId: latest.id })}
+          onClick={onOpen}
           className="rounded-lg bg-accent px-3 py-1 font-semibold text-bg"
           data-testid="news-see"
         >
@@ -128,7 +135,7 @@ export default function HomePage() {
       const patch: { onboarded?: boolean; newsSeen?: string[] } = {};
       if (kind === 'full' || kind === 'short') {
         patch.onboarded = true;
-        patch.newsSeen = NEWS.map((n) => n.id);
+        patch.newsSeen = ALL_NEWS_IDS;
       } else if (kind === 'news' && news)
         patch.newsSeen = [...new Set([...(seenNews ?? []), news.id])];
       if (Object.keys(patch).length > 0) void putSettings(patch);
@@ -142,7 +149,14 @@ export default function HomePage() {
   const sideOpen = sidePref ?? !compactWindow;
   const setSideOpen = setSidePref;
   const [soundOn, setSoundOn] = usePersistentState('sound', false); // apagado por defecto
-  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | null>(null);
+  const [dialog, setDialog] = useState<'settings' | 'about' | 'report' | 'news' | null>(null);
+  // Abrir las novedades las marca como vistas.
+  const openNews = () => {
+    setDialog('news');
+    const seen = live.settings?.newsSeen ?? [];
+    const latest = WHATS_NEW[0]?.id;
+    if (latest && !seen.includes(latest)) void putSettings({ newsSeen: [...seen, latest] });
+  };
   // Los pasos de Configuración abren esa ventana; al terminar el tour se cierra.
   const tourUi = tourCur?.step.ui;
   useEffect(() => {
@@ -283,7 +297,7 @@ export default function HomePage() {
               soundOn={soundOn}
               onToggleSound={() => setSoundOn(!soundOn)}
               onOpenSettings={() => setDialog('settings')}
-              onOpenNews={() => startTour('news', { newsId: NEWS[NEWS.length - 1]?.id ?? '' })}
+              onOpenNews={openNews}
               onOpenReport={() => setDialog('report')}
               updateVersion={upd.update?.version ?? null}
               onUpdate={upd.reopen}
@@ -306,18 +320,19 @@ export default function HomePage() {
               <AboutDialog onClose={() => setDialog(null)} onReport={() => setDialog('report')} />
             )}
             {dialog === 'report' && <ReportDialog onClose={() => setDialog(null)} />}
+            {dialog === 'news' && (
+              <NewsDialog seen={live.settings?.newsSeen ?? []} onClose={() => setDialog(null)} />
+            )}
             {live.serverUp && live.settings && !live.settings.onboarded && !tour.run && (
               <TourLauncher
                 settings={live.settings}
-                onSkip={() =>
-                  void putSettings({ onboarded: true, newsSeen: NEWS.map((n) => n.id) })
-                }
+                onSkip={() => void putSettings({ onboarded: true, newsSeen: ALL_NEWS_IDS })}
               />
             )}
             <TourOverlay settings={live.settings} />
             <TourShortEnd />
             {live.serverUp && live.settings?.onboarded && !tour.run && !dialog && (
-              <NewsOffer seen={live.settings.newsSeen} />
+              <NewsOffer seen={live.settings.newsSeen} onOpen={openNews} />
             )}
             {state.serverUp && !dialog && !tour.run && (
               <ScreenTip view={view} settings={state.settings} />

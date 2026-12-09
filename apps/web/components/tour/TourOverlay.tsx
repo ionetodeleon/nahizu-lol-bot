@@ -67,6 +67,14 @@ export function TourOverlay({ settings }: { settings: Settings | null }) {
         );
         if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
       }
+      // Si el objetivo está en una pestaña de Configuración sin abrir, la abre.
+      for (const sel of cur.step.target ?? []) {
+        const hidden = document
+          .querySelector<HTMLElement>(sel)
+          ?.closest('[role="tabpanel"][hidden]');
+        const tabId = hidden?.getAttribute('aria-labelledby');
+        if (tabId) document.getElementById(tabId)?.click();
+      }
       const el = findTarget(cur.step.target);
       if (el) {
         if (!found.current) {
