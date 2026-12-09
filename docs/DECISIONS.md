@@ -607,3 +607,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - En compacto (1366×768, 1280×720 o ventana angosta) todo sigue como antes: build y matchup en las pestañas del dock, sin panel lateral ni fila de aliados, para no romper «sin scroll».
 - La grilla de habilidades solo marca lo que se sabe (la R en 6/11/16): la Live API no da el orden por nivel ni los íconos de habilidades.
 - Pendiente (necesita datos que hoy no llegan): rango/WR/partidas de cada jugador en las tarjetas, «Cara a cara» por jugador y reordenar roles arrastrando; toasts de 3 s y voz flotante ya existen.
+
+## 244. Rediseño Parte 4: perfil con el lenguaje del kit
+- Las tarjetas del perfil usan `Panel` (mismo título con barra dorada), las filas del historial muestran victoria en azul y derrota en rojo con los ítems en la fila (el detalle sigue al abrir). Todo lo que ya existía (LP, últimas 20, radar, campeones, maestrías, objetivos, foco, «Jugaste con») se mantiene.
+- Abrir el perfil de cualquier jugador desde el buscador y los hechizos/runas por partida necesitan datos que el recolector no guarda hoy; quedan anotados en STATUS.

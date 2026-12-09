@@ -29,6 +29,7 @@ import { MyStatsCard } from './MyStatsCard';
 import { usePostGameFocus, type PostGameHistory } from '@/lib/usePostGame';
 import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 import { GameImage } from '@/components/ui/GameImage';
+import { Panel } from '@/components/ui/kit/Panel';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',
@@ -63,10 +64,9 @@ function Card({
   testId?: string;
 }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-4 sm:p-5" data-testid={testId}>
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-dim">{title}</h3>
+    <Panel title={title} {...(testId ? { testId } : {})} className="gap-3 p-4">
       {children}
-    </section>
+    </Panel>
   );
 }
 
@@ -255,7 +255,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
   const bs = badges(m);
   return (
     <li
-      className={`rounded-xl border ${m.win ? 'border-ok/30' : 'border-bad/30'} bg-raised/40`}
+      className={`rounded-lg border border-l-4 ${m.win ? 'border-ally/40 border-l-ally bg-ally/5' : 'border-bad/40 border-l-bad bg-bad/5'}`}
       data-testid="history-row"
     >
       <button
@@ -266,7 +266,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
       >
         <Icon src={champ?.icon} alt={champ?.name ?? `Campeón ${m.championId}`} size="size-12" />
         <div className="min-w-[6.5rem]">
-          <div className={`text-sm font-bold ${m.win ? 'text-ok' : 'text-bad'}`}>
+          <div className={`text-sm font-bold ${m.win ? 'text-ally' : 'text-bad'}`}>
             {m.win ? 'Victoria' : 'Derrota'}
           </div>
           <div className="text-xs text-dim">
@@ -281,6 +281,16 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
         </div>
         <div className="num min-w-[4.5rem] text-sm">
           {dec(csPerMin(m), 1)} <span className="text-xs text-dim">CS/min</span>
+        </div>
+        <div className="hidden gap-0.5 md:flex" data-testid="history-items">
+          {m.items.slice(0, 7).map((id, i) => (
+            <Icon
+              key={`${id}-${i}`}
+              src={maps.items.get(id)?.icon}
+              alt={itemName(maps, id)}
+              size="size-6"
+            />
+          ))}
         </div>
         <div className="flex flex-1 flex-wrap items-center gap-1.5">
           {bs.map((b) => (

@@ -24,6 +24,12 @@ _Una sola página. Se actualiza cada vez que se termina algo. Última actualizac
 - v4-1 onboarding · v4-2 HUD con presets · v4-3 presupuesto de avisos.
 - Línea de meta en «Acerca de» y resumen en `GITHUB_STEP_SUMMARY`.
 
+## Rediseño (referencia U.GG, sin release hasta terminar la Parte 9)
+Hecho y subido: Parte 0 (tokens y kit), 1 (shell), 2 (champ select con pestañas, temporizador, mejores picks, lectura del lobby, Equipamiento), 3 (partida con panel BUILD/Cara a cara y aliados), 4 (perfil con paneles del kit e ítems en cada fila).
+Pendiente de probar con el juego abierto (no se puede desde el sandbox):
+- El temporizador de champ select usa `timer.adjustedTimeLeftInPhase` de la LCU: confirmar que cuenta bien en un draft real y en ARAM/Arena.
+- Datos que hoy no llegan y por eso no están en pantalla: rango/WR/partidas por jugador en las tarjetas de la partida, «Cara a cara» por jugador, reordenar roles arrastrando, hechizos y runas por partida en el historial, y abrir el perfil de otro jugador desde el buscador.
+
 ## 1. A medias o sin terminar
 - [ ] **Conteos de Caos y Arena sin confirmar:** la corrida `47049477585` todavía no corrió (ver arriba). Hasta que termine no puedo decir si Arena (cola 1740) y Caos (búsqueda de jugadores) ya juntan partidas.
 - [x] **v0.9.3 publicada** (tour, proxy fijo + diagnóstico, puerto/cierre limpio, avisos 3 s, asistente nuevo, resumen fijo, PTT global desde Rust, íconos y números): publicada cuando `latest.json` diga 0.9.3.
