@@ -699,3 +699,12 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Guardia después de la IA (`guardIntent`): spell_used/spell_query exigen campeón de la partida + hechizo + verbo; objective_query, la palabra del objetivo; build_question, un verbo de compra; matchup_question, «cómo/contra/…». Si no, queda en `unknown` con un aviso y nunca crea un temporizador. El prompt del sistema dice lo mismo.
 - Set de evaluación: +20 frases negativas («viene el jungla», «cuidado bot», «ojo con el jungla»…); `unknown` pasa de 12 a 33 casos.
 
+## 263 · «Iniciar como administrador» para las teclas dentro del juego
+
+- **Causa:** el juego corre elevado y Windows (UIPI) no deja que una app sin elevar reciba teclas globales con él en foco. El push-to-talk andaba solo con Nahizu ejecutado como administrador.
+- **Opcional, no en el manifiesto:** la app no pide elevación a todos. En Configuración → «Voz y atajos» hay «Iniciar como administrador (necesario para hotkeys dentro del juego)» (solo Windows de escritorio) y «Relanzar ahora como administrador».
+- **Qué hace:** (1) guarda la preferencia (`run-as-admin` en la carpeta de datos) y marca los accesos directos existentes con «Ejecutar como administrador» (bit 0x20 del byte 0x15 del `.lnk`); (2) el instalador (`hooks.nsh`, POSTINSTALL) vuelve a marcarlos al instalar o actualizar si la preferencia está; (3) «Relanzar» usa `ShellExecuteEx` con `runas` y la instancia vieja se cierra; la nueva espera a que termine (`--relaunch-wait=<pid>`) para que la instancia única no la confunda con un segundo Nahizu.
+- **Aviso:** si el juego (`League of Legends.exe`) está elevado y la app no (`elevation_status`: si Windows niega abrir el proceso, es porque está elevado), se muestra un aviso con el botón de relanzar en la pestaña Voz y en el paso «Tecla para hablar» del tour.
+- **Sidecar y updater:** el server local (`node.exe`) es hijo de la app y hereda la elevación (probado en CI Windows). El instalador del updater lo lanza la app elevada y también hereda; el gancho NSIS que mata el sidecar necesita estar al mismo nivel: instalar a mano SIN elevar encima de una app elevada abierta no puede cerrar su `node.exe` (cerrar Nahizu antes).
+- **Pruebas:** `elevation.rs` (Rust sin Tauri, Linux y Windows), `scripts/test-run-as-admin.ps1` (instalador real con accesos directos reales) y `apps/web/test/elevation.test.ts`.
+
