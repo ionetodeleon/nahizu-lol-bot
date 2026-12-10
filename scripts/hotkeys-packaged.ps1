@@ -69,6 +69,8 @@ try {
 
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (después de las teclas) ---`n$text"
+  Check ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO recibe teclas (no solo el sondeo)'
+  Check ($text -match 'gancho: llegó el primer evento del mouse') 'el gancho de MOUSE recibe botones'
   Check ($text -match 'tecla ↓ F11 → ptt') 'F11 apretada → hablar (el gancho de la app instalada la ve)'
   Check ($text -match 'tecla ↑ F11 → ptt') 'F11 soltada → deja de hablar'
   Check ($text -match 'tecla ↓ Ctrl\+Space → confirm') 'Ctrl+Espacio → confirmar'

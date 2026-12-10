@@ -451,8 +451,18 @@ fn start_hotkeys(app: &AppHandle) {
         std::thread::Builder::new()
             .name("nahizu-hotkeys".into())
             .spawn(move || {
+                // Una sola línea la primera vez que llega algo de cada dispositivo (sin decir qué tecla): así el log dice si el gancho de teclado recibe.
+                let (mut kb_seen, mut mouse_seen) = (false, false);
                 while let Ok(raw) = rx.recv() {
                     seen.fetch_add(1, Ordering::Relaxed);
+                    let is_mouse = (1..=6).contains(&raw.id);
+                    if is_mouse && !mouse_seen {
+                        mouse_seen = true;
+                        hotkey_log(&a, "gancho: llegó el primer evento del mouse");
+                    } else if !is_mouse && !kb_seen {
+                        kb_seen = true;
+                        hotkey_log(&a, "gancho: llegó el primer evento del teclado");
+                    }
                     let probing = probe.lock().unwrap().map(|t| Instant::now() < t).unwrap_or(false);
                     if probing {
                         let _ = a.emit(
