@@ -750,7 +750,7 @@ export class MetaStore {
    */
   pruneParticipants(
     currentPatch: string,
-    o: { vacuum?: boolean } = {},
+    o: { vacuum?: boolean; always?: boolean } = {},
   ): { deleted: number; prunedPatches: string[]; keptPatches: string[] } {
     const patches = (
       this.db
@@ -778,7 +778,7 @@ export class MetaStore {
         .run(patch).changes;
     }
     this.purgeCache();
-    if (o.vacuum && deleted > 0) {
+    if (o.vacuum && (deleted > 0 || o.always)) {
       this.db.pragma('wal_checkpoint(TRUNCATE)');
       this.db.exec('VACUUM');
       this.db.pragma('wal_checkpoint(TRUNCATE)'); // en modo WAL el VACUUM vive en el -wal hasta que se vuelca al archivo

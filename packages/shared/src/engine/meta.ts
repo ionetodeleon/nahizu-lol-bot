@@ -34,6 +34,8 @@ export interface MetaBoots {
   games: number;
   winrate: number;
   reliable: boolean;
+  /** De dónde sale: `own` = partidas de este campeón con botas detectadas; `high_elo` = el perfil High elo (cuando las propias no alcanzan). */
+  source?: 'own' | 'high_elo';
 }
 
 /** Ítem que la meta muestra en el inventario final (candidatos a situacionales, ítems 4 a 6). */

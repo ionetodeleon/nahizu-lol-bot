@@ -251,7 +251,7 @@ export const ItemRecommendation = z.object({
     )
     .nullable()
     .optional(),
-  bootsSource: z.enum(['meta', 'plantilla']).nullable().optional(),
+  bootsSource: z.enum(['meta', 'high_elo', 'plantilla']).nullable().optional(),
   /** Qué pasó con la IA para este estado: usada, esperando, innecesaria (una sola opción), fallida (con el motivo) o apagada. */
   ai: z
     .object({

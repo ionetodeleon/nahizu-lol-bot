@@ -66,10 +66,7 @@ export const ChampSelectState = z.object({
   laneOpponents: z.array(LaneOpponentView).default([]),
   bans: z.array(z.number().int()),
   /** Tiempo de la fase (`timer` de la sesión de la LCU): milisegundos que quedaban al leerla y total de la fase. `null` si la LCU no lo trae. */
-  timer: z
-    .object({ leftMs: z.number(), totalMs: z.number() })
-    .nullable()
-    .default(null),
+  timer: z.object({ leftMs: z.number(), totalMs: z.number() }).nullable().default(null),
   /** Lado del mapa (`blue`/`red`) si se pudo leer del champ select. */
   mySide: z.enum(['blue', 'red']).nullable().default(null),
   /** Cola de la partida (`gameData.queue.id` del gameflow): 420 ranked solo, 450 ARAM, 1700 Arena… `null` si no se pudo leer. */

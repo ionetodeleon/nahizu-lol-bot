@@ -1,5 +1,5 @@
 name: Asistente (precisión con IA real)
-# Corrida diaria del set de evaluación contra la IA real (Groq). Falla si la precisión baja de 95 %.
+# Corrida diaria del set de evaluación contra la IA real (Groq). Falla si la precisión baja de 95 %; sin clave (LLM_API_KEY) o con el límite de Groq alcanzado, se saltea con un aviso.
 on:
   schedule:
     - cron: '17 9 * * *'
@@ -21,4 +21,5 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
           pnpm --filter @lolcoach/server exec tsx scripts/assistant-eval.ts ai --min=0.95 --out="$RUNNER_TEMP/report.md"
-          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+          # Sin clave o con límite de pedidos el script se saltea con un aviso y no escribe reporte.
+          if [ -f "$RUNNER_TEMP/report.md" ]; then cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"; fi

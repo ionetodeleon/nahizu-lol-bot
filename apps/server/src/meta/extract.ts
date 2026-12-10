@@ -63,6 +63,20 @@ export function finalBoots(p: MatchParticipant, items: ItemIndex): number {
   return 0;
 }
 
+/** Cadena del ítem de apoyo: Mapamundi → Brújula Rúnica → Recompensa Mundial → Oposición Celestial / Tejesueños / Zaz'Zak / Trineo / Canción de Sangre. Todo cuenta como el ítem base que se compra al empezar. */
+export const SUPPORT_QUEST_BASE = 3865;
+const SUPPORT_QUEST_CHAIN: ReadonlySet<number> = new Set([
+  3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877,
+]);
+/** Crías de jungla: las variantes (1105–1107) cuentan como la cría base que se compra (1101–1103). */
+const JUNGLE_PET_BASE: Readonly<Record<number, number>> = { 1105: 1103, 1106: 1102, 1107: 1101 };
+
+/** Ítem base de un inicial: lleva la cadena de apoyo y las crías de jungla a lo que se compra al empezar. */
+export function starterBase(id: number): number {
+  if (SUPPORT_QUEST_CHAIN.has(id)) return SUPPORT_QUEST_BASE;
+  return JUNGLE_PET_BASE[id] ?? id;
+}
+
 export interface TimelineSummary {
   /** Compras de los primeros 60 s (sin el amuleto), ordenadas. */
   startItems: string;
@@ -103,9 +117,17 @@ export function summarizeTimeline(
     }
   }
 
-  const startItems = purchases
+  // Iniciales: compras del primer minuto, llevadas a su ítem base (el de apoyo ya puede haber evolucionado, y a veces no deja compra visible:
+  // si el jugador tocó cualquier ítem de la cadena en la partida, se cuenta el base).
+  const start = purchases
     .filter((p) => p.ts <= 60_000 && items.get(p.id)?.kind !== 'trinket')
-    .map((p) => p.id)
+    .map((p) => starterBase(p.id));
+  const touchedQuest = events.some(
+    (e) => e.itemId !== undefined && e.type !== 'ITEM_UNDO' && SUPPORT_QUEST_CHAIN.has(e.itemId),
+  );
+  if (touchedQuest && !start.includes(SUPPORT_QUEST_BASE)) start.push(SUPPORT_QUEST_BASE);
+  const startItems = start
+    .filter((id, i) => id !== SUPPORT_QUEST_BASE || start.indexOf(id) === i)
     .sort((a, b) => a - b)
     .join(',');
 

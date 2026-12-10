@@ -279,3 +279,17 @@ describe('nunca se guarda el JSON crudo de partidas ni de timelines', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('compactar siempre (VACUUM) aunque no haya nada que podar', () => {
+  it('con always:true no falla sin filas para borrar y deja los agregados', () => {
+    const db = openMemoryDb();
+    const store = new MetaStore(db, { minSample: 5 });
+    seed(store, '16.23', 6);
+    store.aggregateAll();
+    const r = store.pruneParticipants('16.23', { vacuum: true, always: true });
+    expect(r.deleted).toBe(0);
+    expect(
+      store.total({ patch: '16.23', championId: 777, role: 'MIDDLE', profile: 'standard' }).games,
+    ).toBe(6);
+  });
+});

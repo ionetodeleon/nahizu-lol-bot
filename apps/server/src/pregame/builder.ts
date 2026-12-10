@@ -273,10 +273,17 @@ export function buildPreGame(
   );
   const idsOf = (stage: string) =>
     steps.filter((s) => s.stage === stage).flatMap((s) => s.items.map((i) => i.id));
+  const bootsStep = steps.find((s) => s.stage === 'boots');
+  const bootsName =
+    bootsStep?.source === 'high_elo'
+      ? 'Botas (muestra chica · del perfil High elo)'
+      : bootsStep?.preliminary
+        ? 'Botas (muestra chica)'
+        : 'Botas';
   const blocks = [
     { name: 'Iniciales', itemIds: startingItemIds },
     { name: 'Core', itemIds: idsOf('core') },
-    { name: 'Botas', itemIds: idsOf('boots') },
+    { name: bootsName, itemIds: idsOf('boots') },
     { name: 'Situacionales', itemIds: idsOf('situational') },
   ].filter((b) => b.itemIds.length > 0);
 

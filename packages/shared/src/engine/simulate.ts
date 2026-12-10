@@ -14,7 +14,7 @@ export interface SimulatedStep {
   /** Partidas de la meta detrás del paso (si salió de la meta). */
   n: number | null;
   preliminary: boolean;
-  source: 'meta' | 'plantilla' | 'defecto' | 'situacional' | 'composición';
+  source: 'meta' | 'high_elo' | 'plantilla' | 'defecto' | 'situacional' | 'composición';
 }
 
 /**
@@ -55,9 +55,11 @@ export function simulateBuild(
           ? b.coreSource
           : b.stage === 'boots'
             ? advice.next.item.id === b.bootsDefaultId
-              ? b.bootsSource === 'meta'
-                ? 'meta'
-                : 'defecto'
+              ? b.bootsSource === 'high_elo'
+                ? 'high_elo'
+                : b.bootsSource === 'meta'
+                  ? 'meta'
+                  : 'defecto'
               : 'situacional'
             : b.situationalSource === 'meta'
               ? 'meta'

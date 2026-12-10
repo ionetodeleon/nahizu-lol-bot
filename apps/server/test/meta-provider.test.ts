@@ -232,6 +232,50 @@ describe('MetaService: perfiles', () => {
   });
 });
 
+describe('MetaService: botas con muestra chica', () => {
+  const Q = { championKey: 777, tags: [] as never[] } as never;
+  const addB = (profile: 'standard' | 'high_elo', count: number, boots: number) => {
+    for (let i = 0; i < count; i++)
+      store.insertMatch({ ...base, matchId: `M${n++}` }, [row({ boots, win: i % 2 === 0 })], {
+        profiles: [profile],
+      });
+  };
+  const boots = () => {
+    store.aggregateAll();
+    return new MetaService(
+      store,
+      () => '16.23',
+      Date.now,
+      () => 'standard',
+    ).forChampion(777, 'middle')!.provider.bootsDefault!(Q);
+  };
+
+  it('propias con muestra (≥ mínimo): fiables', () => {
+    addB('standard', 12, 3006);
+    addB('high_elo', 20, 3020);
+    expect(boots()).toMatchObject({ id: 3006, reliable: true, source: 'own' });
+  });
+
+  it('propias chicas pero ≥ 5: se usan primero, como muestra chica', () => {
+    addB('standard', 12, 0);
+    addB('standard', 6, 3006);
+    addB('high_elo', 20, 3020);
+    expect(boots()).toMatchObject({ id: 3006, reliable: false, source: 'own', games: 6 });
+  });
+
+  it('casi sin propias: se toman las del perfil High elo', () => {
+    addB('standard', 30, 0);
+    addB('standard', 2, 3006);
+    addB('high_elo', 20, 3020);
+    expect(boots()).toMatchObject({ id: 3020, reliable: false, source: 'high_elo' });
+  });
+
+  it('sin propias ni High elo: nada (el motor usa la plantilla por clase)', () => {
+    addB('standard', 30, 0);
+    expect(boots()).toBeUndefined();
+  });
+});
+
 describe('MetaService: respaldo cuando el estándar no tiene muestra', () => {
   it('sin muestra del estándar para este campeón y rol, usa High elo y lo avisa (profileFallback)', () => {
     const k = (n: number, profile: 'standard' | 'high_elo') => {

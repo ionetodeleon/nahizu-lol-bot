@@ -27,7 +27,7 @@ import {
   type Prediction,
 } from '../../../packages/shared/test/helpers/eval-runner';
 import { loadConfig } from '../src/config';
-import { LlmClient } from '../src/llm/client';
+import { LlmAuthError, LlmClient, LlmQuotaError, LlmRateLimitError } from '../src/llm/client';
 import { runAssistant } from '../src/assistant/run';
 
 void _unused;
@@ -117,14 +117,35 @@ function legacy(text: string, roster: RosterPlayer[]): Prediction {
   return { intent: 'matchup_question', champion: enemy?.championName ?? null };
 }
 
+/** La corrida contra la IA real no se puede hacer (sin clave, clave rechazada o límite de pedidos): no es un fallo de precisión, se salta con aviso. */
+class EvalSkipped extends Error {}
+
 async function runAi(): Promise<EvalResult> {
   const cfg = loadConfig(process.env);
-  if (!cfg.llmApiKey) throw new Error('Falta LLM_API_KEY para la corrida contra la IA real.');
-  const llm = new LlmClient({
+  if (!cfg.llmApiKey) throw new EvalSkipped('no hay LLM_API_KEY (secret del repo).');
+  const real = new LlmClient({
     apiKey: cfg.llmApiKey,
     baseUrl: cfg.llmBaseUrl,
     model: cfg.llmModel,
     log: undefined as never,
+  });
+  // Si el proveedor rechaza la clave o corta por límite, el asistente cae a las reglas y la precisión sería engañosa: se anota y se salta.
+  let blocked: string | null = null;
+  const llm = new Proxy(real, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver);
+      if (typeof v !== 'function') return v;
+      return async (...args: unknown[]) => {
+        try {
+          return await (v as (...a: unknown[]) => unknown).apply(target, args);
+        } catch (e) {
+          if (e instanceof LlmAuthError) blocked ??= 'el proveedor rechazó la clave';
+          else if (e instanceof LlmRateLimitError || e instanceof LlmQuotaError)
+            blocked ??= 'se alcanzó el límite de pedidos del proveedor (Groq)';
+          throw e;
+        }
+      };
+    },
   });
   const rows: EvalRow[] = [];
   for (const c of CASES) {
@@ -154,6 +175,7 @@ async function runAi(): Promise<EvalResult> {
       gotChampion: r.champion,
       expectedChampion: c.champion ?? null,
     });
+    if (blocked) throw new EvalSkipped(`${blocked}.`);
     await new Promise((res) => setTimeout(res, 300)); // cuida el límite de pedidos por minuto
   }
   return summarize(rows);
@@ -207,6 +229,11 @@ async function runAi(): Promise<EvalResult> {
     process.exit(1);
   }
 })().catch((e) => {
+  if (e instanceof EvalSkipped) {
+    // En GitHub Actions el aviso aparece como warning amarillo; la corrida NO falla.
+    console.log(`::warning::Evaluación del asistente salteada: ${e.message}`);
+    process.exit(0);
+  }
   console.error(e);
   process.exit(2);
 });

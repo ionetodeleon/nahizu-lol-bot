@@ -35,6 +35,9 @@ interface GroupData {
  * Enchufa las estadísticas de la meta al motor: para un campeón y rol, resuelve el parche (actual o anterior) y responde, por ítem, su winrate
  * condicionado por la composición enemiga (si hay muestra) o su winrate general. Precarga y cachea por grupo para no consultar SQLite por ítem.
  */
+/** Con menos partidas propias con botas que esto, las botas propias no se usan ni como «muestra chica». */
+const MIN_OWN_BOOTS = 5;
+
 export class MetaService {
   private readonly cache = new Map<string, GroupData>();
 
@@ -316,11 +319,54 @@ export class MetaService {
         })),
       };
     };
+    // Botas: 1) partidas de este campeón con botas detectadas (con ≥ minSample es fiable; con ≥ MIN_OWN_BOOTS se usa como «muestra chica»),
+    // 2) el perfil High elo (si la propia no alcanza), 3) la plantilla por clase (la decide el motor).
     provider.bootsDefault = () => {
-      const top = this.store.stats(g, 'boots', { limit: 1, onlyReliable: true })[0];
-      const id = top ? Number(top.key) : 0;
-      return top && id > 0
-        ? { id, games: top.games, winrate: top.winrate, reliable: top.reliable }
+      const own = this.store.stats(g, 'boots', { limit: 1 }).filter((x) => Number(x.key) > 0)[0];
+      if (own && own.games >= minSample)
+        return {
+          id: Number(own.key),
+          games: own.games,
+          winrate: own.winrate,
+          reliable: true,
+          source: 'own' as const,
+        };
+      if (data.profile !== 'high_elo') {
+        const r = this.store.resolvePatch(
+          data.championId,
+          data.role,
+          this.currentPatch(),
+          'high_elo',
+        );
+        if (r) {
+          const hg = {
+            patch: r.patch,
+            alsoPatch: r.alsoPatch,
+            championId: data.championId,
+            role: data.role,
+            profile: 'high_elo' as const,
+          };
+          const hi = this.store
+            .stats(hg, 'boots', { limit: 1, onlyReliable: true })
+            .filter((x) => Number(x.key) > 0)[0];
+          if (hi && !(own && own.games >= MIN_OWN_BOOTS))
+            return {
+              id: Number(hi.key),
+              games: hi.games,
+              winrate: hi.winrate,
+              reliable: false,
+              source: 'high_elo' as const,
+            };
+        }
+      }
+      return own && own.games >= MIN_OWN_BOOTS
+        ? {
+            id: Number(own.key),
+            games: own.games,
+            winrate: own.winrate,
+            reliable: false,
+            source: 'own' as const,
+          }
         : undefined;
     };
     // Ranuras 4–6 (como MetaSRC): qué ítem se completa en cada una, con su n y winrate (según la composición enemiga si hay muestra).

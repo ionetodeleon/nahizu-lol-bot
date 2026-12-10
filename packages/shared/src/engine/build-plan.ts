@@ -88,7 +88,8 @@ export interface BuildPlan {
   sample: { games: number; winrate: number | null; minSample: number; preliminary: boolean } | null;
   /** Botas por defecto: de la meta (la más jugada y ganadora) o del arquetipo. */
   bootsDefaultId: number | null;
-  bootsSource: 'meta' | 'plantilla';
+  /** `meta` = de este campeón (con muestra o chica); `high_elo` = prestadas del perfil High elo; `plantilla` = por clase. */
+  bootsSource: 'meta' | 'high_elo' | 'plantilla';
   /** De dónde salen los situacionales: lo que la meta construye en ese campeón/rol o el pool del arquetipo. */
   situationalSource: 'meta' | 'plantilla';
   /** Situacionales ya filtrados por pool y condiciones, ordenados por la composición (para los candidatos). */
@@ -186,13 +187,38 @@ export function defaultBoots(
   meta: MetaProvider | undefined,
   query: { championKey: number; position: string; tags: ThreatProfile['tags'] },
   file: ArchetypeFile = ARCHETYPES,
-): { id: number; source: 'meta' | 'plantilla'; games: number; winrate: number | null } {
-  const tpl = file.archetypes[archetypeOf(champion, file)] ?? file.archetypes.bruiser!;
+  threat?: ThreatProfile,
+): {
+  id: number;
+  source: 'meta' | 'high_elo' | 'plantilla';
+  games: number;
+  winrate: number | null;
+  /** Muestra chica: se muestra el aviso («dato preliminar»). */
+  small: boolean;
+} {
+  const archId = archetypeOf(champion, file);
+  const tpl = file.archetypes[archId] ?? file.archetypes.bruiser!;
   const m = meta?.bootsDefault?.(query);
   const it = m ? index.get(m.id) : undefined;
-  if (m?.reliable && it && it.purchasable && it.kind === 'boots')
-    return { id: m.id, source: 'meta', games: m.games, winrate: m.winrate };
-  return { id: tpl.botas[0]!, source: 'plantilla', games: 0, winrate: null };
+  // Orden: partidas propias con botas → perfil High elo → plantilla por clase.
+  if (m && it && it.purchasable && it.kind === 'boots')
+    return {
+      id: m.id,
+      source: m.source === 'high_elo' ? 'high_elo' : 'meta',
+      games: m.games,
+      winrate: m.winrate,
+      small: !m.reliable || m.source === 'high_elo',
+    };
+  // Tanque: según el daño del rival (mucha magia → Botas de Mercurio; si no, Punteras de acero).
+  const tankBoots =
+    archId === 'tank' && threat ? (threat.damage.ap >= 0.6 ? 3111 : 3047) : undefined;
+  return {
+    id: tankBoots ?? tpl.botas[0]!,
+    source: 'plantilla',
+    games: 0,
+    winrate: null,
+    small: false,
+  };
 }
 
 /**
@@ -230,7 +256,7 @@ export function bootsFor(
     return false;
   };
   const query = input.query ?? { championKey: 0, position: '', tags: t.tags };
-  let def = defaultBoots(input.champion, input.index, input.meta, query, file).id;
+  let def = defaultBoots(input.champion, input.index, input.meta, query, file, input.threat).id;
   if (!get(def)) def = tpl.botas[0]!; // la de la meta puede no estar disponible para este campeón
   const swaps = tpl.botas
     .filter((id) => id !== def && file.botasSituacionales[String(id)] && fires(id))
@@ -330,7 +356,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     { champion, index, threat, boots: input.boots, score: input.score, meta: input.meta, query },
     file,
   );
-  const bootsDef = defaultBoots(champion, index, input.meta, query, file);
+  const bootsDef = defaultBoots(champion, index, input.meta, query, file, threat);
 
   // ── Etapa actual
   const notes: string[] = [];
@@ -619,8 +645,10 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
       if (step && step.id === top) return mk(step.games, step.winrate);
       return null;
     }
-    if (stage === 'boots' && bootsDef.source === 'meta' && top === bootsDef.id)
-      return mk(bootsDef.games, bootsDef.winrate);
+    if (stage === 'boots' && bootsDef.source !== 'plantilla' && top === bootsDef.id) {
+      const s = mk(bootsDef.games, bootsDef.winrate);
+      return bootsDef.small ? { ...s, preliminary: true } : s;
+    }
     if (stage === 'situational') {
       const ss = slotStats?.find((x) => x.itemId === top);
       if (ss) return mk(ss.games, ss.winrate);

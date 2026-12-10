@@ -38,7 +38,7 @@ Causas:
 
 1. **Botas de tiradores** (3 de 6 campeones): bug de extracción, corregido para partidas nuevas.
 2. **Mezcla de elos**: nosotros Esmeralda+, ellos todos los rangos. Explica con probabilidad los hechizos (Agotar y Curar son más comunes arriba) y algunos cores; no es un error de pipeline.
-3. **Ítem de apoyo (Mapamundi)**: nuestro inicial de Lux y Nautilus nunca lo incluye (87 y 470 partidas sin él). No se pudo confirmar la causa (probable: Riot no emite una compra en el timeline para ese ítem) y no se cambió nada para no inventar datos.
+3. **Ítem de apoyo (Mapamundi)**: nuestro inicial de Lux y Nautilus nunca lo incluye (87 y 470 partidas sin él). **Corregido en la decisión 260** (cadena de apoyo → ítem base, también si evolucionó después), válido para partidas nuevas.
 4. **Muestra chica**: con 1 día de parche, los cores de 3.er paso aún son frágiles (Nautilus, Lux no llegan a 3 ítems).
 5. Pociones 1 vs 2: la referencia reporta el inicial más común por rol; nosotros la moda exacta del conjunto.
 

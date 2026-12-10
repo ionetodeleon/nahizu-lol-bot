@@ -314,12 +314,41 @@ describe('botas, situacionales y muestra desde la meta', () => {
     expect(a.build?.options.map((o) => o.item.id)).toEqual([3047]);
     expect(a.build?.bootsSource).toBe('meta');
     expect(a.build?.sample).toMatchObject({ games: 80, preliminary: false });
+    // Muestra chica propia (poquitas partidas con botas): se usa igual, con el aviso «muestra chica».
     const weak = full({
-      bootsDefault: () => ({ id: 3047, games: 5, winrate: 0.9, reliable: false }),
+      bootsDefault: () => ({ id: 3047, games: 5, winrate: 0.9, reliable: false, source: 'own' }),
     });
     const b = run([3031], COMPS.ap(), weak);
-    expect(b.build?.options.map((o) => o.item.id)).toEqual([3006]);
-    expect(b.build?.bootsSource).toBe('plantilla');
+    expect(b.build?.options.map((o) => o.item.id)).toEqual([3047]);
+    expect(b.build?.bootsSource).toBe('meta');
+    expect(b.build?.sample).toMatchObject({ games: 5, preliminary: true });
+    // Prestadas del perfil High elo: también con aviso.
+    const hi = full({
+      bootsDefault: () => ({
+        id: 3047,
+        games: 90,
+        winrate: 0.5,
+        reliable: false,
+        source: 'high_elo',
+      }),
+    });
+    const c = run([3031], COMPS.ap(), hi);
+    expect(c.build?.bootsSource).toBe('high_elo');
+    expect(c.build?.sample).toMatchObject({ games: 90, preliminary: true });
+    // Sin ninguna fuente: plantilla por clase (tirador → Grebas del Berserker).
+    const none = full({ bootsDefault: () => undefined });
+    const d = run([3031], COMPS.ap(), none);
+    expect(d.build?.options.map((o) => o.item.id)).toEqual([3006]);
+    expect(d.build?.bootsSource).toBe('plantilla');
+  });
+
+  it('botas: plantilla de tanque según el daño del rival (mucha magia → Mercurio; si no, Punteras)', () => {
+    const none = full({ bootsDefault: () => undefined });
+    const ap = run([3068], COMPS.ap(), none, 'Ornn');
+    expect(ap.build?.bootsSource).toBe('plantilla');
+    expect(ap.build?.bootsDefaultId).toBe(3111);
+    const ad = run([3068], COMPS.ad(), none, 'Ornn');
+    expect(ad.build?.bootsDefaultId).toBe(3047);
   });
 
   it('botas: la composición solo cambia el default con los umbrales (Mercurio con control alto)', () => {

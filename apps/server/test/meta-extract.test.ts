@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAMPION_MAP, INDEX } from '../../../packages/shared/test/helpers/catalog';
 import {
+  starterBase,
   enemyTags,
   finalBoots,
   finalLegendaries,
@@ -59,6 +60,45 @@ describe('ítems finales', () => {
     expect(finalBoots(part({ id: 3, team: 100, champ: yone, items: [3174] }), INDEX)).toBe(3047);
     expect(finalBoots(part({ id: 3, team: 100, champ: yone, items: [1001] }), INDEX)).toBe(0); // botas básicas no cuentan
     expect(finalBoots(part({ id: 3, team: 100, champ: yone, items: [3031] }), INDEX)).toBe(0);
+  });
+});
+
+describe('iniciales de apoyo y jungla', () => {
+  it('la cadena de apoyo y las crías variantes cuentan como su ítem base', () => {
+    for (const id of [3865, 3866, 3867, 3869, 3870, 3871, 3876, 3877])
+      expect(starterBase(id)).toBe(3865);
+    expect(starterBase(1105)).toBe(1103);
+    expect(starterBase(1106)).toBe(1102);
+    expect(starterBase(1107)).toBe(1101);
+    expect(starterBase(1101)).toBe(1101);
+    expect(starterBase(2003)).toBe(2003);
+  });
+
+  it('un apoyo ya evolucionado en el primer minuto o más tarde sigue contando el Mapamundi', () => {
+    const early = mkTimeline([
+      ev.buy(3, 3871, 5_000),
+      ev.buy(3, 2003, 6_000),
+      ev.buy(3, 2003, 7_000),
+    ]);
+    expect(summarizeTimeline(early, 3, INDEX).startItems).toBe('2003,2003,3865');
+    // Sin compra visible en el primer minuto, pero el ítem evolucionó después (ya no está el base).
+    const late = mkTimeline([
+      ev.buy(3, 2003, 6_000),
+      { type: 'ITEM_DESTROYED', participantId: 3, itemId: 3865, timestamp: 400_000 },
+      ev.buy(3, 3866, 400_000),
+    ]);
+    expect(summarizeTimeline(late, 3, INDEX).startItems).toBe('2003,3865');
+    // Un jugador que nunca tocó la cadena no recibe el Mapamundi.
+    expect(summarizeTimeline(mkTimeline([ev.buy(3, 2003, 6_000)]), 3, INDEX).startItems).toBe(
+      '2003',
+    );
+  });
+
+  it('cría de jungla variante cuenta como la base', () => {
+    expect(
+      summarizeTimeline(mkTimeline([ev.buy(3, 1106, 4_000), ev.buy(3, 2003, 5_000)]), 3, INDEX)
+        .startItems,
+    ).toBe('1102,2003');
   });
 });
 

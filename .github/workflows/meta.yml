@@ -98,6 +98,12 @@ jobs:
         if: always()
         run: pnpm meta:status || true
 
+      # Poda (solo las filas del parche vigente y el anterior; los agregados quedan) y compacta (VACUUM) ANTES de guardar la caché y de publicar.
+      - name: Podar y compactar la base
+        if: always()
+        run: |
+          if compgen -G '.nahizu-data/*.sqlite' > /dev/null; then pnpm meta:prune || true; fi
+
       # Solo si ESTA corrida tocó la base: una corrida que falla antes de recolectar (por ejemplo, sin la key) no puede guardar una caché vacía,
       # porque la próxima restauraría esa y se perdería lo acumulado.
       - name: ¿Hay base para guardar?
