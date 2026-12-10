@@ -13,6 +13,33 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.1',
+    version: '0.10.1',
+    headline: 'Recomendaciones más confiables',
+    items: [
+      {
+        kind: 'Mejora',
+        title: 'Cada paso del core necesita muestra suficiente',
+        text: 'Si un tercer o cuarto ítem no tiene suficientes partidas, ya no se recomienda: preferimos un core más corto pero confiable.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Solo el parche actual (o los dos últimos)',
+        text: 'Cuando el parche nuevo todavía tiene pocas partidas, se suman los dos últimos parches y la app te avisa. Nunca se usan parches más viejos.',
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Botas de los tiradores',
+        text: "Las botas de Jinx, Kai'Sa y otros tiradores casi no se registraban. Ahora se leen de las compras de la partida; se corrige solo a medida que entran partidas nuevas.",
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Campeones: opciones con muestra chica',
+        text: 'La ficha del campeón ya no muestra iniciales o runas con apenas unas partidas en lugar de la opción más jugada.',
+      },
+    ],
+  },
+  {
     id: '0.10.0',
     version: '0.10.0',
     headline: 'Rediseño completo y más datos de la meta',

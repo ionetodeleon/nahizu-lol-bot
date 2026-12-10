@@ -674,3 +674,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Botas: respaldo desde el timeline (nivel 2+ comprada) cuando el inventario final no las trae (los tiradores salían ~100 % sin botas). Lo ya guardado no se recalcula.
 - El detalle del explorador filtra por muestra fiable (antes un set de 7 partidas con win rate alto desplazaba al más jugado).
 - No se pudo comparar contra U.GG/MetaSRC (Cloudflare bloquea clientes automáticos; no se evade ni se scrapea desde la app/proxy). Detalle y límites en `docs/AUDITORIA-BUILDS.md`.
+
+## 259. Parche «26.24» = 16.24; v0.10.1
+- Riot llama al parche «26.24»; Data Dragon y `gameVersion` dicen 16.24. El colector ya estaba en 16.24 (manifest: 28.070 partidas Estándar, corridas cada 6 h); lo que auditamos en 16.23 era el `meta-seed` viejo. No hay bug de parche.
+- Comparación real con MetaSRC (6 campeones): 71 % antes y después (los datos publicados los generó el colector viejo). Ver `docs/AUDITORIA-BUILDS.md`.
+- v0.10.1 publica los arreglos de la decisión 258. Las botas de tiradores mejoran solo con partidas nuevas.

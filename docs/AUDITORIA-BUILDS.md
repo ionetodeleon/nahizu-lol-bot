@@ -8,7 +8,41 @@ Fecha: 2026-12-09 · Datos: `meta-seed` publicado (parche **16.23**, perfil Est�
 - Por lo tanto **no puedo dar un «% de coincidencia con MetaSRC/U.GG» real, ni antes ni después**. Inventarlo sería falso. Para completarlo hace falta que pegues a mano (o me pases en un JSON) las runas, hechizos, inicial, core y botas de esos sitios para los 15 campeones; el comparador local ya está armado (queda fuera del repo).
 - Lo que sí medí es **coherencia interna**: cuánto del core que recomendamos coincide con la combinación **más jugada** de nuestra propia meta (proxy, no es MetaSRC). Antes: **44/45** pasos (97,8 %). Después: **43/45** (95,6 %): el único paso que cambió es el 3.º de Lux, que se retiró porque tenía 24 partidas (<30) y ya no se recomienda.
 
-## 1. Datos de nuestra meta (después de los arreglos)
+## 0b. Comparación real con MetaSRC (6 campeones, parche 26.24 = nuestro 16.24)
+
+Riot nombra el parche «26.24» en su calendario; Data Dragon y `gameVersion` de las partidas dicen **16.24**. Es el mismo parche. Referencia: MetaSRC, todos los rangos, pasada por el usuario. Nuestra meta: Estándar (Esmeralda+), parche publicado 16.24 (28.070 partidas, 1 día de datos; Jinx 212, Lux 87, Ezreal 499, Nautilus 470, Garen 130, Caitlyn 229). Los otros 9 campeones quedan afuera: U.GG y MetaSRC siguen bloqueando clientes automáticos (Cloudflare).
+
+Método: se importan los archivos publicados 16.24 y 16.23 y se corre la ruta real de la app (`resolvePatch`, `topRunePages`, `startMode`, `coreSlots`, botas) con el código de la v0.10.0 («antes») y con el actual («después»). Puntaje por categoría: runas = 50 % runa clave + 50 % estilo secundario; hechizos = mitad por cada coincidente; inicial = ítems en común / mayor de las dos listas; core = ítems de la referencia que recomendamos (sin botas, sin orden); botas = igual o no.
+
+| Categoría       | Antes    | Después  |
+| --------------- | -------- | -------- |
+| Runas           | 100 %    | 100 %    |
+| Hechizos        | 75 %     | 75 %     |
+| Ítems iniciales | 72 %     | 72 %     |
+| Core            | 72 %     | 72 %     |
+| Botas           | 33 %     | 33 %     |
+| **Promedio**    | **71 %** | **71 %** |
+
+**El «después» no mejora el «antes» sobre los datos publicados**: los 6 campeones ya tenían ≥ 30 partidas en 16.24 (no se activa la unión de parches) y los agregados publicados los generó el colector viejo (botas vacías, pisos viejos). Los arreglos rinden con las partidas nuevas que entren.
+
+Diferencias por campeón (ours vs MetaSRC):
+
+- **Jinx**: hechizos Agotar+Salto (3,4) vs Salto+Barrera; core abre con Hexóptica C44 (MetaSRC: Runaan → IE); botas sin dato (bug de botas de tiradores).
+- **Lux**: inicial sin Mapamundi (solo 2 pociones); core Eco de Luden → Descarga Tormentosa vs Eco de Luden → Espina Dimensional de Zaz'Zak; hechizos Salto+Curar vs Salto+Ignición. Runas y botas coinciden.
+- **Ezreal**: botas sin dato; inicial con 2 pociones vs 1. Runas, hechizos y core coinciden.
+- **Nautilus**: hechizos Salto+Curar vs Salto+Ignición; inicial sin Mapamundi; core Relicario → Promesa del Caballero vs Relicario → Oposición Celestial → Cota de Espinas; botas Mercurio vs Punteras de Acero. Runas coinciden.
+- **Garen**: coincide en todo (runas, hechizos, inicial, core, botas).
+- **Caitlyn**: core abre con Hexóptica C44 (MetaSRC: Coleccionista → IE); inicial con 2 pociones vs 1; botas sin dato.
+
+Causas:
+
+1. **Botas de tiradores** (3 de 6 campeones): bug de extracción, corregido para partidas nuevas.
+2. **Mezcla de elos**: nosotros Esmeralda+, ellos todos los rangos. Explica con probabilidad los hechizos (Agotar y Curar son más comunes arriba) y algunos cores; no es un error de pipeline.
+3. **Ítem de apoyo (Mapamundi)**: nuestro inicial de Lux y Nautilus nunca lo incluye (87 y 470 partidas sin él). No se pudo confirmar la causa (probable: Riot no emite una compra en el timeline para ese ítem) y no se cambió nada para no inventar datos.
+4. **Muestra chica**: con 1 día de parche, los cores de 3.er paso aún son frágiles (Nautilus, Lux no llegan a 3 ítems).
+5. Pociones 1 vs 2: la referencia reporta el inicial más común por rol; nosotros la moda exacta del conjunto.
+
+## 1. Datos de nuestra meta (parche 16.23 del seed, antes de los arreglos) (después de los arreglos)
 
 | Campeón (rol)      | n    | Core (n por paso)                                                                                    | Botas (n)                           | Inicial más jugado (n)                                                              | Rol real                    |
 | ------------------ | ---- | ---------------------------------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------- | --------------------------- |
@@ -53,6 +87,6 @@ Fecha: 2026-12-09 · Datos: `meta-seed` publicado (parche **16.23**, perfil Est�
 
 ## 4. Qué sigue
 
-1. Pasame las referencias de U.GG/MetaSRC (o decime si preferís que las cargues vos) para calcular el % real antes/después.
-2. Que corra el colector (botas de tiradores y piso nuevo se ven recién con datos nuevos).
-3. Sin release hasta tu OK.
+1. Que corra el colector (botas de tiradores y piso nuevo se ven recién con datos nuevos); confirmar que Jinx y Kai'Sa ya traen botas.
+2. Investigar el ítem de apoyo (Mapamundi) con una partida cruda.
+3. Repetir esta comparación con más campeones cuando haya referencias.

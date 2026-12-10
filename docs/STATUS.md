@@ -45,7 +45,7 @@ Pendiente de probar con el juego abierto o contra Riot real (no se puede desde e
 - **Riot en vivo:** aumentos de Arena/Caos por la Live API (no confirmado) y «ganar = top 4» en Arena (supuesto).
 
 ## 3. Bugs y deudas técnicas conocidas
-- **Auditoría de builds (sin publicar):** arreglos de piso por paso, 2 parches y botas por timeline están en `main` pero **sin release**. Falta la comparación real con U.GG/MetaSRC (bloqueados por Cloudflare): ver `docs/AUDITORIA-BUILDS.md`. Las botas de tiradores se corrigen recién con partidas nuevas.
+- **Auditoría de builds (v0.10.1):** piso por paso, 2 parches y botas por timeline. Comparación real con MetaSRC: 71 % antes y después (datos publicados por el colector viejo). Pendiente confirmar botas de Jinx/Kai'Sa en la corrida `48441175431`. Falta la comparación real con U.GG/MetaSRC (bloqueados por Cloudflare): ver `docs/AUDITORIA-BUILDS.md`. Las botas de tiradores se corrigen recién con partidas nuevas.
 - Las **winrates de aumentos** se calculan en el servidor aunque no se muestren (DECISIONS 203): si Riot lo objeta, hay que dejar de recolectarlas.
 - **«N partidas» en Acerca de es aproximado**: se estima como filas `total` ÷ 10. En Arena (16 jugadores por partida) se sobreestima.
 - **`huntMode`** gasta hasta ~80 pedidos por modo y por corrida aunque el modo esté inactivo (URF hoy); aceptable con 4 corridas por día, pero es desperdicio de cuota.
