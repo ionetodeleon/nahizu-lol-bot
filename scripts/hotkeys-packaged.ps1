@@ -27,6 +27,22 @@ public static class Sender {
 }
 '@
 
+
+# --- Sonda aparte (solo el gancho, sin Tauri): ¿ve teclas inyectadas desde OTRO proceso? Separa «artefacto del test» de «falla de la app». ---
+$probeExe = Join-Path $env:RUNNER_TEMP 'hookprobe.exe'
+rustc --edition 2021 apps/desktop/src-tauri/src/hookprobe.rs -o $probeExe 2>&1 | Out-Null
+if (Test-Path $probeExe) {
+  $out = Join-Path $env:RUNNER_TEMP 'hookprobe.txt'
+  $pp = Start-Process -FilePath $probeExe -ArgumentList '8' -PassThru -RedirectStandardOutput $out
+  Start-Sleep -Seconds 3
+  [Sender]::Key(0x75, $true); Start-Sleep -Milliseconds 150; [Sender]::Key(0x75, $false); Start-Sleep -Milliseconds 150
+  [Sender]::Key(0x76, $true); Start-Sleep -Milliseconds 150; [Sender]::Key(0x76, $false)
+  [Sender]::XButton($true); Start-Sleep -Milliseconds 150; [Sender]::XButton($false)
+  $pp.WaitForExit(15000) | Out-Null
+  Write-Host ('--- hookprobe --- ' + ((Get-Content $out -Raw) -replace '\s+', ' '))
+  Info ((Get-Content $out -Raw) -match 'teclado=[1-9]') 'el gancho SOLO (sin Tauri) ve teclas inyectadas desde otro proceso'
+}
+
 $dir = Join-Path $env:RUNNER_TEMP 'nahizu-installed'
 Write-Host "Instalando $Installer en $dir"
 $p = Start-Process -FilePath $Installer -ArgumentList '/S', "/D=$dir" -Wait -PassThru
