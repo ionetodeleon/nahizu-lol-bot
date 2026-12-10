@@ -13,6 +13,23 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.2',
+    version: '0.10.2',
+    headline: 'Iniciales y botas más acertados',
+    items: [
+      {
+        kind: 'Arreglo',
+        title: 'Iniciales de apoyo y jungla',
+        text: 'Los apoyos vuelven a ver el Mapamundi en el inicial, aunque lo hayan mejorado en el primer minuto, y la jungla muestra la cría correcta.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Botas con muestra chica',
+        text: 'Cuando faltan partidas con botas, se usan las propias, las de High elo o una plantilla por clase, y la app te avisa que la muestra es chica.',
+      },
+    ],
+  },
+  {
     id: '0.10.1',
     version: '0.10.1',
     headline: 'Recomendaciones más confiables',
