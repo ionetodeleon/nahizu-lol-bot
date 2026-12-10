@@ -75,9 +75,14 @@ jobs:
 
       # Sin caché (primera vez o expiró): se parte de la semilla que subió `pnpm meta:seed-ci` (tu base local, solo lo agregable) en vez de arrancar de cero.
       - name: Sembrar la base si la caché está vacía
-        if: steps.cache.outputs.cache-hit != 'true' && hashFiles('.nahizu-data/*.sqlite') == ''
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .nahizu-data
+          # (sin `hashFiles`: con una base de 250 MB la expresión superaba los 120 s y la corrida fallaba)
+          if compgen -G '.nahizu-data/*.sqlite' > /dev/null; then
+            echo "La caché ya trajo una base: no se siembra."
+            exit 0
+          fi
           url="https://github.com/ionetodeleon/nahizu-lol-bot-releases/releases/download/meta-seed/meta-seed.sqlite.gz"
           if curl -fsSL --retry 3 "$url" -o /tmp/meta-seed.sqlite.gz; then
             gunzip -c /tmp/meta-seed.sqlite.gz > .nahizu-data/nahizu-sensei.sqlite
@@ -95,8 +100,14 @@ jobs:
 
       # Solo si ESTA corrida tocó la base: una corrida que falla antes de recolectar (por ejemplo, sin la key) no puede guardar una caché vacía,
       # porque la próxima restauraría esa y se perdería lo acumulado.
+      - name: ¿Hay base para guardar?
+        id: hasdb
+        if: always()
+        run: |
+          if compgen -G '.nahizu-data/*.sqlite' > /dev/null; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: Guardar la base para la próxima corrida
-        if: always() && hashFiles('.nahizu-data/*.sqlite') != ''
+        if: always() && steps.hasdb.outputs.yes == 'true'
         uses: actions/cache/save@v4
         with:
           path: .nahizu-data
