@@ -13,6 +13,23 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.3',
+    version: '0.10.3',
+    headline: 'Botas y asistente más precisos',
+    items: [
+      {
+        kind: 'Arreglo',
+        title: 'Botas por defecto: las más compradas',
+        text: 'La recomendación base ya no depende del rival ni de un win rate con pocas partidas; las botas situacionales aparecen solo cuando la partida lo pide.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'El asistente no inventa acciones',
+        text: 'Solo anota un hechizo o consulta cuando decís un verbo claro (gastó, usó, sin…). Los avisos como «viene el jungla» no crean temporizadores.',
+      },
+    ],
+  },
+  {
     id: '0.10.2',
     version: '0.10.2',
     headline: 'Iniciales y botas más acertados',
