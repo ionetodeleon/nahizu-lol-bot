@@ -9,7 +9,7 @@ import {
   normalizeAccel,
   type Hotkeys,
 } from './hotkeys';
-import { registerGlobalHotkeys } from './globalHotkeys';
+import { subscribeGlobalHotkeys, syncHotkeys } from './globalHotkeys';
 import { isTauri } from './tauri';
 
 export type { Hotkeys };
@@ -68,6 +68,8 @@ export function saveHotkeys(h: Hotkeys): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(h));
     window.dispatchEvent(new Event('nahizu:hotkeys'));
+    // Rust reemplaza TODO el conjunto anterior (no queda ninguna tecla vieja registrada).
+    void syncHotkeys(effectiveHotkeys(h));
   } catch {
     /* sin almacenamiento */
   }
@@ -178,30 +180,10 @@ export const windowHotkeys: HotkeySource = {
   },
 };
 
-/** Cada suscripción tiene su propio «dueño» en Rust: dos pantallas con las mismas teclas no se pisan al cerrarse. */
-let ownerSeq = 0;
-
-/** Atajos globales del sistema (solo en la app de escritorio). */
+/** Atajos globales del sistema (solo en la app de escritorio). No registran nada por su cuenta: escuchan el aviso de Rust, que tiene UN conjunto de teclas. */
 export const globalHotkeys: HotkeySource = {
-  subscribe(onDown, onUp, accels = [], onFail = () => {}, labels = []) {
-    let handle: { dispose: () => void } | null = null;
-    let cancelled = false;
-    void registerGlobalHotkeys(
-      `${accels.join('|')}#${++ownerSeq}`,
-      accels,
-      onDown,
-      onUp,
-      onFail,
-      undefined,
-      labels,
-    ).then((h) => {
-      if (cancelled) h.dispose();
-      else handle = h;
-    });
-    return () => {
-      cancelled = true;
-      handle?.dispose();
-    };
+  subscribe(onDown, onUp, accels = [], onFail = () => {}) {
+    return subscribeGlobalHotkeys(accels, onDown, onUp, onFail, readHotkeys());
   },
 };
 

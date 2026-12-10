@@ -1,18 +1,74 @@
 {
-  "_nota": "Tiempos en SEGUNDOS de partida. Editable por parche: si Riot los cambia se corrigen acá (no están en la lógica). Verificar con la Live API de cada temporada (pnpm record).",
-  "patch": "16.x",
-  "dragon": { "first": 300, "respawn": 300, "soulAt": 4 },
-  "herald": { "first": 480, "respawn": 360, "despawn": 1185 },
-  "baron": { "first": 1200, "respawn": 360 },
-  "inhibitor": { "respawn": 300 },
-  "warnAt": [60, 30],
+  "_nota": "Tiempos en SEGUNDOS de partida, verificados con las notas oficiales de Riot hasta el parche 26.24 (docs/DECISIONES 265). Editable por parche: si Riot los cambia se corrigen acá, no en la lógica.",
+  "patch": "26.24",
+  "_fuentes": {
+    "grubs": "25.09: aparecen a las 8:00 (antes 6:00) y ya no reaparecen. 14.1: se van para dejar paso al Heraldo.",
+    "herald": "25.09: aparece a las 15:00. 26.1: Atakhan eliminado, tiempos de épicos sin otros cambios. Cede el foso al Barón (20:00).",
+    "baron": "26.1: 25:00 → 20:00 (26.2 lo confirma). Reaparición 5 min según las notas 14.19 (valor de la Grieta).",
+    "dragon": "5:00 y reaparición cada 5:00 (14.19, valores de la Grieta). Dragón Ancestral 6 min después del último elemental (14.3)."
+  },
+  "dragon": {
+    "first": 300,
+    "respawn": 300,
+    "soulAt": 4,
+    "elderDelay": 360
+  },
+  "grubs": {
+    "first": 480,
+    "count": 3,
+    "despawn": 900
+  },
+  "herald": {
+    "first": 900,
+    "respawn": 360,
+    "despawn": 1185
+  },
+  "baron": {
+    "first": 1200,
+    "respawn": 300
+  },
+  "inhibitor": {
+    "respawn": 300
+  },
+  "warnAt": [
+    60,
+    30
+  ],
   "jungleCamps": [
-    { "id": "blue", "label": "Azul", "respawn": 300 },
-    { "id": "red", "label": "Roja", "respawn": 300 },
-    { "id": "gromp", "label": "Gromp", "respawn": 135 },
-    { "id": "wolves", "label": "Lobos", "respawn": 135 },
-    { "id": "raptors", "label": "Raptors", "respawn": 135 },
-    { "id": "krugs", "label": "Krugs", "respawn": 135 },
-    { "id": "scuttle", "label": "Cangrejo", "respawn": 150 }
+    {
+      "id": "blue",
+      "label": "Azul",
+      "respawn": 300
+    },
+    {
+      "id": "red",
+      "label": "Roja",
+      "respawn": 300
+    },
+    {
+      "id": "gromp",
+      "label": "Gromp",
+      "respawn": 135
+    },
+    {
+      "id": "wolves",
+      "label": "Lobos",
+      "respawn": 135
+    },
+    {
+      "id": "raptors",
+      "label": "Raptors",
+      "respawn": 135
+    },
+    {
+      "id": "krugs",
+      "label": "Krugs",
+      "respawn": 135
+    },
+    {
+      "id": "scuttle",
+      "label": "Cangrejo",
+      "respawn": 150
+    }
   ]
 }

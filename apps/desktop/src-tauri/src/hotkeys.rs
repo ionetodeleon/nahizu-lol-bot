@@ -218,12 +218,75 @@ pub fn release_line(accel: &str, action: &str, held_ms: u128) -> String {
     format!("tecla ↑ {accel} → {action} ({held_ms} ms)")
 }
 
+/// EL conjunto de teclas de la app: una por función. Es lo único que se escucha (reemplazarlo cambia TODO de una vez; no hay «dueños» sueltos).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HotkeySet {
+    pub ptt: String,
+    pub confirm: String,
+    pub discard: String,
+}
+
+impl Default for HotkeySet {
+    fn default() -> Self {
+        HotkeySet { ptt: "F9".into(), confirm: "F10".into(), discard: "F8".into() }
+    }
+}
+
+impl HotkeySet {
+    /// `(acción, atajo)` en orden fijo: hablar, confirmar, descartar.
+    pub fn entries(&self) -> [(&'static str, &str); 3] {
+        [("ptt", &self.ptt), ("confirm", &self.confirm), ("discard", &self.discard)]
+    }
+
+    /// Los atajos que realmente se escuchan: sin vacíos, sin los que no se entienden y sin repetir combinación (gana el primero en el orden de `entries`).
+    pub fn bindings(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        for (action, accel) in self.entries() {
+            let accel = accel.trim();
+            let Ok(norm) = normalize_accel(accel) else { continue };
+            if out.iter().any(|(_, a)| normalize_accel(a).ok().as_deref() == Some(norm.as_str())) {
+                continue;
+            }
+            out.push((action.to_string(), accel.to_string()));
+        }
+        out
+    }
+
+    /// Por cada función: `None` si anda, o el motivo si no (no se entiende la tecla o la usa otra función).
+    pub fn problems(&self) -> Vec<(&'static str, String, Option<String>)> {
+        let mut seen: Vec<(String, &'static str)> = Vec::new();
+        let mut out = Vec::new();
+        for (action, accel) in self.entries() {
+            let accel = accel.trim().to_string();
+            let problem = if accel.is_empty() {
+                Some("No hay tecla asignada.".to_string())
+            } else {
+                match normalize_accel(&accel) {
+                    Err(e) => Some(e),
+                    Ok(n) => {
+                        if let Some((_, other)) = seen.iter().find(|(x, _)| *x == n) {
+                            Some(format!("La misma tecla ya está en «{other}»."))
+                        } else {
+                            seen.push((n, action));
+                            None
+                        }
+                    }
+                }
+            };
+            out.push((action, accel, problem));
+        }
+        out
+    }
+}
+
 /// Lo que cambió: un atajo se apretó o se soltó.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ev {
     pub accel: String,
     pub action: String,
     pub pressed: bool,
+    /// Lo detectó el sondeo del estado real del teclado (no el gancho): el gancho no avisó de esa tecla.
+    pub poll: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -292,10 +355,15 @@ impl Matcher {
             .bindings
             .iter()
             .filter(|old| old.active && !next.iter().any(|n| n.active && n.chord == old.chord && n.accel == old.accel))
-            .map(|old| Ev { accel: old.accel.clone(), action: old.action.clone(), pressed: false })
+            .map(|old| Ev { accel: old.accel.clone(), action: old.action.clone(), pressed: false, poll: false })
             .collect();
         self.bindings = next;
         released
+    }
+
+    /// Los atajos que se escuchan ahora, `(acción, atajo)`: lo único que hay registrado.
+    pub fn bindings(&self) -> Vec<(String, String)> {
+        self.bindings.iter().map(|b| (b.action.clone(), b.accel.clone())).collect()
     }
 
     pub fn any_active(&self) -> bool {
@@ -309,7 +377,7 @@ impl Matcher {
     fn release_where(&mut self, f: impl Fn(&Binding) -> bool, out: &mut Vec<Ev>) {
         for b in self.bindings.iter_mut().filter(|b| b.active && f(b)) {
             b.active = false;
-            out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: false });
+            out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: false, poll: false });
         }
     }
 
@@ -327,7 +395,7 @@ impl Matcher {
                 if self.down.is_empty() {
                     for b in self.bindings.iter_mut().filter(|b| !b.active && b.chord.main.is_none() && b.chord.mods == mods) {
                         b.active = true;
-                        out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: true });
+                        out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: true, poll: false });
                     }
                 }
             } else {
@@ -344,11 +412,52 @@ impl Matcher {
             let mods = mods_of(self.phys);
             for b in self.bindings.iter_mut().filter(|b| !b.active && b.chord.main == Some(id) && b.chord.mods == mods) {
                 b.active = true;
-                out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: true });
+                out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: true, poll: false });
             }
         } else {
             self.down.retain(|k| *k != id);
             self.release_where(|b| b.chord.main == Some(id), &mut out);
+        }
+        out
+    }
+
+    /// Una vuelta del vigilante (cada ~40 ms): 1) corrige modificadores o teclas que el gancho dejó «apretados» por haberse perdido el aviso de soltar
+    /// (si no, un Alt/Win trabado haría que ningún atajo coincidiera nunca), 2) suelta los atajos cuyas teclas ya no están apretadas y 3) SONDEA:
+    /// si las teclas de un atajo están apretadas de verdad y el gancho no avisó, lo da por apretado (así la voz anda aunque el gancho no reciba nada).
+    /// `is_down(id)` = estado real de la tecla (`GetAsyncKeyState`).
+    pub fn tick(&mut self, is_down: &dyn Fn(u32) -> bool) -> Vec<Ev> {
+        const MODS: [(u8, u32); 8] = [(0, 0xA0), (1, 0xA1), (2, 0xA2), (3, 0xA3), (4, 0xA4), (5, 0xA5), (6, 0x5B), (7, 0x5C)];
+        // 1) lo trabado
+        for (bit, vk) in MODS {
+            if self.phys & (1 << bit) != 0 && !is_down(vk) {
+                self.phys &= !(1 << bit);
+            }
+        }
+        self.down.retain(|k| is_down(if *k == NUMPAD_ENTER { 0x0D } else { *k }));
+        // 2) lo soltado
+        let mut out = self.release_stale(is_down);
+        // 3) el sondeo
+        if self.bindings.is_empty() {
+            return out;
+        }
+        let mut real = 0u8;
+        for (bit, vk) in MODS {
+            if is_down(vk) {
+                real |= 1 << bit;
+            }
+        }
+        let mods = mods_of(real);
+        for b in self.bindings.iter_mut() {
+            let Some(main) = b.chord.main else { continue };
+            if b.active || b.chord.mods != mods || self.down.contains(&main) {
+                continue;
+            }
+            if is_down(if main == NUMPAD_ENTER { 0x0D } else { main }) {
+                self.phys = real;
+                self.down.push(main);
+                b.active = true;
+                out.push(Ev { accel: b.accel.clone(), action: b.action.clone(), pressed: true, poll: true });
+            }
         }
         out
     }
@@ -643,5 +752,79 @@ mod tests {
         assert_eq!(names(&m.feed(SPACE, true)), ["↓Ctrl+Space"]);
         // un modificador soltado también
         assert_eq!(names(&m.release_stale(&|vk| vk != 0x11)), ["↑Ctrl+Space"]);
+    }
+
+    #[test]
+    fn cambiar_la_tecla_cinco_veces_deja_un_solo_registro() {
+        // Lo que pasaba: F9 era hablar en un registro viejo y confirmar en otro, y F11 quedaba en tres. Ahora hay UN conjunto y cada cambio lo reemplaza.
+        let sets = [
+            HotkeySet { ptt: "F9".into(), confirm: "F10".into(), discard: "F8".into() },
+            HotkeySet { ptt: "F11".into(), confirm: "F9".into(), discard: "F10".into() },
+            HotkeySet { ptt: "Ctrl+Backquote".into(), confirm: "F9".into(), discard: "F10".into() },
+            HotkeySet { ptt: "F11".into(), confirm: "F10".into(), discard: "F9".into() },
+            HotkeySet { ptt: "Mouse4".into(), confirm: "F10".into(), discard: "F8".into() },
+        ];
+        let mut m = Matcher::default();
+        for set in &sets {
+            m.set_bindings(&set.bindings());
+            assert_eq!(m.bindings(), set.bindings(), "quedó algo del conjunto anterior");
+            let accels: Vec<String> = m.bindings().into_iter().map(|(_, a)| a).collect();
+            let mut uniq = accels.clone();
+            uniq.sort();
+            uniq.dedup();
+            assert_eq!(uniq.len(), accels.len(), "una tecla repetida: {accels:?}");
+            assert!(accels.len() <= 3);
+        }
+        // Y solo la última sigue viva: F11 (de un conjunto viejo) ya no hace nada.
+        assert!(m.feed(0x7A, true).is_empty());
+        let ev = m.feed(5, true);
+        assert_eq!(ev.len(), 1);
+        assert_eq!(ev[0].action, "ptt");
+    }
+
+    #[test]
+    fn el_conjunto_avisa_de_repetidas_y_de_teclas_que_no_existen() {
+        let set = HotkeySet { ptt: "F9".into(), confirm: "F9".into(), discard: "Banana".into() };
+        let p = set.problems();
+        assert!(p[0].2.is_none());
+        assert!(p[1].2.as_deref().unwrap().contains("ptt"));
+        assert!(p[2].2.is_some());
+        assert_eq!(set.bindings(), vec![("ptt".to_string(), "F9".to_string())]);
+    }
+
+    #[test]
+    fn un_modificador_trabado_no_deja_los_atajos_muertos() {
+        // Se perdió el «soltar Alt»: sin la corrección, F9 pediría «sin modificadores» y no dispararía nunca.
+        let mut m = one("F9");
+        m.feed(LALT, true);
+        assert!(m.feed(F9, true).is_empty(), "con Alt apretado F9 no es F9");
+        m.feed(F9, false);
+        let nada = |_: u32| false; // el sistema dice que no hay nada apretado
+        assert!(m.tick(&nada).is_empty());
+        let ev = m.feed(F9, true);
+        assert_eq!(names(&ev), vec!["↓F9"], "el Alt fantasma se limpió");
+    }
+
+    #[test]
+    fn el_sondeo_activa_la_tecla_aunque_el_gancho_no_avise() {
+        let mut m = one("F9");
+        let f9 = |id: u32| id == F9;
+        let ev = m.tick(&f9);
+        assert_eq!(ev.len(), 1);
+        assert!(ev[0].pressed && ev[0].poll);
+        assert!(m.tick(&f9).is_empty(), "no repite mientras sigue apretada");
+        assert!(m.feed(F9, true).is_empty(), "si el gancho avisa tarde, no duplica");
+        let ev = m.tick(&|_| false);
+        assert_eq!(ev.len(), 1);
+        assert!(!ev[0].pressed);
+    }
+
+    #[test]
+    fn el_sondeo_respeta_modificadores_exactos() {
+        let mut m = one("Ctrl+Space");
+        assert!(m.tick(&|id| id == SPACE).is_empty(), "solo Espacio no es Ctrl+Espacio");
+        assert_eq!(m.tick(&|id| id == SPACE || id == LCTRL).len(), 1);
+        let mut m2 = one("F9");
+        assert!(m2.tick(&|id| id == F9 || id == LSHIFT).is_empty(), "Shift+F9 no es F9");
     }
 }

@@ -45,7 +45,7 @@ function JungleTimers({ now }: { now: number }) {
   );
 }
 
-/** Franja de objetivos: dragón (tipo y alma), heraldo, barón e inhibidores caídos, con cuenta regresiva y aviso a los 60 s y 30 s. */
+/** Franja de objetivos: dragón (tipo y alma), larvas del Vacío, heraldo, barón e inhibidores caídos, con cuenta regresiva y aviso a los 60 s y 30 s. */
 export function ObjectivesStrip({
   snapshot,
   compact = false,
@@ -81,33 +81,35 @@ export function ObjectivesStrip({
       <ul
         className={`flex flex-wrap items-center gap-x-5 gap-y-1 ${compact ? 'text-sm' : 'text-base'}`}
       >
-        {board.rows.map((r) => (
-          <li key={r.id} className="flex items-center gap-2" data-testid={`obj-${r.id}`}>
-            <span className="font-semibold">{r.label}</span>
-            <span
-              className={`num ${
-                r.state === 'up'
-                  ? 'font-semibold text-ok'
+        {board.rows
+          .filter((r) => !(r.id === 'grubs' && r.state === 'gone')) // las larvas no vuelven: se ocultan
+          .map((r) => (
+            <li key={r.id} className="flex items-center gap-2" data-testid={`obj-${r.id}`}>
+              <span className="font-semibold">{r.label}</span>
+              <span
+                className={`num ${
+                  r.state === 'up'
+                    ? 'font-semibold text-ok'
+                    : r.state === 'gone'
+                      ? 'text-dim'
+                      : r.secondsLeft !== null && r.secondsLeft <= 60
+                        ? 'font-semibold text-accent'
+                        : 'text-dim'
+                }`}
+              >
+                {r.state === 'up'
+                  ? 'disponible'
                   : r.state === 'gone'
-                    ? 'text-dim'
-                    : r.secondsLeft !== null && r.secondsLeft <= 60
-                      ? 'font-semibold text-accent'
-                      : 'text-dim'
-              }`}
-            >
-              {r.state === 'up'
-                ? 'disponible'
-                : r.state === 'gone'
-                  ? 'ya no vuelve'
-                  : clock(r.secondsLeft ?? 0)}
-            </span>
-            {r.id === 'dragon' && r.detail && (
-              <span className="text-sm text-dim" data-tip="Último dragón matado">
-                ({r.detail})
+                    ? 'ya no vuelve'
+                    : clock(r.secondsLeft ?? 0)}
               </span>
-            )}
-          </li>
-        ))}
+              {r.id === 'dragon' && r.detail && (
+                <span className="text-sm text-dim" data-tip="Último dragón matado">
+                  ({r.detail})
+                </span>
+              )}
+            </li>
+          ))}
         <li className="num flex items-center gap-2" data-testid="obj-souls">
           <span className="font-semibold">Dragones</span>
           <span data-tip="Dragones de tu equipo y del rival; el alma llega con 4">

@@ -22,6 +22,7 @@ import {
 import { isLit, useHotkeyPulse } from '@/lib/useHotkeyPulse';
 import { readRegistration, waitForHotkey, type HotkeyRegistration } from '@/lib/globalHotkeys';
 import { isTauri } from '@/lib/tauri';
+import { KeyboardProbe } from './KeyboardProbe';
 import {
   DEFAULT_HOTKEYS,
   readHotkeys,
@@ -44,7 +45,12 @@ export function HotkeysSection() {
   const [keys, setKeys] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
   const [preview, setPreview] = useState('Apretá la combinación…');
-  const peak = useRef<{ ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean; metaKey?: boolean }>({});
+  const peak = useRef<{
+    ctrlKey?: boolean;
+    altKey?: boolean;
+    shiftKey?: boolean;
+    metaKey?: boolean;
+  }>({});
   const { pulses, now } = useHotkeyPulse(keys);
   const { value: warn, set: setWarn, hover: warnHover } = useExpiring<string>();
   const [sound, setSound] = useState(true);
@@ -241,6 +247,7 @@ export function HotkeysSection() {
         />
         Sonido corto al empezar y al terminar de escuchar
       </label>
+      <KeyboardProbe />
       {warn && (
         <p className="text-xs text-bad" role="alert" data-testid="hotkey-warn" {...warnHover}>
           {warn}
@@ -250,9 +257,9 @@ export function HotkeysSection() {
         {isTauri()
           ? 'Podés usar cualquier tecla, combinación (Ctrl + Espacio, Ctrl + <, Alt + X…) o botón lateral del mouse. Valen con el juego en primer plano: la app solo las escucha, nunca le manda teclas ni clics al LoL; la tecla sigue llegando al juego, así que elegí una que el LoL no use. Si con el juego en foco no se prende «Tecla detectada», probá iniciar Nahizu como administrador (arriba). '
           : 'En el navegador estas teclas valen con la ventana enfocada; en la app de escritorio son globales. '}
-        Apretá el atajo para probarlo: se prende «Tecla detectada ✓» sin entrar a partida. Esc cancela
-        al cambiar una tecla. Solo se graba tu micrófono mientras escuchás (entre que empezás y
-        terminás de hablar); nada del sistema ni de Discord.
+        Apretá el atajo para probarlo: se prende «Tecla detectada ✓» sin entrar a partida. Esc
+        cancela al cambiar una tecla. Solo se graba tu micrófono mientras escuchás (entre que
+        empezás y terminás de hablar); nada del sistema ni de Discord.
       </p>
     </fieldset>
   );

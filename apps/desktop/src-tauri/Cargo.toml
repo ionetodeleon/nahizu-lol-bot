@@ -1,6 +1,6 @@
 [package]
 name = "nahizu-sensei"
-version = "0.10.4"
+version = "0.10.5"
 description = "Nahizu Sensei: asistente de runas, hechizos e ítems en tiempo real"
 edition = "2021"
 rust-version = "1.77"
@@ -17,7 +17,6 @@ tauri = { version = "2", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
-tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 dunce = "1"
 base64 = "0.22"

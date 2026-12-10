@@ -22,6 +22,7 @@ const ctx = {
   amenaza: null,
   objetivos: {
     dragon: 'vuelve en 1:40',
+    larvas: '',
     heraldo: '',
     baron: '',
     dragones: '0 a 0',

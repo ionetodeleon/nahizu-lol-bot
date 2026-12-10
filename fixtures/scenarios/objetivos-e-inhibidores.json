@@ -1,7 +1,7 @@
 {
   "name": "objetivos-e-inhibidores",
   "title": "Objetivos, inhibidores y ventana de poder",
-  "description": "Dragones de ambos equipos (alma casi lista), heraldo caído, barón por aparecer, inhibidores caídos con su cuenta regresiva, y la ventana de poder contra el rival de línea (Zed, abajo) con los picos de todos.",
+  "description": "Dragones de ambos equipos (alma casi lista), larvas del Vacío y heraldo caídos, barón por aparecer, inhibidores caídos con su cuenta regresiva, y la ventana de poder contra el rival de línea (Zed, abajo) con los picos de todos.",
   "me": {
     "champion": "Samira",
     "position": "bottom"
@@ -186,6 +186,27 @@
         "data": {
           "DragonType": "Fire",
           "KillerName": "Leona#A0"
+        }
+      },
+      {
+        "t": 520,
+        "name": "HordeKill",
+        "data": {
+          "KillerName": "Vi#A3"
+        }
+      },
+      {
+        "t": 530,
+        "name": "HordeKill",
+        "data": {
+          "KillerName": "Vi#A3"
+        }
+      },
+      {
+        "t": 545,
+        "name": "HordeKill",
+        "data": {
+          "KillerName": "Vi#A3"
         }
       },
       {

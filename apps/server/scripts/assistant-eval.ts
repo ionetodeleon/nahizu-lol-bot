@@ -74,6 +74,7 @@ const ctxFor = (roster: RosterPlayer[]): AssistantContext => {
     amenaza: null,
     objetivos: {
       dragon: 'disponible',
+      larvas: 'ya no vuelve',
       heraldo: 'disponible',
       baron: 'vuelve en 5:00',
       dragones: '0 a 0',

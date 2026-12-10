@@ -1,0 +1,83 @@
+# Prueba de punta a punta con la app EMPAQUETADA (el instalador real, no solo el crate de Rust): instala en silencio, deja un hotkeys.json,
+# abre la app instalada, espera «gancho instalado: ok» en hotkeys.log y le manda teclas REALES (SendInput, desde este script de CI: la app nunca
+# envía teclas) para comprobar que el gancho las ve y el motor dispara hablar / confirmar / descartar. Solo Windows.
+param([Parameter(Mandatory = $true)][string]$Installer, [string]$Version = '')
+$ErrorActionPreference = 'Stop'
+$fail = @()
+function Check($ok, $what) { if ($ok) { Write-Host "ok   · $what" } else { Write-Host "FALLA · $what"; $script:fail += $what } }
+
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class Sender {
+  [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+  [StructLayout(LayoutKind.Explicit)] struct U { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+  [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public U u; }
+  [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] i, int size);
+  public static void Key(ushort vk, bool down) {
+    var i = new INPUT[1]; i[0].type = 1; i[0].u.ki.vk = vk; i[0].u.ki.flags = down ? 0u : 2u;
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
+  public static void XButton(bool down) {
+    var i = new INPUT[1]; i[0].type = 0; i[0].u.mi.mouseData = 1; i[0].u.mi.dwFlags = down ? 0x80u : 0x100u;
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
+}
+'@
+
+$dir = Join-Path $env:RUNNER_TEMP 'nahizu-installed'
+Write-Host "Instalando $Installer en $dir"
+$p = Start-Process -FilePath $Installer -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+Check ($p.ExitCode -eq 0) "el instalador termina bien (código $($p.ExitCode))"
+$exe = Get-ChildItem $dir -Filter *.exe -Recurse | Where-Object { $_.Name -notmatch 'uninstall|node' } | Select-Object -First 1
+Check ($null -ne $exe) 'quedó instalado el programa'
+if ($null -eq $exe) { exit 1 }
+
+# Teclas de prueba guardadas (como si el usuario las hubiera elegido): F11 = hablar, Ctrl+Espacio = confirmar, botón lateral = descartar.
+$cfg = Join-Path $env:APPDATA 'uy.nahizu.sensei'
+New-Item -ItemType Directory -Force $cfg | Out-Null
+'{"ptt":"F11","confirm":"Ctrl+Space","discard":"Mouse4"}' | Set-Content -Encoding utf8 (Join-Path $cfg 'hotkeys.json')
+$log = Join-Path $env:LOCALAPPDATA 'uy.nahizu.sensei\logs\hotkeys.log'
+Remove-Item $log -ErrorAction SilentlyContinue
+
+$app = Start-Process -FilePath $exe.FullName -PassThru
+try {
+  $deadline = (Get-Date).AddSeconds(120)
+  while ((Get-Date) -lt $deadline) {
+    if ((Test-Path $log) -and ((Get-Content $log -Raw) -match 'gancho instalado')) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  $text = if (Test-Path $log) { Get-Content $log -Raw } else { '' }
+  Write-Host "--- hotkeys.log (arranque) ---`n$text"
+  Check ($text -match '=== Nahizu Sensei v[\d.]+ · app elevada: (sí|no) ===') 'el log anota versión y si la app está elevada al arrancar'
+  if ($Version) { Check ($text -match [regex]::Escape("v$Version")) "la versión del log es la $Version" }
+  Check ($text -match 'gancho instalado: ok') 'el gancho de teclado se instala al abrir la app (sin esperar a la web)'
+  Check ($text -match 'teclas activas: ptt = F11, confirm = Ctrl\+Space, discard = Mouse4') 'carga las teclas guardadas (hotkeys.json) al arrancar'
+
+  Start-Sleep -Seconds 3
+  # Hablar: F11 (mantener apretada y soltar)
+  [Sender]::Key(0x7A, $true); Start-Sleep -Milliseconds 350; [Sender]::Key(0x7A, $false); Start-Sleep -Milliseconds 300
+  # Confirmar: Ctrl + Espacio
+  [Sender]::Key(0xA2, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x20, $true); Start-Sleep -Milliseconds 200
+  [Sender]::Key(0x20, $false); Start-Sleep -Milliseconds 80; [Sender]::Key(0xA2, $false); Start-Sleep -Milliseconds 300
+  # Descartar: botón lateral del mouse
+  [Sender]::XButton($true); Start-Sleep -Milliseconds 200; [Sender]::XButton($false)
+  # Una tecla que NO es un atajo no debe disparar nada
+  [Sender]::Key(0x75, $true); Start-Sleep -Milliseconds 100; [Sender]::Key(0x75, $false)
+  Start-Sleep -Seconds 2
+
+  $text = Get-Content $log -Raw
+  Write-Host "--- hotkeys.log (después de las teclas) ---`n$text"
+  Check ($text -match 'tecla ↓ F11 → ptt') 'F11 apretada → hablar (el gancho de la app instalada la ve)'
+  Check ($text -match 'tecla ↑ F11 → ptt') 'F11 soltada → deja de hablar'
+  Check ($text -match 'tecla ↓ Ctrl\+Space → confirm') 'Ctrl+Espacio → confirmar'
+  Check ($text -match 'tecla ↓ Mouse4 → discard') 'botón lateral del mouse → descartar'
+  Check ($text -notmatch 'tecla ↓ F6') 'una tecla que no es atajo no dispara nada'
+}
+finally {
+  Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+if ($fail.Count -gt 0) { Write-Host "::error::Fallaron $($fail.Count): $($fail -join ' | ')"; exit 1 }
+Write-Host 'Todo bien: la app empaquetada escucha las teclas.'

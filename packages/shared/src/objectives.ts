@@ -6,7 +6,7 @@ export type ObjectiveTable = typeof raw;
 export const OBJECTIVE_TIMERS: ObjectiveTable = raw;
 
 export type Side = 'ally' | 'enemy';
-export type ObjectiveId = 'dragon' | 'herald' | 'baron';
+export type ObjectiveId = 'dragon' | 'grubs' | 'herald' | 'baron';
 
 export interface ObjectiveRow {
   id: ObjectiveId;
@@ -42,6 +42,9 @@ export const DRAGON_NAME: Record<string, string> = {
   Chemtech: 'Quimiotécnico',
   Elder: 'Ancestral',
 };
+
+/** Evento de la Live API cuando matan una Larva del Vacío (`HordeKill`); se acepta también `VoidGrubKill` por si cambia. */
+const GRUB_EVENTS = /^(HordeKill|VoidGrubKill)$/;
 
 const strip = (n: string) => n.split('#')[0]!.trim().toLowerCase();
 
@@ -89,12 +92,15 @@ export function objectiveBoard(
     if (despawn !== undefined && at >= despawn)
       return { id, label, state: 'gone', at: null, secondsLeft: null };
     const base = { id, label, ...(detail ? { detail } : {}) };
+    if (despawn !== undefined && now >= despawn && now >= at)
+      return { id, label, state: 'gone', at: null, secondsLeft: null };
     return now >= at
       ? { ...base, state: 'up', at: null, secondsLeft: null }
       : { ...base, state: 'respawning', at, secondsLeft: Math.ceil(at - now) };
   };
 
   const dragonKills = ev('DragonKill');
+  let soulTime: number | null = null;
   const dragons = { ally: 0, enemy: 0, soul: null as Side | null, types: [] as string[] };
   for (const e of dragonKills) {
     const type = typeof e.data.DragonType === 'string' ? e.data.DragonType : '';
@@ -102,26 +108,59 @@ export function objectiveBoard(
     const side = sideOf(e, snapshot, myTeam);
     if (side && type !== 'Elder') {
       dragons[side]++;
-      if (dragons[side] === table.dragon.soulAt && !dragons.soul) dragons.soul = side;
+      if (dragons[side] === table.dragon.soulAt && !dragons.soul) {
+        dragons.soul = side;
+        soulTime = e.time;
+      }
     }
   }
   const lastDragon = dragonKills.at(-1);
   const lastType =
     typeof lastDragon?.data.DragonType === 'string' ? lastDragon.data.DragonType : '';
 
+  // Con el alma ya tomada, el próximo dragón es el Ancestral: `elderDelay` después del último elemental (notas 14.3).
+  const dragonRow =
+    soulTime !== null
+      ? row(
+          'dragon',
+          'Dragón Ancestral',
+          soulTime + table.dragon.elderDelay,
+          table.dragon.elderDelay,
+          dragonKills.filter((e) => e.data.DragonType === 'Elder'),
+          undefined,
+          undefined,
+        )
+      : row(
+          'dragon',
+          'Dragón',
+          table.dragon.first,
+          table.dragon.respawn,
+          dragonKills,
+          undefined,
+          lastType ? (DRAGON_NAME[lastType] ?? lastType) : undefined,
+        );
+
+  // Larvas del Vacío: una sola tanda (no reaparecen desde 25.09). Se van al matar las 3 o al llegar el Heraldo.
+  const grubKills = snapshot.events.filter((e) => GRUB_EVENTS.test(e.name)).length;
+  const grubsRow: ObjectiveRow =
+    grubKills >= table.grubs.count || now >= table.grubs.despawn
+      ? { id: 'grubs', label: 'Larvas del Vacío', state: 'gone', at: null, secondsLeft: null }
+      : now >= table.grubs.first
+        ? { id: 'grubs', label: 'Larvas del Vacío', state: 'up', at: null, secondsLeft: null }
+        : {
+            id: 'grubs',
+            label: 'Larvas del Vacío',
+            state: 'respawning',
+            at: table.grubs.first,
+            secondsLeft: Math.ceil(table.grubs.first - now),
+          };
+
   const rows: ObjectiveRow[] = [
-    row(
-      'dragon',
-      'Dragón',
-      table.dragon.first,
-      table.dragon.respawn,
-      dragonKills,
-      undefined,
-      lastType ? (DRAGON_NAME[lastType] ?? lastType) : undefined,
-    ),
+    dragonRow,
+    grubsRow,
     row(
       'herald',
-      'Heraldo',
+      'Heraldo de la Grieta',
       table.herald.first,
       table.herald.respawn,
       ev('HeraldKill'),

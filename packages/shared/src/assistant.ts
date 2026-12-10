@@ -42,6 +42,7 @@ export interface AssistantContext {
   amenaza: { rasgos: string[]; dañoFisico: number; dañoMagico: number } | null;
   objetivos: {
     dragon: string;
+    larvas: string;
     heraldo: string;
     baron: string;
     dragones: string;
@@ -159,6 +160,7 @@ export function buildAssistantContext(o: {
       : null,
     objetivos: {
       dragon: obj('dragon'),
+      larvas: obj('grubs'),
       heraldo: obj('herald'),
       baron: obj('baron'),
       dragones: `${board.dragons.ally} a ${board.dragons.enemy}${board.dragons.soul ? ` (alma ${board.dragons.soul === 'ally' ? 'tuya' : 'rival'})` : ''}`,
@@ -212,6 +214,8 @@ export function answerFromRules(question: string, c: AssistantContext): string |
     return c.objetivos.inhibidoresCaidos.length
       ? `Inhibidores caídos: ${c.objetivos.inhibidoresCaidos.join('; ')}.`
       : 'No hay inhibidores caídos ahora.';
+  if (/\blarva|grubs?\b/.test(q))
+    return c.objetivos.larvas ? `Las larvas del Vacío ${estado(c.objetivos.larvas)}.` : null;
   if (/\bheraldo/.test(q))
     return c.objetivos.heraldo ? `El heraldo ${estado(c.objetivos.heraldo)}.` : null;
   const enemy = c.enemigos.find((e) => e.campeon && q.includes(norm(e.campeon)));

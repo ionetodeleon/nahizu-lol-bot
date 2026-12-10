@@ -89,4 +89,22 @@ mod e2e {
         assert!(!m.any_active());
         kbhook::stop();
     }
+
+    /// Sin gancho (como si Windows no lo dejara instalar): el sondeo del estado real del teclado igual detecta la tecla apretada y soltada.
+    #[test]
+    fn el_sondeo_anda_sin_gancho() {
+        let mut m = hotkeys::Matcher::default();
+        m.set_bindings(&[("ptt".to_string(), "F9".to_string())]);
+        assert!(m.tick(&|id| kbhook::key_is_down(id)).is_empty());
+        assert!(kbhook::send_test_key(0x78, true));
+        std::thread::sleep(Duration::from_millis(100));
+        let down = m.tick(&|id| kbhook::key_is_down(id));
+        assert_eq!(down.len(), 1, "el sondeo no vio F9 apretada");
+        assert!(down[0].pressed && down[0].poll);
+        assert!(kbhook::send_test_key(0x78, false));
+        std::thread::sleep(Duration::from_millis(100));
+        let up = m.tick(&|id| kbhook::key_is_down(id));
+        assert_eq!(up.len(), 1, "el sondeo no vio F9 soltada");
+        assert!(!up[0].pressed);
+    }
 }

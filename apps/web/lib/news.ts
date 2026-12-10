@@ -13,6 +13,28 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.5',
+    version: '0.10.5',
+    headline: 'Teclas más confiables y objetivos al día',
+    items: [
+      {
+        kind: 'Arreglo',
+        title: 'Un solo juego de teclas',
+        text: 'Al cambiar una tecla de voz se reemplaza todo lo anterior: sin registros viejos ni repetidos. Las teclas se escuchan desde que abrís la app.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Probar teclado',
+        text: 'En Configuración → Voz ves en vivo la última tecla que le llega a Nahizu, y si el gancho de teclado se instaló bien o con qué error.',
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Objetivos del parche 26.24',
+        text: 'Al inicio el primer aviso son las Larvas del Vacío (8:00), no el Heraldo (15:00). Barón a los 20:00 y Dragón Ancestral 6 minutos después del alma.',
+      },
+    ],
+  },
+  {
     id: '0.10.4',
     version: '0.10.4',
     headline: 'Teclas de voz libres',

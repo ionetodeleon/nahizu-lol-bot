@@ -18,11 +18,12 @@ const ev = (name: string, time: number, data: Record<string, unknown> = {}, id =
 });
 
 describe('timers de objetivos', () => {
-  it('sin eventos: usa los primeros spawns de la tabla (dragón 5:00, heraldo 8:00, barón 20:00)', () => {
+  it('sin eventos: usa los primeros spawns de la tabla (dragón 5:00, larvas 8:00, heraldo 15:00, barón 20:00)', () => {
     const b = objectiveBoard(base(60));
     const at = (id: string) => b.rows.find((r) => r.id === id)!;
     expect(at('dragon')).toMatchObject({ state: 'respawning', at: 300, secondsLeft: 240 });
-    expect(at('herald')).toMatchObject({ at: 480 });
+    expect(at('grubs')).toMatchObject({ at: 480 });
+    expect(at('herald')).toMatchObject({ at: 900 });
     expect(at('baron')).toMatchObject({ at: 1200 });
     expect(objectiveBoard(base(310)).rows[0]).toMatchObject({ state: 'up' });
   });
@@ -38,7 +39,12 @@ describe('timers de objetivos', () => {
     const b = objectiveBoard(base(1700, kills));
     expect(b.dragons).toMatchObject({ ally: 4, enemy: 1, soul: 'ally' });
     expect(b.dragons.types).toEqual(['Infernal', 'Océano', 'Nube', 'Montaña', 'Hextech']);
-    expect(b.rows[0]).toMatchObject({ at: 1900, secondsLeft: 200, detail: 'Hextech' });
+    // El alma salió con el 4.º dragón de mi equipo (1600): el próximo es el Ancestral a los 6 min.
+    expect(b.rows[0]).toMatchObject({ label: 'Dragón Ancestral', at: 1960, secondsLeft: 260 });
+    expect(objectiveBoard(base(1100, kills.slice(0, 3))).rows[0]).toMatchObject({
+      at: 1300,
+      detail: 'Nube',
+    });
     // Con el nombre con tag del Riot ID también se reconoce al jugador.
     const tagged = objectiveBoard(
       base(400, [ev('DragonKill', 330, { DragonType: 'Fire', KillerName: 'Aliado#LAS' })]),
@@ -54,7 +60,7 @@ describe('timers de objetivos', () => {
     expect(b.rows[0]!.at).toBe(630);
   });
 
-  it('el heraldo deja de volver pasado su límite y el barón vuelve a los 6 min', () => {
+  it('el heraldo deja de volver pasado su límite y el barón vuelve a los 5 min', () => {
     const b = objectiveBoard(
       base(1190, [ev('HeraldKill', 900, {}, 1), ev('BaronKill', 1210, {}, 2)]),
     );
@@ -62,7 +68,76 @@ describe('timers de objetivos', () => {
     const baron = objectiveBoard(base(1300, [ev('BaronKill', 1210)])).rows.find(
       (r) => r.id === 'baron',
     )!;
-    expect(baron).toMatchObject({ at: 1570, secondsLeft: 270 });
+    expect(baron).toMatchObject({ at: 1510, secondsLeft: 210 });
+  });
+
+  it('regresión: al inicio lo primero que sale son las Larvas del Vacío (8:00), no el Heraldo', () => {
+    const rows = objectiveBoard(base(0)).rows;
+    const next = rows.filter((r) => r.state === 'respawning').sort((a, b) => a.at! - b.at!)[0]!;
+    expect(next).toMatchObject({ id: 'dragon', at: 300 }); // el dragón (5:00) va primero…
+    const grubs = rows.find((r) => r.id === 'grubs')!;
+    expect(grubs).toMatchObject({ label: 'Larvas del Vacío', at: 480 });
+    // …y a los 7:00 el aviso es de las larvas, nunca del heraldo.
+    const w = objectiveWarnings(objectiveBoard(base(420)), 419, 420).map((x) => x.text);
+    expect(w).toEqual(['Larvas del Vacío en 60 s']);
+    expect(objectiveWarnings(objectiveBoard(base(840)), 839, 840).map((x) => x.text)).toEqual([
+      'Heraldo de la Grieta en 60 s',
+    ]);
+  });
+
+  it('larvas: aparecen a las 8:00, no reaparecen, se van al matar las 3 o cuando llega el heraldo (15:00)', () => {
+    const g = (t: number, evs: GameEvent[] = []) =>
+      objectiveBoard(base(t, evs)).rows.find((r) => r.id === 'grubs')!;
+    expect(g(479)).toMatchObject({ state: 'respawning', secondsLeft: 1 });
+    expect(g(480)).toMatchObject({ state: 'up' });
+    const kills = [510, 520, 530].map((t, i) => ev('HordeKill', t, {}, i + 1));
+    expect(g(515, kills.slice(0, 1)).state).toBe('up'); // matar 1 no las saca
+    expect(g(540, kills).state).toBe('gone'); // 3 muertas: sin reaparición (no vuelven a los 4 min)
+    expect(g(900).state).toBe('gone'); // las pisa el heraldo
+  });
+
+  it('heraldo: aparece a las 15:00, la muerte lo saca y a partir de las 19:45 ya no está', () => {
+    const h = (t: number, evs: GameEvent[] = []) =>
+      objectiveBoard(base(t, evs)).rows.find((r) => r.id === 'herald')!;
+    expect(h(899)).toMatchObject({ state: 'respawning', at: 900 });
+    expect(h(900).state).toBe('up');
+    expect(h(1000, [ev('HeraldKill', 950)]).state).toBe('gone'); // 950+360 pasa el límite: no vuelve
+    expect(h(1190).state).toBe('gone'); // nadie lo mató y el foso pasa al Barón
+  });
+
+  it('barón: aparece a las 20:00 y reaparece 5 min después de morir', () => {
+    const b = (t: number, evs: GameEvent[] = []) =>
+      objectiveBoard(base(t, evs)).rows.find((r) => r.id === 'baron')!;
+    expect(b(1199)).toMatchObject({ state: 'respawning', secondsLeft: 1 });
+    expect(b(1200).state).toBe('up');
+    expect(b(1300, [ev('BaronKill', 1250)])).toMatchObject({ state: 'respawning', at: 1550 });
+  });
+
+  it('dragón: con el alma tomada el próximo es el Ancestral, 6 min después del 4.º elemental', () => {
+    const kills = [330, 660, 1000, 1300].map((t, i) =>
+      ev(
+        'DragonKill',
+        t,
+        { DragonType: ['Fire', 'Water', 'Air', 'Earth'][i], KillerName: 'Aliado' },
+        i + 1,
+      ),
+    );
+    const d = objectiveBoard(base(1400, kills)).rows[0]!;
+    expect(d).toMatchObject({ label: 'Dragón Ancestral', at: 1660, state: 'respawning' });
+    const killed = [
+      ...kills,
+      ev('DragonKill', 1700, { DragonType: 'Elder', KillerName: 'Aliado' }, 5),
+    ];
+    expect(objectiveBoard(base(1800, killed)).rows[0]).toMatchObject({ at: 2060 });
+  });
+
+  it('no hay Atakhan en el tablero (eliminado en 26.1)', () => {
+    expect(objectiveBoard(base(1300)).rows.map((r) => r.id)).toEqual([
+      'dragon',
+      'grubs',
+      'herald',
+      'baron',
+    ]);
   });
 
   it('inhibidores: T1 es de ORDER; vuelven a los 5 min o con InhibRespawned, y los viejos no aparecen', () => {

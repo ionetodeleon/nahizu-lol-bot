@@ -114,6 +114,49 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Write-Output "::error::$t falló: $($out -replace '\s+',' ')"; exit 1 }
           }
 
+  # La app EMPAQUETADA de verdad (no solo el crate): se arma el instalador NSIS igual que en release.yml, se instala en silencio, se abre y se le
+  # mandan teclas reales (SendInput desde el script de CI; la app jamás envía teclas) para comprobar el arranque («gancho instalado: ok»), las teclas
+  # guardadas y que hablar / confirmar / descartar disparan. Atrapa lo que los tests del crate no ven (el gancho que no arranca en el exe instalado).
+  hotkeys-packaged:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Preparar sidecar (server + Node)
+        run: pnpm --filter @lolcoach/desktop sidecar
+      - name: Exportar la web (estática)
+        run: pnpm --filter @lolcoach/web build:export
+      - name: Copiar la web a los recursos del instalador
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force apps/desktop/src-tauri/resources/web | Out-Null
+          Copy-Item -Recurse -Force apps/web/out/* apps/desktop/src-tauri/resources/web/
+      - name: Armar el instalador (sin firma)
+        working-directory: apps/desktop
+        run: pnpm tauri build --bundles nsis
+      - name: Instalar, abrir y mandarle teclas reales
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' | Select-Object -First 1
+          $ver = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          ./scripts/hotkeys-packaged.ps1 -Installer $setup.FullName -Version $ver
+      - name: Log de teclas (si falló)
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:LOCALAPPDATA 'uy.nahizu.sensei\logs\hotkeys.log'
+          if (Test-Path $log) { Get-Content $log -Tail 80 } else { Write-Output 'No hay hotkeys.log' }
+
   desktop-checks:
     # Fija la imagen: `ubuntu-latest` a veces cae en la 26.04, que no trae el paquete `nsis` (falló dos veces por eso, ajeno al código).
     runs-on: ubuntu-24.04
