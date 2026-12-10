@@ -19,6 +19,8 @@ export function KeyboardProbe() {
   const [on, setOn] = useState(false);
   const [last, setLast] = useState<RawKey | null>(null);
   const [count, setCount] = useState(0);
+  const [viaHook, setViaHook] = useState(0);
+  const [viaPoll, setViaPoll] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -36,7 +38,11 @@ export function KeyboardProbe() {
     let stop: (() => void) | null = null;
     let cancelled = false;
     void startRawKeyProbe((k) => {
-      setLast(k);
+      if (k.source === 'sondeo') setViaPoll((c) => c + 1);
+      else {
+        setLast(k);
+        setViaHook((c) => c + 1);
+      }
       setCount((c) => c + 1);
     }).then((off) => {
       if (cancelled) off();
@@ -77,6 +83,8 @@ export function KeyboardProbe() {
           onClick={() => {
             setLast(null);
             setCount(0);
+            setViaHook(0);
+            setViaPoll(0);
             setOn((v) => !v);
           }}
           data-testid="probe-toggle"
@@ -86,11 +94,22 @@ export function KeyboardProbe() {
         {on && (
           <span className="num text-xs" data-testid="probe-last" aria-live="polite">
             {last
-              ? `Última tecla: ${last.code} ${last.down ? '↓' : '↑'}${last.injected ? ' (la generó un programa)' : ''} · ${count} vistas`
-              : 'Apretá cualquier tecla… (si no aparece nada, el gancho no recibe teclas)'}
+              ? `Última tecla (gancho): ${last.code} ${last.down ? '↓' : '↑'}${last.injected ? ' (la generó un programa)' : ''} · ${viaHook} vistas`
+              : `Apretá cualquier tecla… (gancho: ${viaHook} · sondeo: ${viaPoll})`}
           </span>
         )}
       </div>
+      {on && viaPoll > 0 && viaHook === 0 && (
+        <p className="text-xs text-accent" data-testid="probe-diagnosis">
+          El gancho de Windows no te está pasando teclas, pero el sondeo del teclado sí las ve: tus
+          atajos andan igual (puede notarse un retraso de unos 40 ms).
+        </p>
+      )}
+      {on && viaHook > 0 && (
+        <p className="text-xs text-ok" data-testid="probe-diagnosis">
+          El gancho recibe tus teclas.
+        </p>
+      )}
     </div>
   );
 }

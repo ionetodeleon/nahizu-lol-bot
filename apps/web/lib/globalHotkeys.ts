@@ -63,6 +63,7 @@ export interface HotkeyStatus {
   hookOk: boolean;
   hookError: string | null;
   seen: number;
+  hookCalls?: { keyboard: number; mouse: number };
   set: Hotkeys;
   active: { action: string; accel: string }[];
 }
@@ -82,6 +83,8 @@ export interface RawKey {
   code: string;
   down: boolean;
   injected: boolean;
+  /** Quién la vio: el gancho de Windows o el sondeo del estado real del teclado. */
+  source?: 'gancho' | 'sondeo';
 }
 
 /**

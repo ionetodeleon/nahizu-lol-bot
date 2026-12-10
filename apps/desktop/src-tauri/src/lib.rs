@@ -430,12 +430,50 @@ fn save_hotkey_set(app: &AppHandle, set: &hotkeys::HotkeySet) {
     }
 }
 
+/// Instala el gancho y arranca el hilo que pasa cada tecla cruda por el motor de atajos (y, con la sonda encendida, se la muestra a la web).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn install_hook(app: &AppHandle) -> Result<(), String> {
+    use tauri::Emitter;
+    let st = app.state::<Hotkeys>();
+    let rx = kbhook::start()?;
+    let (a, m, p, seen, probe) = (app.clone(), st.matcher.clone(), st.pressed_at.clone(), st.seen.clone(), st.probe_until.clone());
+    std::thread::Builder::new()
+        .name("nahizu-hotkeys".into())
+        .spawn(move || {
+            // Una sola línea la primera vez que llega algo de cada dispositivo (sin decir qué tecla): así el log dice si el gancho de teclado recibe.
+            let (mut kb_seen, mut mouse_seen) = (false, false);
+            while let Ok(raw) = rx.recv() {
+                seen.fetch_add(1, Ordering::Relaxed);
+                let is_mouse = (1..=6).contains(&raw.id);
+                if is_mouse && !mouse_seen {
+                    mouse_seen = true;
+                    hotkey_log(&a, "gancho: llegó el primer evento del mouse");
+                } else if !is_mouse && !kb_seen {
+                    kb_seen = true;
+                    hotkey_log(&a, "gancho: llegó el primer evento del teclado");
+                }
+                let probing = probe.lock().unwrap().map(|t| Instant::now() < t).unwrap_or(false);
+                if probing {
+                    let _ = a.emit(
+                        "nahizu-rawkey",
+                        serde_json::json!({ "code": hotkeys::id_to_code(raw.id), "down": raw.down, "injected": raw.injected, "source": "gancho" }),
+                    );
+                }
+                let evs = m.lock().unwrap().feed(raw.id, raw.down);
+                if !evs.is_empty() {
+                    emit_hotkey_events(&a, &p, evs);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Arranque de las teclas (al abrir la app, no recién cuando la web las pide): anota versión y si la app está elevada, carga el conjunto guardado,
 /// instala el gancho de bajo nivel de teclado y mouse y deja el resultado en el log y en `hotkeys_status`. Dos hilos: uno pasa cada tecla cruda por el
 /// motor de atajos (y, con la sonda encendida, se la muestra a la web) y otro vigila cada ~40 ms (corrige teclas trabadas y sondea el estado real del
 /// teclado por si el gancho no recibe nada).
 fn start_hotkeys(app: &AppHandle) {
-    use tauri::Emitter;
     let st = app.state::<Hotkeys>();
     hotkey_log(
         app,
@@ -445,55 +483,50 @@ fn start_hotkeys(app: &AppHandle) {
     *st.set.lock().unwrap() = set.clone();
     st.matcher.lock().unwrap().set_bindings(&set.bindings());
 
-    let result = (|| {
-        let rx = kbhook::start()?;
-        let (a, m, p, seen, probe) = (app.clone(), st.matcher.clone(), st.pressed_at.clone(), st.seen.clone(), st.probe_until.clone());
-        std::thread::Builder::new()
-            .name("nahizu-hotkeys".into())
-            .spawn(move || {
-                // Una sola línea la primera vez que llega algo de cada dispositivo (sin decir qué tecla): así el log dice si el gancho de teclado recibe.
-                let (mut kb_seen, mut mouse_seen) = (false, false);
-                while let Ok(raw) = rx.recv() {
-                    seen.fetch_add(1, Ordering::Relaxed);
-                    let is_mouse = (1..=6).contains(&raw.id);
-                    if is_mouse && !mouse_seen {
-                        mouse_seen = true;
-                        hotkey_log(&a, "gancho: llegó el primer evento del mouse");
-                    } else if !is_mouse && !kb_seen {
-                        kb_seen = true;
-                        hotkey_log(&a, "gancho: llegó el primer evento del teclado");
-                    }
-                    let probing = probe.lock().unwrap().map(|t| Instant::now() < t).unwrap_or(false);
-                    if probing {
-                        let _ = a.emit(
-                            "nahizu-rawkey",
-                            serde_json::json!({ "code": hotkeys::id_to_code(raw.id), "down": raw.down, "injected": raw.injected }),
-                        );
-                    }
-                    let evs = m.lock().unwrap().feed(raw.id, raw.down);
-                    if !evs.is_empty() {
-                        emit_hotkey_events(&a, &p, evs);
-                    }
-                }
-            })
-            .map_err(|e| e.to_string())?;
-        Ok::<(), String>(())
-    })();
+    let result = install_hook(app);
     match &result {
         Ok(()) => hotkey_log(app, "gancho instalado: ok"),
         Err(e) => hotkey_log(app, &format!("gancho instalado: ERROR {e} · se usa el sondeo del estado del teclado")),
     }
     *st.hook.lock().unwrap() = Some(result);
 
-    let (a, m, p) = (app.clone(), st.matcher.clone(), st.pressed_at.clone());
-    let _ = std::thread::Builder::new().name("nahizu-hotkeys-watch".into()).spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(40));
-        let evs = {
-            let mut g = m.lock().unwrap();
-            if g.is_empty() { Vec::new() } else { g.tick(&kbhook::key_is_down) }
-        };
-        if !evs.is_empty() {
-            emit_hotkey_events(&a, &p, evs);
+    let (a, m, p, probe) = (app.clone(), st.matcher.clone(), st.pressed_at.clone(), st.probe_until.clone());
+    let _ = std::thread::Builder::new().name("nahizu-hotkeys-watch".into()).spawn(move || {
+        use tauri::Emitter;
+        let mut reinstalled = false;
+        let mut prev = [false; 256];
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            // «Probar teclado»: además del gancho, lo que dice el sistema (estado real de cada tecla), para distinguir «el gancho no recibe» de «no hay teclas».
+            if probe.lock().unwrap().map(|t| Instant::now() < t).unwrap_or(false) {
+                for vk in 1u32..255 {
+                    let now = kbhook::key_is_down(vk);
+                    if now != prev[vk as usize] {
+                        prev[vk as usize] = now;
+                        let _ = a.emit("nahizu-rawkey", serde_json::json!({ "code": hotkeys::id_to_code(vk), "down": now, "injected": false, "source": "sondeo" }));
+                    }
+                }
+            }
+            let evs = {
+                let mut g = m.lock().unwrap();
+                if g.is_empty() { Vec::new() } else { g.tick(&kbhook::key_is_down) }
+            };
+            // El sondeo vio una tecla apretada que el gancho de teclado nunca anunció (y Windows no lo llamó ni una vez): se reinstala UNA vez.
+            let (kb, ms) = kbhook::calls();
+            if !reinstalled && kb == 0 && evs.iter().any(|e| e.poll && e.pressed) {
+                reinstalled = true;
+                hotkey_log(&a, &format!("gancho: Windows no llamó al gancho de teclado (llamadas: teclado {kb}, mouse {ms}) pero el sondeo vio la tecla → reinstalo el gancho"));
+                kbhook::stop();
+                let r = install_hook(&a);
+                match &r {
+                    Ok(()) => hotkey_log(&a, "gancho reinstalado: ok"),
+                    Err(e) => hotkey_log(&a, &format!("gancho reinstalado: ERROR {e}")),
+                }
+                *a.state::<Hotkeys>().hook.lock().unwrap() = Some(r);
+            }
+            if !evs.is_empty() {
+                emit_hotkey_events(&a, &p, evs);
+            }
         }
     });
     hotkey_log(app, &format!("teclas activas: {}", describe_bindings(&set)));
@@ -567,6 +600,7 @@ fn hotkeys_status(state: tauri::State<'_, Hotkeys>) -> serde_json::Value {
         "hookOk": matches!(hook, Some(Ok(()))),
         "hookError": match &hook { Some(Err(e)) => Some(e.clone()), _ => None::<String> },
         "seen": state.seen.load(Ordering::Relaxed),
+        "hookCalls": { "keyboard": kbhook::calls().0, "mouse": kbhook::calls().1 },
         "set": { "ptt": set.ptt, "confirm": set.confirm, "discard": set.discard },
         "active": set.bindings().into_iter().map(|(action, accel)| serde_json::json!({ "action": action, "accel": accel })).collect::<Vec<_>>(),
     })

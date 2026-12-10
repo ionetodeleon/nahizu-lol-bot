@@ -29,7 +29,7 @@ pub struct Foreground {
 }
 
 #[cfg(windows)]
-pub use win::{foreground, key_is_down, probe_registered, start, stop};
+pub use win::{calls, foreground, key_is_down, probe_registered, start, stop};
 
 #[cfg(windows)]
 mod win {
@@ -106,6 +106,17 @@ mod win {
     /// Hilo del gancho (para pararlo).
     static HOOK_THREAD: Mutex<u32> = Mutex::new(0);
 
+    /// Cuántas veces Windows llamó a cada gancho (aunque el evento no sea una tecla que nos interese): si el de teclado queda en 0 mientras el
+    /// sondeo ve teclas apretadas, Windows no lo está llamando (por ejemplo, lo desenganchó).
+    static KB_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static MOUSE_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    /// `(llamadas del gancho de teclado, llamadas del gancho de mouse)` desde que arrancó la app.
+    pub fn calls() -> (u64, u64) {
+        use std::sync::atomic::Ordering::Relaxed;
+        (KB_CALLS.load(Relaxed), MOUSE_CALLS.load(Relaxed))
+    }
+
     fn push(ev: RawEvent) {
         if let Ok(g) = TX.lock() {
             if let Some(tx) = g.as_ref() {
@@ -115,6 +126,7 @@ mod win {
     }
 
     unsafe extern "system" fn kb_proc(code: i32, w: usize, l: isize) -> isize {
+        KB_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if code == 0 && l != 0 {
             let k = &*(l as *const KbdLl);
             let down = matches!(w as u32, 0x100 | 0x104);
@@ -131,6 +143,9 @@ mod win {
     unsafe extern "system" fn mouse_proc(code: i32, w: usize, l: isize) -> isize {
         if code == 0 && l != 0 {
             let m = w as u32;
+            if !matches!(m, 0x200) {
+                MOUSE_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
             // El movimiento del mouse es lo más frecuente: se descarta primero.
             if matches!(m, 0x207 | 0x208 | 0x20B | 0x20C) {
                 let d = &*(l as *const MouseLl);
@@ -330,6 +345,10 @@ pub fn start() -> Result<Receiver<RawEvent>, String> {
 }
 #[cfg(not(windows))]
 pub fn stop() {}
+#[cfg(not(windows))]
+pub fn calls() -> (u64, u64) {
+    (0, 0)
+}
 #[cfg(not(windows))]
 pub fn key_is_down(_id: u32) -> bool {
     false

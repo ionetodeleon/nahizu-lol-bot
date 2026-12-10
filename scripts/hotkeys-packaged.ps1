@@ -4,6 +4,7 @@
 param([Parameter(Mandatory = $true)][string]$Installer, [string]$Version = '')
 $ErrorActionPreference = 'Stop'
 $fail = @()
+function Info($ok, $what) { if ($ok) { Write-Host "info ok · $what" } else { Write-Host "info NO · $what" } }
 function Check($ok, $what) { if ($ok) { Write-Host "ok   · $what" } else { Write-Host "FALLA · $what"; $script:fail += $what } }
 
 Add-Type @'
@@ -69,13 +70,25 @@ try {
 
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (después de las teclas) ---`n$text"
-  Check ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO recibe teclas (no solo el sondeo)'
+  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO recibió teclas en la primera ronda'
+  Info ($text -match 'gancho reinstalado: ok') 'se reinstaló el gancho (el teclado no avisaba)'
   Check ($text -match 'gancho: llegó el primer evento del mouse') 'el gancho de MOUSE recibe botones'
   Check ($text -match 'tecla ↓ F11 → ptt') 'F11 apretada → hablar (el gancho de la app instalada la ve)'
   Check ($text -match 'tecla ↑ F11 → ptt') 'F11 soltada → deja de hablar'
   Check ($text -match 'tecla ↓ Ctrl\+Space → confirm') 'Ctrl+Espacio → confirmar'
   Check ($text -match 'tecla ↓ Mouse4 → discard') 'botón lateral del mouse → descartar'
   Check ($text -notmatch 'tecla ↓ F6') 'una tecla que no es atajo no dispara nada'
+
+  # Segunda ronda: tras la reinstalación (si hizo falta) el gancho de teclado tiene que anunciar las teclas.
+  Start-Sleep -Seconds 1
+  [Sender]::Key(0x7A, $true); Start-Sleep -Milliseconds 350; [Sender]::Key(0x7A, $false); Start-Sleep -Milliseconds 300
+  [Sender]::Key(0x7A, $true); Start-Sleep -Milliseconds 350; [Sender]::Key(0x7A, $false)
+  Start-Sleep -Seconds 2
+  $text = Get-Content $log -Raw
+  Write-Host "--- hotkeys.log (segunda ronda) ---`n$text"
+  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anunció teclas (después de la reinstalación)'
+  $downs = ([regex]::Matches($text, 'tecla ↓ F11 → ptt')).Count
+  Check ($downs -ge 3) "F11 vuelve a disparar en las rondas siguientes ($downs veces)"
 }
 finally {
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
