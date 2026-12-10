@@ -115,7 +115,8 @@ jobs:
           }
 
   desktop-checks:
-    runs-on: ubuntu-latest
+    # Fija la imagen: `ubuntu-latest` a veces cae en la 26.04, que no trae el paquete `nsis` (falló dos veces por eso, ajeno al código).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: El gancho NSIS compila (makensis)

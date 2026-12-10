@@ -13,6 +13,28 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.4',
+    version: '0.10.4',
+    headline: 'Teclas de voz libres',
+    items: [
+      {
+        kind: 'Nuevo',
+        title: 'Elegí cualquier tecla para hablar',
+        text: 'Apretá una tecla, una combinación (Ctrl + Espacio, Ctrl + <, Alt + X) o un botón lateral del mouse. Mantenés para hablar y cortás al soltar cualquiera de las teclas.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Iniciar como administrador (opcional)',
+        text: 'Con el LoL como administrador, Windows bloquea las teclas de las apps normales. En Configuración → Voz podés relanzar Nahizu con permisos y dejarlo así en el acceso directo.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Probá tu tecla sin entrar a partida',
+        text: '«Tecla detectada ✓» se prende al apretar cada atajo. Si dos funciones usan la misma tecla o la usa otro programa, te lo avisa.',
+      },
+    ],
+  },
+  {
     id: '0.10.3',
     version: '0.10.3',
     headline: 'Botas y asistente más precisos',
