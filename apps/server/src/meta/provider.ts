@@ -322,7 +322,7 @@ export class MetaService {
     // Botas: 1) partidas de este campeón con botas detectadas (con ≥ minSample es fiable; con ≥ MIN_OWN_BOOTS se usa como «muestra chica»),
     // 2) el perfil High elo (si la propia no alcanza), 3) la plantilla por clase (la decide el motor).
     provider.bootsDefault = () => {
-      const own = this.store.stats(g, 'boots', { limit: 1 }).filter((x) => Number(x.key) > 0)[0];
+      const own = this.store.stats(g, 'boots', { limit: 1, by: 'games' }).filter((x) => Number(x.key) > 0)[0];
       if (own && own.games >= minSample)
         return {
           id: Number(own.key),
@@ -347,7 +347,7 @@ export class MetaService {
             profile: 'high_elo' as const,
           };
           const hi = this.store
-            .stats(hg, 'boots', { limit: 1, onlyReliable: true })
+            .stats(hg, 'boots', { limit: 1, onlyReliable: true, by: 'games' })
             .filter((x) => Number(x.key) > 0)[0];
           if (hi && !(own && own.games >= MIN_OWN_BOOTS))
             return {

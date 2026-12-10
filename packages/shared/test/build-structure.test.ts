@@ -342,13 +342,27 @@ describe('botas, situacionales y muestra desde la meta', () => {
     expect(d.build?.bootsSource).toBe('plantilla');
   });
 
-  it('botas: plantilla de tanque según el daño del rival (mucha magia → Mercurio; si no, Punteras)', () => {
+  it('botas: la base de un tanque NO depende del rival; Mercurio contra mucha magia va solo en la parte adaptada', () => {
     const none = full({ bootsDefault: () => undefined });
     const ap = run([3068], COMPS.ap(), none, 'Ornn');
-    expect(ap.build?.bootsSource).toBe('plantilla');
-    expect(ap.build?.bootsDefaultId).toBe(3111);
     const ad = run([3068], COMPS.ad(), none, 'Ornn');
+    expect(ap.build?.bootsSource).toBe('plantilla');
+    // la base es la misma contra cualquier equipo
+    expect(ap.build?.bootsDefaultId).toBe(3047);
     expect(ad.build?.bootsDefaultId).toBe(3047);
+    // lo adaptado: contra AP, Mercurio primero y la base después
+    const apIds = ap.build!.options.map((o) => o.item.id);
+    expect(apIds.slice(0, 2)).toEqual([3111, 3047]);
+    expect(ad.build!.options.map((o) => o.item.id)[0]).toBe(3047);
+  });
+
+  it('botas: la base es la más COMPRADA de la meta, no la de mejor win rate con menos partidas', () => {
+    // (la selección vive en MetaService.bootsDefault; acá, que el engine respeta lo que el proveedor devuelve y no lo reordena por el rival)
+    const meta = full({ bootsDefault: () => ({ id: 3158, games: 466, winrate: 0.45, reliable: true }) });
+    const ap = run([3031], COMPS.ap(), meta);
+    const ad = run([3031], COMPS.ad(), meta);
+    expect(ap.build?.bootsDefaultId).toBe(3158);
+    expect(ad.build?.bootsDefaultId).toBe(3158);
   });
 
   it('botas: la composición solo cambia el default con los umbrales (Mercurio con control alto)', () => {

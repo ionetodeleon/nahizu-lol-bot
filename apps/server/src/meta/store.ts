@@ -744,9 +744,10 @@ export class MetaStore {
   // ───────── retención y tamaño ─────────
 
   /**
-   * Poda de las filas por participante: solo se conservan las del parche vigente y las del parche anterior (el que se usa de respaldo mientras el
-   * vigente junta muestra). Antes de borrar las de un parche viejo se recalculan sus agregados, que SE MANTIENEN (`meta_agg` no se poda: es lo que
-   * queda de ese parche y ocupa muy poco). Nunca se borran parches más nuevos que el vigente. Devuelve cuántas filas se borraron.
+   * Poda de las filas por participante: solo se conservan las del parche vigente (decisión 261). El respaldo con el parche anterior se arma con los
+   * AGREGADOS (`meta_agg`), no con las filas, así que no hace falta guardarlas. Antes de borrar las de un parche viejo se recalculan sus agregados,
+   * que SE MANTIENEN (`meta_agg` no se poda: es lo que queda de ese parche y ocupa muy poco). Nunca se borran parches iguales o más nuevos que el
+   * vigente. Devuelve cuántas filas se borraron.
    */
   pruneParticipants(
     currentPatch: string,
@@ -761,10 +762,8 @@ export class MetaStore {
     )
       .map((r) => r.patch)
       .sort((a, b) => comparePatches(b, a));
-    const older = patches.filter((p) => comparePatches(p, currentPatch) < 0);
-    const previous = older[0]; // el más nuevo que el vigente no alcanza a ser
-    const keep = patches.filter((p) => comparePatches(p, currentPatch) >= 0 || p === previous);
-    const prune = older.filter((p) => p !== previous);
+    const keep = patches.filter((p) => comparePatches(p, currentPatch) >= 0);
+    const prune = patches.filter((p) => comparePatches(p, currentPatch) < 0);
     let deleted = 0;
     for (const patch of prune) {
       const groups = this.db
@@ -1174,7 +1173,7 @@ export class MetaStore {
   stats(
     g: Group,
     category: MetaCategory,
-    o: { ctx?: string; limit?: number; onlyReliable?: boolean } = {},
+    o: { ctx?: string; limit?: number; onlyReliable?: boolean; by?: 'wilson' | 'games' } = {},
   ): MetaStat[] {
     const total = this.total(g).games;
     const rows = this.db
@@ -1188,7 +1187,10 @@ export class MetaStore {
     }>;
     const stats = rows.map((r) => makeStat(r.key, r.games, r.wins, total, this.opts.minSample));
     const filtered = o.onlyReliable ? stats.filter((s) => s.reliable) : stats;
-    filtered.sort((a, b) => b.wilson - a.wilson || b.games - a.games || a.key.localeCompare(b.key));
+    if (o.by === 'games')
+      filtered.sort((a, b) => b.games - a.games || b.wilson - a.wilson || a.key.localeCompare(b.key));
+    else
+      filtered.sort((a, b) => b.wilson - a.wilson || b.games - a.games || a.key.localeCompare(b.key));
     return o.limit ? filtered.slice(0, o.limit) : filtered;
   }
 

@@ -178,16 +178,18 @@ export function conditionMet(
 }
 
 /** Umbrales para cambiar las botas por defecto por unas situacionales. */
-export const BOOTS_SWAP = { adShare: 0.6, autoAttackers: 3 } as const;
+export const BOOTS_SWAP = { adShare: 0.6, autoAttackers: 3, apShare: 0.6 } as const;
 
-/** Botas por defecto: la más jugada y ganadora de la meta (con muestra) o, si no hay, la primera de la plantilla del arquetipo. */
+/**
+ * Botas por defecto: la MÁS COMPRADA de la meta (con muestra) o, si no hay, la primera de la plantilla del arquetipo. No depende del rival:
+ * las situacionales van solo en `bootsFor` (la parte adaptada).
+ */
 export function defaultBoots(
   champion: Champion | undefined,
   index: ItemIndex,
   meta: MetaProvider | undefined,
   query: { championKey: number; position: string; tags: ThreatProfile['tags'] },
   file: ArchetypeFile = ARCHETYPES,
-  threat?: ThreatProfile,
 ): {
   id: number;
   source: 'meta' | 'high_elo' | 'plantilla';
@@ -209,11 +211,8 @@ export function defaultBoots(
       winrate: m.winrate,
       small: !m.reliable || m.source === 'high_elo',
     };
-  // Tanque: según el daño del rival (mucha magia → Botas de Mercurio; si no, Punteras de acero).
-  const tankBoots =
-    archId === 'tank' && threat ? (threat.damage.ap >= 0.6 ? 3111 : 3047) : undefined;
   return {
-    id: tankBoots ?? tpl.botas[0]!,
+    id: tpl.botas[0]!,
     source: 'plantilla',
     games: 0,
     winrate: null,
@@ -256,7 +255,7 @@ export function bootsFor(
     return false;
   };
   const query = input.query ?? { championKey: 0, position: '', tags: t.tags };
-  let def = defaultBoots(input.champion, input.index, input.meta, query, file, input.threat).id;
+  let def = defaultBoots(input.champion, input.index, input.meta, query, file).id;
   if (!get(def)) def = tpl.botas[0]!; // la de la meta puede no estar disponible para este campeón
   const swaps = tpl.botas
     .filter((id) => id !== def && file.botasSituacionales[String(id)] && fires(id))
@@ -266,6 +265,15 @@ export function bootsFor(
         Number(file.botasSituacionales[String(b)] === 'cc_alto') -
         Number(file.botasSituacionales[String(a)] === 'cc_alto'),
     );
+  // Tanque contra un equipo de mucha magia: Botas de Mercurio (parte adaptada, nunca la base).
+  if (
+    archetypeOf(input.champion, file) === 'tank' &&
+    t.damage.ap >= BOOTS_SWAP.apShare &&
+    def !== 3111 &&
+    tpl.botas.includes(3111) &&
+    !swaps.includes(3111)
+  )
+    swaps.unshift(3111);
   const out = [...swaps, def].map(get).filter((x): x is ScoredItem => !!x);
   // La de por defecto o las situacionales pueden no estar para este campeón: se cae al mejor puntuado.
   return out.length > 0 ? out : [...input.boots];
@@ -356,7 +364,7 @@ export function planBuild(input: PlanBuildInput): BuildPlan {
     { champion, index, threat, boots: input.boots, score: input.score, meta: input.meta, query },
     file,
   );
-  const bootsDef = defaultBoots(champion, index, input.meta, query, file, threat);
+  const bootsDef = defaultBoots(champion, index, input.meta, query, file);
 
   // ── Etapa actual
   const notes: string[] = [];

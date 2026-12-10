@@ -685,3 +685,10 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - Botas con menos de 30 partidas detectadas, en orden: (1) las propias (≥ 5 partidas → «muestra chica»), (2) las del perfil High elo si hay ≥ 30 (aviso «muestra chica · del perfil High elo»), (3) plantilla por clase (tirador → Grebas del Berserker, mago → Botas del Hechicero, tanque → Mercurio con ≥ 60 % de daño mágico rival, si no Punteras de acero). Propias <5 no se usan (ruido).
 - Base de la meta: ya se conservaban solo los 2 últimos parches de filas por participante (los agregados quedan). No subí a 3 porque agranda la base (118 MB de 189 MB son esas filas) y `resolvePatch` nunca usa más de 2. Nuevo paso del workflow «Podar y compactar» (`pnpm meta:prune`, ahora con `VACUUM` siempre) antes de guardar la caché y publicar; el tamaño queda en el Summary de la corrida.
 - `assistant-eval.yml`: fallaba porque falta el secret `LLM_API_KEY`. Ahora, sin clave, con clave rechazada o con límite de pedidos de Groq, la evaluación se saltea con un `::warning::` y no falla. Con clave y precisión < 95 % sigue fallando.
+
+## 261 · Poda solo del parche vigente y botas base = la más comprada, sin depender del rival
+
+- **Base de la meta:** las filas por participante se conservan solo del parche vigente (antes: vigente + anterior). El respaldo con el parche anterior se arma con los agregados (`meta_agg`), que no se podan, así que no cambia nada de lo que ve el usuario. Contrapartida: no se puede recalcular un parche anterior desde cero.
+- **Botas (Ezreal):** el default salía por límite inferior de Wilson, y Mercurio (3008: 116 partidas, 52 %) le ganaba a las Botas de Iónia (3158: 466 partidas, 45 %). Ahora la base es la **más comprada** con muestra (`stats(..., {by:'games'})`), igual que en MetaSRC.
+- **Base sin rival:** la plantilla de tanque ya no mira el daño del rival (la base es siempre 3047). La regla «mucho daño mágico → Mercurio» pasó a `bootsFor`, la parte adaptada, junto con las otras botas situacionales.
+

@@ -256,6 +256,19 @@ describe('MetaService: botas con muestra chica', () => {
     expect(boots()).toMatchObject({ id: 3006, reliable: true, source: 'own' });
   });
 
+  it('la más COMPRADA gana aunque otra con menos partidas tenga mejor win rate (caso Ezreal)', () => {
+    // 3158: 40 partidas, 40 % de victorias · 3008: 32 partidas, 100 %: con Wilson ganaba la 3008
+    for (let i = 0; i < 40; i++)
+      store.insertMatch({ ...base, matchId: `M${n++}` }, [row({ boots: 3158, win: i < 16 })], {
+        profiles: ['standard'],
+      });
+    for (let i = 0; i < 32; i++)
+      store.insertMatch({ ...base, matchId: `M${n++}` }, [row({ boots: 3008, win: true })], {
+        profiles: ['standard'],
+      });
+    expect(boots()).toMatchObject({ id: 3158, source: 'own', reliable: true });
+  });
+
   it('propias chicas pero ≥ 5: se usan primero, como muestra chica', () => {
     addB('standard', 12, 0);
     addB('standard', 6, 3006);

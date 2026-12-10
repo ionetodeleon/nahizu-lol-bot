@@ -55,7 +55,7 @@ const participantsByPatch = (db: ReturnType<typeof openMemoryDb>) =>
   );
 const G = (patch: string) => ({ patch, championId: 777, role: 'MIDDLE' });
 
-describe('retención: filas por participante solo del parche vigente y el anterior', () => {
+describe('retención: filas por participante solo del parche vigente', () => {
   function build() {
     const db = openMemoryDb();
     const store = new MetaStore(db, { minSample: 5 });
@@ -66,13 +66,14 @@ describe('retención: filas por participante solo del parche vigente y el anteri
     return { db, store };
   }
 
-  it('borra las filas de parches más viejos que el anterior y conserva vigente + anterior', () => {
+  it('borra las filas de todos los parches más viejos y conserva solo el vigente', () => {
     const { db, store } = build();
     expect(participantsByPatch(db)).toEqual({ '16.21': 12, '16.22': 12, '16.23': 12 });
     const r = store.pruneParticipants('16.23');
-    expect(r).toMatchObject({ deleted: 12, prunedPatches: ['16.21'] });
-    expect(r.keptPatches.sort()).toEqual(['16.22', '16.23']);
-    expect(participantsByPatch(db)).toEqual({ '16.22': 12, '16.23': 12 });
+    expect(r).toMatchObject({ deleted: 24 });
+    expect(r.prunedPatches.sort()).toEqual(['16.21', '16.22']);
+    expect(r.keptPatches).toEqual(['16.23']);
+    expect(participantsByPatch(db)).toEqual({ '16.23': 12 });
   });
 
   it('los AGREGADOS del parche podado se mantienen (partidas, ítems, runas, core)', () => {
@@ -100,24 +101,26 @@ describe('retención: filas por participante solo del parche vigente y el anteri
     expect(store.total(G('16.22')).games).toBe(12);
   });
 
-  it('el respaldo sigue funcionando: con el parche vigente sin muestra se usa el anterior (que conserva sus filas)', () => {
+  it('el respaldo sigue funcionando: con el parche vigente sin muestra se usa el anterior (con sus agregados, sin filas)', () => {
     const { store } = build();
     store.pruneParticipants('16.23');
+    expect(store.hasParticipants('16.22')).toBe(false);
     expect(store.resolvePatch(777, 'MIDDLE', '16.24')).toMatchObject({
       patch: '16.23',
       fallback: true,
     });
   });
 
-  it('si el parche vigente todavía no tiene filas, el "anterior" es el más nuevo de los viejos', () => {
+  it('si el parche vigente todavía no tiene filas, igual se podan los viejos y sus agregados quedan', () => {
     const db = openMemoryDb();
     const store = new MetaStore(db, { minSample: 5 });
     seed(store, '16.21', 6);
     seed(store, '16.22', 6);
     store.aggregateAll();
     const r = store.pruneParticipants('16.23'); // 16.23 sin datos todavía
-    expect(r.prunedPatches).toEqual(['16.21']);
-    expect(participantsByPatch(db)).toEqual({ '16.22': 6 });
+    expect(r.prunedPatches.sort()).toEqual(['16.21', '16.22']);
+    expect(participantsByPatch(db)).toEqual({});
+    expect(store.total(G('16.22')).games).toBe(6);
   });
 
   it('nunca borra parches más nuevos que el vigente ni se rompe sin nada que podar', () => {
