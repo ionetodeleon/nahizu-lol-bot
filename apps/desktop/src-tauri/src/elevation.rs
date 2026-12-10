@@ -267,6 +267,18 @@ pub fn state() -> ElevationState {
     }
 }
 
+/// ¿Esta app está elevada? (para el log de atajos)
+pub fn app_elevated() -> bool {
+    #[cfg(windows)]
+    {
+        win::current_elevated()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 /// ¿El juego está elevado y nosotros no? (el caso en que el push-to-talk no llega).
 pub fn needs_elevation(s: &ElevationState) -> bool {
     s.supported && !s.elevated && s.game_elevated == Some(true)

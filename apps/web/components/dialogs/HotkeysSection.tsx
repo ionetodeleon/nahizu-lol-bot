@@ -2,8 +2,24 @@
 
 import { useExpiring } from '@/lib/noticeTiming';
 
-import { useEffect, useState } from 'react';
-import { accelFromEvent, isGlobalSafe, lolClash, prettyAccel } from '@/lib/hotkeys';
+import { useEffect, useRef, useState } from 'react';
+import {
+  HOTKEY_LABEL,
+  HOTKEY_NAMES,
+  findConflict,
+  isBareTypingKey,
+  lolClash,
+  prettyAccel,
+  sameAccel,
+} from '@/lib/hotkeys';
+import {
+  captureKeyDown,
+  captureKeyUp,
+  captureMouseDown,
+  mergePeak,
+  type CaptureStep,
+} from '@/lib/hotkeyCapture';
+import { isLit, useHotkeyPulse } from '@/lib/useHotkeyPulse';
 import { readRegistration, waitForHotkey, type HotkeyRegistration } from '@/lib/globalHotkeys';
 import { isTauri } from '@/lib/tauri';
 import {
@@ -18,16 +34,18 @@ import {
   type Hotkeys,
 } from '@/lib/usePushToTalk';
 
-const LABEL: Record<keyof Hotkeys, string> = {
-  ptt: 'Tecla para hablar (mantener apretada)',
-  confirm: 'Confirmar el hechizo pendiente',
-  discard: 'Descartar el pendiente',
-};
+const LABEL = HOTKEY_LABEL;
 
-/** Teclas de la voz (tecla para hablar, confirmar y descartar). En la app de escritorio son GLOBALES (valen con el juego en primer plano) y nunca le mandan nada al juego. */
+/**
+ * Teclas de la voz (tecla para hablar, confirmar y descartar). Cualquier tecla, combinación (Ctrl+Espacio, Ctrl+<, Alt+X…) o botón lateral del mouse,
+ * capturada apretándola. En la app de escritorio son GLOBALES (valen con el juego en primer plano) y nunca le mandan nada al juego.
+ */
 export function HotkeysSection() {
   const [keys, setKeys] = useState<Hotkeys>(DEFAULT_HOTKEYS);
   const [capturing, setCapturing] = useState<keyof Hotkeys | null>(null);
+  const [preview, setPreview] = useState('Apretá la combinación…');
+  const peak = useRef<{ ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean; metaKey?: boolean }>({});
+  const { pulses, now } = useHotkeyPulse(keys);
   const { value: warn, set: setWarn, hover: warnHover } = useExpiring<string>();
   const [sound, setSound] = useState(true);
   const [pttMode, setPttMode] = useState<PttMode>('toggle');
@@ -51,20 +69,21 @@ export function HotkeysSection() {
   }, []);
   useEffect(() => {
     if (!capturing) return;
-    const on = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.code === 'Escape') return setCapturing(null);
-      const accel = accelFromEvent(e); // `null` = solo un modificador: se espera la tecla
-      if (!accel) return;
-      // Una letra o un número solos, como atajo global, se bloquearían en todo Windows (también al escribir en el chat del juego).
-      if (isTauri() && !isGlobalSafe(accel)) {
+    peak.current = {};
+    setPreview('Apretá la combinación…');
+    const commit = (accel: string) => {
+      const other = findConflict(keys, capturing, accel);
+      if (other) {
         setWarn(
-          `«${prettyAccel(accel)}» sola se bloquearía en todo Windows, también en el chat del juego. Usá una tecla F (F8, F9…) o sumá Ctrl, Alt o Shift.`,
+          `«${prettyAccel(accel)}» ya la usa «${LABEL[other]}». Elegí otra combinación: no puede haber dos funciones con la misma.`,
         );
         return;
       }
-      setWarn(null);
+      setWarn(
+        isBareTypingKey(accel)
+          ? `«${prettyAccel(accel)}» sola también se activa cuando escribís (por ejemplo en el chat del juego). Si te molesta, probá con Ctrl, Alt o una tecla F.`
+          : null,
+      );
       setKeys((k) => {
         const next = { ...k, [capturing]: accel };
         saveHotkeys(next);
@@ -72,9 +91,50 @@ export function HotkeysSection() {
       });
       setCapturing(null);
     };
-    window.addEventListener('keydown', on, true);
-    return () => window.removeEventListener('keydown', on, true);
-  }, [capturing]);
+    const apply = (step: CaptureStep) => {
+      if (step.kind === 'cancel') setCapturing(null);
+      else if (step.kind === 'accel') commit(step.accel);
+      else if (step.kind === 'preview') setPreview(step.text);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      peak.current = mergePeak(peak.current, e);
+      apply(captureKeyDown(e));
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      apply(captureKeyUp(e, peak.current));
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const step = captureMouseDown(e.button, e);
+      if (step.kind === 'none') return; // los clics normales siguen andando (para poder cancelar tocando el botón)
+      e.preventDefault();
+      e.stopPropagation();
+      apply(step);
+    };
+    // Los botones laterales hacen «atrás/adelante» en el navegador: mientras se captura, se anulan.
+    const block = (e: MouseEvent) => {
+      if (e.button === 1 || e.button === 3 || e.button === 4) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('mouseup', block, true);
+    window.addEventListener('auxclick', block, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('mouseup', block, true);
+      window.removeEventListener('auxclick', block, true);
+    };
+  }, [capturing, keys]);
   return (
     <fieldset
       className="flex flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-sm"
@@ -93,8 +153,21 @@ export function HotkeysSection() {
             aria-label={`${LABEL[k]}: ${prettyAccel(keys[k])}. Tocá para cambiarla`}
             data-testid={`hotkey-${k}`}
           >
-            {capturing === k ? 'Apretá una tecla…' : prettyAccel(keys[k])}
+            {capturing === k ? preview : prettyAccel(keys[k])}
           </button>
+          <span
+            className={`min-w-36 text-xs ${isLit(pulses[k], now) ? 'font-semibold text-ok' : 'text-dim'}`}
+            role="status"
+            aria-live="polite"
+            data-testid={`hotkey-led-${k}`}
+            data-lit={isLit(pulses[k], now) ? 'true' : 'false'}
+          >
+            {isLit(pulses[k], now)
+              ? pulses[k].down
+                ? 'Tecla detectada ✓ (apretada)'
+                : 'Tecla detectada ✓'
+              : 'Esperando tu tecla…'}
+          </span>
           {isTauri() && (
             <button
               type="button"
@@ -109,14 +182,16 @@ export function HotkeysSection() {
         </div>
       ))}
       {isTauri() &&
-        (Object.keys(LABEL) as Array<keyof Hotkeys>).map((k) => {
-          const r = reg.find((x) => x.accel === keys[k]);
+        HOTKEY_NAMES.map((k) => {
+          const r = reg.find((x) => sameAccel(x.accel, keys[k]));
           const clash = r?.clash ?? lolClash(keys[k]);
           const msgs: string[] = [];
           if (r && !r.ok)
             msgs.push(
-              `«${prettyAccel(keys[k])}» no se pudo registrar${r.error ? `: ${r.error}` : ''}. Probá con otra tecla.`,
+              `«${prettyAccel(keys[k])}» no se pudo usar${r.error ? `: ${r.error}` : ''}. Probá con otra tecla.`,
             );
+          if (r?.ok && r.inUse)
+            msgs.push(`«${prettyAccel(keys[k])}»: Esta tecla la usa otro programa, elegí otra.`);
           if (clash)
             msgs.push(`«${prettyAccel(keys[k])}» choca con el LoL: ${clash}. Mejor usá otra.`);
           if (probe[k] === 'ok') msgs.push(`«${prettyAccel(keys[k])}»: llegó la tecla, anda ✓`);
@@ -127,7 +202,7 @@ export function HotkeysSection() {
           return msgs.map((m) => (
             <p
               key={`${k}-${m}`}
-              className={`text-xs ${m.endsWith('✓') ? 'text-ok' : 'text-bad'}`}
+              className={`text-xs ${m.endsWith('✓') ? 'text-ok' : m.includes('choca con el LoL') ? 'text-dim' : 'text-bad'}`}
               role="status"
               data-testid={`hotkey-status-${k}`}
             >
@@ -171,12 +246,13 @@ export function HotkeysSection() {
           {warn}
         </p>
       )}
-      <p className="text-xs text-dim">
+      <p className="text-xs text-dim" data-testid="hotkeys-help">
         {isTauri()
-          ? 'Estas teclas valen con el juego en primer plano (en «Sin bordes»): la app solo las reserva para ella, nunca le manda teclas ni clics al LoL. Esa tecla no llega al juego mientras la app esté abierta. '
+          ? 'Podés usar cualquier tecla, combinación (Ctrl + Espacio, Ctrl + <, Alt + X…) o botón lateral del mouse. Valen con el juego en primer plano: la app solo las escucha, nunca le manda teclas ni clics al LoL; la tecla sigue llegando al juego, así que elegí una que el LoL no use. Si con el juego en foco no se prende «Tecla detectada», probá iniciar Nahizu como administrador (arriba). '
           : 'En el navegador estas teclas valen con la ventana enfocada; en la app de escritorio son globales. '}
-        Esc cancela. Solo se graba tu micrófono mientras escuchás (entre que empezás y terminás de
-        hablar); nada del sistema ni de Discord.
+        Apretá el atajo para probarlo: se prende «Tecla detectada ✓» sin entrar a partida. Esc cancela
+        al cambiar una tecla. Solo se graba tu micrófono mientras escuchás (entre que empezás y
+        terminás de hablar); nada del sistema ni de Discord.
       </p>
     </fieldset>
   );

@@ -1,7 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_HOTKEYS, accelFromEvent, effectiveHotkeys, type Hotkeys } from './hotkeys';
+import {
+  DEFAULT_HOTKEYS,
+  accelFromEvent,
+  accelFromMouse,
+  effectiveHotkeys,
+  normalizeAccel,
+  type Hotkeys,
+} from './hotkeys';
 import { registerGlobalHotkeys } from './globalHotkeys';
 import { isTauri } from './tauri';
 
@@ -15,9 +22,10 @@ const MODE_KEY = 'nahizu:ptt-mode';
 export type PttMode = 'toggle' | 'hold';
 export function readPttMode(): PttMode {
   try {
-    return localStorage.getItem(MODE_KEY) === 'hold' ? 'hold' : 'toggle';
+    // Por defecto se mantiene apretada (el motor de atajos sabe cuándo se suelta cualquier tecla o combinación); «alternar» solo si el usuario lo eligió.
+    return localStorage.getItem(MODE_KEY) === 'toggle' ? 'toggle' : 'hold';
   } catch {
-    return 'toggle';
+    return 'hold';
   }
 }
 export function savePttMode(m: PttMode): void {
@@ -48,13 +56,10 @@ function wavBlob(b64: string): Blob {
   return new Blob([bytes], { type: 'audio/wav' });
 }
 
-/** Los atajos guardados ya saneados para el entorno (en la app de escritorio, sin letras sueltas). */
+/** Los atajos guardados ya saneados (cualquier tecla vale; dos funciones no pueden compartir combinación). */
 export function readHotkeys(): Hotkeys {
   try {
-    return effectiveHotkeys(
-      JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Hotkeys>,
-      isTauri(),
-    );
+    return effectiveHotkeys(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Hotkeys>);
   } catch {
     return DEFAULT_HOTKEYS;
   }
@@ -124,6 +129,8 @@ export interface HotkeySource {
     onUp: (accel: string) => void,
     accels?: readonly string[],
     onFail?: (accel: string, error: string) => void,
+    /** La función de cada atajo (`ptt`, `confirm`…), para el log de la app de escritorio. */
+    labels?: readonly string[],
   ): () => void;
 }
 
@@ -142,7 +149,7 @@ export const windowHotkeys: HotkeySource = {
   subscribe(onDown, onUp) {
     const down = (e: KeyboardEvent) => {
       const accel = accelFromEvent(e);
-      if (accel && !e.repeat && !typingTarget(e) && !e.metaKey) onDown(accel);
+      if (accel && !e.repeat && !typingTarget(e)) onDown(accel);
     };
     const up = (e: KeyboardEvent) => {
       const accel = accelFromEvent(e);
@@ -150,21 +157,44 @@ export const windowHotkeys: HotkeySource = {
       // Soltar un modificador antes que la tecla: se da por soltada igual.
       else onUp('*');
     };
+    const mdown = (e: MouseEvent) => {
+      const accel = accelFromMouse(e.button, e);
+      if (accel) onDown(accel);
+    };
+    const mup = (e: MouseEvent) => {
+      const accel = accelFromMouse(e.button, e);
+      if (accel) onUp(accel);
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('mousedown', mdown);
+    window.addEventListener('mouseup', mup);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('mousedown', mdown);
+      window.removeEventListener('mouseup', mup);
     };
   },
 };
 
+/** Cada suscripción tiene su propio «dueño» en Rust: dos pantallas con las mismas teclas no se pisan al cerrarse. */
+let ownerSeq = 0;
+
 /** Atajos globales del sistema (solo en la app de escritorio). */
 export const globalHotkeys: HotkeySource = {
-  subscribe(onDown, onUp, accels = [], onFail = () => {}) {
+  subscribe(onDown, onUp, accels = [], onFail = () => {}, labels = []) {
     let handle: { dispose: () => void } | null = null;
     let cancelled = false;
-    void registerGlobalHotkeys(accels.join('|'), accels, onDown, onUp, onFail).then((h) => {
+    void registerGlobalHotkeys(
+      `${accels.join('|')}#${++ownerSeq}`,
+      accels,
+      onDown,
+      onUp,
+      onFail,
+      undefined,
+      labels,
+    ).then((h) => {
       if (cancelled) h.dispose();
       else handle = h;
     });
@@ -363,7 +393,7 @@ export function usePushToTalk(o: {
     () =>
       source.subscribe(
         (accel) => {
-          if (accel !== hotkeys.ptt) return;
+          if (normalizeAccel(accel) !== normalizeAccel(hotkeys.ptt)) return;
           // Modo alternar (app de escritorio): una vez empieza, otra vez termina. Mantener solo si el sistema avisa cuándo se suelta.
           if (isTauri() && mode === 'toggle') {
             if (rec.current || ocr.current || native.current) stop();
@@ -372,13 +402,14 @@ export function usePushToTalk(o: {
         },
         (accel) => {
           if (isTauri() && mode === 'toggle') return;
-          if (accel === hotkeys.ptt || accel === '*') stop();
+          if (accel === '*' || normalizeAccel(accel) === normalizeAccel(hotkeys.ptt)) stop();
         },
         [hotkeys.ptt],
         (accel, error) =>
           cb.current.onError(
-            `No pude reservar la tecla ${accel} para hablar con el juego abierto (${error}). Elegí otra en Configuración → Teclas de voz.`,
+            `No pude escuchar la tecla ${accel} para hablar con el juego abierto (${error}). Elegí otra en Configuración → Teclas de voz.`,
           ),
+        ['ptt'],
       ),
     [source, hotkeys.ptt, start, stop, mode],
   );

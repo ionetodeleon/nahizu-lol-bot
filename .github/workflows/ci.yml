@@ -54,6 +54,10 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: node scripts/hud-fit.cjs
+      - name: Teclas de voz libres, conflictos e indicador en vivo (Configuración → Voz)
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: node scripts/hotkeys-verify.cjs
 
   # El panel de admin compila y su escenario (login, secciones, confirmaciones y auditoría) pasa con datos de mentira.
   admin:
@@ -91,21 +95,24 @@ jobs:
         shell: pwsh
         run: ./scripts/test-run-as-admin.ps1
 
-  # Atajos globales en Windows de verdad: RegisterHotKey (lo que usa el plugin por debajo) registra F9 y rechaza repetirla.
+  # Atajos en Windows de verdad: teclas REALES sintéticas (SendInput) pasan por el gancho de bajo nivel y el motor de combinaciones (apretar y soltar,
+  # Ctrl+Espacio, Ctrl+<, botones laterales del mouse); RegisterHotKey avisa si otro programa ya usa la tecla.
   hotkeys-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Registro real de un atajo global
+      - name: Motor de atajos, gancho de teclado y mouse, y punta a punta
         shell: pwsh
         working-directory: apps/desktop/src-tauri
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP "hotkeys-tests.exe"
-          $build = (rustc --test src/hotkeys.rs -o $exe 2>&1 | Out-String)
-          if ($LASTEXITCODE -ne 0) { Write-Output "::error::$($build -replace '\s+',' ')"; exit 1 }
-          $out = (& $exe 2>&1 | Out-String)
-          if ($LASTEXITCODE -ne 0) { Write-Output "::error::$($out -replace '\s+',' ')"; exit 1 }
-          Write-Output $out
+          foreach ($t in @("hotkeys", "kbhook", "hotkeys_e2e")) {
+            $exe = Join-Path $env:RUNNER_TEMP "$t-tests.exe"
+            $build = (rustc --edition 2021 --test "src/$t.rs" -o $exe 2>&1 | Out-String)
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::$t no compila: $($build -replace '\s+',' ')"; exit 1 }
+            $out = (& $exe --test-threads=1 2>&1 | Out-String)
+            Write-Output $out
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::$t falló: $($out -replace '\s+',' ')"; exit 1 }
+          }
 
   desktop-checks:
     runs-on: ubuntu-latest
@@ -133,6 +140,15 @@ jobs:
         run: |
           rustc --test src/elevation.rs -o "$RUNNER_TEMP/elevation-tests"
           if ! out=$("$RUNNER_TEMP/elevation-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"
+      - name: Motor de atajos (combinaciones, soltar con cualquier tecla, conflictos) en Linux
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --edition 2021 --test src/hotkeys.rs -o "$RUNNER_TEMP/hotkeys-tests"
+          if ! out=$("$RUNNER_TEMP/hotkeys-tests" 2>&1); then
             echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
             exit 1
           fi

@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useVoice } from '@/components/ui/VoiceProvider';
 import { SERVER_URL } from '@/lib/config';
 import type { useCallouts } from '@/lib/useCallouts';
-import { prettyAccel } from '@/lib/hotkeys';
+import { prettyAccel, sameAccel } from '@/lib/hotkeys';
 import { defaultHotkeySource, usePushToTalk, type HotkeySource } from '@/lib/usePushToTalk';
 
 const NO_HOTKEYS: HotkeySource = { subscribe: () => () => {} };
@@ -126,13 +126,14 @@ export function VoiceCommands({
     () =>
       (engine ? defaultHotkeySource() : NO_HOTKEYS).subscribe(
         (accel) => {
-          if (accel === confirmKey) confirmRef.current.confirm();
-          else if (accel === discardKey) confirmRef.current.discard();
+          if (sameAccel(accel, confirmKey)) confirmRef.current.confirm();
+          else if (sameAccel(accel, discardKey)) confirmRef.current.discard();
         },
         () => {},
         [confirmKey, discardKey],
         (accel, error) =>
-          toast('error', `No pude reservar la tecla ${accel} con el juego abierto (${error}).`),
+          toast('error', `No pude escuchar la tecla ${accel} con el juego abierto (${error}).`),
+        ['confirm', 'discard'],
       ),
     [confirmKey, discardKey],
   );

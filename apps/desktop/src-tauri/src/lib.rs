@@ -7,7 +7,10 @@
 
 #[allow(dead_code)] // partes usadas solo en Windows o en las pruebas
 mod elevation;
+#[allow(dead_code)] // partes usadas solo en Windows o en las pruebas
 mod hotkeys;
+#[allow(dead_code, unused_imports)] // partes usadas solo en Windows o en las pruebas
+mod kbhook;
 mod mic;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod recorder;
@@ -273,9 +276,20 @@ fn open_log_dir(app: AppHandle) -> Result<(), String> {
     std::process::Command::new(cmd).arg(&dir).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// Atajos registrados por cada «dueño» (la tecla para hablar y las de confirmar/descartar se registran por separado: cada dueño reemplaza SOLO lo suyo).
+/// Atajos pedidos por cada «dueño» (la tecla para hablar, confirmar y descartar, y el diagnóstico de Configuración se registran por separado: cada
+/// dueño reemplaza SOLO lo suyo). Lo que se escucha es la UNIÓN de todos, sin repetir combinaciones: una tecla pedida por dos dueños se avisa una vez.
 #[derive(Default)]
-struct Hotkeys(Mutex<std::collections::HashMap<String, Vec<String>>>);
+#[cfg_attr(not(windows), allow(dead_code))]
+struct Hotkeys {
+    /// dueño → [(acción, atajo)]
+    owners: Mutex<std::collections::BTreeMap<String, Vec<(String, String)>>>,
+    /// El motor de combinaciones (apretar/soltar) que alimenta el gancho de Windows.
+    matcher: Arc<Mutex<hotkeys::Matcher>>,
+    /// Resultado de instalar el gancho de teclado y mouse (`None` = todavía no se intentó).
+    hook: Mutex<Option<Result<(), String>>>,
+    /// Cuándo se apretó cada atajo (para anotar cuánto duró).
+    pressed_at: Arc<Mutex<std::collections::HashMap<String, Instant>>>,
+}
 
 /// Estado de la elevación (UAC): ¿la app está elevada?, ¿hay partida abierta y está elevada? Con el juego elevado y la app sin elevar, Windows (UIPI)
 /// no deja pasar las teclas globales: la web muestra el aviso con el botón de relanzar.
@@ -347,82 +361,196 @@ fn hotkey_log(app: &AppHandle, line: &str) {
     }
 }
 
-/// ¿Sigue apretada la tecla? `RegisterHotKey` solo avisa al apretar (no al soltar), así que se consulta el estado de la tecla (solo lectura: no se
-/// engancha ni se envía nada). Fuera de Windows no se sabe: se usa el modo alternar.
-#[cfg(windows)]
-fn key_is_down(vk: u32) -> bool {
-    unsafe { (windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
-}
-#[cfg(not(windows))]
-fn key_is_down(_vk: u32) -> bool {
-    false
-}
-
-/// Registra los atajos GLOBALES de un dueño desde Rust (reemplaza solo los que ese dueño tenía) y deja cada resultado en `hotkeys.log`. Al apretar
-/// avisa a la web con el evento `nahizu-hotkey` ({accel, state}); al soltar, también (se detecta mirando el estado de la tecla, porque el sistema no lo
-/// avisa). Solo reserva teclas para esta app: nunca envía teclas ni clics al juego. Devuelve, por tecla, `{accel, ok, error, clash, hold}`
-/// (`clash` = por qué choca con el LoL; `hold` = se puede saber cuándo se suelta: si no, la voz usa el modo alternar).
-#[tauri::command]
-fn register_hotkeys(app: AppHandle, owner: String, accels: Vec<String>, state: tauri::State<'_, Hotkeys>) -> Vec<serde_json::Value> {
+/// Avisa a la web y anota en `hotkeys.log` lo que hizo un atajo: qué tecla, qué acción disparó, si la app está elevada y qué ventana tiene el foco.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn emit_hotkey_events(app: &AppHandle, pressed_at: &Mutex<std::collections::HashMap<String, Instant>>, evs: Vec<hotkeys::Ev>) {
     use tauri::Emitter;
-    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
-    let gs = app.global_shortcut();
-    let mut owners = state.0.lock().unwrap();
-    for old in owners.remove(&owner).unwrap_or_default() {
-        let _ = gs.unregister(old.as_str());
-    }
-    let mut out = Vec::new();
-    let mut mine = Vec::new();
-    for accel in hotkeys::clean(&accels) {
-        let clash = hotkeys::lol_clash(&accel);
-        let vk = hotkeys::vk_for(&accel).filter(|_| cfg!(windows));
-        let (handle, name) = (app.clone(), accel.clone());
-        let res = gs.on_shortcut(accel.as_str(), move |_app, _sc, event| {
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            hotkey_log(&handle, &format!("tecla ↓ {name}"));
-            let _ = handle.emit("nahizu-hotkey", serde_json::json!({ "accel": name, "state": "Pressed" }));
-            if let Some(vk) = vk {
-                let (h, n) = (handle.clone(), name.clone());
-                std::thread::spawn(move || {
-                    let t0 = Instant::now();
-                    // Windows repite el aviso mientras se mantiene: espera a que se suelte de verdad (tope 2 min por si queda trabada).
-                    std::thread::sleep(Duration::from_millis(60));
-                    while key_is_down(vk) && t0.elapsed() < Duration::from_secs(120) {
-                        std::thread::sleep(Duration::from_millis(15));
-                    }
-                    hotkey_log(&h, &format!("tecla ↑ {n} ({} ms)", t0.elapsed().as_millis()));
-                    let _ = h.emit("nahizu-hotkey", serde_json::json!({ "accel": n, "state": "Released" }));
-                });
-            }
-        });
-        let line = match &res {
-            Ok(()) => hotkeys::log_line(0, &format!("registro [{owner}]"), &accel, Ok(())),
-            Err(e) => hotkeys::log_line(0, &format!("registro [{owner}]"), &accel, Err(&e.to_string())),
-        };
-        hotkey_log(&app, line.trim_start_matches("[0] "));
-        if res.is_ok() {
-            mine.push(accel.clone());
+    for ev in evs {
+        let key = ev.accel.clone();
+        if ev.pressed {
+            pressed_at.lock().unwrap().insert(key, Instant::now());
+            let (exe, title, fg_elev) = match kbhook::foreground() {
+                Some(f) => {
+                    #[cfg(windows)]
+                    let el = elevation::process_elevated(f.pid);
+                    #[cfg(not(windows))]
+                    let el = None;
+                    (f.exe, f.title, el)
+                }
+                None => (String::new(), String::new(), None),
+            };
+            hotkey_log(app, &hotkeys::press_line(&ev.accel, &ev.action, elevation::app_elevated(), &exe, &title, fg_elev));
+        } else {
+            let ms = pressed_at.lock().unwrap().remove(&key).map(|t| t.elapsed().as_millis()).unwrap_or(0);
+            hotkey_log(app, &hotkeys::release_line(&ev.accel, &ev.action, ms));
         }
-        out.push(serde_json::json!({
-            "accel": accel,
-            "ok": res.is_ok(),
-            "error": res.as_ref().err().map(|e| e.to_string()),
-            "clash": clash,
-            "hold": vk.is_some(),
-        }));
+        let _ = app.emit(
+            "nahizu-hotkey",
+            serde_json::json!({ "accel": ev.accel, "action": ev.action, "state": if ev.pressed { "Pressed" } else { "Released" } }),
+        );
     }
-    owners.insert(owner, mine);
-    out
 }
 
-/// Suelta los atajos globales de un dueño (al cerrar la pantalla de voz o al cambiar de teclas).
+/// Instala (una vez) el gancho de bajo nivel de teclado y mouse y los hilos que lo atienden: uno que pasa cada tecla por el motor de atajos y otro
+/// que, mientras hay un atajo apretado, comprueba el estado real de sus teclas por si se perdió un aviso de soltar.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn ensure_hook(app: &AppHandle, st: &Hotkeys) -> Result<(), String> {
+    let mut hook = st.hook.lock().unwrap();
+    if let Some(r) = hook.as_ref() {
+        return r.clone();
+    }
+    let r = (|| {
+        let rx = kbhook::start()?;
+        let (a, m, p) = (app.clone(), st.matcher.clone(), st.pressed_at.clone());
+        std::thread::Builder::new().name("nahizu-hotkeys".into()).spawn(move || {
+            while let Ok(raw) = rx.recv() {
+                let evs = m.lock().unwrap().feed(raw.id, raw.down);
+                if !evs.is_empty() {
+                    emit_hotkey_events(&a, &p, evs);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        let (a, m, p) = (app.clone(), st.matcher.clone(), st.pressed_at.clone());
+        std::thread::Builder::new().name("nahizu-hotkeys-watch".into()).spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(40));
+            let evs = {
+                let mut g = m.lock().unwrap();
+                if g.any_active() { g.release_stale(&kbhook::key_is_down) } else { Vec::new() }
+            };
+            if !evs.is_empty() {
+                emit_hotkey_events(&a, &p, evs);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        Ok::<(), String>(())
+    })();
+    match &r {
+        Ok(()) => hotkey_log(app, &format!("gancho de teclado y mouse: ok · app elevada: {}", if elevation::app_elevated() { "sí" } else { "no" })),
+        Err(e) => hotkey_log(app, &format!("gancho de teclado y mouse: ERROR {e}")),
+    }
+    *hook = Some(r.clone());
+    r
+}
+
+/// Escucha la unión de los atajos de todos los dueños (Windows) y avisa de los que se soltaron por el cambio.
+#[cfg(windows)]
+fn apply_bindings(app: &AppHandle, st: &Hotkeys) {
+    let union: Vec<(String, String)> = st.owners.lock().unwrap().values().flatten().cloned().collect();
+    let released = st.matcher.lock().unwrap().set_bindings(&union);
+    emit_hotkey_events(app, &st.pressed_at, released);
+}
+
+/// Registra los atajos GLOBALES de un dueño desde Rust (reemplaza solo los que ese dueño tenía) y deja cada resultado en `hotkeys.log`. `labels` = la
+/// acción de cada atajo (`ptt`, `confirm`, `discard`…), para el log. En Windows se escuchan con un gancho de bajo nivel que ve cada tecla y botón del
+/// mouse al apretar Y al soltar (cualquier tecla o combinación, mantener para hablar). Al apretar/soltar avisa a la web con el evento `nahizu-hotkey`
+/// ({accel, action, state}). Solo observa: nunca bloquea ni envía teclas o clics. Devuelve, por tecla, `{accel, action, ok, error, clash, hold, inUse}`
+/// (`clash` = por qué choca con el LoL; `hold` = se sabe cuándo se suelta; `inUse` = otro programa también la tiene reservada).
+#[tauri::command]
+fn register_hotkeys(app: AppHandle, owner: String, accels: Vec<String>, labels: Option<Vec<String>>, state: tauri::State<'_, Hotkeys>) -> Vec<serde_json::Value> {
+    let labels = labels.unwrap_or_default();
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for (i, a) in accels.iter().enumerate() {
+        let a = a.trim();
+        if a.is_empty() || pairs.iter().any(|(_, x)| hotkeys::normalize_accel(x).ok() == hotkeys::normalize_accel(a).ok() && hotkeys::normalize_accel(a).is_ok()) {
+            continue;
+        }
+        pairs.push((labels.get(i).cloned().unwrap_or_else(|| "atajo".to_string()), a.to_string()));
+    }
+    #[cfg(windows)]
+    {
+        state.owners.lock().unwrap().insert(owner.clone(), pairs.clone());
+        let hook = ensure_hook(&app, &state);
+        apply_bindings(&app, &state);
+        let mut out = Vec::new();
+        for (action, accel) in &pairs {
+            let clash = hotkeys::lol_clash(accel);
+            let (mut ok, mut error, mut in_use) = (true, None::<String>, false);
+            match hotkeys::parse_accel(accel) {
+                Err(e) => {
+                    ok = false;
+                    error = Some(e);
+                }
+                Ok(chord) => {
+                    if let Err(e) = &hook {
+                        ok = false;
+                        error = Some(format!("no se pudo escuchar el teclado: {e}"));
+                    }
+                    // ¿Otro programa tiene reservada esta combinación? (solo teclado: los botones del mouse no se reservan)
+                    if let Some(main) = chord.main.filter(|m| !(4..=6).contains(m)) {
+                        let vk = if main == hotkeys::NUMPAD_ENTER { 0x0D } else { main };
+                        let wmods = (if chord.mods & hotkeys::ALT != 0 { 1 } else { 0 })
+                            | (if chord.mods & hotkeys::CTRL != 0 { 2 } else { 0 })
+                            | (if chord.mods & hotkeys::SHIFT != 0 { 4 } else { 0 })
+                            | (if chord.mods & hotkeys::META != 0 { 8 } else { 0 });
+                        in_use = kbhook::probe_registered(wmods, vk) == Err(true);
+                    }
+                }
+            }
+            let line = match (&error, in_use) {
+                (Some(e), _) => hotkeys::log_line(0, &format!("registro [{owner}] {action}"), accel, Err(e)),
+                (None, true) => hotkeys::log_line(0, &format!("registro [{owner}] {action}"), accel, Err("la usa otro programa (también va a reaccionar ese programa)")),
+                (None, false) => hotkeys::log_line(0, &format!("registro [{owner}] {action}"), accel, Ok(())),
+            };
+            hotkey_log(&app, line.trim_start_matches("[0] "));
+            out.push(serde_json::json!({
+                "accel": accel, "action": action, "ok": ok, "error": error, "clash": clash, "hold": ok, "inUse": in_use,
+            }));
+        }
+        out
+    }
+    #[cfg(not(windows))]
+    {
+        // Fuera de Windows (desarrollo): el plugin de atajos globales; avisa al apretar, sin saber cuándo se suelta.
+        use tauri::Emitter;
+        use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+        let gs = app.global_shortcut();
+        let mut owners = state.owners.lock().unwrap();
+        for (_, old) in owners.remove(&owner).unwrap_or_default() {
+            let _ = gs.unregister(old.as_str());
+        }
+        let mut out = Vec::new();
+        let mut mine = Vec::new();
+        for (action, accel) in pairs {
+            let (handle, name, act) = (app.clone(), accel.clone(), action.clone());
+            let res = gs.on_shortcut(accel.as_str(), move |_app, _sc, event| {
+                if event.state == ShortcutState::Pressed {
+                    hotkey_log(&handle, &hotkeys::press_line(&name, &act, false, "", "", None));
+                    let _ = handle.emit("nahizu-hotkey", serde_json::json!({ "accel": name, "action": act, "state": "Pressed" }));
+                }
+            });
+            let line = match &res {
+                Ok(()) => hotkeys::log_line(0, &format!("registro [{owner}] {action}"), &accel, Ok(())),
+                Err(e) => hotkeys::log_line(0, &format!("registro [{owner}] {action}"), &accel, Err(&e.to_string())),
+            };
+            hotkey_log(&app, line.trim_start_matches("[0] "));
+            if res.is_ok() {
+                mine.push((action.clone(), accel.clone()));
+            }
+            out.push(serde_json::json!({
+                "accel": accel, "action": action, "ok": res.is_ok(), "error": res.as_ref().err().map(|e| e.to_string()),
+                "clash": hotkeys::lol_clash(&accel), "hold": false, "inUse": false,
+            }));
+        }
+        owners.insert(owner, mine);
+        out
+    }
+}
+
+/// Suelta los atajos de un dueño (al cerrar la pantalla de voz o al cambiar de teclas). Si alguno estaba apretado, se da por soltado.
 #[tauri::command]
 fn unregister_hotkeys(app: AppHandle, owner: String, state: tauri::State<'_, Hotkeys>) {
-    use tauri_plugin_global_shortcut::GlobalShortcutExt;
-    for old in state.0.lock().unwrap().remove(&owner).unwrap_or_default() {
-        let _ = app.global_shortcut().unregister(old.as_str());
+    #[cfg(windows)]
+    {
+        state.owners.lock().unwrap().remove(&owner);
+        apply_bindings(&app, &state);
+    }
+    #[cfg(not(windows))]
+    {
+        use tauri_plugin_global_shortcut::GlobalShortcutExt;
+        for (_, old) in state.owners.lock().unwrap().remove(&owner).unwrap_or_default() {
+            let _ = app.global_shortcut().unregister(old.as_str());
+        }
     }
 }
 
