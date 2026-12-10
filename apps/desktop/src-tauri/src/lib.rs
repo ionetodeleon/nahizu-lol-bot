@@ -493,7 +493,7 @@ fn start_hotkeys(app: &AppHandle) {
     let (a, m, p, probe) = (app.clone(), st.matcher.clone(), st.pressed_at.clone(), st.probe_until.clone());
     let _ = std::thread::Builder::new().name("nahizu-hotkeys-watch".into()).spawn(move || {
         use tauri::Emitter;
-        let mut reinstalled = false;
+        let mut noted = false;
         let mut prev = [false; 256];
         loop {
             std::thread::sleep(Duration::from_millis(40));
@@ -511,18 +511,12 @@ fn start_hotkeys(app: &AppHandle) {
                 let mut g = m.lock().unwrap();
                 if g.is_empty() { Vec::new() } else { g.tick(&kbhook::key_is_down) }
             };
-            // El sondeo vio una tecla apretada que el gancho de teclado nunca anunció (y Windows no lo llamó ni una vez): se reinstala UNA vez.
-            let (kb, ms) = kbhook::calls();
-            if !reinstalled && kb == 0 && evs.iter().any(|e| e.poll && e.pressed) {
-                reinstalled = true;
-                hotkey_log(&a, &format!("gancho: Windows no llamó al gancho de teclado (llamadas: teclado {kb}, mouse {ms}) pero el sondeo vio la tecla → reinstalo el gancho"));
-                kbhook::stop();
-                let r = install_hook(&a);
-                match &r {
-                    Ok(()) => hotkey_log(&a, "gancho reinstalado: ok"),
-                    Err(e) => hotkey_log(&a, &format!("gancho reinstalado: ERROR {e}")),
-                }
-                *a.state::<Hotkeys>().hook.lock().unwrap() = Some(r);
+            // Primera vez que el sondeo ve una tecla que el gancho no anunció: se anota con las llamadas del gancho (si el de teclado está en 0 es que
+            // Windows no se lo entrega, p. ej. mientras la ventana de Nahizu tiene el foco; el sondeo cubre ese caso).
+            if !noted && evs.iter().any(|e| e.poll && e.pressed) {
+                noted = true;
+                let (kb, ms) = kbhook::calls();
+                hotkey_log(&a, &format!("gancho: el sondeo vio una tecla que el gancho no anunció (llamadas del gancho: teclado {kb}, mouse {ms})"));
             }
             if !evs.is_empty() {
                 emit_hotkey_events(&a, &p, evs);

@@ -86,8 +86,7 @@ try {
 
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (después de las teclas) ---`n$text"
-  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO recibió teclas en la primera ronda'
-  Info ($text -match 'gancho reinstalado: ok') 'se reinstaló el gancho (el teclado no avisaba)'
+  # (con la ventana de Nahizu en foco el gancho de teclado no recibe nada: lo cubre el sondeo; ver decisión 265)
   Check ($text -match 'gancho: llegó el primer evento del mouse') 'el gancho de MOUSE recibe botones'
   Check ($text -match 'tecla ↓ F11 → ptt') 'F11 apretada → hablar (el gancho de la app instalada la ve)'
   Check ($text -match 'tecla ↑ F11 → ptt') 'F11 soltada → deja de hablar'
@@ -102,7 +101,6 @@ try {
   Start-Sleep -Seconds 2
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (segunda ronda) ---`n$text"
-  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anunció teclas (después de la reinstalación)'
   # Tercera ronda: con OTRA ventana en foco (en el juego el foco lo tiene el LoL, no Nahizu).
   $np = Start-Process notepad -PassThru
   Start-Sleep -Seconds 4
@@ -112,8 +110,10 @@ try {
   Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (tercera ronda, foco en el Bloc de notas) ---`n$text"
-  Info ($text -match 'foco: notepad') 'la tercera ronda se mandó con el Bloc de notas en foco'
-  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anunció teclas con otra ventana en foco'
+  Check ($text -match 'foco: notepad') 'la tercera ronda se mandó con el Bloc de notas en foco'
+  Check ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anuncia teclas con otra ventana en foco (como en el juego)'
+  $npLine = @($text -split "`n" | Where-Object { $_ -match 'tecla ↓ F11 → ptt' -and $_ -match 'foco: notepad' })
+  Check (($npLine.Count -gt 0) -and ($npLine[0] -notmatch 'sondeo')) 'con otra ventana en foco, F11 llega por el gancho (no por el sondeo)'
   $downs = ([regex]::Matches($text, 'tecla ↓ F11 → ptt')).Count
   Check ($downs -ge 3) "F11 vuelve a disparar en las rondas siguientes ($downs veces)"
 }
