@@ -185,6 +185,7 @@ Devolvé SIEMPRE un JSON con la intención entendida:
 - "minute": minuto de la partida en que ocurrió (decimales permitidos) solo si el jugador lo dice; si no, null.
 - "objective": dragon, baron, herald, inhibitor o any (solo en objective_query).
 - "answer": la respuesta o confirmación en 1 o 2 frases.
+Usá una intención distinta de "unknown" SOLO si la frase trae lo que esa acción exige: spell_used = un campeón de "jugadores" + un verbo claro de hechizo (gastó, usó, tiró, quemó, «sin», «ya no tiene») + el hechizo; spell_query = campeón + hechizo + «¿tiene…?»/«¿le queda…?»; objective_query = nombra el objetivo; build_question = pregunta qué comprar; matchup_question = pregunta cómo jugar contra alguien. Comentarios, avisos y charla («jinx está pusheando», «viene el jungla», «cuidado bot», «tiene muchas kills») son "unknown", con una respuesta corta si hace falta.
 Si el nombre que dijo el jugador puede ser de dos campeones de "jugadores", usá intent "unknown" y en "answer" preguntá cuál de los dos.
 Nunca sugieras acciones fuera del juego ni nada que automatice el juego: solo información.`;
 

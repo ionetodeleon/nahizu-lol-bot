@@ -5,6 +5,7 @@ import {
   OBJECTIVES,
   SPELL_KEYS,
   answerFromRules,
+  guardIntent,
   understand,
   type AssistantContext,
   type IntentName,
@@ -130,6 +131,13 @@ export async function runAssistant(o: {
           ? [`"${d.champion}" no está en la partida; usá un campeón de "jugadores" o null.`]
           : [],
     });
+    // Guardia: la IA propone, pero solo una frase con el verbo o la palabra clara dispara una acción (un temporizador, una consulta).
+    const checked = guardIntent(question, question, data);
+    if (checked.intent === 'unknown' && data.intent !== 'unknown')
+      return empty({
+        answer: 'No entendí eso como una acción. Decime, por ejemplo: «jinx gastó flash».',
+        source: 'ia',
+      });
     return empty({
       intent: data.intent,
       champion: data.champion ?? null,

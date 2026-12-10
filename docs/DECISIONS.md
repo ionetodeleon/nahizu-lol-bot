@@ -692,3 +692,10 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **Botas (Ezreal):** el default salía por límite inferior de Wilson, y Mercurio (3008: 116 partidas, 52 %) le ganaba a las Botas de Iónia (3158: 466 partidas, 45 %). Ahora la base es la **más comprada** con muestra (`stats(..., {by:'games'})`), igual que en MetaSRC.
 - **Base sin rival:** la plantilla de tanque ya no mira el daño del rival (la base es siempre 3047). La regla «mucho daño mágico → Mercurio» pasó a `bootsFor`, la parte adaptada, junto con las otras botas situacionales.
 
+## 262 · Asistente: una frase solo dispara una acción con verbo o palabra clara
+
+- La IA con precisión de «unknown» de 58 % (7 de 12) leía como acción frases como «jinx está pusheando» (matchup) o «gastó flash» sin campeón (temporizador).
+- Reglas: hechizo + campeón solo anota con un verbo claro (gastó/usó/tiró/quemó/sin…), una pregunta (`?`, «tiene», «queda») o una nota corta clara («no f», «flash 9:20»). «jinx flash» a secas ya no anota.
+- Guardia después de la IA (`guardIntent`): spell_used/spell_query exigen campeón de la partida + hechizo + verbo; objective_query, la palabra del objetivo; build_question, un verbo de compra; matchup_question, «cómo/contra/…». Si no, queda en `unknown` con un aviso y nunca crea un temporizador. El prompt del sistema dice lo mismo.
+- Set de evaluación: +20 frases negativas («viene el jungla», «cuidado bot», «ojo con el jungla»…); `unknown` pasa de 12 a 33 casos.
+

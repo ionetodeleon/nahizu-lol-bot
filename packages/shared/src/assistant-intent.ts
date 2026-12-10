@@ -216,6 +216,9 @@ export function findSpellFuzzy(words: string[]): CalloutSpell | null {
 
 const USED =
   /\b(gasto|gastaron|gastado|uso|usaron|usado|quemo|quemaron|tiro|tiraron|flasheo|flasheado|tepeo|prendio|se fue|se quedo sin|quedo sin|sin)\b/;
+/** Notas cortas claras: «no f», «no flash», «sin tp»… */
+const TERSE_USED =
+  /\bno (f|fl\w*|tp|tele\w*|ign\w*|prend\w*|heal\w*|cura\w*|barr\w*|exh\w*|agot\w*|cleanse|limpi\w*|smite|ghost|fantasma|destello)\b/;
 const NEG_HAS = /\b(no tiene|no tienes|no tenes|ya no tiene|no le queda|no hay)\b/;
 const HAS_Q =
   /\b(tiene|tienes|tenes|tendra|tendria|le queda|queda|disponible|volvio|vuelve|ya tiene|esta listo|listo)\b/;
@@ -277,10 +280,14 @@ export function understand(
         if (n) verbs = verbs.replace(` ${n} `, '  ');
     verbs = verbs.trim();
     const neg = NEG_HAS.test(verbs);
-    const used = USED.test(verbs);
+    // «no f», «no flash» y «flash 9:20» son notas cortas claras; «jinx flash» a secas no dice qué pasó.
+    const when = parseWhen(raw, nowSec);
+    const terse = TERSE_USED.test(verbs) || when !== null;
+    const used = USED.test(verbs) || terse;
     const asksHas = HAS_Q.test(verbs) && !neg;
     const question = hasMark || asksHas;
-    const when = parseWhen(raw, nowSec);
+    // Hechizo + campeón sin verbo claro («jinx flash», «cuidado con el flash de jinx») no anota nada: lo decide el resto del pipeline.
+    if (!used && !neg && !question) return { kind: 'none' };
     const minute = when === null ? null : Math.round((when / 60) * 100) / 100;
     // «¿gastó flash?» (pasado + pregunta) se anota pidiendo confirmar; «¿tiene flash?» es una consulta.
     const isQuery = question && !used && !neg;
@@ -330,6 +337,55 @@ export function understand(
       ...(whoOnly !== undefined ? { who: whoOnly } : {}),
     };
   return { kind: 'none' };
+}
+
+// ── Guardia de la IA: una frase solo dispara una acción si trae el verbo o la palabra que esa acción necesita ──
+const G_SPELL_USED =
+  /\b(gast\w*|us[oa]\w*|quem\w*|tir[oa]\w*|flashe\w*|tepe\w*|prendi\w*|consum\w*|sin|qued\w*|se fue|ya no tiene|ya no tienes|ya no tenes|no tiene|no tienes|no tenes|no le queda)\b/;
+const G_SPELL_QUERY =
+  /\b(tiene\w*|tienes|tenes|tendr\w*|queda|disponible|volvio|vuelve|listo|esta listo)\b/;
+const G_BUILD = /\b(arm\w*|compr\w*|item\w*|build|construy\w*|me conviene|pongo|llevo)\b/;
+const G_MATCHUP =
+  /\b(como|contra|counter\w*|matchup|enfrent\w*|frente|ganar\w*|gano|gana|juego|jugar|le hago)\b/;
+const G_OBJECTIVE =
+  /\b(dragon\w*|drag|alma|baron\w*|nashor|heraldo\w*|heralds?|rift herald|inhibidor\w*|inhib\w*|inhi|elemental)\b/;
+
+export const UNKNOWN_INTENT: Intent = {
+  intent: 'unknown',
+  champion: null,
+  spell: null,
+  minute: null,
+  objective: null,
+};
+
+/**
+ * Revisa lo que entendió la IA contra el texto: la acción solo se mantiene si la frase trae lo que esa acción exige.
+ * Hechizos: un campeón de la partida + un verbo de hechizo claro (gastó / usó / tiró / sin…; para consultar, «tiene», «queda» o «?»).
+ * Objetivo: la palabra del objetivo. Build: un verbo de compra. Matchup: «cómo», «contra»… Si no, `unknown`: nunca un temporizador.
+ */
+export function guardIntent(text: string, raw: string, i: Intent): Intent {
+  const t = strip(text);
+  const mark = /[?¿]/.test(raw);
+  switch (i.intent) {
+    case 'spell_used':
+      return i.champion &&
+        i.spell &&
+        (G_SPELL_USED.test(t) || TERSE_USED.test(t) || parseWhen(raw, 0) !== null)
+        ? i
+        : UNKNOWN_INTENT;
+    case 'spell_query':
+      return i.champion && i.spell && (mark || G_SPELL_QUERY.test(t) || G_SPELL_USED.test(t))
+        ? i
+        : UNKNOWN_INTENT;
+    case 'objective_query':
+      return G_OBJECTIVE.test(t) ? i : UNKNOWN_INTENT;
+    case 'build_question':
+      return G_BUILD.test(t) ? i : UNKNOWN_INTENT;
+    case 'matchup_question':
+      return G_MATCHUP.test(t) ? i : UNKNOWN_INTENT;
+    default:
+      return i;
+  }
 }
 
 /** Texto de la confirmación visible: «Anoté: Jinx · Destello · vuelve 14:32 ✓». */
