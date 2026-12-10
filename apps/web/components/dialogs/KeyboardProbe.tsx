@@ -18,7 +18,6 @@ export function KeyboardProbe() {
   const [status, setStatus] = useState<HotkeyStatus | null>(null);
   const [on, setOn] = useState(false);
   const [last, setLast] = useState<RawKey | null>(null);
-  const [count, setCount] = useState(0);
   const [viaHook, setViaHook] = useState(0);
   const [viaPoll, setViaPoll] = useState(0);
 
@@ -43,7 +42,6 @@ export function KeyboardProbe() {
         setLast(k);
         setViaHook((c) => c + 1);
       }
-      setCount((c) => c + 1);
     }).then((off) => {
       if (cancelled) off();
       else stop = off;
@@ -82,7 +80,6 @@ export function KeyboardProbe() {
           className="rounded-md border border-line px-2 py-1 text-xs hover:border-accent"
           onClick={() => {
             setLast(null);
-            setCount(0);
             setViaHook(0);
             setViaPoll(0);
             setOn((v) => !v);
