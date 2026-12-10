@@ -114,8 +114,9 @@ jobs:
       - name: El gancho NSIS compila (makensis)
         working-directory: apps/desktop/src-tauri/windows
         run: |
+          # A veces el índice de paquetes del runner viene sin `universe` (donde está nsis): se reintenta habilitándolo.
           sudo apt-get update -qq
-          sudo apt-get install -y -qq nsis
+          sudo apt-get install -y -qq nsis || { sudo add-apt-repository -y universe && sudo apt-get update -qq && sudo apt-get install -y -qq nsis; }
           makensis -V2 hooks-test.nsi
       - name: Espera de liberación del sidecar (Rust, sin Tauri)
         working-directory: apps/desktop/src-tauri
