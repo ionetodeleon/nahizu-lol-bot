@@ -103,6 +103,17 @@ try {
   $text = Get-Content $log -Raw
   Write-Host "--- hotkeys.log (segunda ronda) ---`n$text"
   Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anunció teclas (después de la reinstalación)'
+  # Tercera ronda: con OTRA ventana en foco (en el juego el foco lo tiene el LoL, no Nahizu).
+  $np = Start-Process notepad -PassThru
+  Start-Sleep -Seconds 4
+  [Sender]::Key(0x7A, $true); Start-Sleep -Milliseconds 350; [Sender]::Key(0x7A, $false); Start-Sleep -Milliseconds 300
+  [Sender]::Key(0x75, $true); Start-Sleep -Milliseconds 150; [Sender]::Key(0x75, $false)
+  Start-Sleep -Seconds 2
+  Stop-Process -Id $np.Id -Force -ErrorAction SilentlyContinue
+  $text = Get-Content $log -Raw
+  Write-Host "--- hotkeys.log (tercera ronda, foco en el Bloc de notas) ---`n$text"
+  Info ($text -match 'foco: notepad') 'la tercera ronda se mandó con el Bloc de notas en foco'
+  Info ($text -match 'gancho: llegó el primer evento del teclado') 'el gancho de TECLADO anunció teclas con otra ventana en foco'
   $downs = ([regex]::Matches($text, 'tecla ↓ F11 → ptt')).Count
   Check ($downs -ge 3) "F11 vuelve a disparar en las rondas siguientes ($downs veces)"
 }
