@@ -5,6 +5,8 @@
 //! **supervisa** (lo vuelve a levantar si se cae o si la pantalla de configuración pide reiniciarlo para aplicar keys nuevas)
 //! y lo cierra al salir. Las keys y los datos viven en la carpeta de datos de la app, nunca dentro del instalador.
 
+#[allow(dead_code)] // partes usadas solo en Windows o en las pruebas
+mod elevation;
 mod hotkeys;
 mod mic;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -275,6 +277,63 @@ fn open_log_dir(app: AppHandle) -> Result<(), String> {
 #[derive(Default)]
 struct Hotkeys(Mutex<std::collections::HashMap<String, Vec<String>>>);
 
+/// Estado de la elevación (UAC): ¿la app está elevada?, ¿hay partida abierta y está elevada? Con el juego elevado y la app sin elevar, Windows (UIPI)
+/// no deja pasar las teclas globales: la web muestra el aviso con el botón de relanzar.
+#[tauri::command]
+fn elevation_status(app: AppHandle) -> serde_json::Value {
+    let s = elevation::state();
+    serde_json::json!({
+        "supported": s.supported,
+        "elevated": s.elevated,
+        "gameRunning": s.game_running,
+        "gameElevated": s.game_elevated,
+        "needsElevation": elevation::needs_elevation(&s),
+        "runAsAdmin": run_as_admin_flag(&app).exists(),
+    })
+}
+
+/// Relanza la app con permisos de administrador (Windows pregunta). Si el usuario acepta, esta instancia se cierra (el server local con ella) y la nueva
+/// espera a que termine; si cancela, no pasa nada.
+#[tauri::command]
+fn relaunch_elevated(app: AppHandle) -> Result<(), String> {
+    elevation::relaunch_elevated()?;
+    hotkey_log(&app, "admin · relanzando elevada");
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        handle.exit(0);
+    });
+    Ok(())
+}
+
+/// El archivo que recuerda «iniciar como administrador»: el instalador lo lee para marcar los accesos directos.
+fn run_as_admin_flag(app: &AppHandle) -> std::path::PathBuf {
+    app.path().app_config_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")).join("run-as-admin")
+}
+
+/// Activa o desactiva «Iniciar como administrador»: guarda la preferencia y marca (o desmarca) los accesos directos que ya existen.
+/// Devuelve cuántos accesos directos se actualizaron. No eleva nada por sí solo: eso lo hace `relaunch_elevated`.
+#[tauri::command]
+fn set_run_as_admin(app: AppHandle, enabled: bool) -> Result<usize, String> {
+    let flag = run_as_admin_flag(&app);
+    if enabled {
+        if let Some(dir) = flag.parent() {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        fs::write(&flag, b"1").map_err(|e| e.to_string())?;
+    } else {
+        let _ = fs::remove_file(&flag);
+    }
+    let mut n = 0;
+    for p in elevation::shortcut_paths("Nahizu Sensei") {
+        if elevation::patch_shortcut(&p, enabled).unwrap_or(false) {
+            n += 1;
+        }
+    }
+    hotkey_log(&app, &format!("admin · iniciar como administrador {} ({n} accesos directos)", if enabled { "activado" } else { "desactivado" }));
+    Ok(n)
+}
+
 /// Una línea en `hotkeys.log` (junto a `server.log`): cada etapa de la tecla para hablar (tecla → grabación → envío → respuesta) y cada registro.
 fn hotkey_log(app: &AppHandle, line: &str) {
     if let Ok(dir) = app.path().app_log_dir() {
@@ -413,6 +472,10 @@ fn mic_stop(app: AppHandle, mic: tauri::State<'_, mic::Mic>) -> Result<serde_jso
 }
 
 pub fn run() {
+    // Relanzada como administrador: espera a que la instancia anterior termine (si no, la «instancia única» la tomaría por un segundo Nahizu).
+    if let Some(pid) = elevation::parse_wait_pid(&std::env::args().collect::<Vec<_>>()) {
+        elevation::wait_for_exit(pid, 15_000);
+    }
     let supervisor = Arc::new(Supervisor::default());
     let sup_setup = supervisor.clone();
     let sup_exit = supervisor.clone();
@@ -424,7 +487,7 @@ pub fn run() {
         .manage(exit_install.clone())
         .manage(Hotkeys::default())
         .manage(mic::Mic::default())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, register_hotkeys, unregister_hotkeys, ptt_log, mic_start, mic_stop])
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, register_hotkeys, unregister_hotkeys, ptt_log, mic_start, mic_stop, elevation_status, relaunch_elevated, set_run_as_admin])
         // Una sola instancia: dos servers pelearían por el puerto. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

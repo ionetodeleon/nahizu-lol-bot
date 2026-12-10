@@ -1,5 +1,6 @@
 'use client';
 
+import { ElevationNotice } from '@/components/ElevationNotice';
 import type { Settings } from '@lolcoach/shared';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SetupPanel } from '@/components/onboarding/Onboarding';
@@ -232,6 +233,7 @@ export function TourOverlay({ settings }: { settings: Settings | null }) {
           <p className="text-ink/90" data-testid="tour-text">
             {step.text}
           </p>
+          {step.id === 'ptt' && <ElevationNotice compact />}
           {step.try && (
             <p
               className={`mt-1 font-semibold ${tried ? 'text-ok' : 'text-accent'}`}

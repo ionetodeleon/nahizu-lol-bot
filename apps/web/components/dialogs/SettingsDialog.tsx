@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Dialog } from './Dialog';
 import { LanSection } from './LanSection';
 import { DuoSection } from './DuoSection';
+import { ElevationSection } from './ElevationSection';
 import { HotkeysSection } from './HotkeysSection';
 import { VoiceSection } from './VoiceSection';
 import { NoticesSection } from './NoticesSection';
@@ -387,6 +388,7 @@ export function SettingsDialog({
           <VoiceSection />
           <NoticesSection />
 
+          <ElevationSection />
           <HotkeysSection />
 
           <DuoSection />

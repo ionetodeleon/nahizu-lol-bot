@@ -87,6 +87,9 @@ jobs:
       - name: Gancho NSIS (mata node.exe de la carpeta de instalación y libera el archivo)
         shell: pwsh
         run: ./scripts/test-nsis-hook.ps1
+      - name: «Iniciar como administrador» (accesos directos marcados por el instalador + estado de elevación)
+        shell: pwsh
+        run: ./scripts/test-run-as-admin.ps1
 
   # Atajos globales en Windows de verdad: RegisterHotKey (lo que usa el plugin por debajo) registra F9 y rechaza repetirla.
   hotkeys-windows:
@@ -120,6 +123,15 @@ jobs:
           rustc --test src/procwait.rs -o "$RUNNER_TEMP/procwait-tests"
           # Si falla, el detalle sale como anotación (así se lee sin bajar el log).
           if ! out=$("$RUNNER_TEMP/procwait-tests" 2>&1); then
+            echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
+            exit 1
+          fi
+          echo "$out"
+      - name: Elevación y accesos directos «como administrador» (Rust, sin Tauri)
+        working-directory: apps/desktop/src-tauri
+        run: |
+          rustc --test src/elevation.rs -o "$RUNNER_TEMP/elevation-tests"
+          if ! out=$("$RUNNER_TEMP/elevation-tests" 2>&1); then
             echo "::error::$(echo "$out" | tr '\n' ' ' | cut -c1-900)"
             exit 1
           fi
