@@ -1,4 +1,6 @@
 import path from 'node:path';
+import fs from 'node:fs';
+import { EventAudit } from './liveclient/event-audit';
 import { buildApp } from './app';
 import { findRepoRoot, loadConfig } from './config';
 import { DdragonClient } from './ddragon/client';
@@ -219,6 +221,19 @@ const collectMine = async (limit?: number) => {
   if (!puuid || settings.get().personalBuild === false) return null;
   return personal.collect(settings.get().region, puuid, limit ?? config.personalMatches);
 };
+/** `live-events.log` (junto a `server.log`): eventos de la Live API que la app no conoce y el aviso de las Larvas. Solo local; se recorta al pasar de 500 KB. */
+const eventAudit = process.env.NAHIZU_LOG_DIR
+  ? new EventAudit((line) => {
+      const f = path.join(process.env.NAHIZU_LOG_DIR!, 'live-events.log');
+      try {
+        fs.mkdirSync(path.dirname(f), { recursive: true });
+        if (fs.existsSync(f) && fs.statSync(f).size > 500_000) fs.writeFileSync(f, '');
+        fs.appendFileSync(f, `${line}\n`);
+      } catch {
+        /* sin disco no hay log, y la partida sigue */
+      }
+    })
+  : undefined;
 const pipeline = new GamePipeline(
   state,
   ddragon,
@@ -232,6 +247,7 @@ const pipeline = new GamePipeline(
     itemBadge: (c, r, n, id, name) => personal.itemBadge(c, r, n, id, name),
     onGameEnd: () => void collectMine().catch(() => {}),
   },
+  eventAudit,
 );
 ref.pipeline = pipeline;
 const telemetry = new Telemetry(access, () => settings.get().telemetry);

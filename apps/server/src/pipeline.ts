@@ -25,6 +25,7 @@ import {
 } from '@lolcoach/shared';
 import type { DdragonService } from './ddragon/service';
 import type { ChampionResolver } from './liveclient/parse';
+import type { EventAudit } from './liveclient/event-audit';
 import { LlmItemAdvisor } from './llm/advisor';
 import { GameRecorder } from './postgame/recorder';
 import type { PostGameService } from './postgame/service';
@@ -70,6 +71,8 @@ export class GamePipeline {
       ): PersonalBadge | null;
       onGameEnd(): void;
     },
+    /** Auditoría de eventos de la Live API (opcional): anota los que no conoce y avisa si falta el de las Larvas. */
+    private readonly audit?: EventAudit,
   ) {}
 
   /** Métricas anónimas: se llama al guardar el análisis de una partida. */
@@ -404,6 +407,7 @@ export class GamePipeline {
 
   push(snapshot: LiveSnapshot): void {
     const events = diffSnapshots(this.prev, snapshot, { items: this.itemIndex() });
+    this.audit?.observe(snapshot);
     this.prev = snapshot;
     this.lastSnapshot = snapshot;
     this.state.setSnapshot(snapshot);
