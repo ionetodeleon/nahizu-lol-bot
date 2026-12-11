@@ -22,7 +22,7 @@ import {
   type ProfileData,
   type ProfileMatch,
 } from '@lolcoach/shared';
-import { POSITION_LABEL, itemName, num, pct, dec } from '@/lib/format';
+import { POSITION_LABEL, num, pct, dec } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
@@ -31,6 +31,9 @@ import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 import { useLookup } from '@/lib/useLookup';
 import { GameImage } from '@/components/ui/GameImage';
 import { Panel } from '@/components/ui/kit/Panel';
+import { ChampionAvatar } from '@/components/ui/kit/ChampionAvatar';
+import { WinRateCell } from '@/components/ui/kit/WinRateCell';
+import { ItemIcon } from '@/components/ui/kit/BuildParts';
 
 const TIER_ES: Record<string, string> = {
   IRON: 'Hierro',
@@ -46,6 +49,21 @@ const TIER_ES: Record<string, string> = {
 };
 const tierName = (t: string, d: string) => `${TIER_ES[t] ?? t}${d && d !== 'NA' ? ` ${d}` : ''}`;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const QUEUE_ES: Record<number, string> = {
+  420: 'Solo/Dúo',
+  440: 'Flex',
+  400: 'Normal',
+  430: 'Normal',
+  450: 'ARAM',
+  480: 'Normal',
+  490: 'Normal',
+  700: 'Clash',
+  1700: 'Arena',
+  1900: 'URF',
+  900: 'ARURF',
+  2400: 'ARAM Caos',
+};
+const queueName = (id: number) => QUEUE_ES[id] ?? 'Partida';
 function ago(ms: number, now: number): string {
   const h = Math.max(0, now - ms) / 3_600_000;
   return h < 1
@@ -265,7 +283,17 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
         aria-expanded={open}
         className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-3 text-left"
       >
-        <Icon src={champ?.icon} alt={champ?.name ?? `Campeón ${m.championId}`} size="size-12" />
+        <div className="min-w-[5.5rem]">
+          <div className={`text-sm font-bold ${m.win ? 'text-ally' : 'text-bad'}`}>
+            {queueName(m.queueId)}
+          </div>
+          <div className="text-xs text-dim">{ago(m.createdAt, now)}</div>
+        </div>
+        <ChampionAvatar
+          src={champ?.icon}
+          name={champ?.name ?? `Campeón ${m.championId}`}
+          size="lg"
+        />
         <div className="flex items-center gap-1" data-testid="history-loadout">
           <div className="flex flex-col gap-0.5">
             {m.spells.slice(0, 2).map((id) => (
@@ -311,12 +339,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
         </div>
         <div className="hidden gap-0.5 md:flex" data-testid="history-items">
           {m.items.slice(0, 7).map((id, i) => (
-            <Icon
-              key={`${id}-${i}`}
-              src={maps.items.get(id)?.icon}
-              alt={itemName(maps, id)}
-              size="size-6"
-            />
+            <ItemIcon key={`${id}-${i}`} id={id} items={maps.items} size="sm" />
           ))}
         </div>
         <div className="flex flex-1 flex-wrap items-center gap-1.5">
@@ -330,7 +353,6 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
             </span>
           ))}
         </div>
-        <span className="text-xs text-dim">{ago(m.createdAt, now)}</span>
         <span
           className={`num grid size-11 place-items-center rounded-full border-2 text-base font-bold ${scoreTone(score)}`}
           title="Puntaje de desempeño (0–10)"
@@ -343,12 +365,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
         <div className="border-t border-line/60 p-3 text-sm" data-testid="history-detail">
           <div className="flex flex-wrap gap-1.5">
             {m.items.map((id, i) => (
-              <Icon
-                key={`${id}-${i}`}
-                src={maps.items.get(id)?.icon}
-                alt={itemName(maps, id)}
-                size="size-9"
-              />
+              <ItemIcon key={`${id}-${i}`} id={id} items={maps.items} size="md" />
             ))}
           </div>
           <p className="num mt-2 flex flex-wrap gap-x-5 gap-y-1 text-dim">
@@ -630,26 +647,41 @@ export function ProfileScreen({
           data-testid="profile-rank"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
-                {external ? 'Perfil de jugador' : 'Tu perfil'}
+            <div className="flex items-center gap-4" data-testid="profile-header">
+              <span
+                className="relative grid size-16 shrink-0 place-items-center rounded-2xl border border-line bg-bg text-2xl font-bold text-accent"
+                aria-hidden
+              >
+                {(data.summoner?.gameName ?? 'I').slice(0, 1).toUpperCase()}
+                {data.summoner && data.summoner.level > 0 && (
+                  <span className="num absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-panel px-2 text-xs text-ink">
+                    {data.summoner.level}
+                  </span>
+                )}
+              </span>
+              <div>
+                <div className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
+                  {external ? 'Perfil de jugador' : 'Tu perfil'}
+                </div>
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  {data.summoner
+                    ? `${data.summoner.gameName}#${data.summoner.tagLine}`
+                    : 'Invocador'}
+                </h2>
+                {data.summoner && data.summoner.level > 0 && (
+                  <div className="text-sm text-dim">Nivel {data.summoner.level}</div>
+                )}
+                {external && (
+                  <button
+                    type="button"
+                    onClick={onCloseLookup}
+                    className="mt-2 rounded-lg border border-line px-3 py-1 text-xs font-semibold hover:border-accent"
+                    data-testid="lookup-back"
+                  >
+                    ← Volver a mi perfil
+                  </button>
+                )}
               </div>
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                {data.summoner ? `${data.summoner.gameName}#${data.summoner.tagLine}` : 'Invocador'}
-              </h2>
-              {data.summoner && data.summoner.level > 0 && (
-                <div className="text-sm text-dim">Nivel {data.summoner.level}</div>
-              )}
-              {external && (
-                <button
-                  type="button"
-                  onClick={onCloseLookup}
-                  className="mt-2 rounded-lg border border-line px-3 py-1 text-xs font-semibold hover:border-accent"
-                  data-testid="lookup-back"
-                >
-                  ← Volver a mi perfil
-                </button>
-              )}
             </div>
             {solo ? (
               <div className="text-right">
@@ -674,7 +706,6 @@ export function ProfileScreen({
                   {data.highest
                     ? `Mejor rango: ${tierName(data.highest.tier, data.highest.division)}`
                     : ''}
-                  {flex ? ` · Flex ${tierName(flex.tier, flex.division)} ${flex.lp} PL` : ''}
                 </span>
               </div>
               <div
@@ -732,7 +763,62 @@ export function ProfileScreen({
               ))}
             </dl>
           )}
+          {s.games > 0 && (
+            <ul
+              className="flex flex-wrap gap-3 border-t border-line/60 pt-3"
+              data-testid="profile-top3"
+            >
+              {champs.slice(0, 3).map((c) => {
+                const ch = maps.champions.get(c.championId);
+                return (
+                  <li key={c.championId} className="flex items-center gap-2 text-sm">
+                    <ChampionAvatar
+                      src={ch?.icon}
+                      name={ch?.name ?? `Campeón ${c.championId}`}
+                      size="md"
+                    />
+                    <span className="num">
+                      <WinRateCell value={c.winrate} digits={0} /> · {c.games} part. ·{' '}
+                      <span className="text-dim">KDA {dec(c.kda, 1)}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Card>
+
+        <div className="grid gap-4 sm:grid-cols-2" data-testid="profile-queues">
+          {[
+            ['Solo/Dúo', solo],
+            ['Flex', flex],
+          ].map(([label, q]) => {
+            const qq = q as typeof solo;
+            const t = qq ? qq.wins + qq.losses : 0;
+            return (
+              <Card key={label as string} title={label as string}>
+                {qq ? (
+                  <div className="flex items-baseline justify-between gap-3">
+                    <div>
+                      <div className="text-xl font-bold text-accent">
+                        {tierName(qq.tier, qq.division)}
+                      </div>
+                      <div className="num text-sm text-dim">{qq.lp} PL</div>
+                    </div>
+                    <div className="num text-right text-sm">
+                      <div>
+                        {qq.wins}V {qq.losses}D
+                      </div>
+                      <WinRateCell value={t ? qq.wins / t : null} digits={0} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-dim">Sin clasificar esta temporada.</p>
+                )}
+              </Card>
+            );
+          })}
+        </div>
 
         {!external && <GoalsCard />}
         {!external && <FocusCard matches={matches} reference={data.reference} post={postFocus} />}
@@ -784,8 +870,8 @@ export function ProfileScreen({
             <thead className="text-left text-xs uppercase tracking-wide text-dim">
               <tr>
                 <th className="pb-2 font-medium">Campeón</th>
-                <th className="pb-2 font-medium">Part.</th>
-                <th className="pb-2 font-medium">Victorias</th>
+                <th className="pb-2 text-right font-medium">Part.</th>
+                <th className="pb-2 text-right font-medium">Win rate</th>
                 <th className="pb-2 text-right font-medium">KDA</th>
               </tr>
             </thead>
@@ -796,16 +882,18 @@ export function ProfileScreen({
                   <tr key={c.championId} className="border-t border-line/60">
                     <td className="py-1.5">
                       <span className="flex items-center gap-2">
-                        <Icon
+                        <ChampionAvatar
                           src={ch?.icon}
-                          alt={ch?.name ?? `Campeón ${c.championId}`}
-                          size="size-8"
+                          name={ch?.name ?? `Campeón ${c.championId}`}
+                          size="md"
                         />
-                        <span className="break-words">{ch?.name ?? `#${c.championId}`}</span>
+                        <span className="break-words">{ch?.name ?? `Campeón ${c.championId}`}</span>
                       </span>
                     </td>
-                    <td>{c.games}</td>
-                    <td>{pct(c.winrate, 0)}</td>
+                    <td className="text-right">{c.games}</td>
+                    <td className="text-right">
+                      <WinRateCell value={c.winrate} digits={0} />
+                    </td>
                     <td className="text-right">{dec(c.kda, 1)}</td>
                   </tr>
                 );
