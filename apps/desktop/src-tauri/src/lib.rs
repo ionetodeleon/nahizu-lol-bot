@@ -694,14 +694,25 @@ pub fn run() {
             metawin::autotest(app.handle());
             sup_setup.port.store(port, Ordering::SeqCst);
             *sup_setup.token.lock().unwrap() = random_token();
-            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+            #[allow(unused_mut)]
+            let mut main_win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
                 .title("Nahizu Sensei")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(960.0, 600.0)
                 .resizable(true)
                 .center()
-                .initialization_script(format!("window.__NAHIZU_PORT__ = {port};"))
-                .build()?;
+                .initialization_script(format!("window.__NAHIZU_PORT__ = {port};"));
+            // Solo para la prueba de CI con la app empaquetada: con `NAHIZU_CDP_PORT` el WebView2 de la ventana principal abre el puerto de
+            // depuración local (127.0.0.1) para mirar el catálogo y las imágenes. Sin esa variable de entorno no cambia nada.
+            #[cfg(windows)]
+            if let Ok(p) = std::env::var("NAHIZU_CDP_PORT") {
+                if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() {
+                    main_win = main_win.additional_browser_args(&format!(
+                        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={p} --remote-allow-origins=*"
+                    ));
+                }
+            }
+            main_win.build()?;
             if spawn {
                 if let Err(e) = spawn_server(app.handle(), sup_setup.clone()) {
                     eprintln!("Nahizu Sensei: {e}");

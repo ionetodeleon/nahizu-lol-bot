@@ -39,6 +39,14 @@ public static class Sender {
     }, IntPtr.Zero);
     return found;
   }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static string Describe(IntPtr h) {
+    var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128); uint pid; GetWindowThreadProcessId(h, out pid);
+    return "clase " + c + ", pid " + pid;
+  }
+  public static void PostClose(IntPtr h) { PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero); }
   public static bool Alive(IntPtr h) { return IsWindow(h); }
   public static string ForegroundTitle() {
     var sb = new System.Text.StringBuilder(256); GetWindowText(GetForegroundWindow(), sb, 256); return sb.ToString();
@@ -208,6 +216,7 @@ try {
     Start-Sleep -Milliseconds 800   # sin esperar la carga de la página
     $h = [Sender]::Find('MetaSRC / U.GG')
     Check ($h -ne [IntPtr]::Zero) "cierre $i/3: encontré la ventana de MetaSRC/U.GG"
+    if ($h -ne [IntPtr]::Zero) { Write-Host "info · cierre ${i}/3: $([Sender]::Describe($h))" }
     if ($h -eq [IntPtr]::Zero) { continue }
     $fg = [Sender]::Focus($h)
     Info $fg "cierre $i/3: la ventana quedó en primer plano"
@@ -218,6 +227,10 @@ try {
     }
     $t0 = Get-Date
     while (((Get-Date) - $t0).TotalSeconds -lt 5 -and (Count (MetaText) 'ventana cerrada') -lt $i) { Start-Sleep -Milliseconds 200 }
+    if ((Count (MetaText) 'ventana cerrada') -lt $i -and $i -eq 3) {
+      Write-Host "info NO · cierre 3/3: la X (SC_CLOSE) no llegó en 5 s; se reintenta con WM_CLOSE"
+      [Sender]::PostClose($h)
+    }
     if ((Count (MetaText) 'ventana cerrada') -lt $i -and $i -lt 3) {
       Write-Host "info NO · cierre ${i}/3: la tecla no llegó en 5 s (primer plano: $([Sender]::ForegroundTitle())); se reintenta una vez"
       [void][Sender]::Focus($h)
@@ -249,7 +262,7 @@ Write-Host "--- meta-window.log (cierre) ---`n$(MetaText)"
 # WebView2 comparte un solo proceso de navegador por carpeta de datos: los de las pruebas anteriores se cierran para que tome estos argumentos.
 Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
+$env:NAHIZU_CDP_PORT = '9222'
 $app4 = Start-Process -FilePath $exe.FullName -PassThru
 try {
   Start-Sleep -Seconds 25
@@ -261,7 +274,7 @@ try {
   $cdpOut = (node scripts/cdp-check.mjs 9222 2>&1 | Out-String)
 }
 finally {
-  Remove-Item Env:\WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+  Remove-Item Env:\NAHIZU_CDP_PORT -ErrorAction SilentlyContinue
   Stop-Process -Id $app4.Id -Force -ErrorAction SilentlyContinue
   Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
