@@ -13,6 +13,28 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.7',
+    version: '0.10.7',
+    headline: 'MetaSRC/U.GG carga y se cierra, y runas y picks más sensatos',
+    items: [
+      {
+        kind: 'Arreglo',
+        title: 'Ventana de MetaSRC y U.GG',
+        text: 'Ya no queda en blanco y se cierra siempre con la X, Alt+F4 o Esc, aunque la página no haya cargado.',
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Catálogo de campeones e imágenes',
+        text: 'Si el catálogo no estaba listo al abrir, la app lo reintenta sola en vez de dejar «#81» e íconos sin cargar.',
+      },
+      {
+        kind: 'Mejora',
+        title: 'Runas y mejores picks',
+        text: 'La página de runas se elige por popularidad y win rate (como el core), con piso de muestra. Un campeón sin partidas ya no puntúa: se muestra aparte como «sin datos».',
+      },
+    ],
+  },
+  {
     id: '0.10.6',
     version: '0.10.6',
     headline: 'MetaSRC y U.GG a un clic',
