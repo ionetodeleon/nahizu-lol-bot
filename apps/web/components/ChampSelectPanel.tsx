@@ -301,7 +301,7 @@ export function ChampSelectPanel({
           <Portrait champion={mine} size="size-9" />
           <div className="leading-tight">
             <div className="font-semibold">
-              {mine?.name ?? (state.myChampionId ? `#${state.myChampionId}` : 'Sin elegir')}
+              {mine?.name ?? (state.myChampionId ? `Campeón ${state.myChampionId}` : 'Sin elegir')}
             </div>
             <div className="text-xs text-dim">
               {POSITION_LABEL[state.myPosition] ?? 'Posición sin asignar'} ·{' '}
@@ -331,7 +331,7 @@ export function ChampSelectPanel({
                         ? `Rival · ${POSITION_LABEL[o.role] ?? o.role}`
                         : 'Rival de línea'}
                     </div>
-                    <div className="text-sm font-semibold">{c?.name ?? `#${o.championId}`}</div>
+                    <div className="text-sm font-semibold">{c?.name ?? `Campeón ${o.championId}`}</div>
                     {!o.known && (
                       <div className="text-[11px] text-dim">
                         ≈ {Math.round(o.confidence * 100)} % seguro

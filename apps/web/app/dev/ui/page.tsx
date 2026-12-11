@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { useDdragon } from '@/lib/useDdragon';
 import { useServerState } from '@/lib/useServerState';
 import {
+  ChampionAvatar,
   Chip,
+  FilterBar,
+  ItemIcon,
+  RoleFilter,
+  WinRateCell,
   DataTable,
   GameIcon,
   ImportBar,
@@ -99,6 +104,25 @@ export default function UiCatalog() {
             <Chip tone="accent">Recomendado</Chip>
             <Chip>Primera vez</Chip>
           </div>
+        </Panel>
+        <Panel title="Avatar, win rate e ítems" aside="ChampionAvatar · WinRateCell · ItemIcon">
+          <div className="flex flex-wrap items-center gap-3" data-testid="cat-avatars">
+            <ChampionAvatar src={samira?.icon} name="Samira" size="sm" />
+            <ChampionAvatar src={samira?.icon} name="Samira" size="md" />
+            <ChampionAvatar src={samira?.icon} name="Samira" size="lg" />
+            <WinRateCell value={0.56} />
+            <WinRateCell value={0.5} />
+            <WinRateCell value={0.45} />
+            <WinRateCell value={null} />
+            {[...maps.items.keys()].slice(0, 4).map((id) => (
+              <ItemIcon key={id} id={id} items={maps.items} />
+            ))}
+          </div>
+        </Panel>
+        <Panel title="Barra de filtros" aside="FilterBar · RoleFilter">
+          <FilterBar testId="cat-filterbar">
+            <RoleFilter value="" onChange={() => {}} />
+          </FilterBar>
         </Panel>
         <Panel title="Filas de estadística" aside="Ban % · Win %">
           <WinrateRow

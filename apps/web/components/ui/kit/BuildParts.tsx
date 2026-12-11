@@ -50,6 +50,32 @@ export function ItemIcon({
   );
 }
 
+const ABILITY_PX = { sm: 'size-7', md: 'size-9', lg: 'size-11' } as const;
+/** Ícono de habilidad; sin ícono (sin conexión a Data Dragon) muestra la letra en vez de una imagen de reemplazo. */
+function AbilityIcon({
+  a,
+  k,
+  size,
+}: {
+  a: Ability | undefined;
+  k: string;
+  size: keyof typeof ABILITY_PX;
+}) {
+  const name = a ? abilityTip(a) : `Habilidad ${k}`;
+  return a?.icon ? (
+    <GameIcon src={a.icon} name={name} size={size} />
+  ) : (
+    <span
+      className={`${ABILITY_PX[size]} grid shrink-0 place-items-center rounded-md border border-line bg-bg text-sm font-bold text-dim`}
+      title={name}
+      role="img"
+      aria-label={name}
+    >
+      {k}
+    </span>
+  );
+}
+
 /** Fila P Q W E R con íconos y tooltip (nombre, enfriamiento, costo y descripción). Sin datos: letras. */
 export function AbilityStrip({ abilities }: { abilities: ReadonlyArray<Ability> }) {
   const keys = ['P', 'Q', 'W', 'E', 'R'] as const;
@@ -63,7 +89,7 @@ export function AbilityStrip({ abilities }: { abilities: ReadonlyArray<Ability> 
             className="relative inline-block"
             title={a ? abilityTip(a) : `Habilidad ${k}`}
           >
-            <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="md" />
+            <AbilityIcon a={a} k={k} size="md" />
             <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-bg text-[10px] font-bold ring-1 ring-line">
               {k}
             </span>
@@ -130,7 +156,7 @@ export function SkillPriorityIcons({
           return (
             <li key={k} className="flex items-center gap-2">
               <span className="relative inline-block" title={a ? abilityTip(a) : `Habilidad ${k}`}>
-                <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="lg" />
+                <AbilityIcon a={a} k={k} size="lg" />
                 <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-bg text-[10px] font-bold ring-1 ring-line">
                   {k}
                 </span>
@@ -183,7 +209,7 @@ export function SkillPathGrid({
                   className="flex w-44 shrink-0 items-center gap-2"
                   title={a ? abilityTip(a) : `Habilidad ${k}`}
                 >
-                  <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="sm" />
+                  <AbilityIcon a={a} k={k} size="sm" />
                   <span className="truncate text-xs text-dim">
                     <b className="text-ink">{k}</b> {a?.name ?? ''}
                   </span>

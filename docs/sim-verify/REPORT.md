@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-09T22:40:55.507Z
+Corrida: 2026-12-11T13:59:56.842Z
 
-**182/182 comprobaciones OK**
+**186/186 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -36,6 +36,10 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 6 · Champ select: muestra el rival de línea | Rival · Inferior Caitlyn ≈ 99 % seguro |
 | ✅ | 6 · Champ select: tarjeta de recomendación |  |
 | ✅ | 6 · Champ select: etiqueta del rol | Inferior ✓ |
+| ✅ | 6 · Champ select: ningún id sin nombre («#123») |  |
+| ✅ | 6 · Champ select: sin scroll horizontal | 1920/1920 |
+| ✅ | 6 · Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
+| ✅ | 6 · Champ select: sin texto cortado |  |
 | ✅ | 6 · "Importar todo" deja Destello en D | D=4 F=7 |
 | ✅ | 6 · "Importar todo" activa la página de runas (D) | Nahizu Sensei – Samira · sets 1 |
 | ✅ | 6 · Resultado visible en la app (D) | ✓ Importé runas, hechizos e item set de Samira |
@@ -64,11 +68,11 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
-| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mejor rango: Plati |
+| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | S 100 TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mejor rango: |
 | ✅ | 9 · Lobby: gráfico de LP |  |
 | ✅ | 9 · Historial: hechizos y runas por partida |  |
 | ✅ | 9 · Buscador: ofrece «Ver el perfil de» |  |
-| ✅ | 9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas) | PERFIL DE JUGADOR Hide on bush#KR1 ← Volver a mi perfil Solo/Dúo Diamante II 47 PL 142V 118D · 55 %  |
+| ✅ | 9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas) | H PERFIL DE JUGADOR Hide on bush#KR1 ← Volver a mi perfil Solo/Dúo Diamante II 47 PL 142V 118D · 55  |
 | ✅ | 9 · Buscador: cuenta inexistente → mensaje claro | Nadie#0000 No encontré a Nadie#0000 en esta región. Revisá el nombre, la etiqueta y la región. ← Volver a mi perfil |
 | ✅ | 9 · Lobby: resumen de las últimas 20 |  |
 | ✅ | 9 · Lobby: radar de desempeño |  |
@@ -77,7 +81,7 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9,4 |
 | ✅ | 9 · Lobby: detalle expandible |  |
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
-| ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") | % KDA 3,86 PROMEDIO 7,4/4,3/9,2 CS/MIN 6,8 RACHA 2 victorias |
+| ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") |  · KDA 4,6 50 % · 4 part. · KDA 2,0 67 % · 3 part. · KDA 4,5 |
 | ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
 | ✅ | 9 · Lobby: radar contra la referencia real de tu liga | DA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 12600 partidas de la meta). |
 | ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
@@ -136,7 +140,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2806 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2813 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |

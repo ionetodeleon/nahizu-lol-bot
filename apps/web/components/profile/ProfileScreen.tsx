@@ -416,7 +416,7 @@ function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
             className="text-xs font-semibold uppercase tracking-wide text-dim"
             data-testid="lane-title"
           >
-            Rival de línea · {foeChamp?.name ?? `#${foe.championId}`} ({foe.name})
+            Rival de línea · {foeChamp?.name ?? `Campeón ${foe.championId}`} ({foe.name})
           </div>
           <table className="num mt-1 w-full max-w-md text-sm">
             <thead className="text-xs text-dim">
@@ -513,7 +513,7 @@ function MasteryCard({ masteries, maps }: { masteries: readonly Mastery[]; maps:
               <li key={m.championId} className="flex items-center gap-3" data-testid="mastery-row">
                 <Icon src={ch?.icon} alt={ch?.name ?? `Campeón ${m.championId}`} size="size-9" />
                 <span className="min-w-0 flex-1 break-words font-semibold">
-                  {ch?.name ?? `#${m.championId}`}
+                  {ch?.name ?? `Campeón ${m.championId}`}
                 </span>
                 <span className="num text-dim">
                   nivel {m.level} · {num(m.points)} pts

@@ -47,6 +47,7 @@ Pendiente de probar con el juego abierto o contra Riot real (no se puede desde e
 - **Riot en vivo:** aumentos de Arena/Caos por la Live API (no confirmado) y «ganar = top 4» en Arena (supuesto).
 
 ## 3. Bugs y deudas técnicas conocidas
+- **Pulido estilo U.GG (decisión 268, sin publicar):** faltan datos que no tenemos: filtros de rango/región/parche, «puesto» por rango real, orden de subida nivel a nivel, retrato del invocador y los 10 jugadores por partida con ficha expandida completa. Están deshabilitados o rotulados como derivados.
 - **Auditoría de builds (v0.10.1):** piso por paso, 2 parches y botas por timeline. Comparación real con MetaSRC: 71 % antes y después (datos publicados por el colector viejo). Pendiente confirmar botas de Jinx/Kai'Sa en la corrida `48441175431`. Falta la comparación real con U.GG/MetaSRC (bloqueados por Cloudflare): ver `docs/AUDITORIA-BUILDS.md`. Las botas de tiradores se corrigen recién con partidas nuevas.
 - Las **winrates de aumentos** se calculan en el servidor aunque no se muestren (DECISIONS 203): si Riot lo objeta, hay que dejar de recolectarlas.
 - **«N partidas» en Acerca de es aproximado**: se estima como filas `total` ÷ 10. En Arena (16 jugadores por partida) se sobreestima.
