@@ -411,7 +411,7 @@ export function ChampionDetail({
                 </button>
                 <button
                   type="button"
-                  onClick={() => send({ type: 'import', what: 'items' })}
+                  onClick={() => send({ type: 'import', what: 'itemset' })}
                   className="rounded-lg border border-accent px-4 py-2 text-sm font-semibold text-accent hover:bg-accent/10"
                   data-testid="exp-import-items"
                 >

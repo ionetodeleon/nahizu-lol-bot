@@ -999,14 +999,6 @@ export class MetaStore {
     );
   }
 
-  /** Todos los parches con agregados de un perfil, del más nuevo al más viejo. */
-  patchesWithData(profile: MetaProfile = DEFAULT_PROFILE): string[] {
-    const rows = this.db
-      .prepare("SELECT DISTINCT patch FROM meta_agg WHERE profile = ? AND category = 'total'")
-      .all(profile) as Array<{ patch: string }>;
-    return rows.map((r) => r.patch).sort((a, b) => comparePatches(b, a));
-  }
-
   /** Parches con datos de ese campeón/rol, del más nuevo al más viejo. */
   patches(championId: number, role: string, profile: MetaProfile = DEFAULT_PROFILE): string[] {
     const rows = this.db
