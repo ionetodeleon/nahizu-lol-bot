@@ -181,7 +181,7 @@ foreach ($b in $blocks | Select-Object -Skip 1) {
   $site = if ($b -match '^https://www\.metasrc\.com') { 'MetaSRC' } elseif ($b -match '^https://u\.gg') { 'U.GG' } else { 'otra' }
   Check ($b -match 'navegación PERMITIDA https?://') "${site}: la navegación inicial se permitió"
   Check ($b -match 'carga empezó') "${site}: la carga empezó"
-  Check ($b -match 'título «[^»]+»') "${site}: la página tiene título (no quedó en blanco)"
+  Check (($b -match 'título «[^»]+»') -or ($b -match 'carga terminó')) "${site}: la página cargó (con título, o con el desafío de Cloudflare: no quedó en blanco)"
 }
 Check ($blocks.Count -ge 3) 'se probaron las dos páginas (MetaSRC y U.GG)'
 
@@ -236,6 +236,9 @@ Write-Host "--- meta-window.log (cierre) ---`n$(MetaText)"
 
 # --- Catálogo de Data Dragon en la ventana PRINCIPAL de la app empaquetada (WebView2 con depuración remota, solo en CI): campeones con nombre,
 # imágenes que cargan de verdad y ningún «#81» sin nombre. Atrapa una CSP o una capability que bloquee Data Dragon o el server local. ---
+# WebView2 comparte un solo proceso de navegador por carpeta de datos: los de las pruebas anteriores se cierran para que tome estos argumentos.
+Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 2
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
 $app4 = Start-Process -FilePath $exe.FullName -PassThru
 try {

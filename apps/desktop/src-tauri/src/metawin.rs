@@ -146,7 +146,7 @@ pub fn autotest(app: &AppHandle) {
                 continue;
             }
             let t0 = Instant::now();
-            while t0.elapsed() < Duration::from_secs(45) && !app.state::<MetaWin>().titled.load(Ordering::SeqCst) {
+            while t0.elapsed() < Duration::from_secs(45) && !app.state::<MetaWin>().titled.load(Ordering::SeqCst) && !app.state::<MetaWin>().loaded.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(250));
             }
         }
