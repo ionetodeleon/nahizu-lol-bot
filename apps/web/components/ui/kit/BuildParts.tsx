@@ -217,6 +217,8 @@ export interface ItemOpt {
   winrate: number | null;
   games: number;
   reliable?: boolean;
+  /** Proporción de uso (0–1): lo único que se muestra en Arena y aumentos. */
+  share?: number;
 }
 
 /** Columna de opciones de ítems: cada una con ícono, win rate y partidas (con * si la muestra es chica). */
@@ -225,11 +227,14 @@ export function ItemColumn({
   options,
   items,
   hint,
+  usageOnly = false,
 }: {
   title: string;
   options: ReadonlyArray<ItemOpt>;
   items: ReadonlyMap<number, ItemLite>;
   hint?: string;
+  /** Arena: solo el % de uso, nunca el win rate. */
+  usageOnly?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2.5" data-testid="item-column">
@@ -243,17 +248,23 @@ export function ItemColumn({
           <div key={o.itemId} className="flex items-center gap-2.5">
             <ItemIcon id={o.itemId} items={items} size="lg" />
             <div className="num flex flex-col leading-tight">
-              <span
-                className={`text-sm font-semibold ${o.winrate === null ? '' : TEXT[wrTone(o.winrate)]}`}
-              >
-                {o.winrate === null ? '—' : pct(o.winrate)}
-              </span>
+              {usageOnly ? (
+                <span className="text-sm font-semibold">
+                  {o.share === undefined ? '—' : `${pct(o.share)} de uso`}
+                </span>
+              ) : (
+                <span
+                  className={`text-sm font-semibold ${o.winrate === null ? '' : TEXT[wrTone(o.winrate)]}`}
+                >
+                  {o.winrate === null ? '—' : pct(o.winrate)}
+                </span>
+              )}
               <span
                 className="text-xs text-dim"
                 data-tip={o.reliable === false ? 'Muestra chica: dato preliminar' : undefined}
               >
-                {count(o.games, 'partida', 'partidas', num(o.games))}
-                {o.reliable === false ? '*' : ''}
+                {usageOnly ? '' : count(o.games, 'partida', 'partidas', num(o.games))}
+                {!usageOnly && o.reliable === false ? '*' : ''}
               </span>
             </div>
           </div>

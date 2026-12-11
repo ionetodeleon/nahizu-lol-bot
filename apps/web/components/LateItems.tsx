@@ -1,14 +1,12 @@
 'use client';
 
-import { count } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { useChampionDetail } from '@/lib/useExplorer';
-import { pct } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
-import { GameIcon } from '@/components/ui/kit/GameIcon';
+import { ItemColumn } from '@/components/ui/kit/BuildParts';
 
 /**
- * Opciones de 4.º, 5.º y 6.º ítem de la meta (win rate y n por ranura).
+ * Opciones de 4.º, 5.º y 6.º ítem de la meta, en columnas como la ficha del campeón (ícono, win rate y partidas).
  * `usageOnly` (Arena/aumentos): solo el % de uso, sin win rate, por la política de Riot.
  */
 export function LateItems({
@@ -39,32 +37,21 @@ export function LateItems({
           Todavía no hay muestra de ítems tardíos para este campeón y rol.
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-3">
           {slots.map((s) => (
             <div key={s.slot} data-testid={`late-slot-${s.slot}`}>
-              <div className="mb-1 text-xs font-semibold text-dim">Ranura {s.slot}</div>
-              <ul className="flex flex-wrap gap-3">
-                {s.options.slice(0, 4).map((o) => {
-                  const id = Number(o.key);
-                  const it = maps.items.get(id);
-                  return (
-                    <li key={o.key} className="flex items-center gap-2">
-                      <GameIcon src={it?.icon} name={it?.name ?? `Ítem ${id}`} size="md" />
-                      <span className="num text-xs text-dim">
-                        {usageOnly ? (
-                          <>{pct(o.share)} de uso</>
-                        ) : (
-                          <>
-                            <span className="text-text">{pct(o.winrate)}</span> ·{' '}
-                            {count(o.games, 'partida', 'partidas')}
-                            {o.reliable ? '' : ' (muestra chica)'}
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ItemColumn
+                title={`${s.slot}.º ítem`}
+                usageOnly={usageOnly}
+                items={maps.items}
+                options={s.options.map((o) => ({
+                  itemId: Number(o.key),
+                  winrate: o.winrate,
+                  games: o.games,
+                  reliable: o.reliable,
+                  share: o.share,
+                }))}
+              />
             </div>
           ))}
         </div>

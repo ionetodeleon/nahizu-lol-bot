@@ -13,7 +13,6 @@ import { useToast } from '@/components/ui/Toast';
 import { putSettings } from '@/lib/putSettings';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { MetaProfileSwitch } from './hud/MetaProfileSwitch';
-import { GameImage } from '@/components/ui/GameImage';
 import { count } from '@lolcoach/shared';
 import { pct } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
@@ -21,42 +20,14 @@ import { LateItems } from './LateItems';
 import { ProfileCompare } from './ProfileCompare';
 import { PillTabs } from '@/components/ui/kit/Tabs';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
-import { SkillGrid, SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
+import {
+  AbilityStrip,
+  SkillPathGrid,
+  SkillPriorityIcons,
+  SpellPair,
+} from '@/components/ui/kit/BuildParts';
+import { useAbilities } from '@/lib/useAbilities';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
-
-/** Los primeros niveles que conoce la meta, en la grilla 1–18 (el resto se deja vacío: no inventamos el orden). */
-function skillLevels(start: ReadonlyArray<SkillKey>): Array<SkillKey | null> | undefined {
-  if (start.length === 0) return undefined;
-  const lv: Array<SkillKey | null> = Array.from({ length: 18 }, () => null);
-  start.slice(0, 3).forEach((k, i) => (lv[i] = k));
-  for (const r of [5, 10, 15]) lv[r] = 'R';
-  return lv;
-}
-
-function Icon({
-  src,
-  alt,
-  size = 'size-10',
-}: {
-  src: string | undefined;
-  alt: string;
-  size?: string;
-}) {
-  return src ? (
-    <GameImage
-      src={src}
-      alt={alt}
-      title={alt}
-      className={`${size} rounded-lg border border-line`}
-    />
-  ) : (
-    <div
-      className={`${size} rounded-lg border border-dashed border-line`}
-      aria-hidden
-      title={alt}
-    />
-  );
-}
 
 export function PreGameCard({
   rec,
@@ -78,6 +49,7 @@ export function PreGameCard({
     hover: importHover,
   } = useExpiring<NonNullable<typeof importResult>>();
   const { toast } = useToast();
+  const abilities = useAbilities(rec?.championId);
   const [view, setView] = useState<'mine' | 'compare'>('mine');
   // Feedback inmediato: "Importando…" desde el click hasta que llega el resultado (o 10 s), y un aviso con el resultado.
   const [busy, setBusy] = useState<string | null>(null);
@@ -218,14 +190,22 @@ export function PreGameCard({
           <Panel
             title="Runas"
             aside={
-              <button
-                type="button"
-                onClick={() => doImport('runes')}
-                disabled={busy !== null}
-                className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
-              >
-                {label('runes', 'Importar')}
-              </button>
+              <span className="flex items-center gap-3">
+                {rec.runeSource.kind === 'meta' && (
+                  <span className="num">
+                    {pct(rec.runeSource.winrate ?? 0)} WR (
+                    {count(rec.runeSource.games, 'partida', 'partidas')})
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => doImport('runes')}
+                  disabled={busy !== null}
+                  className="rounded border border-line px-2 py-0.5 text-xs text-ink hover:border-accent"
+                >
+                  {label('runes', 'Importar')}
+                </button>
+              </span>
             }
             testId="rune-panel"
           >
@@ -235,25 +215,24 @@ export function PreGameCard({
               selected={rec.runes.selectedPerkIds}
               shards={rec.runes.statShardIds}
             />
-            <p className="text-xs text-dim">
-              {rec.runeSource.kind === 'meta'
-                ? `${pct(rec.runeSource.winrate ?? 0)} de victorias · ${count(rec.runeSource.games, 'partida', 'partidas')}`
-                : 'Sin datos de la meta'}
-            </p>
+            {rec.runeSource.kind !== 'meta' && (
+              <p className="text-xs text-dim">Sin datos de la meta</p>
+            )}
           </Panel>
 
           <div className="flex min-w-0 flex-col gap-4">
-            <Panel
-              title="Orden de habilidades"
-              aside={
-                rec.skillStart.length > 0 ? `primeros niveles: ${rec.skillStart.join(' ')}` : null
-              }
-              testId="skill-panel"
-            >
+            <Panel title="Habilidades" testId="skill-panel">
               {rec.skillOrder.length > 0 ? (
                 <>
-                  <SkillPriority order={rec.skillOrder} />
-                  <SkillGrid levels={skillLevels(rec.skillStart)} />
+                  <AbilityStrip abilities={abilities} />
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-dim">
+                    Prioridad
+                  </h4>
+                  <SkillPriorityIcons order={rec.skillOrder} abilities={abilities} />
+                  <SkillPathGrid
+                    priority={rec.skillOrder.filter((k): k is 'Q' | 'W' | 'E' => k !== 'R')}
+                    abilities={abilities}
+                  />
                   <p className="sr-only" data-testid="skill-order">
                     Habilidades: {rec.skillOrder.join(' > ')}
                     {rec.skillStart.length > 0 &&
@@ -278,21 +257,7 @@ export function PreGameCard({
                 </button>
               }
             >
-              <div className="flex gap-4">
-                {[
-                  ['D', d],
-                  ['F', f],
-                ].map(([key, id]) => (
-                  <div key={String(key)} className="flex flex-col items-center gap-1">
-                    <Icon
-                      src={spell(Number(id))?.icon}
-                      alt={spell(Number(id))?.name ?? `Hechizo ${id}`}
-                      size="size-11"
-                    />
-                    <span className="text-xs font-semibold text-dim">{key}</span>
-                  </div>
-                ))}
-              </div>
+              <SpellPair ids={[d, f]} spells={maps.spells} />
               {spellsApplied && (
                 <p
                   className={`text-sm ${spellsApplied.ok ? 'text-ok' : 'text-bad'}`}
