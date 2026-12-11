@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wilsonLowerBound } from '../src/meta/stats';
-import { scoreCoreCandidates } from '../src/meta/core-score';
+import { rankRunePages, scoreCoreCandidates } from '../src/meta/core-score';
 import { computeCoreSteps } from '../src/meta/store';
 
 /**
@@ -86,5 +86,35 @@ describe('computeCoreSteps con el puntaje combinado', () => {
     const steps = computeCoreSteps(data);
     expect(steps.map((s) => s.id)).toEqual([1, 2, 3]);
     expect(steps[1]).toMatchObject({ games: 60, share: 60 / 80 });
+  });
+});
+
+describe('rankRunePages (páginas de runas)', () => {
+  it('la más jugada no pierde contra una con 3 % de la muestra y mejor win rate (55 de 1724)', () => {
+    const popular = { key: 'a', games: 400, wins: 204 }; // 51 %
+    const rare = { key: 'b', games: 55, wins: 40 }; // 73 %, 3 % del total
+    const out = rankRunePages([rare, popular], 1724);
+    expect(out[0]!.key).toBe('a');
+    expect(out.map((p) => p.key)).toEqual(['a', 'b']); // b llega por las 30 partidas, pero va después de la más jugada
+  });
+
+  it('entre páginas por encima del piso manda 0,5·popularidad + 0,5·Wilson', () => {
+    const a = { key: 'a', games: 300, wins: 150 };
+    const b = { key: 'b', games: 250, wins: 150 }; // más win rate, menos jugada
+    const out = rankRunePages([a, b], 1000);
+    // a: popularidad 1 / Wilson 0; b: popularidad 0 / Wilson 1 → empate de puntaje, gana la más jugada.
+    expect(out.map((p) => p.key)).toEqual(['a', 'b']);
+    expect(out).toHaveLength(2);
+  });
+
+  it('si ninguna llega al piso, queda al menos la más jugada', () => {
+    const out = rankRunePages(
+      [
+        { key: 'x', games: 12, wins: 6 },
+        { key: 'y', games: 5, wins: 5 },
+      ],
+      1000,
+    );
+    expect(out.map((p) => p.key)).toEqual(['x']);
   });
 });

@@ -86,6 +86,10 @@ pub struct MetaWin {
     generation: AtomicU64,
     loaded: Arc<AtomicBool>,
     last_save: Mutex<Option<Instant>>,
+    /// Posición y tamaño que llegan en los eventos de la ventana: así al cerrar no hace falta preguntarle nada a la ventana (eso, dentro del
+    /// manejador de cierre, es lo que puede trabar el cierre en Windows).
+    pos: Mutex<Option<(i32, i32)>>,
+    size: Mutex<Option<(u32, u32)>>,
     /// La página ya mandó un título (para la autoprueba de CI).
     pub titled: AtomicBool,
 }
@@ -94,13 +98,11 @@ fn geometry_file(app: &AppHandle) -> Option<std::path::PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("meta-window.json"))
 }
 
+/// Guarda lo último que se supo de la ventana. NO toca la ventana (solo memoria y disco): puede llamarse desde el manejador de cierre.
 fn save_geometry(app: &AppHandle) {
-    let Some(w) = app.get_webview_window(LABEL) else { return };
-    if w.is_minimized().unwrap_or(false) {
-        return;
-    }
-    let (Ok(p), Ok(s)) = (w.outer_position(), w.inner_size()) else { return };
-    let g = Geometry { x: p.x, y: p.y, w: s.width, h: s.height };
+    let st = app.state::<MetaWin>();
+    let (Some((x, y)), Some((w, h))) = (*st.pos.lock().unwrap(), *st.size.lock().unwrap()) else { return };
+    let g = Geometry { x, y, w, h };
     if !sane(g) {
         return;
     }
@@ -136,6 +138,11 @@ pub fn autotest(app: &AppHandle) {
             app.state::<MetaWin>().titled.store(false, Ordering::SeqCst);
             if let Err(e) = open_impl(&app, u, false) {
                 meta_log(&app, &format!("autoprueba: ERROR {e}"));
+                continue;
+            }
+            // Con `NAHIZU_META_TEST_GAP_MS` (prueba de cierre) se espera un tiempo fijo, haya cargado o no; si no, hasta que la página tenga título.
+            if let Some(gap) = std::env::var("NAHIZU_META_TEST_GAP_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+                std::thread::sleep(Duration::from_millis(gap));
                 continue;
             }
             let t0 = Instant::now();
@@ -235,17 +242,32 @@ fn open_impl(app: &AppHandle, url: &str, always_on_top: bool) -> Result<(), Stri
         meta_log(app, "ventana creada");
         #[cfg(windows)]
         log_navigation_errors(app, &win);
+        #[cfg(windows)]
+        close_on_escape(app, &win);
         let app2 = app.clone();
         win.on_window_event(move |ev| match ev {
-            WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+            WindowEvent::Moved(p) => {
                 let st = app2.state::<MetaWin>();
-                let mut last = st.last_save.lock().unwrap();
-                if last.map(|t| t.elapsed() > Duration::from_millis(800)).unwrap_or(true) {
-                    *last = Some(Instant::now());
-                    save_geometry(&app2);
-                }
+                *st.pos.lock().unwrap() = Some((p.x, p.y));
+                remember(&app2);
             }
-            WindowEvent::CloseRequested { .. } => save_geometry(&app2),
+            WindowEvent::Resized(sz) => {
+                let st = app2.state::<MetaWin>();
+                *st.size.lock().unwrap() = Some((sz.width, sz.height));
+                remember(&app2);
+            }
+            // El cierre NUNCA se frena ni espera nada: se guarda en otro hilo lo que ya se sabe y la ventana se destruye.
+            WindowEvent::CloseRequested { .. } => {
+                meta_log(&app2, "cierre pedido (X, Alt+F4 o Esc)");
+                let a = app2.clone();
+                std::thread::spawn(move || save_geometry(&a));
+            }
+            WindowEvent::Destroyed => {
+                meta_log(&app2, "ventana cerrada");
+                let st = app2.state::<MetaWin>();
+                st.loaded.store(true, Ordering::SeqCst);
+                status(&app2, "closed");
+            }
             _ => {}
         });
     }
@@ -280,6 +302,48 @@ fn log_navigation_errors(app: &AppHandle, win: &tauri::WebviewWindow) {
             Ok(())
         }));
         let _ = core.add_NavigationCompleted(&handler, &mut token);
+    });
+}
+
+/// Guarda la posición y el tamaño, como mucho cada 800 ms y en otro hilo.
+fn remember(app: &AppHandle) {
+    let st = app.state::<MetaWin>();
+    let mut last = st.last_save.lock().unwrap();
+    if last.map(|t| t.elapsed() > Duration::from_millis(800)).unwrap_or(true) {
+        *last = Some(Instant::now());
+        let a = app.clone();
+        std::thread::spawn(move || save_geometry(&a));
+    }
+}
+
+/// Windows: Esc cierra la ventana, aunque la página no haya cargado. Es una tecla de la propia ventana (WebView2 la avisa antes que la página);
+/// no se inyecta nada en la página ni se lee su contenido.
+#[cfg(windows)]
+fn close_on_escape(app: &AppHandle, win: &tauri::WebviewWindow) {
+    let app = app.clone();
+    let _ = win.with_webview(move |wv| unsafe {
+        use webview2_com::AcceleratorKeyPressedEventHandler;
+        let mut token = Default::default();
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            if let Some(a) = args {
+                let (mut kind, mut vk) = (Default::default(), 0u32);
+                let _ = a.KeyEventKind(&mut kind);
+                let _ = a.VirtualKey(&mut vk);
+                // 0 = tecla abajo, 2 = tecla de sistema abajo.
+                if vk == 0x1B && (kind.0 == 0 || kind.0 == 2) {
+                    let _ = a.SetHandled(true);
+                    let app2 = app.clone();
+                    std::thread::spawn(move || {
+                        meta_log(&app2, "Esc: cierro la ventana");
+                        if let Some(w) = app2.get_webview_window(LABEL) {
+                            let _ = w.close();
+                        }
+                    });
+                }
+            }
+            Ok(())
+        }));
+        let _ = wv.controller().add_AcceleratorKeyPressed(&handler, &mut token);
     });
 }
 

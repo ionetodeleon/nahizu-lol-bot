@@ -1,7 +1,7 @@
 import type { Db } from '../db';
 import type { ParticipantRow } from './extract';
 import { MIN_ROLE_SHARE, type BenchRow, type MetaProfile } from '@lolcoach/shared';
-import { scoreCoreCandidates } from './core-score';
+import { rankRunePages, scoreCoreCandidates } from './core-score';
 import { comparePatches, makeStat, type MetaStat } from './stats';
 
 export type MetaCategory =
@@ -1188,15 +1188,23 @@ export class MetaStore {
     const stats = rows.map((r) => makeStat(r.key, r.games, r.wins, total, this.opts.minSample));
     const filtered = o.onlyReliable ? stats.filter((s) => s.reliable) : stats;
     if (o.by === 'games')
-      filtered.sort((a, b) => b.games - a.games || b.wilson - a.wilson || a.key.localeCompare(b.key));
+      filtered.sort(
+        (a, b) => b.games - a.games || b.wilson - a.wilson || a.key.localeCompare(b.key),
+      );
     else
-      filtered.sort((a, b) => b.wilson - a.wilson || b.games - a.games || a.key.localeCompare(b.key));
+      filtered.sort(
+        (a, b) => b.wilson - a.wilson || b.games - a.games || a.key.localeCompare(b.key),
+      );
     return o.limit ? filtered.slice(0, o.limit) : filtered;
   }
 
-  /** Las N mejores páginas de runas COMPLETAS con muestra suficiente: son las únicas que podrá elegir el LLM. */
+  /**
+   * Las N mejores páginas de runas COMPLETAS con muestra suficiente (las únicas que podrá elegir el LLM), con el criterio del core:
+   * `0,5·popularidad + 0,5·Wilson` y un piso de muestra (10 % del total o 30 partidas). La más jugada no pierde contra una con el 3 %.
+   */
   topRunePages(g: Group, n = 5): MetaStat[] {
-    return this.stats(g, 'rune_page', { limit: n, onlyReliable: true });
+    const all = this.stats(g, 'rune_page', { onlyReliable: true });
+    return rankRunePages(all, this.total(g).games).slice(0, n);
   }
 
   /** Resumen para `pnpm meta:status`. */

@@ -88,11 +88,24 @@ describe('coach de draft', () => {
     expect(a.bans[0]!.championName).toBe('Veigar');
   });
 
-  it('sin datos de la meta ofrece solo el pool y avisa', () => {
+  it('sin datos de la meta no puntúa el pool: lo muestra aparte como «sin datos» y avisa', () => {
     const pool = new Map([[id('Yone'), { games: 10, wins: 6, mastery: 0 }]]);
     const a = draftAdvice(base({ candidates: [], pool }));
-    expect(a.picks.map((p) => p.championName)).toEqual(['Yone']);
+    expect(a.picks).toEqual([]);
+    expect(a.noData.map((p) => p.championName)).toEqual(['Yone']);
+    expect(a.noData[0]!.games).toBe(0);
     expect(a.notes.join(' ')).toMatch(/meta/);
     expect(a.bans).toEqual([]);
+  });
+
+  it('un campeón con 0 partidas (Lux) no aparece con puntaje entre los mejores picks', () => {
+    const pool = new Map([
+      [id('Lux'), { games: 12, wins: 8, mastery: 50_000 }],
+      [id('Yone'), { games: 20, wins: 14, mastery: 90_000 }],
+    ]);
+    const a = draftAdvice(base({ pool }));
+    expect(a.picks.some((p) => p.championName === 'Lux')).toBe(false);
+    expect(a.picks.every((p) => p.games >= 10)).toBe(true);
+    expect(a.noData.map((p) => p.championName)).toEqual(['Lux']);
   });
 });

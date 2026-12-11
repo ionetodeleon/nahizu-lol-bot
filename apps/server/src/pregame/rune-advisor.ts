@@ -6,7 +6,7 @@ const Choice = z.object({ pageIndex: z.number().int(), reason: z.string().min(1)
 
 export const RUNE_SYSTEM_PROMPT = `Sos el asistente de runas de Nahizu Sensei (League of Legends, LAS). Hablás en español latinoamericano.
 Elegí UNA de las páginas de runas completas que te paso ("paginas"), todas con estadísticas reales del parche. No inventes ni mezcles runas: solo devolvés el índice de la página.
-- Si el campeón enemigo en tu línea o la composición enemiga justifica claramente una página con menos partidas, podés elegirla; si no, quedate con la de mejor winrate y más partidas.
+- Si el campeón enemigo en tu línea o la composición enemiga justifica claramente una página con menos partidas, podés elegirla; si no, quedate con la primera: ya viene ordenada por popularidad y win rate (la más jugada nunca queda abajo de una con muestra chica).
 - "reason": una frase corta en español con el dato clave.`;
 
 export interface RuneAdvisorContext {
@@ -17,7 +17,7 @@ export interface RuneAdvisorContext {
   names: (id: number) => string;
 }
 
-/** Elige entre las páginas de runas COMPLETAS de la meta (nunca arma páginas): si falla o no hay LLM, vale la de mejor Wilson. */
+/** Elige entre las páginas de runas COMPLETAS de la meta (nunca arma páginas): si falla o no hay LLM, vale la primera (popularidad y Wilson, como el core). */
 export class RuneAdvisor {
   private readonly cache = new Map<string, { index: number; reason: string }>();
   private readonly inFlight = new Set<string>();

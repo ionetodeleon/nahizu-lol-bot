@@ -24,6 +24,8 @@ export const DraftAdvice = z.object({
   role: z.string(),
   bans: z.array(DraftSuggestion),
   picks: z.array(DraftSuggestion),
+  /** Campeones de tu pool sin muestra mínima en la meta del rol: se muestran aparte («sin datos»), nunca entre los mejores picks ni con puntaje. */
+  noData: z.array(DraftSuggestion).default([]),
   /** Aviso cuando faltan datos (sin meta del rol, sin pool). */
   notes: z.array(z.string()),
 });
@@ -162,7 +164,8 @@ export function draftAdvice(input: DraftInput): DraftAdvice {
       games: c.games,
     };
   });
-  // Pool conocido pero sin datos de meta (campeón poco jugado): igual se ofrece, con lo que se sabe.
+  // Pool conocido pero sin muestra mínima en la meta del rol: NO entra a los mejores picks (con 0 partidas no hay nada que puntuar); va aparte.
+  const noData: DraftSuggestion[] = [];
   for (const [id, p] of input.pool)
     if (
       !taken.has(id) &&
@@ -170,16 +173,17 @@ export function draftAdvice(input: DraftInput): DraftAdvice {
       p.games >= 3 &&
       input.champion(id)
     )
-      scored.push({
+      noData.push({
         championId: id,
         championName: name(id),
-        score: p.wins / p.games >= 0.5 ? 4 : 2,
-        line: `Lo jugás: ${p.wins}/${count(p.games, 'victoria', 'victorias')} (sin datos de meta suficientes)`,
-        parts: [{ label: 'Tu pool', value: p.wins / p.games >= 0.5 ? 4 : 2 }],
+        score: 0,
+        line: `Lo jugás: ${p.wins}/${count(p.games, 'victoria', 'victorias')} · sin datos de la meta en este rol`,
+        parts: [],
         inPool: true,
         winrate: null,
         games: 0,
       });
+  noData.sort((a, b) => a.championName.localeCompare(b.championName));
   scored.sort((a, b) => b.score - a.score || b.games - a.games);
   const inPool = scored.filter((s) => s.inPool).slice(0, 5);
   const outside = scored.filter((s) => !s.inPool).slice(0, inPool.length > 0 ? 2 : 5);
@@ -236,5 +240,5 @@ export function draftAdvice(input: DraftInput): DraftAdvice {
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 3);
-  return { phase: input.phase, role: input.role, bans, picks, notes };
+  return { phase: input.phase, role: input.role, bans, picks, noData: noData.slice(0, 5), notes };
 }

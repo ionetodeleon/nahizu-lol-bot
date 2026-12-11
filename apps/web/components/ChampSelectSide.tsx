@@ -20,7 +20,8 @@ export function BestPicksTable({
   advice: DraftAdvice | null;
   champions: Champions;
 }) {
-  const rows = advice?.picks ?? [];
+  const rows = (advice?.picks ?? []).filter((r) => r.games > 0);
+  const noData = advice?.noData ?? [];
   const cols: Column<(typeof rows)[number]>[] = [
     {
       key: 'c',
@@ -83,6 +84,12 @@ export function BestPicksTable({
           defaultSort={{ key: 's', dir: 'desc' }}
           maxHeight="18rem"
         />
+      )}
+      {noData.length > 0 && (
+        <div className="mt-2 text-xs text-dim" data-testid="best-picks-nodata">
+          <span className="font-semibold">Sin datos de la meta en este rol:</span>{' '}
+          {noData.map((r) => r.championName).join(', ')}
+        </div>
       )}
     </Panel>
   );

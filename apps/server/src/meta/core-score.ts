@@ -56,3 +56,35 @@ export function scoreCoreCandidates(
     }))
     .sort((a, b) => b.score - a.score || b.games - a.games || a.id - b.id);
 }
+
+/** Piso de muestra de una página de runas: el 10 % del total del campeón y rol, o 30 partidas. */
+export const RUNE_PAGE_MIN_GAMES = 30;
+export const RUNE_PAGE_MIN_SHARE = 0.1;
+
+/**
+ * Orden de las páginas de runas completas: el MISMO criterio que el core (`w·popularidad + (1−w)·Wilson`, w = 0,5) con un piso de muestra
+ * (una página cuenta si tiene el 10 % del total O 30 partidas). Las que tienen el 10 % o más van SIEMPRE antes que las que solo llegan por las
+ * 30 partidas: una página con el 3 % de la muestra no le gana a la más jugada por tener un win rate alto. Si ninguna llega al piso queda al
+ * menos la más jugada.
+ */
+export function rankRunePages<T extends { games: number; wins: number }>(
+  pages: readonly T[],
+  total: number,
+  popularityWeight = DEFAULT_CORE_POPULARITY_WEIGHT,
+): T[] {
+  if (pages.length === 0) return [];
+  const big = (p: T) => total > 0 && p.games / total >= RUNE_PAGE_MIN_SHARE;
+  let kept = pages.filter((p) => big(p) || p.games >= RUNE_PAGE_MIN_GAMES);
+  if (kept.length === 0) {
+    const most = Math.max(...pages.map((p) => p.games));
+    kept = pages.filter((p) => p.games === most);
+  }
+  const rank = (list: T[]): T[] =>
+    scoreCoreCandidates(
+      list.map((p, i) => ({ id: i, games: p.games, wins: p.wins })),
+      total,
+      popularityWeight,
+    ).map((c) => list[c.id]!);
+  const main = kept.filter(big);
+  return [...rank(main), ...rank(kept.filter((p) => !big(p)))];
+}

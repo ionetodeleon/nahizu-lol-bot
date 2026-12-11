@@ -20,6 +20,34 @@ public static class Sender {
     var i = new INPUT[1]; i[0].type = 1; i[0].u.ki.vk = vk; i[0].u.ki.flags = down ? 0u : 2u;
     SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
   }
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  public static IntPtr Find(string part) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => {
+      if (!IsWindowVisible(h)) return true;
+      var sb = new System.Text.StringBuilder(256); GetWindowText(h, sb, 256);
+      if (sb.ToString().Contains(part)) { found = h; return false; }
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static bool Alive(IntPtr h) { return IsWindow(h); }
+  public static bool Focus(IntPtr h) {
+    ShowWindow(h, 9);
+    Key(0x12, true); Key(0x12, false); // truco: una tecla Alt suelta permite SetForegroundWindow
+    SetForegroundWindow(h);
+    return GetForegroundWindow() == h;
+  }
+  // La X de la barra de título: WM_SYSCOMMAND / SC_CLOSE (es lo que manda Windows al hacer clic en la X).
+  public static void ClickX(IntPtr h) { SendMessage(h, 0x0112, (IntPtr)0xF060, IntPtr.Zero); }
   public static void XButton(bool down) {
     var i = new INPUT[1]; i[0].type = 0; i[0].u.mi.mouseData = 1; i[0].u.mi.dwFlags = down ? 0x80u : 0x100u;
     SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
@@ -151,11 +179,86 @@ Check ($mt -match 'ventana creada') 'la ventana se creó sin error'
 $blocks = $mt -split 'autoprueba: abro '
 foreach ($b in $blocks | Select-Object -Skip 1) {
   $site = if ($b -match '^https://www\.metasrc\.com') { 'MetaSRC' } elseif ($b -match '^https://u\.gg') { 'U.GG' } else { 'otra' }
-  Check ($b -match 'navegación PERMITIDA https?://') "$site: la navegación inicial se permitió"
-  Check ($b -match 'carga empezó') "$site: la carga empezó"
-  Check ($b -match 'título «[^»]+»') "$site: la página tiene título (no quedó en blanco)"
+  Check ($b -match 'navegación PERMITIDA https?://') "${site}: la navegación inicial se permitió"
+  Check ($b -match 'carga empezó') "${site}: la carga empezó"
+  Check ($b -match 'título «[^»]+»') "${site}: la página tiene título (no quedó en blanco)"
 }
 Check ($blocks.Count -ge 3) 'se probaron las dos páginas (MetaSRC y U.GG)'
+
+# --- Cierre de la ventana de MetaSRC / U.GG: con la página SIN cargar todavía, la X, Alt+F4 y Esc tienen que cerrarla siempre. Se abre 3 veces
+# (la autoprueba espera un tiempo fijo, no la carga) y cada vez se cierra de una forma. ---
+Remove-Item $metaLog -ErrorAction SilentlyContinue
+$env:NAHIZU_META_TEST_URLS = 'https://www.metasrc.com/lol/build/ahri/mid,https://u.gg/lol/champions/ahri/build/mid,https://www.metasrc.com/lol/build/ahri/top'
+$env:NAHIZU_META_TEST_GAP_MS = '22000'
+$app3 = Start-Process -FilePath $exe.FullName -PassThru
+function MetaText { if (Test-Path $metaLog) { Get-Content $metaLog -Raw } else { '' } }
+function Count($text, $pat) { ([regex]::Matches($text, $pat)).Count }
+try {
+  $ways = @('Esc', 'Alt+F4', 'la X (SC_CLOSE)')
+  for ($i = 1; $i -le 3; $i++) {
+    $way = $ways[$i - 1]
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and (Count (MetaText) 'ventana creada') -lt $i) { Start-Sleep -Milliseconds 300 }
+    $created = (Count (MetaText) 'ventana creada') -ge $i
+    Check $created "cierre $i/3: la ventana se abrió"
+    if (-not $created) { break }
+    Start-Sleep -Milliseconds 800   # sin esperar la carga de la página
+    $h = [Sender]::Find('MetaSRC / U.GG')
+    Check ($h -ne [IntPtr]::Zero) "cierre $i/3: encontré la ventana de MetaSRC/U.GG"
+    if ($h -eq [IntPtr]::Zero) { continue }
+    $fg = [Sender]::Focus($h)
+    Info $fg "cierre $i/3: la ventana quedó en primer plano"
+    switch ($i) {
+      1 { if ($fg) { [Sender]::Key(0x1B, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x1B, $false) } }
+      2 { if ($fg) { [Sender]::Key(0x12, $true); [Sender]::Key(0x73, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x73, $false); [Sender]::Key(0x12, $false) } }
+      3 { [Sender]::ClickX($h) }
+    }
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 12 -and (Count (MetaText) 'ventana cerrada') -lt $i) { Start-Sleep -Milliseconds 200 }
+    if (-not $fg -and $i -lt 3) {
+      # Sin primer plano las teclas no llegan a la ventana: se anota y se cierra con la X para seguir.
+      Write-Host "info NO · cierre $i/3: sin primer plano no se pudo probar $way con teclas; se usa la X"
+      [Sender]::ClickX($h)
+      Start-Sleep -Seconds 3
+      continue
+    }
+    Check ((Count (MetaText) 'ventana cerrada') -ge $i) "cierre $i/3: $way cierra la ventana sin esperar la carga ($([int]((Get-Date) - $t0).TotalMilliseconds) ms)"
+    Check (-not [Sender]::Alive($h)) "cierre $i/3: la ventana ya no existe"
+  }
+}
+finally {
+  Remove-Item Env:\NAHIZU_META_TEST_URLS -ErrorAction SilentlyContinue
+  Remove-Item Env:\NAHIZU_META_TEST_GAP_MS -ErrorAction SilentlyContinue
+  Stop-Process -Id $app3.Id -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+Write-Host "--- meta-window.log (cierre) ---`n$(MetaText)"
+
+# --- Catálogo de Data Dragon en la ventana PRINCIPAL de la app empaquetada (WebView2 con depuración remota, solo en CI): campeones con nombre,
+# imágenes que cargan de verdad y ningún «#81» sin nombre. Atrapa una CSP o una capability que bloquee Data Dragon o el server local. ---
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
+$app4 = Start-Process -FilePath $exe.FullName -PassThru
+try {
+  $cdpOut = (node scripts/cdp-check.mjs 9222 2>&1 | Out-String)
+}
+finally {
+  Remove-Item Env:\WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue
+  Stop-Process -Id $app4.Id -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+Write-Host "--- catálogo en la ventana principal ---`n$cdpOut"
+$cat = $null
+try { $cat = $cdpOut | ConvertFrom-Json } catch { }
+Check ($null -ne $cat -and -not $cat.error) 'pude mirar la ventana principal de la app empaquetada'
+if ($null -ne $cat -and -not $cat.error) {
+  Check ($cat.champions -gt 100) "el catálogo de campeones cargó ($($cat.champions))"
+  Check ($cat.ezreal -eq 'Ezreal') "el id 81 se muestra como «Ezreal» (no «#81»): «$($cat.ezreal)»"
+  Check ($cat.items -gt 100 -and $cat.trees -ge 5 -and $cat.spells -gt 5) "ítems, runas y hechizos cargaron ($($cat.items)/$($cat.trees)/$($cat.spells))"
+  $badImg = @($cat.images | Where-Object { -not $_.ok })
+  Check (($cat.images.Count -ge 3) -and ($badImg.Count -eq 0)) "las imágenes de Data Dragon cargan en la ventana ($($cat.images.Count - $badImg.Count)/$($cat.images.Count))"
+  Check (@($cat.brokenDomImages).Count -eq 0) 'ninguna imagen rota en pantalla'
+  Check (@($cat.unnamedIds).Count -eq 0) 'ningún id sin nombre («#123») en pantalla'
+}
 
 if ($fail.Count -gt 0) { Write-Host "::error::Fallaron $($fail.Count): $($fail -join ' | ')"; exit 1 }
 Write-Host 'Todo bien: la app empaquetada escucha las teclas.'

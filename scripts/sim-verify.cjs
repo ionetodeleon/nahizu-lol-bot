@@ -348,6 +348,14 @@ async function layout(page, label, { vertical }) {
     !!(await text(p, 'role-label')),
     (await text(p, 'role-label')) ?? '',
   );
+  // v0.10.7: ni «#81» (id sin nombre) ni imágenes rotas en el champ select, y un campeón sin partidas no puntúa entre los mejores picks.
+  const csBody = await p.evaluate(() => document.body.innerText);
+  ok(
+    '6 · Champ select: ningún id sin nombre («#123»)',
+    !/#\d{2,}/.test(csBody),
+    (csBody.match(/#\d{2,}/g) ?? []).slice(0, 5).join(' '),
+  );
+  await layout(p, '6 · Champ select', { vertical: false });
   await shot('06a-champ-select');
   for (const key of ['D', 'F']) {
     await post({ action: 'lcuReset' });
