@@ -19,9 +19,13 @@ import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
 import { MetaLinks } from '@/components/ui/MetaLinks';
-import { TEXT, TIER_CLASS, wrTone } from '@/components/ui/kit/tone';
+import { TIER_CLASS } from '@/components/ui/kit/tone';
+import { FilterBar, ModeFilter, RoleFilter, SelectFilter } from '@/components/ui/kit/FilterBar';
+import { RoleIcon } from '@/components/ui/kit/RoleIcon';
+import { WinRateCell } from '@/components/ui/kit/WinRateCell';
+import { ChampionAvatar } from '@/components/ui/kit/ChampionAvatar';
+import { mergeByChampion, type MergedRow } from '@/lib/tierRows';
 
-const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
 const roleLabel = (r: string) =>
   r === '' ? 'Todos los roles' : (POSITION_LABEL[r.toLowerCase()] ?? r);
 
@@ -134,7 +138,7 @@ function Detail({
         )}
         <div>
           <h2 className="text-2xl font-bold">
-            {champ?.name ?? `#${sel.championId}`}{' '}
+            {champ?.name ?? `Campeón ${sel.championId}`}{' '}
             <span className="text-lg font-normal text-dim">· {roleLabel(sel.role)}</span>{' '}
             {d && <TierBadge tier={d.tier} />}
           </h2>
@@ -312,7 +316,7 @@ function Detail({
                       <ul className="flex flex-col gap-1">
                         {rows.map((m) => (
                           <Stat key={m.key} r={m}>
-                            {maps.champions.get(Number(m.key))?.name ?? `#${m.key}`}
+                            {maps.champions.get(Number(m.key))?.name ?? `Campeón ${m.key}`}
                           </Stat>
                         ))}
                       </ul>
@@ -349,6 +353,7 @@ export function ChampionExplorer({
   const [role, setRole] = useState('');
   const [q, setQ] = useState(initialQuery);
   useEffect(() => setQ(initialQuery), [initialQuery]);
+  const [view, setView] = useState<'tabla' | 'grilla'>('tabla');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'winrate', dir: -1 });
   const [sel, setSel] = useState<{ championId: number; role: string } | null>(null);
   const { profiles, tier } = useTierList(profile, role);
@@ -356,18 +361,19 @@ export function ChampionExplorer({
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const list = (tier?.rows ?? []).filter(
+    const merged = mergeByChampion(tier?.rows ?? [], role === '' && !modeProfile);
+    const list = merged.filter(
       (r) =>
         !needle || (maps.champions.get(r.championId)?.name ?? '').toLowerCase().includes(needle),
     );
-    const val = (r: TierRow) =>
+    const val = (r: MergedRow) =>
       sort.key === 'tier'
         ? (TIER_RANK[r.tier ?? ''] ?? 0)
         : sort.key === 'banRate'
           ? (r.banRate ?? -1)
           : r[sort.key];
     return [...list].sort((a, b) => (val(a) - val(b)) * sort.dir);
-  }, [tier, q, sort, maps.champions]);
+  }, [tier, q, sort, maps.champions, role, modeProfile]);
 
   if (sel)
     return (
@@ -399,7 +405,42 @@ export function ChampionExplorer({
 
   return (
     <div className="flex flex-col gap-4 p-3 sm:p-6" data-testid="explorer">
-      <div className="flex flex-wrap items-center gap-3">
+      <FilterBar testId="exp-filters">
+        <ModeFilter
+          value={profile}
+          onChange={(v) => {
+            setProfile(v);
+            if (['aram', 'mayhem', 'urf', 'arena'].includes(v)) setRole('');
+          }}
+          options={(profiles ?? [{ profile: 'standard', patch: '', games: 0 }]).map((p) => ({
+            id: p.profile,
+            label: PROFILE_NAME[p.profile as MetaProfile] ?? p.profile,
+          }))}
+        />
+        {!modeProfile && <RoleFilter value={role} onChange={setRole} />}
+        <SelectFilter
+          label="Rango"
+          value="all"
+          onChange={() => {}}
+          disabled
+          hint="Por ahora la meta junta todos los rangos de la liga elegida en Configuración."
+          options={[{ id: 'all', label: 'Todos' }]}
+        />
+        <SelectFilter
+          label="Región"
+          value="all"
+          onChange={() => {}}
+          disabled
+          hint="Por ahora la meta junta las regiones configuradas, sin separarlas."
+          options={[{ id: 'all', label: 'Todas' }]}
+        />
+        <SelectFilter
+          label="Parche"
+          value="cur"
+          onChange={() => {}}
+          disabled
+          options={[{ id: 'cur', label: tier?.patch ? tier.patch : '—' }]}
+        />
         <input
           type="search"
           value={q}
@@ -409,39 +450,25 @@ export function ChampionExplorer({
           className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 sm:max-w-xs"
           data-testid="exp-search"
         />
-        <select
-          value={profile}
-          onChange={(e) => {
-            setProfile(e.target.value);
-            if (['aram', 'mayhem', 'urf'].includes(e.target.value)) setRole('');
-          }}
-          aria-label="Perfil o modo"
-          className="rounded-lg border border-line bg-bg px-2 py-2"
-          data-testid="exp-profile"
+        <div
+          className="ml-auto flex gap-1 rounded-lg border border-line bg-bg p-1"
+          role="group"
+          aria-label="Vista"
         >
-          {(profiles ?? [{ profile: 'standard', patch: '', games: 0 }]).map((p) => (
-            <option key={p.profile} value={p.profile}>
-              {PROFILE_NAME[p.profile as MetaProfile] ?? p.profile}
-              {p.patch ? ` · ${p.patch}` : ''}
-            </option>
+          {(['tabla', 'grilla'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`rounded-md px-2.5 py-1.5 text-sm ${view === v ? 'bg-accent/15 text-accent' : 'text-dim hover:text-ink'}`}
+              data-testid={`exp-view-${v}`}
+            >
+              {v === 'tabla' ? 'Tabla' : 'Grilla'}
+            </button>
           ))}
-        </select>
-        {!modeProfile && (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por rol">
-            {ROLES.map((r) => (
-              <button
-                key={r || 'todos'}
-                type="button"
-                aria-pressed={role === r}
-                onClick={() => setRole(r)}
-                className={`rounded-full border px-3 py-1 text-sm ${role === r ? 'border-accent/60 bg-accent/10 text-accent' : 'border-line text-dim hover:text-ink'}`}
-              >
-                {roleLabel(r)}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      </FilterBar>
       {tier === null ? (
         <div className="flex flex-col gap-2" aria-busy="true">
           {Array.from({ length: 8 }, (_, i) => (
@@ -454,65 +481,106 @@ export function ChampionExplorer({
             ? 'Todavía no hay meta descargada para este perfil. Abrí Configuración → «Buscar ahora» para bajarla.'
             : 'Ningún campeón coincide con la búsqueda.'}
         </p>
+      ) : view === 'grilla' ? (
+        <div
+          className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-x-3 gap-y-4 rounded-xl border border-line bg-panel p-4"
+          data-testid="exp-grid"
+        >
+          {rows.map((r) => {
+            const c = maps.champions.get(r.championId);
+            return (
+              <button
+                key={`${r.championId}-${r.role}`}
+                type="button"
+                onClick={() => setSel({ championId: r.championId, role: r.role })}
+                className="flex flex-col items-center gap-1.5 rounded-lg p-1 text-center hover:bg-raised/60"
+                data-testid="exp-champ"
+              >
+                <ChampionAvatar
+                  src={c?.icon}
+                  name={c?.name ?? `Campeón ${r.championId}`}
+                  size="lg"
+                  corner={r.tier ? <TierBadge tier={r.tier} /> : undefined}
+                />
+                <span className="w-full truncate text-xs font-semibold">
+                  {c?.name ?? `Campeón ${r.championId}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       ) : (
-        <div className="overflow-auto rounded-lg border border-line bg-panel">
+        <div className="overflow-auto rounded-xl border border-line bg-panel">
           <table className="num w-full text-left text-sm" data-testid="exp-table">
             <thead className="sticky top-0 border-b border-line bg-panel text-xs uppercase tracking-wide">
               <tr>
-                <th scope="col" className="px-2 py-2 font-normal text-dim">
+                <th scope="col" className="w-10 px-3 py-2.5 text-right font-normal text-dim">
+                  #
+                </th>
+                <th scope="col" className="px-2 py-2.5 font-normal text-dim">
                   Campeón
                 </th>
                 {!modeProfile && (
-                  <th scope="col" className="px-2 py-2 font-normal text-dim">
+                  <th scope="col" className="px-2 py-2.5 font-normal text-dim">
                     Rol
                   </th>
                 )}
                 {th('tier', 'Tier')}
-                {th('winrate', 'Victorias')}
-                {th('share', 'Uso en el rol')}
-                {th('banRate', 'Bans')}
+                {th('winrate', 'Win rate')}
+                {th('share', 'Pick rate')}
+                {th('banRate', 'Ban rate')}
                 {th('games', 'Partidas')}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r: TierRow) => {
+              {rows.map((r: MergedRow, idx) => {
                 const c = maps.champions.get(r.championId);
                 return (
                   <tr
                     key={`${r.championId}-${r.role}`}
                     className="border-b border-line/60 hover:bg-raised/50"
                   >
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2 text-right text-dim">{idx + 1}</td>
+                    <td className="px-2 py-2">
                       <button
                         type="button"
                         onClick={() => setSel({ championId: r.championId, role: r.role })}
-                        className="flex items-center gap-2 rounded-md text-left hover:text-accent"
+                        className="flex items-center gap-3 rounded-md text-left hover:text-accent"
                         data-testid="exp-champ"
                       >
-                        {c && (
-                          <GameImage
-                            src={c.icon}
-                            alt={c.name}
-                            className="size-8 rounded-md border border-line"
-                          />
-                        )}
-                        <span className="font-semibold">{c?.name ?? `#${r.championId}`}</span>
+                        <ChampionAvatar src={c?.icon} name={c?.name ?? `Campeón ${r.championId}`} />
+                        <span className="font-semibold">
+                          {c?.name ?? `Campeón ${r.championId}`}
+                        </span>
                       </button>
                     </td>
-                    {!modeProfile && <td className="px-2 py-1.5 text-dim">{roleLabel(r.role)}</td>}
-                    <td className="px-2 py-1.5 text-right">
+                    {!modeProfile && (
+                      <td className="px-2 py-2 text-dim">
+                        <span className="flex items-center gap-2" title={roleLabel(r.role)}>
+                          <RoleIcon role={r.role} />
+                          {r.otherRoles.length > 0 && (
+                            <span
+                              className="rounded border border-line px-1 text-[11px]"
+                              title={`También con muestra en: ${r.otherRoles.map(roleLabel).join(', ')}`}
+                              data-testid="exp-more-roles"
+                            >
+                              +{r.otherRoles.length} {r.otherRoles.length === 1 ? 'rol' : 'roles'}
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                    )}
+                    <td className="px-2 py-2 text-right">
                       <TierBadge tier={r.tier} />
                     </td>
-                    <td
-                      className={`px-2 py-1.5 text-right font-semibold ${TEXT[wrTone(r.winrate)]}`}
-                    >
-                      {pct(r.winrate)}
+                    <td className="px-2 py-2 text-right">
+                      <WinRateCell value={r.winrate} />
                     </td>
-                    <td className="px-2 py-1.5 text-right text-dim">{pct(r.share)}</td>
-                    <td className="px-2 py-1.5 text-right text-dim">
+                    <td className="px-2 py-2 text-right text-dim">{pct(r.share)}</td>
+                    <td className="px-2 py-2 text-right text-dim">
                       {r.banRate === null ? '—' : pct(r.banRate)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-dim">{num(r.games)}</td>
+                    <td className="px-2 py-2 text-right text-dim">{num(r.games)}</td>
                   </tr>
                 );
               })}

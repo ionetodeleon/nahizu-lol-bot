@@ -23,8 +23,8 @@ export const CHIP: Record<Tone, string> = {
   neutral: 'border-line bg-panel2 text-dim',
 };
 
-/** Winrate (0–1) → tono: ≥52 % azul, ≤48 % rojo, el resto neutro. */
-export const wrTone = (wr: number): Tone => (wr >= 0.52 ? 'ally' : wr <= 0.48 ? 'bad' : 'neutral');
+/** Winrate (0–1) → tono (igual en toda la app): ≥53 % azul, <48 % rojo, 48–53 % neutro. */
+export const wrTone = (wr: number): Tone => (wr >= 0.53 ? 'ally' : wr < 0.48 ? 'bad' : 'neutral');
 
 /** Color de la letra de tier: S+ y S dorado (marca), A azul, B neutro, C apagado. */
 export const TIER_CLASS: Record<'S+' | 'S' | 'A' | 'B' | 'C', string> = {

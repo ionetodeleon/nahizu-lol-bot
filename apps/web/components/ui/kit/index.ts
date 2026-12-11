@@ -12,3 +12,7 @@ export * from './SkillGrid';
 export * from './RuneTree';
 export * from './Players';
 export * from './ImportBar';
+export * from './RoleIcon';
+export * from './FilterBar';
+export * from './WinRateCell';
+export * from './ChampionAvatar';
