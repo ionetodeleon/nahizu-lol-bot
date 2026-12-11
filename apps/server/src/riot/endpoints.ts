@@ -40,6 +40,13 @@ export type MasteryTop = z.infer<typeof MasteryTop>;
 
 export const MatchIds = z.array(z.string());
 
+/** summoner-v4: ícono y nivel del invocador (solo se usan para mostrar el perfil de otro jugador). */
+export const SummonerPublic = z.object({
+  profileIconId: z.number().int().default(0),
+  summonerLevel: z.number().int().default(0),
+});
+export type SummonerPublic = z.infer<typeof SummonerPublic>;
+
 /** account-v1: Riot ID → PUUID. */
 export const Account = z.object({ puuid: z.string() });
 
@@ -106,6 +113,12 @@ export const MatchParticipant = z.object({
   totalMinionsKilled: z.number().int().default(0),
   neutralMinionsKilled: z.number().int().default(0),
   visionScore: z.number().int().default(0),
+  /** Para el detalle expandible del historial (los 10 jugadores). */
+  riotIdGameName: z.string().optional(),
+  riotIdTagline: z.string().optional(),
+  summonerName: z.string().optional(),
+  champLevel: z.number().int().optional(),
+  totalDamageDealtToChampions: z.number().optional(),
   summoner1Id: z.number().int(),
   summoner2Id: z.number().int(),
   item0: z.number().int().default(0),
@@ -326,6 +339,14 @@ export class RiotApi {
         notFound: 'throw',
         log404: true,
       },
+    );
+  }
+
+  summoner(platform: Platform, puuid: string): Promise<SummonerPublic | null> {
+    return this.client.get(
+      platformHost(platform),
+      `/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(puuid)}`,
+      { schema: SummonerPublic, priority: Priority.scouting, ttlMs: TTL.rank },
     );
   }
 

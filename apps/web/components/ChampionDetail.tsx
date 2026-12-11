@@ -8,7 +8,7 @@ import {
   type ClientCommand,
   type MetaProfile,
 } from '@lolcoach/shared';
-import { POSITION_LABEL, num, pct } from '@/lib/format';
+import { POSITION_LABEL, num, pct, championName } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import {
   useChampionDetail,
@@ -178,14 +178,14 @@ export function ChampionDetail({
         </button>
         <ChampionAvatar
           src={champ?.icon}
-          name={champ?.name ?? `Campeón ${sel.championId}`}
+          name={championName(maps, sel.championId)}
           size="xl"
           corner={d ? <TierBadge tier={d.tier} /> : undefined}
         />
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl font-bold">
-              Build de {champ?.name ?? `Campeón ${sel.championId}`}
+              Build de {championName(maps, sel.championId)}
               {!modeProfile && (
                 <span className="font-normal text-dim"> para {roleLabel(sel.role)}</span>
               )}
@@ -318,7 +318,7 @@ export function ChampionDetail({
                         <MatchupCard
                           key={m.key}
                           icon={c?.icon}
-                          name={c?.name ?? `Campeón ${m.key}`}
+                          name={championName(maps, Number(m.key))}
                           winrate={m.winrate}
                           games={m.games}
                           reliable={m.reliable}

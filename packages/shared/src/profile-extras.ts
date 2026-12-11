@@ -32,6 +32,8 @@ export const DetailPlayer = z.object({
   damage: z.number(),
   vision: z.number(),
   win: z.boolean(),
+  level: z.number().int().default(0),
+  items: z.array(z.number().int()).default([]),
 });
 export type DetailPlayer = z.infer<typeof DetailPlayer>;
 
@@ -41,6 +43,8 @@ export const MatchDetail = z.object({
   /** El rival de tu mismo rol en el otro equipo (si el rol se conoce). */
   laneOpponent: DetailPlayer.nullable(),
   teammates: z.array(DetailPlayer),
+  /** Los 10 jugadores (tu equipo primero). */
+  players: z.array(DetailPlayer).default([]),
   teamKills: z.number().int(),
   enemyKills: z.number().int(),
 });
@@ -84,6 +88,8 @@ export function parseMatchDetail(raw: unknown, who: Who): MatchDetail | null {
       damage: num(s.totalDamageDealtToChampions),
       vision: num(s.visionScore),
       win: s.win === true,
+      level: num(s.champLevel),
+      items: [0, 1, 2, 3, 4, 5, 6].map((i) => num(s[`item${i}`])).filter((i) => i > 0),
     });
     if (parsed.success) players.push(parsed.data);
   }
@@ -100,6 +106,7 @@ export function parseMatchDetail(raw: unknown, who: Who): MatchDetail | null {
     me,
     laneOpponent: me.role ? (foes.find((p) => p.role === me.role) ?? null) : null,
     teammates: mates,
+    players: [me, ...mates, ...foes],
     teamKills: sum(mates) + me.kills,
     enemyKills: sum(foes),
   };

@@ -27,7 +27,10 @@ export function callerOf(userAgent: string | null): string {
   const ua = (userAgent ?? '').toLowerCase();
   if (ua.includes('vercel-cron')) return 'Vercel Cron';
   if (ua.includes('cron-job.org')) return 'cron-job.org';
-  const clean = (userAgent ?? '').replace(/[^\w .\-/]/g, '').slice(0, 40).trim();
+  const clean = (userAgent ?? '')
+    .replace(/[^\w .\-/]/g, '')
+    .slice(0, 40)
+    .trim();
   return clean || 'desconocido';
 }
 
@@ -60,20 +63,27 @@ export async function runMetaCron(
   };
   const note = async (value: string, ok = false) => {
     try {
-      await kv?.set('cron:meta:last', JSON.stringify({ at: now, result: value, ok, by }), 30 * 86_400);
+      await kv?.set(
+        'cron:meta:last',
+        JSON.stringify({ at: now, result: value, ok, by }),
+        30 * 86_400,
+      );
     } catch {
       /* el registro es opcional */
     }
   };
   try {
     for (const status of ['in_progress', 'queued']) {
-      const r = await doFetch(
-        `${api}/workflows/${env.workflow}/runs?status=${status}&per_page=1`,
-        { headers },
-      );
+      const r = await doFetch(`${api}/workflows/${env.workflow}/runs?status=${status}&per_page=1`, {
+        headers,
+      });
       if (!r.ok) {
         await note(`error al consultar corridas: HTTP ${r.status}`);
-        return { ok: false, status: 502, error: `GitHub respondió ${r.status} al consultar corridas.` };
+        return {
+          ok: false,
+          status: 502,
+          error: `GitHub respondió ${r.status} al consultar corridas.`,
+        };
       }
       const body = (await r.json()) as { total_count?: number };
       if ((body.total_count ?? 0) > 0) {
@@ -88,7 +98,11 @@ export async function runMetaCron(
     });
     if (res.status !== 204) {
       await note(`error al lanzar: HTTP ${res.status}`);
-      return { ok: false, status: 502, error: `GitHub respondió ${res.status} al lanzar el workflow.` };
+      return {
+        ok: false,
+        status: 502,
+        error: `GitHub respondió ${res.status} al lanzar el workflow.`,
+      };
     }
     await note('lanzada', true);
     return { ok: true, action: 'dispatched' };

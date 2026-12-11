@@ -3,7 +3,7 @@
 import { parseRunePageKey, PROFILE_NAME, count } from '@lolcoach/shared';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { useChampionDetail, type ChampionDetail } from '@/lib/useExplorer';
-import { num, pct } from '@/lib/format';
+import { num, pct, spellName } from '@/lib/format';
 import { Panel } from '@/components/ui/kit/Panel';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
@@ -100,7 +100,7 @@ function Column({
               <GameImage
                 key={id}
                 src={maps.spells.get(id)?.icon}
-                alt={maps.spells.get(id)?.name ?? `Hechizo ${id}`}
+                alt={spellName(maps, id)}
                 title={maps.spells.get(id)?.name}
                 className="size-8 rounded border border-line"
               />

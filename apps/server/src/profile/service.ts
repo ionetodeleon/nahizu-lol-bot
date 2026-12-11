@@ -103,6 +103,7 @@ export class ProfileService {
       ranked: [],
       highest: null,
       matches: [],
+      playedWith: [],
       lpHistory: [],
       masteries: [],
       reference: null,
@@ -150,11 +151,13 @@ export class ProfileService {
               gameName: summoner.gameName,
               tagLine: summoner.tagLine,
               level: summoner.summonerLevel,
+              profileIconId: summoner.profileIconId ?? 0,
             }
           : null,
         ranked: queues,
         highest,
         matches,
+        playedWith: [],
         lpHistory: this.lpHistory(key),
         masteries: parseMastery(masteryRaw),
         reference: real ?? approxReference(ROLE_BENCHMARK, shares),
@@ -169,6 +172,7 @@ export class ProfileService {
               gameName: summoner.gameName,
               tagLine: summoner.tagLine,
               level: summoner.summonerLevel,
+              profileIconId: summoner.profileIconId ?? 0,
             }
           : null,
       );

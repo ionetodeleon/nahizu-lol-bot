@@ -9,7 +9,10 @@ export function useProfile(active: boolean): {
   data: ProfileData | null;
   loading: boolean;
   error: boolean;
+  /** Vuelve a pedir el perfil al cliente (ignora lo guardado). */
+  refresh: () => void;
 } {
+  const [nonce, setNonce] = useState(0);
   const [data, setData] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -18,7 +21,7 @@ export function useProfile(active: boolean): {
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`${SERVER_URL}/api/profile`);
+        const res = await fetch(`${SERVER_URL}/api/profile${nonce > 0 ? '?force=1' : ''}`);
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as ProfileData;
         if (!cancelled) {
@@ -37,8 +40,8 @@ export function useProfile(active: boolean): {
       cancelled = true;
       clearInterval(t);
     };
-  }, [active]);
-  return { data, loading, error };
+  }, [active, nonce]);
+  return { data, loading, error, refresh: () => setNonce((n) => n + 1) };
 }
 
 /** "Jugaste con": compañeros que se repiten en tus últimas partidas (se pide aparte porque lee el detalle de cada una). */

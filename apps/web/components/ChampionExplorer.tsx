@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { PROFILE_NAME, type ClientCommand, type MetaProfile } from '@lolcoach/shared';
-import { POSITION_LABEL, num, pct } from '@/lib/format';
+import { POSITION_LABEL, num, pct, championName } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { useTierList, type PatchChoice, type TierRow } from '@/lib/useExplorer';
 import { TIER_CLASS } from '@/components/ui/kit/tone';
@@ -182,12 +182,12 @@ export function ChampionExplorer({
               >
                 <ChampionAvatar
                   src={c?.icon}
-                  name={c?.name ?? `Campeón ${r.championId}`}
+                  name={championName(maps, r.championId)}
                   size="lg"
                   corner={r.tier ? <TierBadge tier={r.tier} /> : undefined}
                 />
                 <span className="w-full truncate text-xs font-semibold">
-                  {c?.name ?? `Campeón ${r.championId}`}
+                  {championName(maps, r.championId)}
                 </span>
               </button>
             );
@@ -232,10 +232,8 @@ export function ChampionExplorer({
                         className="flex items-center gap-3 rounded-md text-left hover:text-accent"
                         data-testid="exp-champ"
                       >
-                        <ChampionAvatar src={c?.icon} name={c?.name ?? `Campeón ${r.championId}`} />
-                        <span className="font-semibold">
-                          {c?.name ?? `Campeón ${r.championId}`}
-                        </span>
+                        <ChampionAvatar src={c?.icon} name={championName(maps, r.championId)} />
+                        <span className="font-semibold">{championName(maps, r.championId)}</span>
                       </button>
                     </td>
                     {!modeProfile && (

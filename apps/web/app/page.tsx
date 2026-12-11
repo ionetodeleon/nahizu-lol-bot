@@ -372,6 +372,7 @@ export default function HomePage() {
                   <ProfileScreen
                     maps={maps}
                     lookupId={lookupId}
+                    version={state.ddragonVersion}
                     onCloseLookup={() => setLookupId(null)}
                   />
                 ) : section === 'patch' ? (
@@ -386,7 +387,12 @@ export default function HomePage() {
                     initialQuery={champQuery}
                   />
                 ) : view === 'lobby' ? (
-                  <ProfileScreen maps={maps} />
+                  <ProfileScreen
+                    maps={maps}
+                    version={state.ddragonVersion}
+                    scouting={state.scouting}
+                    riotState={c?.riotApi}
+                  />
                 ) : view === 'champ_select' ? (
                   <ChampSelectPanel
                     state={state.champSelect}

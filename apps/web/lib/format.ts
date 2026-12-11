@@ -13,9 +13,9 @@ export const dec = (n: number, digits = 1) =>
 /** Porcentaje en español con espacio antes del %: `pct(0.4962)` → «49,6 %» (de una fracción 0–1). Con `digits = 0`: «50 %». */
 export const pct = (fraction: number, digits = 1) => `${dec(fraction * 100, digits)} %`;
 
-/** Nombre del ítem; si Data Dragon no lo conoce, "ítem desconocido (id)": nunca el número pelado. */
+/** Nombre del ítem; si Data Dragon no lo conoce no se muestra el número: «Cargando…» (catálogo vacío) o «Ítem nuevo». */
 export const itemName = (maps: DdragonMaps, id: number): string =>
-  maps.items.get(normalizeItemId(id))?.name ?? `ítem desconocido (${id})`;
+  maps.items.get(normalizeItemId(id))?.name ?? (maps.items.size === 0 ? 'Cargando…' : 'Ítem nuevo');
 
 export const POSITION_LABEL: Record<string, string> = {
   top: 'Superior',
@@ -28,3 +28,22 @@ export const POSITION_LABEL: Record<string, string> = {
 /** Splash art de Data Dragon (no depende de la versión del parche). */
 export const splashUrl = (championId: string) =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${championId}_0.jpg`;
+
+/**
+ * Nombres de Data Dragon que NUNCA muestran un número. Con el catálogo todavía vacío (cargando, con reintentos) dicen «Cargando…»;
+ * con el catálogo cargado y el id desconocido (un campeón más nuevo que el catálogo) dicen «Campeón nuevo».
+ */
+export function championName(maps: DdragonMaps, id: number): string {
+  const c = maps.champions.get(id);
+  if (c) return c.name;
+  return maps.champions.size === 0 ? 'Cargando…' : 'Campeón nuevo';
+}
+export function spellName(maps: DdragonMaps, id: number): string {
+  return maps.spells.get(id)?.name ?? (maps.spells.size === 0 ? 'Cargando…' : 'Hechizo');
+}
+export function runeName(maps: DdragonMaps, id: number): string {
+  return maps.runes.get(id)?.name ?? (maps.runes.size === 0 ? 'Cargando…' : 'Runa');
+}
+export function treeName(maps: DdragonMaps, id: number): string {
+  return maps.trees.get(id)?.name ?? (maps.trees.size === 0 ? 'Cargando…' : 'Árbol de runas');
+}

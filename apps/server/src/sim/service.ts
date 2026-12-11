@@ -103,6 +103,7 @@ export class SimService {
       gameName: 'Simulador',
       tagLine: 'LAS',
       summonerLevel: 100,
+      profileIconId: 29,
     });
     this.setPhase('Lobby');
     this.timer = setInterval(() => this.tick(), this.tickMs);

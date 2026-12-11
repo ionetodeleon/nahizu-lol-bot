@@ -11,6 +11,10 @@ function fakeMatch(puuid: string, i: number): Match {
   const me = {
     participantId: 1,
     puuid,
+    riotIdGameName: 'Hide on bush',
+    riotIdTagline: 'KR1',
+    champLevel: 16,
+    totalDamageDealtToChampions: 24000,
     championId: CHAMPS[i % CHAMPS.length]!,
     championName: 'Fake',
     teamId: 100,
@@ -39,6 +43,43 @@ function fakeMatch(puuid: string, i: number): Match {
       ],
     },
   };
+  const NAMES = [
+    'Aiko#LAS',
+    'Bruno#LAS',
+    'Carla#LAS',
+    'Dante#LAS',
+    'Eli#LAS',
+    'Fede#LAS',
+    'Gus#LAS',
+    'Hana#LAS',
+    'Ivo#LAS',
+  ];
+  const others = NAMES.map((n, k) => ({
+    ...me,
+    participantId: k + 2,
+    puuid: `p-${n}-${k < 2 ? 0 : i}`,
+    riotIdGameName: n.split('#')[0],
+    riotIdTagline: n.split('#')[1],
+    championId: CHAMPS[(i + k + 1) % CHAMPS.length]!,
+    teamId: k < 4 ? 100 : 200,
+    teamPosition: [
+      'TOP',
+      'JUNGLE',
+      'BOTTOM',
+      'UTILITY',
+      'TOP',
+      'JUNGLE',
+      'MIDDLE',
+      'BOTTOM',
+      'UTILITY',
+    ][k]!,
+    win: k < 4 ? win : !win,
+    kills: (k * 3 + i) % 9,
+    deaths: (k + i) % 7,
+    assists: (k * 2 + i) % 12,
+    champLevel: 11 + (k % 6),
+    totalDamageDealtToChampions: 9000 + k * 2600 + i * 400,
+  }));
   return {
     metadata: { matchId: `LA2_${9_100_000 + i}` },
     info: {
@@ -46,13 +87,16 @@ function fakeMatch(puuid: string, i: number): Match {
       gameCreation: Date.now() - (i * 0.6 + 0.1) * 86_400_000,
       queueId: 420,
       gameDuration: 1500 + i * 60,
-      participants: [me],
+      participants: [me, ...others],
       teams: [],
     },
   };
 }
 
 export const fakeLookupApi: LookupApi = {
+  async summoner() {
+    return { profileIconId: 29, summonerLevel: 612 };
+  },
   async account(_p: Platform, gameName: string, tagLine: string) {
     const puuid = KNOWN.get(`${gameName}#${tagLine}`.toLowerCase());
     return puuid ? { puuid } : null;

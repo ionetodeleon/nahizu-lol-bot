@@ -25,7 +25,10 @@ export function statusOf(i: Invite, installs: number, now: number): string {
 
 export function buildRows(
   invites: Invite[],
-  usage: Map<string, Awaited<ReturnType<typeof usageMany>> extends Map<string, infer U> ? U : never>,
+  usage: Map<
+    string,
+    Awaited<ReturnType<typeof usageMany>> extends Map<string, infer U> ? U : never
+  >,
   now = Date.now(),
 ): InviteRow[] {
   return invites.map((i) => {

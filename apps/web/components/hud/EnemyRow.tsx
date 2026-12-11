@@ -348,8 +348,8 @@ export function EnemyRow({
                     <span
                       key={`${i.slot}-${i.id}`}
                       className="grid size-8 place-items-center rounded border border-dashed border-line text-xs text-dim"
-                      title={`ítem desconocido (${i.id})`}
-                      aria-label={`ítem desconocido (${i.id})`}
+                      title={`Ítem nuevo`}
+                      aria-label={`Ítem nuevo`}
                     >
                       ?
                     </span>

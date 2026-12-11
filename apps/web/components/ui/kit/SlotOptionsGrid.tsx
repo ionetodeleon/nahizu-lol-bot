@@ -38,7 +38,7 @@ export function SlotOptionsGrid({
               >
                 <GameIcon
                   src={info?.icon}
-                  name={info?.name ?? `ítem desconocido (${o.itemId})`}
+                  name={info?.name ?? 'Ítem nuevo'}
                   size="md"
                   {...(o.chosen ? { state: 'recommended' as const } : {})}
                 />

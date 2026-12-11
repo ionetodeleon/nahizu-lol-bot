@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PERSONAL } from '@lolcoach/shared';
 import { useToast } from '@/components/ui/Toast';
-import { POSITION_LABEL, pct } from '@/lib/format';
+import { POSITION_LABEL, championName, pct } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import {
   usePersonal,
@@ -101,7 +101,7 @@ export function MyStatsCard({ maps }: { maps: DdragonMaps }) {
       .split(',')
       .map((n) => maps.spells.get(Number(n))?.name ?? n)
       .join(' + ');
-  const champName = (id: number) => maps.champions.get(id)?.name ?? `Campeón ${id}`;
+  const champName = (id: number) => championName(maps, id);
 
   return (
     <section className="rounded-2xl border border-line bg-panel p-4 sm:p-5" data-testid="my-stats">

@@ -4,6 +4,27 @@ import { z } from 'zod';
  * Perfil del jugador (pantalla de lobby). Todo sale de la LCU del propio cliente (rango, partidas recientes), así que funciona SIN key de Riot.
  * Las funciones de acá son puras: puntaje de desempeño, insignias, resúmenes, gráfico de LP, radar y paginado.
  */
+/** Un jugador de una partida terminada (los 10): para el detalle expandible del historial. Son jugadores de partidas ya jugadas, no de una en curso. */
+export const MatchPlayer = z.object({
+  teamId: z.number().int(),
+  championId: z.number().int(),
+  /** `Nombre#TAG` (o el nombre de invocador). */
+  name: z.string(),
+  puuid: z.string().optional(),
+  role: z.string().default(''),
+  level: z.number().int().default(0),
+  kills: z.number().int(),
+  deaths: z.number().int(),
+  assists: z.number().int(),
+  cs: z.number().int(),
+  damage: z.number().default(0),
+  items: z.array(z.number().int()).default([]),
+  win: z.boolean(),
+  /** `true` para el dueño del perfil. */
+  me: z.boolean().default(false),
+});
+export type MatchPlayer = z.infer<typeof MatchPlayer>;
+
 export const ProfileMatch = z.object({
   gameId: z.number(),
   championId: z.number().int(),
@@ -25,6 +46,8 @@ export const ProfileMatch = z.object({
   createdAt: z.number(),
   /** Asesinatos totales de tu equipo (si se conocen: sale del detalle de la partida). Sirve para la participación en las muertes. */
   teamKills: z.number().int().optional(),
+  /** Los 10 jugadores (si el origen los trae: la búsqueda de otro jugador sí; el perfil propio los pide al abrir la partida). */
+  players: z.array(MatchPlayer).optional(),
   /** Hechizos de invocador (ids), en el orden D, F. Vacío si el origen no los trae. */
   spells: z.array(z.number().int()).default([]),
   /** Runa clave y estilos (árbol principal y secundario). Solo ids: los nombres e íconos salen de Data Dragon. */
@@ -99,12 +122,29 @@ export const ProfileData = z.object({
   /** Por qué no hay datos (cliente cerrado, sin partidas…). */
   reason: z.string().optional(),
   summoner: z
-    .object({ gameName: z.string(), tagLine: z.string(), level: z.number().int() })
+    .object({
+      gameName: z.string(),
+      tagLine: z.string(),
+      level: z.number().int(),
+      /** 0 = no se conoce. */
+      profileIconId: z.number().int().default(0),
+    })
     .nullable(),
   ranked: z.array(RankedQueue).default([]),
   /** Mejor rango de la temporada, si la LCU lo informa. */
   highest: z.object({ tier: z.string(), division: z.string() }).nullable().default(null),
   matches: z.array(ProfileMatch).default([]),
+  /** «Jugaste con»: compañeros que se repiten en las últimas partidas (solo la búsqueda de otro jugador lo trae; el propio usa `/api/profile/duos`). */
+  playedWith: z
+    .array(
+      z.object({
+        name: z.string(),
+        games: z.number().int(),
+        wins: z.number().int(),
+        winrate: z.number(),
+      }),
+    )
+    .default([]),
   lpHistory: z.array(LpPoint).default([]),
   /** Tus mejores campeones por maestría (de la LCU). */
   masteries: z.array(Mastery).default([]),

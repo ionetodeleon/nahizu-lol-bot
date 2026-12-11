@@ -11,7 +11,7 @@ import {
   type AugmentTier,
   type LiveSnapshot,
 } from '@lolcoach/shared';
-import { itemName, pct, num } from '@/lib/format';
+import { championName, itemName, pct, num } from '@/lib/format';
 import { useAugments } from '@/lib/useAugments';
 import type { DdragonMaps } from '@/lib/useDdragon';
 
@@ -215,7 +215,7 @@ export function AugmentsCard({
           <ul className="flex flex-wrap gap-2">
             {data.partners.map((p) => (
               <li key={p.championId} className="rounded-lg border border-line px-2 py-1 text-sm">
-                {maps.champions.get(p.championId)?.name ?? `Campeón ${p.championId}`}{' '}
+                {championName(maps, p.championId)}{' '}
                 <span className="tabular-nums text-dim">
                   {SHOW_AUGMENT_WINRATES ? `${pct(p.winrate)} · ` : ''}uso{' '}
                   {pct(p.games / Math.max(1, data.games))} · n={num(p.games)}

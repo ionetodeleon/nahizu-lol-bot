@@ -70,4 +70,24 @@ describe('LookupService', () => {
     const m = await fakeLookupApi.scoutMatch('la2', 'LA2_9100000');
     expect(matchToProfile(m!, 'otro')).toBeNull();
   });
+
+  it('ícono y nivel de summoner-v4, los 10 jugadores por partida y «Jugaste con» (compañeros repetidos)', async () => {
+    const r = await svc(base()).lookup('Hide on bush#KR1');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.profile.summoner).toMatchObject({ profileIconId: 29, level: 612 });
+    const m = r.profile.matches[0]!;
+    expect(m.players).toHaveLength(10);
+    expect(m.players!.filter((p) => p.me)).toHaveLength(1);
+    expect(m.players![0]!.teamId).toBe(100); // su equipo primero
+    expect(m.players!.every((p) => p.name.includes('#'))).toBe(true);
+    expect(r.profile.playedWith.map((d) => d.name)).toEqual(['Aiko#LAS', 'Bruno#LAS']);
+    expect(r.profile.playedWith[0]).toMatchObject({ games: 10 });
+  });
+
+  it('sin summoner-v4 el perfil igual sale (sin ícono)', async () => {
+    const { summoner: _s, ...api } = fakeLookupApi;
+    const r = await svc(api as LookupApi).lookup('Hide on bush#KR1');
+    expect(r.ok && r.profile.summoner?.profileIconId).toBe(0);
+  });
 });

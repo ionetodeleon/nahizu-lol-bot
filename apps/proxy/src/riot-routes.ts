@@ -108,6 +108,14 @@ export const RIOT_ROUTES: RiotRoute[] = [
     ttlSec: day,
   },
   {
+    name: 'summoner/by-puuid',
+    scope: 'platform',
+    pattern: /^\/lol\/summoner\/v4\/summoners\/by-puuid\/([^/]+)$/,
+    params: z.tuple([puuid]),
+    output: z.object({ profileIconId: z.number() }).passthrough(),
+    ttlSec: 3600,
+  },
+  {
     name: 'league/by-puuid',
     scope: 'platform',
     pattern: /^\/lol\/league\/v4\/entries\/by-puuid\/([^/]+)$/,

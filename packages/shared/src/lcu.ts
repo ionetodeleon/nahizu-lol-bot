@@ -6,6 +6,8 @@ export const SummonerInfo = z.object({
   gameName: z.string(),
   tagLine: z.string(),
   summonerLevel: z.number().int(),
+  /** Ícono de invocador (Data Dragon `profileicon/{id}.png`). */
+  profileIconId: z.number().int().optional(),
 });
 export type SummonerInfo = z.infer<typeof SummonerInfo>;
 

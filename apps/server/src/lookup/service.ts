@@ -1,5 +1,6 @@
 import {
   splitRiotId,
+  type MatchPlayer,
   type Mastery,
   type Platform,
   type ProfileData,
@@ -12,6 +13,11 @@ import { RiotApiError, RiotAuthError } from '../riot/client';
 export interface LookupApi {
   account(platform: Platform, gameName: string, tagLine: string): Promise<{ puuid: string } | null>;
   leagueEntries(platform: Platform, puuid: string): Promise<LeagueEntries | null>;
+  /** Ícono y nivel (summoner-v4). Opcional: sin esto el perfil queda sin ícono. */
+  summoner?(
+    platform: Platform,
+    puuid: string,
+  ): Promise<{ profileIconId: number; summonerLevel: number } | null>;
   masteryTop(
     platform: Platform,
     puuid: string,
@@ -64,6 +70,29 @@ export function matchToProfile(m: Match, puuid: string): ProfileMatch | null {
     items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6].filter((i) => i > 0),
     createdAt: m.info.gameCreation ?? 0,
     teamKills,
+    players: m.info.participants
+      .map((x): MatchPlayer => {
+        const name = [x.riotIdGameName ?? x.summonerName ?? '', x.riotIdTagline ?? ''];
+        return {
+          teamId: x.teamId,
+          championId: x.championId,
+          name: name[0] ? (name[1] ? `${name[0]}#${name[1]}` : name[0]) : 'Jugador',
+          ...(x.puuid ? { puuid: x.puuid } : {}),
+          role: POSITION[x.teamPosition] ?? '',
+          level: x.champLevel ?? 0,
+          kills: x.kills,
+          deaths: x.deaths,
+          assists: x.assists,
+          cs: x.totalMinionsKilled + x.neutralMinionsKilled,
+          damage: x.totalDamageDealtToChampions ?? 0,
+          items: [x.item0, x.item1, x.item2, x.item3, x.item4, x.item5, x.item6].filter(
+            (i) => i > 0,
+          ),
+          win: x.win,
+          me: x.puuid === puuid,
+        };
+      })
+      .sort((a, b) => (a.teamId === p.teamId ? -1 : 1) - (b.teamId === p.teamId ? -1 : 1)),
     spells: [p.summoner1Id, p.summoner2Id].filter((i) => i > 0),
     runes:
       keystone > 0
@@ -74,6 +103,28 @@ export function matchToProfile(m: Match, puuid: string): ProfileMatch | null {
           }
         : null,
   };
+}
+
+/** «Jugaste con»: compañeros que se repiten (2 partidas o más) en las partidas leídas. */
+export function playedWith(matches: readonly ProfileMatch[], limit = 5): ProfileData['playedWith'] {
+  const by = new Map<string, { name: string; games: number; wins: number }>();
+  for (const m of matches) {
+    const mine = m.players?.find((x) => x.me);
+    if (!mine) continue;
+    for (const x of m.players ?? []) {
+      if (x.me || x.teamId !== mine.teamId) continue;
+      const key = x.puuid ?? x.name.toLowerCase();
+      const e = by.get(key) ?? { name: x.name, games: 0, wins: 0 };
+      e.games++;
+      if (m.win) e.wins++;
+      by.set(key, e);
+    }
+  }
+  return [...by.values()]
+    .filter((e) => e.games >= 2)
+    .map((e) => ({ ...e, winrate: e.wins / e.games }))
+    .sort((a, b) => b.games - a.games || b.winrate - a.winrate)
+    .slice(0, limit);
 }
 
 export interface LookupOptions {
@@ -119,10 +170,11 @@ export class LookupService {
     try {
       const acc = await api.account(platform, id.gameName, id.tagLine);
       if (!acc) return this.notFound(id);
-      const [entries, masteries, ids] = await Promise.all([
+      const [entries, masteries, ids, sm] = await Promise.all([
         api.leagueEntries(platform, acc.puuid).catch(() => null),
         api.masteryTop(platform, acc.puuid, 5).catch(() => []),
         api.recentMatchIds(platform, acc.puuid, LOOKUP_MATCHES).catch(() => []),
+        api.summoner?.(platform, acc.puuid).catch(() => null) ?? Promise.resolve(null),
       ]);
       const detail = await Promise.all(
         ids.slice(0, LOOKUP_MATCHES).map((mid) => api.scoutMatch(platform, mid).catch(() => null)),
@@ -137,8 +189,9 @@ export class LookupService {
         summoner: {
           gameName: id.gameName,
           tagLine: id.tagLine,
-          // La API pública no entrega el nivel sin otro pedido: 0 = desconocido (la pantalla lo oculta).
-          level: 0,
+          // 0 = desconocido (la pantalla lo oculta).
+          level: sm?.summonerLevel ?? 0,
+          profileIconId: sm?.profileIconId ?? 0,
         },
         ranked: (entries ?? []).map((e) => ({
           queueType: e.queueType,
@@ -151,6 +204,7 @@ export class LookupService {
         })),
         highest: null,
         matches,
+        playedWith: playedWith(matches),
         lpHistory: [],
         masteries: masteries.map((x): Mastery => ({
           championId: x.championId,

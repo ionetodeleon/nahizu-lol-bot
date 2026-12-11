@@ -20,9 +20,20 @@ import {
   roleDistribution,
   summarize,
   type ProfileData,
+  type MatchPlayer,
   type ProfileMatch,
+  type ScoutedPlayer,
 } from '@lolcoach/shared';
-import { POSITION_LABEL, num, pct, dec } from '@/lib/format';
+import {
+  POSITION_LABEL,
+  num,
+  pct,
+  dec,
+  championName,
+  spellName,
+  runeName,
+  treeName,
+} from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import { GoalsCard } from './GoalsCard';
 import { MyStatsCard } from './MyStatsCard';
@@ -31,6 +42,10 @@ import { useDuos, useMatchDetail, useProfile } from '@/lib/useProfile';
 import { useLookup } from '@/lib/useLookup';
 import { GameImage } from '@/components/ui/GameImage';
 import { Panel } from '@/components/ui/kit/Panel';
+import { PillTabs } from '@/components/ui/kit/Tabs';
+import { MatchPlayers } from './MatchPlayers';
+import { ProfileIcon } from './ProfileIcon';
+import { ScoutingPanel } from '@/components/ScoutingPanel';
 import { ChampionAvatar } from '@/components/ui/kit/ChampionAvatar';
 import { WinRateCell } from '@/components/ui/kit/WinRateCell';
 import { ItemIcon } from '@/components/ui/kit/BuildParts';
@@ -289,18 +304,14 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
           </div>
           <div className="text-xs text-dim">{ago(m.createdAt, now)}</div>
         </div>
-        <ChampionAvatar
-          src={champ?.icon}
-          name={champ?.name ?? `Campeón ${m.championId}`}
-          size="lg"
-        />
+        <ChampionAvatar src={champ?.icon} name={championName(maps, m.championId)} size="lg" />
         <div className="flex items-center gap-1" data-testid="history-loadout">
           <div className="flex flex-col gap-0.5">
             {m.spells.slice(0, 2).map((id) => (
               <Icon
                 key={id}
                 src={maps.spells.get(id)?.icon}
-                alt={maps.spells.get(id)?.name ?? `Hechizo ${id}`}
+                alt={spellName(maps, id)}
                 size="size-5"
               />
             ))}
@@ -309,12 +320,12 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
             <div className="flex flex-col gap-0.5">
               <Icon
                 src={maps.runes.get(m.runes.keystoneId)?.icon}
-                alt={maps.runes.get(m.runes.keystoneId)?.name ?? `Runa ${m.runes.keystoneId}`}
+                alt={runeName(maps, m.runes.keystoneId)}
                 size="size-5"
               />
               <Icon
                 src={maps.trees.get(m.runes.subStyleId)?.icon}
-                alt={maps.trees.get(m.runes.subStyleId)?.name ?? `Árbol ${m.runes.subStyleId}`}
+                alt={treeName(maps, m.runes.subStyleId)}
                 size="size-5"
               />
             </div>
@@ -363,12 +374,7 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
       </button>
       {open && (
         <div className="border-t border-line/60 p-3 text-sm" data-testid="history-detail">
-          <div className="flex flex-wrap gap-1.5">
-            {m.items.map((id, i) => (
-              <ItemIcon key={`${id}-${i}`} id={id} items={maps.items} size="md" />
-            ))}
-          </div>
-          <p className="num mt-2 flex flex-wrap gap-x-5 gap-y-1 text-dim">
+          <p className="num flex flex-wrap gap-x-5 gap-y-1 text-dim">
             {m.gold !== undefined && <span>Oro {num(m.gold)}</span>}
             {m.damage !== undefined && <span>Daño a campeones {num(m.damage)}</span>}
             {m.vision !== undefined && <span>Visión {num(m.vision)}</span>}
@@ -381,8 +387,38 @@ function HistoryRow({ m, maps, now }: { m: ProfileMatch; maps: DdragonMaps; now:
   );
 }
 
+/** Los 10 jugadores de la partida: vienen con la partida (búsqueda de otro jugador) o del detalle del cliente (perfil propio). */
+function playersOf(m: ProfileMatch, d: MatchDetailLike | null | undefined): MatchPlayer[] | null {
+  if (m.players && m.players.length > 0) return m.players;
+  if (!d || d.players.length === 0) return null;
+  return d.players.map((p) => ({
+    teamId: p.teamId,
+    championId: p.championId,
+    name: p.name,
+    ...(p.puuid ? { puuid: p.puuid } : {}),
+    role: p.role,
+    level: p.level,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    cs: p.cs,
+    damage: p.damage,
+    items: p.items,
+    win: p.win,
+    me: p.participantId === d.me.participantId,
+  }));
+}
+type MatchDetailLike = NonNullable<ReturnType<typeof useMatchDetail>>;
+
 function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
-  const d = useMatchDetail(m.gameId, true);
+  const d = useMatchDetail(m.gameId, !m.players);
+  const players = playersOf(m, d);
+  if (m.players && m.players.length > 0)
+    return (
+      <div className="mt-3">
+        <MatchPlayers players={m.players} maps={maps} />
+      </div>
+    );
   if (d === undefined)
     return <p className="mt-2 text-xs text-dim">Leyendo el detalle de la partida…</p>;
   if (d === null)
@@ -394,7 +430,6 @@ function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
   const part =
     d.teamKills > 0 ? Math.round(((d.me.kills + d.me.assists) / d.teamKills) * 100) : null;
   const foe = d.laneOpponent;
-  const foeChamp = foe ? maps.champions.get(foe.championId) : undefined;
   const row = (label: string, a: number, b: number, fmt: (n: number) => string = num) => (
     <tr key={label} className="border-t border-line/50">
       <td className="py-1 text-dim">{label}</td>
@@ -404,6 +439,7 @@ function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
   );
   return (
     <div className="mt-3" data-testid="lane-detail">
+      {players && <MatchPlayers players={players} maps={maps} />}
       {part !== null && (
         <p className="text-xs text-dim" data-testid="participation">
           Participaste en el {part}% de los asesinatos de tu equipo ({d.me.kills + d.me.assists} de{' '}
@@ -416,7 +452,7 @@ function LaneDetail({ m, maps }: { m: ProfileMatch; maps: DdragonMaps }) {
             className="text-xs font-semibold uppercase tracking-wide text-dim"
             data-testid="lane-title"
           >
-            Rival de línea · {foeChamp?.name ?? `Campeón ${foe.championId}`} ({foe.name})
+            Rival de línea · {championName(maps, foe.championId)} ({foe.name})
           </div>
           <table className="num mt-1 w-full max-w-md text-sm">
             <thead className="text-xs text-dim">
@@ -511,9 +547,9 @@ function MasteryCard({ masteries, maps }: { masteries: readonly Mastery[]; maps:
             const ch = maps.champions.get(m.championId);
             return (
               <li key={m.championId} className="flex items-center gap-3" data-testid="mastery-row">
-                <Icon src={ch?.icon} alt={ch?.name ?? `Campeón ${m.championId}`} size="size-9" />
+                <Icon src={ch?.icon} alt={championName(maps, m.championId)} size="size-9" />
                 <span className="min-w-0 flex-1 break-words font-semibold">
-                  {ch?.name ?? `Campeón ${m.championId}`}
+                  {championName(maps, m.championId)}
                 </span>
                 <span className="num text-dim">
                   nivel {m.level} · {num(m.points)} pts
@@ -557,18 +593,147 @@ function DuosCard() {
   );
 }
 
+function PlayedWithCard({
+  rows,
+}: {
+  rows: ReadonlyArray<{ name: string; games: number; winrate: number }>;
+}) {
+  return (
+    <Card title="Jugaste con" testId="profile-duos">
+      {rows.length === 0 ? (
+        <p className="text-sm text-dim">
+          Todavía no repitió compañeros en estas partidas (hacen falta 2 juntos).
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2 text-sm">
+          {rows.map((d) => (
+            <li
+              key={d.name}
+              className="flex items-baseline justify-between gap-3"
+              data-testid="duo-row"
+            >
+              <span className="min-w-0 break-words font-semibold">{d.name}</span>
+              <span className="num shrink-0 text-dim">
+                {count(d.games, 'partida', 'partidas')} ·{' '}
+                <WinRateCell value={d.winrate} digits={0} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Estadísticas por campeón de las partidas leídas (todas, no solo las 5 de arriba). */
+function ChampionsTab({ matches, maps }: { matches: readonly ProfileMatch[]; maps: DdragonMaps }) {
+  const rows = championTable([...matches]);
+  const byChamp = new Map<number, { cs: number; min: number; roles: Map<string, number> }>();
+  for (const m of matches) {
+    const e = byChamp.get(m.championId) ?? { cs: 0, min: 0, roles: new Map() };
+    e.cs += m.cs;
+    e.min += m.durationSec / 60;
+    if (m.role) e.roles.set(m.role, (e.roles.get(m.role) ?? 0) + 1);
+    byChamp.set(m.championId, e);
+  }
+  return (
+    <Card title="Estadísticas de campeones" testId="profile-champions-tab">
+      {rows.length === 0 ? (
+        <p className="text-sm text-dim">Todavía no hay partidas para mostrar.</p>
+      ) : (
+        <table className="num w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-dim">
+            <tr>
+              <th className="pb-2 font-medium">Campeón</th>
+              <th className="pb-2 text-right font-medium">Partidas</th>
+              <th className="pb-2 text-right font-medium">Win rate</th>
+              <th className="pb-2 text-right font-medium">KDA</th>
+              <th className="pb-2 text-right font-medium">CS/min</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => {
+              const ch = maps.champions.get(c.championId);
+              const e = byChamp.get(c.championId);
+              return (
+                <tr key={c.championId} className="border-t border-line/60" data-testid="champ-row">
+                  <td className="py-1.5">
+                    <span className="flex items-center gap-2">
+                      <ChampionAvatar
+                        src={ch?.icon}
+                        name={championName(maps, c.championId)}
+                        size="md"
+                      />
+                      <span className="break-words">{championName(maps, c.championId)}</span>
+                    </span>
+                  </td>
+                  <td className="text-right">{c.games}</td>
+                  <td className="text-right">
+                    <WinRateCell value={c.winrate} digits={0} />
+                  </td>
+                  <td className="text-right">{dec(c.kda, 1)}</td>
+                  <td className="text-right">{e && e.min > 0 ? dec(e.cs / e.min, 1) : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
+/** «Partida en vivo»: el scouting que ya existe (solo tu partida; la de otro jugador no se consulta). */
+function LiveTab({
+  external,
+  scouting,
+  maps,
+  riotState,
+}: {
+  external: boolean;
+  scouting: ScoutedPlayer[];
+  maps: DdragonMaps;
+  riotState: string | undefined;
+}) {
+  return (
+    <Card title="Partida en vivo" testId="profile-live">
+      {external ? (
+        <p className="text-sm text-dim" data-testid="live-empty">
+          La partida en vivo de otros jugadores no se consulta: solo veo la tuya.
+        </p>
+      ) : scouting.length === 0 ? (
+        <p className="text-sm text-dim" data-testid="live-empty">
+          No estás en una partida. Cuando empiece una, acá ves a los jugadores con su rango, su
+          maestría y sus etiquetas.
+        </p>
+      ) : (
+        <ScoutingPanel players={scouting} maps={maps} riotState={riotState} />
+      )}
+    </Card>
+  );
+}
+
 /** Pantalla de lobby = tu perfil (rango, últimas partidas, desempeño). Todo viene del cliente de LoL: no necesita key de Riot. */
 export function ProfileScreen({
   maps,
   lookupId = null,
   onCloseLookup,
+  version = null,
+  scouting = [],
+  riotState,
 }: {
   maps: DdragonMaps;
+  /** Versión de Data Dragon (para el ícono de invocador). */
+  version?: string | null;
+  /** Jugadores de la partida actual con scouting (pestaña «Partida en vivo»). */
+  scouting?: ScoutedPlayer[];
+  riotState?: string | undefined;
   /** Riot ID de otro jugador (buscador): muestra su perfil con la misma pantalla, sin lo que es solo tuyo (metas, foco, dúos). */
   lookupId?: string | null;
   onCloseLookup?: () => void;
 }) {
   const own = useProfile(!lookupId);
+  const [tab, setTab] = useState<'resumen' | 'campeones' | 'vivo'>('resumen');
   const other = useLookup(lookupId);
   const external = lookupId !== null;
   const data = external ? other.data : own.data;
@@ -640,7 +805,10 @@ export function ProfileScreen({
   const total = (solo?.wins ?? 0) + (solo?.losses ?? 0);
 
   return (
-    <div className="grid gap-4 p-3 sm:p-6 lg:grid-cols-[minmax(0,1fr)_26rem]" data-testid="profile">
+    <div
+      className={`grid gap-4 p-3 sm:p-6 ${tab === 'resumen' ? 'lg:grid-cols-[minmax(0,1fr)_26rem]' : ''}`}
+      data-testid="profile"
+    >
       <div className="flex min-w-0 flex-col gap-4">
         <section
           className="rounded-2xl border border-accent/40 bg-panel p-4 sm:p-6"
@@ -648,17 +816,12 @@ export function ProfileScreen({
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4" data-testid="profile-header">
-              <span
-                className="relative grid size-16 shrink-0 place-items-center rounded-2xl border border-line bg-bg text-2xl font-bold text-accent"
-                aria-hidden
-              >
-                {(data.summoner?.gameName ?? 'I').slice(0, 1).toUpperCase()}
-                {data.summoner && data.summoner.level > 0 && (
-                  <span className="num absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-panel px-2 text-xs text-ink">
-                    {data.summoner.level}
-                  </span>
-                )}
-              </span>
+              <ProfileIcon
+                version={version}
+                iconId={data.summoner?.profileIconId ?? 0}
+                name={data.summoner?.gameName ?? 'Invocador'}
+                level={data.summoner?.level}
+              />
               <div>
                 <div className="text-sm font-semibold uppercase tracking-[0.14em] text-dim">
                   {external ? 'Perfil de jugador' : 'Tu perfil'}
@@ -670,6 +833,16 @@ export function ProfileScreen({
                 </h2>
                 {data.summoner && data.summoner.level > 0 && (
                   <div className="text-sm text-dim">Nivel {data.summoner.level}</div>
+                )}
+                {!external && (
+                  <button
+                    type="button"
+                    onClick={own.refresh}
+                    className="mt-2 rounded-lg border border-line px-3 py-1 text-xs font-semibold hover:border-accent"
+                    data-testid="profile-refresh"
+                  >
+                    Actualizar
+                  </button>
                 )}
                 {external && (
                   <button
@@ -724,211 +897,238 @@ export function ProfileScreen({
           )}
         </section>
 
-        {!external && (
-          <Card title="Historial de LP" testId="profile-lp">
-            <LpChart data={data} />
-          </Card>
+        <PillTabs
+          tabs={[
+            { id: 'resumen', label: 'Resumen' },
+            { id: 'campeones', label: 'Estadísticas de campeones' },
+            { id: 'vivo', label: 'Partida en vivo' },
+          ]}
+          value={tab}
+          onChange={setTab}
+          label="Secciones del perfil"
+          testId="profile-tabs"
+        />
+
+        {tab === 'campeones' && <ChampionsTab matches={matches} maps={maps} />}
+        {tab === 'vivo' && (
+          <LiveTab external={external} scouting={scouting} maps={maps} riotState={riotState} />
         )}
 
-        <Card
-          title={
-            s.games >= PROFILE_MATCH_LIMIT
-              ? `Últimas ${count(PROFILE_MATCH_LIMIT, 'partida', 'partidas')}`
-              : s.games === 1
-                ? 'Última partida'
-                : `Últimas ${count(s.games, 'partida', 'partidas')}`
-          }
-          testId="profile-summary"
-        >
-          {s.games === 0 ? (
-            <p className="text-sm text-dim">Todavía no hay partidas para mostrar.</p>
-          ) : (
-            <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
-              {[
-                ['Victorias', `${s.wins}V ${s.games - s.wins}D · ${pct(s.winrate, 0)}`],
-                ['KDA', dec(s.kda, 2)],
-                ['Promedio', `${dec(s.kills, 1)}/${dec(s.deaths, 1)}/${dec(s.assists, 1)}`],
-                ['CS/min', dec(s.csPerMin, 1)],
-                [
-                  'Racha',
-                  s.streak > 0
-                    ? count(s.streak, 'victoria', 'victorias')
-                    : count(Math.abs(s.streak), 'derrota', 'derrotas'),
-                ],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-xs uppercase tracking-wide text-dim">{k}</dt>
-                  <dd className="text-lg font-semibold">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {s.games > 0 && (
-            <ul
-              className="flex flex-wrap gap-3 border-t border-line/60 pt-3"
-              data-testid="profile-top3"
-            >
-              {champs.slice(0, 3).map((c) => {
-                const ch = maps.champions.get(c.championId);
-                return (
-                  <li key={c.championId} className="flex items-center gap-2 text-sm">
-                    <ChampionAvatar
-                      src={ch?.icon}
-                      name={ch?.name ?? `Campeón ${c.championId}`}
-                      size="md"
-                    />
-                    <span className="num">
-                      <WinRateCell value={c.winrate} digits={0} /> · {c.games} part. ·{' '}
-                      <span className="text-dim">KDA {dec(c.kda, 1)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2" data-testid="profile-queues">
-          {[
-            ['Solo/Dúo', solo],
-            ['Flex', flex],
-          ].map(([label, q]) => {
-            const qq = q as typeof solo;
-            const t = qq ? qq.wins + qq.losses : 0;
-            return (
-              <Card key={label as string} title={label as string}>
-                {qq ? (
-                  <div className="flex items-baseline justify-between gap-3">
-                    <div>
-                      <div className="text-xl font-bold text-accent">
-                        {tierName(qq.tier, qq.division)}
-                      </div>
-                      <div className="num text-sm text-dim">{qq.lp} PL</div>
-                    </div>
-                    <div className="num text-right text-sm">
-                      <div>
-                        {qq.wins}V {qq.losses}D
-                      </div>
-                      <WinRateCell value={t ? qq.wins / t : null} digits={0} />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-dim">Sin clasificar esta temporada.</p>
-                )}
+        {tab === 'resumen' && (
+          <>
+            {!external && (
+              <Card title="Historial de LP" testId="profile-lp">
+                <LpChart data={data} />
               </Card>
-            );
-          })}
-        </div>
+            )}
 
-        {!external && <GoalsCard />}
-        {!external && <FocusCard matches={matches} reference={data.reference} post={postFocus} />}
-
-        <Card title="Historial de partidas" testId="profile-history">
-          <ul className="flex flex-col gap-2">
-            {pg.rows.map((m) => (
-              <HistoryRow key={m.gameId} m={m} maps={maps} now={now} />
-            ))}
-            {pg.rows.length === 0 && <li className="text-sm text-dim">Sin partidas todavía.</li>}
-          </ul>
-          {pg.pages > 1 && (
-            <nav
-              className="mt-3 flex items-center justify-between gap-2 text-sm"
-              aria-label="Páginas del historial"
+            <Card
+              title={
+                s.games >= PROFILE_MATCH_LIMIT
+                  ? `Últimas ${count(PROFILE_MATCH_LIMIT, 'partida', 'partidas')}`
+                  : s.games === 1
+                    ? 'Última partida'
+                    : `Últimas ${count(s.games, 'partida', 'partidas')}`
+              }
+              testId="profile-summary"
             >
-              <button
-                type="button"
-                disabled={pg.page === 0}
-                onClick={() => setPage(pg.page - 1)}
-                className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
-                data-testid="history-prev"
-              >
-                ◀ Anterior
-              </button>
-              <span className="num text-dim" data-testid="history-page">
-                Página {pg.page + 1} de {pg.pages}
-              </span>
-              <button
-                type="button"
-                disabled={pg.page >= pg.pages - 1}
-                onClick={() => setPage(pg.page + 1)}
-                className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
-                data-testid="history-next"
-              >
-                Siguiente ▶
-              </button>
-            </nav>
-          )}
-        </Card>
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-4">
-        <Card title="Desempeño" testId="profile-radar-card">
-          <RadarChart matches={matches} reference={data.reference} />
-        </Card>
-        <Card title="Campeones (últimas partidas)" testId="profile-champions">
-          <table className="num w-full text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-dim">
-              <tr>
-                <th className="pb-2 font-medium">Campeón</th>
-                <th className="pb-2 text-right font-medium">Part.</th>
-                <th className="pb-2 text-right font-medium">Win rate</th>
-                <th className="pb-2 text-right font-medium">KDA</th>
-              </tr>
-            </thead>
-            <tbody>
-              {champs.map((c) => {
-                const ch = maps.champions.get(c.championId);
-                return (
-                  <tr key={c.championId} className="border-t border-line/60">
-                    <td className="py-1.5">
-                      <span className="flex items-center gap-2">
+              {s.games === 0 ? (
+                <p className="text-sm text-dim">Todavía no hay partidas para mostrar.</p>
+              ) : (
+                <dl className="num grid grid-cols-2 gap-4 sm:grid-cols-5">
+                  {[
+                    ['Victorias', `${s.wins}V ${s.games - s.wins}D · ${pct(s.winrate, 0)}`],
+                    ['KDA', dec(s.kda, 2)],
+                    ['Promedio', `${dec(s.kills, 1)}/${dec(s.deaths, 1)}/${dec(s.assists, 1)}`],
+                    ['CS/min', dec(s.csPerMin, 1)],
+                    [
+                      'Racha',
+                      s.streak > 0
+                        ? count(s.streak, 'victoria', 'victorias')
+                        : count(Math.abs(s.streak), 'derrota', 'derrotas'),
+                    ],
+                  ].map(([k, v]) => (
+                    <div key={k}>
+                      <dt className="text-xs uppercase tracking-wide text-dim">{k}</dt>
+                      <dd className="text-lg font-semibold">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {s.games > 0 && (
+                <ul
+                  className="flex flex-wrap gap-3 border-t border-line/60 pt-3"
+                  data-testid="profile-top3"
+                >
+                  {champs.slice(0, 3).map((c) => {
+                    const ch = maps.champions.get(c.championId);
+                    return (
+                      <li key={c.championId} className="flex items-center gap-2 text-sm">
                         <ChampionAvatar
                           src={ch?.icon}
-                          name={ch?.name ?? `Campeón ${c.championId}`}
+                          name={championName(maps, c.championId)}
                           size="md"
                         />
-                        <span className="break-words">{ch?.name ?? `Campeón ${c.championId}`}</span>
-                      </span>
-                    </td>
-                    <td className="text-right">{c.games}</td>
-                    <td className="text-right">
-                      <WinRateCell value={c.winrate} digits={0} />
-                    </td>
-                    <td className="text-right">{dec(c.kda, 1)}</td>
-                  </tr>
+                        <span className="num">
+                          <WinRateCell value={c.winrate} digits={0} /> · {c.games} part. ·{' '}
+                          <span className="text-dim">KDA {dec(c.kda, 1)}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+
+            <div className="grid gap-4 sm:grid-cols-2" data-testid="profile-queues">
+              {[
+                ['Solo/Dúo', solo],
+                ['Flex', flex],
+              ].map(([label, q]) => {
+                const qq = q as typeof solo;
+                const t = qq ? qq.wins + qq.losses : 0;
+                return (
+                  <Card key={label as string} title={label as string}>
+                    {qq ? (
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div>
+                          <div className="text-xl font-bold text-accent">
+                            {tierName(qq.tier, qq.division)}
+                          </div>
+                          <div className="num text-sm text-dim">{qq.lp} PL</div>
+                        </div>
+                        <div className="num text-right text-sm">
+                          <div>
+                            {qq.wins}V {qq.losses}D
+                          </div>
+                          <WinRateCell value={t ? qq.wins / t : null} digits={0} />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-dim">Sin clasificar esta temporada.</p>
+                    )}
+                  </Card>
                 );
               })}
-            </tbody>
-          </table>
-        </Card>
-        <MasteryCard masteries={data.masteries} maps={maps} />
-        {!external && <MyStatsCard maps={maps} />}
-        {!external && <DuosCard />}
-        <Card title="Roles" testId="profile-roles">
-          <ul className="flex flex-col gap-2 text-sm">
-            {roles.map((r) => (
-              <li key={r.role}>
-                <div className="flex justify-between">
-                  <span>{POSITION_LABEL[r.role] ?? 'Sin rol'}</span>
-                  <span className="num text-dim">
-                    {r.games} · {pct(r.share, 0)}
+            </div>
+
+            {!external && <GoalsCard />}
+            {!external && (
+              <FocusCard matches={matches} reference={data.reference} post={postFocus} />
+            )}
+
+            <Card title="Historial de partidas" testId="profile-history">
+              <ul className="flex flex-col gap-2">
+                {pg.rows.map((m) => (
+                  <HistoryRow key={m.gameId} m={m} maps={maps} now={now} />
+                ))}
+                {pg.rows.length === 0 && (
+                  <li className="text-sm text-dim">Sin partidas todavía.</li>
+                )}
+              </ul>
+              {pg.pages > 1 && (
+                <nav
+                  className="mt-3 flex items-center justify-between gap-2 text-sm"
+                  aria-label="Páginas del historial"
+                >
+                  <button
+                    type="button"
+                    disabled={pg.page === 0}
+                    onClick={() => setPage(pg.page - 1)}
+                    className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
+                    data-testid="history-prev"
+                  >
+                    ◀ Anterior
+                  </button>
+                  <span className="num text-dim" data-testid="history-page">
+                    Página {pg.page + 1} de {pg.pages}
                   </span>
-                </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-line">
-                  <div
-                    className="h-full bg-accent"
-                    style={{ width: `${Math.round(r.share * 100)}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <p className="text-xs text-dim">
-          Los datos salen de tu cliente de LoL (no hace falta key de Riot). El puntaje 0–10 es una
-          guía simple: KDA, farmeo contra la referencia del rol, pocas muertes y victoria.
-        </p>
+                  <button
+                    type="button"
+                    disabled={pg.page >= pg.pages - 1}
+                    onClick={() => setPage(pg.page + 1)}
+                    className="rounded-lg border border-line px-3 py-1.5 hover:border-accent disabled:opacity-40"
+                    data-testid="history-next"
+                  >
+                    Siguiente ▶
+                  </button>
+                </nav>
+              )}
+            </Card>
+          </>
+        )}
       </div>
+
+      {tab === 'resumen' && (
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title="Desempeño" testId="profile-radar-card">
+            <RadarChart matches={matches} reference={data.reference} />
+          </Card>
+          <Card title="Campeones (últimas partidas)" testId="profile-champions">
+            <table className="num w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wide text-dim">
+                <tr>
+                  <th className="pb-2 font-medium">Campeón</th>
+                  <th className="pb-2 text-right font-medium">Part.</th>
+                  <th className="pb-2 text-right font-medium">Win rate</th>
+                  <th className="pb-2 text-right font-medium">KDA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {champs.map((c) => {
+                  const ch = maps.champions.get(c.championId);
+                  return (
+                    <tr key={c.championId} className="border-t border-line/60">
+                      <td className="py-1.5">
+                        <span className="flex items-center gap-2">
+                          <ChampionAvatar
+                            src={ch?.icon}
+                            name={championName(maps, c.championId)}
+                            size="md"
+                          />
+                          <span className="break-words">{championName(maps, c.championId)}</span>
+                        </span>
+                      </td>
+                      <td className="text-right">{c.games}</td>
+                      <td className="text-right">
+                        <WinRateCell value={c.winrate} digits={0} />
+                      </td>
+                      <td className="text-right">{dec(c.kda, 1)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+          <MasteryCard masteries={data.masteries} maps={maps} />
+          {!external && <MyStatsCard maps={maps} />}
+          {external ? <PlayedWithCard rows={data.playedWith} /> : <DuosCard />}
+          <Card title="Roles" testId="profile-roles">
+            <ul className="flex flex-col gap-2 text-sm">
+              {roles.map((r) => (
+                <li key={r.role}>
+                  <div className="flex justify-between">
+                    <span>{POSITION_LABEL[r.role] ?? 'Sin rol'}</span>
+                    <span className="num text-dim">
+                      {r.games} · {pct(r.share, 0)}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+                    <div
+                      className="h-full bg-accent"
+                      style={{ width: `${Math.round(r.share * 100)}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <p className="text-xs text-dim">
+            Los datos salen de tu cliente de LoL (no hace falta key de Riot). El puntaje 0–10 es una
+            guía simple: KDA, farmeo contra la referencia del rol, pocas muertes y victoria.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

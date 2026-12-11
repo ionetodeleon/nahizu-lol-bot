@@ -117,6 +117,7 @@ export function parseSummoner(raw: unknown): SummonerInfo | null {
     gameName: r.gameName ?? r.displayName ?? '',
     tagLine: r.tagLine ?? '',
     summonerLevel: r.summonerLevel,
+    ...(r.profileIconId !== undefined ? { profileIconId: r.profileIconId } : {}),
   };
 }
 
