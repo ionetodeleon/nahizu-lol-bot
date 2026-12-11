@@ -88,6 +88,8 @@ export interface TimelineSummary {
   skillOrder: string;
   /** Primeros 3 niveles de habilidad: `QEW`. */
   skillStart: string;
+  /** Primeros 18 niveles de habilidades normales (`QWEQQRQWQ…`). */
+  skillSeq: string;
 }
 
 /** Resume el timeline de UN participante: ítems iniciales, orden de legendarios y orden de habilidades. */
@@ -177,6 +179,7 @@ export function summarizeTimeline(
     first3: legendaries.slice(0, 6).join('>'),
     skillOrder: order.join('>'),
     skillStart: letters.slice(0, 3).join(''),
+    skillSeq: letters.slice(0, 18).join(''),
   };
 }
 
@@ -240,6 +243,7 @@ export interface ParticipantRow {
   first3: string | null;
   skillOrder: string | null;
   skillStart: string | null;
+  skillSeq?: string | null;
   /** Rival de línea (mismo rol en el otro equipo) y compañero de dúo; 0/ausente = no se sabe. */
   opponent?: number;
   partner?: number;
@@ -293,6 +297,7 @@ export function participantRow(
     first3: t?.first3 ?? null,
     skillOrder: t?.skillOrder ?? null,
     skillStart: t?.skillStart ?? null,
+    skillSeq: t?.skillSeq ?? null,
   };
 }
 

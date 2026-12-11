@@ -7,6 +7,15 @@ export interface ExplorerProfile {
   profile: string;
   patch: string;
   games: number;
+  /** Parches que se pueden elegir (el vigente y el anterior si hay datos). */
+  patches?: Array<{ id: PatchChoice; patch: string }>;
+}
+export type PatchChoice = 'current' | 'previous';
+export interface SkillStep {
+  level: number;
+  letter: string;
+  games: number;
+  winrate: number;
 }
 export interface TierRow {
   championId: number;
@@ -42,6 +51,8 @@ export interface ChampionDetail {
   boots: ExplorerRow[];
   slots: Array<{ slot: number; options: ExplorerRow[] }>;
   skillOrder: ExplorerRow[];
+  /** Camino de habilidades más común nivel por nivel; `null` mientras no haya muestra. */
+  skillPath?: SkillStep[] | null;
   bestMatchups: ExplorerRow[];
   worstMatchups: ExplorerRow[];
 }
@@ -56,7 +67,7 @@ const get = async <T>(path: string): Promise<T | null> => {
 };
 
 /** Perfiles con datos y tier list del perfil/rol elegido (de la meta guardada: anda sin internet). */
-export function useTierList(profile: string, role: string) {
+export function useTierList(profile: string, role: string, patch: PatchChoice = 'current') {
   const [profiles, setProfiles] = useState<ExplorerProfile[] | null>(null);
   const [tier, setTier] = useState<{
     patch: string;
@@ -73,18 +84,19 @@ export function useTierList(profile: string, role: string) {
     let live = true;
     setTier(null);
     void get<{ patch: string; rows: TierRow[]; usedBans?: boolean; banMatches?: number }>(
-      `/api/champions?profile=${profile}${role ? `&role=${role}` : ''}`,
+      `/api/champions?profile=${profile}&patch=${patch}${role ? `&role=${role}` : ''}`,
     ).then((j) => live && setTier(j ?? { patch: '', rows: [] }));
     return () => {
       live = false;
     };
-  }, [profile, role]);
+  }, [profile, role, patch]);
   return { profiles, tier };
 }
 
 export function useChampionDetail(
   sel: { championId: number; role: string } | null,
   profile: string,
+  patch: PatchChoice = 'current',
 ) {
   const [detail, setDetail] = useState<ChampionDetail | null | undefined>(undefined);
   useEffect(() => {
@@ -92,12 +104,12 @@ export function useChampionDetail(
     let live = true;
     setDetail(undefined);
     void get<ChampionDetail>(
-      `/api/champions/${sel.championId}/${sel.role}?profile=${profile}`,
+      `/api/champions/${sel.championId}/${sel.role}?profile=${profile}&patch=${patch}`,
     ).then((j) => live && setDetail(j));
     return () => {
       live = false;
     };
-  }, [sel?.championId, sel?.role, profile]);
+  }, [sel?.championId, sel?.role, profile, patch]);
   return detail;
 }
 

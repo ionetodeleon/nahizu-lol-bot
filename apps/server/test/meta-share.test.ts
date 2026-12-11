@@ -205,6 +205,20 @@ describe('importar: la instalación de otro jugador funciona SIN recolectar nada
     expect(friend.roleCounts(777)).toEqual({ MIDDLE: 60 });
   });
 
+  it('el orden de subida viaja como skill_order con ctx «seq»: el cliente nuevo lo recupera y el viejo no lo ve', () => {
+    const author = seed('16.23', 40, { skillSeq: 'QWEQQRQWQWRWWEEREE' });
+    const file = buildMetaFile(author, '16.23', 'standard', { minSample: 10 });
+    const rows = file.groups.flatMap((g) => g.rows);
+    expect(rows.some((r) => (r[0] as string) === 'skill_seq')).toBe(false);
+    expect(rows.filter((r) => r[0] === 'skill_order' && r[2] === 'seq').length).toBeGreaterThan(10);
+    const friend = new MetaStore(openMemoryDb(), { minSample: 10 });
+    importMetaFile(friend.database(), file);
+    const g = { patch: '16.23', championId: 777, role: 'MIDDLE' };
+    expect(friend.stats(g, 'skill_seq').find((s) => s.key === 'QWEQQR')?.games).toBe(40);
+    // Lo que lee un cliente viejo (ctx vacío) no se contamina.
+    expect(friend.stats(g, 'skill_order').map((s) => s.key)).toEqual(['Q>E>W']);
+  });
+
   it('importar de nuevo reemplaza los agregados del parche (no los duplica)', () => {
     const file = buildMetaFile(seed('16.23', 40), '16.23', 'standard', { minSample: 10 });
     const friend = new MetaStore(openMemoryDb(), { minSample: 10 });

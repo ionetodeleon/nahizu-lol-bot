@@ -80,7 +80,8 @@ export class ChampionAbilities {
       const parsed = Raw.parse(raw);
       const c = parsed.data[championId] ?? Object.values(parsed.data)[0];
       if (c) {
-        const img = (dir: string, full: string) => `${DDRAGON_BASE}/cdn/${version}/img/${dir}/${full}`;
+        const img = (dir: string, full: string) =>
+          `${DDRAGON_BASE}/cdn/${version}/img/${dir}/${full}`;
         out = [
           {
             key: 'P',

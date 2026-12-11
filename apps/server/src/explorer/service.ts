@@ -1,6 +1,16 @@
 import type { MetaCategory, MetaStore } from '../meta/store';
 import { tierLetters, type MetaProfile, type TierLetter } from '@lolcoach/shared';
-import type { MetaStat } from '../meta/stats';
+import { comparePatches, type MetaStat } from '../meta/stats';
+
+/** Qué parche mirar: el vigente (o el más nuevo con datos) o el anterior, con los agregados que se conservan. */
+export type PatchChoice = 'current' | 'previous';
+
+export interface SkillStep {
+  level: number;
+  letter: string;
+  games: number;
+  winrate: number;
+}
 
 export interface ExplorerRow {
   key: string;
@@ -49,6 +59,50 @@ export class ChampionExplorer {
       : (this.store.latestPatchWithData(profile) ?? cur);
   }
 
+  /** Parche pedido: el vigente o el inmediatamente anterior con datos (si no hay anterior, el vigente). */
+  private patchChoice(profile: MetaProfile, choice: PatchChoice): string {
+    const cur = this.patchFor(profile);
+    if (choice === 'current') return cur;
+    return this.store.patchesWithData(profile).find((p) => comparePatches(p, cur) < 0) ?? cur;
+  }
+
+  /** Parches que se pueden elegir en el filtro. */
+  patchOptions(profile: MetaProfile): Array<{ id: PatchChoice; patch: string }> {
+    const cur = this.patchFor(profile);
+    const prev = this.patchChoice(profile, 'previous');
+    return prev !== cur
+      ? [
+          { id: 'current', patch: cur },
+          { id: 'previous', patch: prev },
+        ]
+      : [{ id: 'current', patch: cur }];
+  }
+
+  /**
+   * Camino de habilidades más común, nivel por nivel (1–18): en cada nivel gana la letra más jugada entre quienes siguieron el camino anterior,
+   * con sus partidas y win rate. Se corta cuando la muestra baja de 3 partidas. `null` si todavía no hay timelines con este dato.
+   */
+  skillPath(g: { patch: string; championId: number; role: string; profile: MetaProfile }) {
+    const all = this.store.stats(g, 'skill_seq');
+    if (all.length === 0) return null;
+    const steps: SkillStep[] = [];
+    let prefix = '';
+    for (let level = 1; level <= 18; level++) {
+      const next = all
+        .filter((s) => s.key.length === level && s.key.startsWith(prefix))
+        .sort((a, b) => b.games - a.games || a.key.localeCompare(b.key))[0];
+      if (!next) break;
+      steps.push({
+        level,
+        letter: next.key[level - 1]!,
+        games: next.games,
+        winrate: next.winrate,
+      });
+      prefix = next.key;
+    }
+    return steps.length >= 3 ? steps : null;
+  }
+
   /** Perfiles con datos (para mostrar solo los que sirven). */
   profiles(): Array<{ profile: MetaProfile; patch: string; games: number }> {
     const out: Array<{ profile: MetaProfile; patch: string; games: number }> = [];
@@ -65,8 +119,9 @@ export class ChampionExplorer {
   tierList(
     profile: MetaProfile,
     role: string | null,
+    choice: PatchChoice = 'current',
   ): { patch: string; rows: TierRow[]; usedBans: boolean; banMatches: number } {
-    const patch = this.patchFor(profile);
+    const patch = this.patchChoice(profile, choice);
     const all = this.store.roleTotals(patch, profile);
     const perRole = new Map<string, number>();
     for (const r of all) perRole.set(r.role, (perRole.get(r.role) ?? 0) + r.games);
@@ -131,8 +186,10 @@ export class ChampionExplorer {
     };
   }
 
-  detail(championId: number, role: string, profile: MetaProfile) {
-    const patch = this.store.patches(championId, role, profile)[0] ?? this.patchFor(profile);
+  detail(championId: number, role: string, profile: MetaProfile, choice: PatchChoice = 'current') {
+    const wanted = this.patchChoice(profile, choice);
+    const mine = this.store.patches(championId, role, profile);
+    const patch = mine.find((p) => comparePatches(p, wanted) <= 0) ?? mine[0] ?? wanted;
     const g = { patch, championId, role, profile };
     const total = this.store.total(g);
     const top = (c: MetaCategory, limit: number, ctx = '') =>
@@ -150,14 +207,14 @@ export class ChampionExplorer {
       .filter((s) => s.games >= Math.max(10, this.store.opts.minSample / 2))
       .map(row);
     const byWr = [...matchups].sort((a, b) => b.winrate - a.winrate);
-    const tl = this.tierList(profile, role);
-    const mine = tl.rows.find((r) => r.championId === championId);
+    const tl = this.tierList(profile, role, choice);
+    const me = tl.rows.find((r) => r.championId === championId);
     return {
       patch,
       profile,
       role,
-      tier: mine?.tier ?? null,
-      banRate: mine?.banRate ?? null,
+      tier: me?.tier ?? null,
+      banRate: me?.banRate ?? null,
       usedBans: tl.usedBans,
       games: total.games,
       winrate: total.games > 0 ? total.wins / total.games : 0,
@@ -173,6 +230,7 @@ export class ChampionExplorer {
       boots: top('boots', 3),
       slots,
       skillOrder: top('skill_order', 3),
+      skillPath: this.skillPath(g),
       bestMatchups: byWr.slice(0, 5),
       worstMatchups: byWr.slice(-5).reverse(),
     };

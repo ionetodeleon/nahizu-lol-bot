@@ -47,9 +47,12 @@ const MOD_ORDER = ['Ctrl', 'Alt', 'Shift', 'Meta'] as const;
 
 /** Modificadores de un evento, en el orden de siempre. */
 function modsOf(e: ModsLike): string[] {
-  return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta'].filter(
-    Boolean,
-  ) as string[];
+  return [
+    e.ctrlKey && 'Ctrl',
+    e.altKey && 'Alt',
+    e.shiftKey && 'Shift',
+    e.metaKey && 'Meta',
+  ].filter(Boolean) as string[];
 }
 
 /** El acelerador de un evento de teclado (`null` si es solo un modificador). */

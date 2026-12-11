@@ -33,6 +33,12 @@ export const SHARED_CATEGORIES = [
 ] as const;
 export type SharedCategory = (typeof SHARED_CATEGORIES)[number];
 
+/**
+ * El orden de subida (`skill_seq`) viaja como `skill_order` con `ctx = 'seq'`: los clientes viejos solo leen `ctx = ''`, así que lo ignoran
+ * y el archivo sigue siendo válido para ellos.
+ */
+const SEQ_CTX = 'seq';
+
 const Row = z.tuple([
   z.enum(SHARED_CATEGORIES),
   z.string().max(300),
@@ -121,10 +127,10 @@ export function buildMetaFile(
     if (g.games < o.minSample) continue;
     const rows = db
       .prepare(
-        `SELECT category, key, ctx, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category IN (${SHARED_CATEGORIES.map(() => '?').join(',')})`,
+        `SELECT category, key, ctx, games, wins FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ? AND category IN (${[...SHARED_CATEGORIES, 'skill_seq'].map(() => '?').join(',')})`,
       )
-      .all(patch, profile, g.c, g.r, ...SHARED_CATEGORIES) as Array<{
-      category: SharedCategory;
+      .all(patch, profile, g.c, g.r, ...SHARED_CATEGORIES, 'skill_seq') as Array<{
+      category: SharedCategory | 'skill_seq';
       key: string;
       ctx: string;
       games: number;
@@ -140,6 +146,7 @@ export function buildMetaFile(
       );
       return (r: (typeof rows)[number]) => r.category !== cat || best.has(r.key);
     };
+    const keepSeq = top('skill_seq' as SharedCategory, 160);
     // Ranuras 4 a 6: las 8 opciones más jugadas de cada una (con sus filas por composición enemiga).
     const slotKeep = new Map<number, Set<string>>();
     for (const slot of [4, 5, 6]) {
@@ -175,6 +182,7 @@ export function buildMetaFile(
       rows: rows
         .filter(
           (r) =>
+            keepSeq(r) &&
             keepRunes(r) &&
             keepStart(r) &&
             keepSlots(r) &&
@@ -187,9 +195,9 @@ export function buildMetaFile(
         .map(
           (r) =>
             [
-              r.category,
+              r.category === 'skill_seq' ? 'skill_order' : r.category,
               r.key,
-              r.ctx,
+              r.category === 'skill_seq' ? SEQ_CTX : r.ctx,
               r.games,
               // El archivo es público: nunca lleva winrate de aumentos ni de ítems/dúos de Arena (aunque la base local viejo lo tenga).
               publishesWins(profile, r.category) ? r.wins : 0,
@@ -330,7 +338,10 @@ export function importMetaFile(db: Db, file: MetaFile): { groups: number; rows: 
       );
     del.run(file.patch, file.profile);
     for (const g of file.groups)
-      for (const [category, key, ctx, games, wins] of g.rows) {
+      for (const [cat, key, ctx0, games, wins] of g.rows) {
+        const seq = cat === 'skill_order' && ctx0 === SEQ_CTX;
+        const category = seq ? 'skill_seq' : cat;
+        const ctx = seq ? '' : ctx0;
         ins.run(
           file.patch,
           file.profile,

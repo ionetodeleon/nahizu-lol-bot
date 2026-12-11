@@ -160,3 +160,89 @@ export function SelectFilter({
     </label>
   );
 }
+
+const RANKED = ['standard', 'high_elo'];
+const RANK_LABEL: Record<string, string> = { standard: 'Esmeralda+', high_elo: 'Master+' };
+
+/**
+ * Modo, rango, región y parche de la meta guardada. Rango = el perfil de clasificatoria (Esmeralda+ o Master+);
+ * parche = el vigente o el anterior; región: se guarda desde la v0.11.0, deshabilitada hasta tener muestra por región.
+ */
+export function ProfileFilters({
+  profile,
+  onProfile,
+  profiles,
+  patch,
+  onPatch,
+  patches,
+  modeLabel,
+}: {
+  profile: string;
+  onProfile: (p: string) => void;
+  profiles: ReadonlyArray<{ profile: string }>;
+  patch: 'current' | 'previous';
+  onPatch: (p: 'current' | 'previous') => void;
+  patches: ReadonlyArray<{ id: 'current' | 'previous'; patch: string }>;
+  modeLabel: (profile: string) => string;
+}) {
+  const ids = profiles.map((p) => p.profile);
+  const ranked = ids.filter((i) => RANKED.includes(i));
+  const isRanked = RANKED.includes(profile);
+  const modes = [
+    ...(ranked.length > 0 ? [{ id: 'ranked', label: 'Clasificatoria' }] : []),
+    ...ids.filter((i) => !RANKED.includes(i)).map((i) => ({ id: i, label: modeLabel(i) })),
+  ];
+  return (
+    <>
+      <ModeFilter
+        value={isRanked ? 'ranked' : profile}
+        onChange={(m) => onProfile(m === 'ranked' ? (ranked[0] ?? 'standard') : m)}
+        options={modes.length > 0 ? modes : [{ id: 'ranked', label: 'Clasificatoria' }]}
+      />
+      <SelectFilter
+        label="Rango"
+        testId="filter-rank"
+        value={isRanked ? profile : 'all'}
+        onChange={onProfile}
+        disabled={!isRanked || ranked.length < 2}
+        hint={
+          isRanked
+            ? ranked.length < 2
+              ? 'Todavía hay datos de un solo rango.'
+              : 'Esmeralda+ es la meta estándar; Master+ es la de alto elo.'
+            : 'Este modo no tiene rangos.'
+        }
+        options={
+          isRanked
+            ? ranked.map((i) => ({ id: i, label: RANK_LABEL[i] ?? i }))
+            : [{ id: 'all', label: 'Todos' }]
+        }
+      />
+      <SelectFilter
+        label="Región"
+        testId="filter-region"
+        value="all"
+        onChange={() => {}}
+        disabled
+        hint="Desde la v0.11.0 se guarda la región de cada partida nueva; se habilita cuando haya muestra suficiente por región."
+        options={[{ id: 'all', label: 'Todas' }]}
+      />
+      <SelectFilter
+        label="Parche"
+        testId="filter-patch"
+        value={patch}
+        onChange={(v) => onPatch(v === 'previous' ? 'previous' : 'current')}
+        disabled={patches.length < 2}
+        hint={patches.length < 2 ? 'Todavía hay un solo parche con datos.' : undefined}
+        options={
+          patches.length > 0
+            ? patches.map((p) => ({
+                id: p.id,
+                label: `${p.id === 'current' ? 'Vigente' : 'Anterior'} · ${p.patch}`,
+              }))
+            : [{ id: 'current', label: '—' }]
+        }
+      />
+    </>
+  );
+}

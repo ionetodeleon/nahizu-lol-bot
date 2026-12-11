@@ -111,4 +111,66 @@ describe('ChampionExplorer', () => {
     // Campeón sin partidas en el rol: todo en cero, sin romper.
     expect(ex.matchupsVs(5, 'MIDDLE', [134], 'standard').rows[0]!.games).toBe(0);
   });
+
+  it('camino de habilidades: el más común nivel por nivel, con n y win rate; sin timelines → null', () => {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    let n = 0;
+    const add = (patch: string, games: number, seq: string | null) => {
+      for (let i = 0; i < games; i++)
+        store.insertMatch(
+          {
+            matchId: `s${n++}`,
+            platform: 'la2',
+            patch,
+            queue: 420,
+            duration: 1800,
+            hasTimeline: true,
+          },
+          [row(777, 'MIDDLE', i % 2 === 0, { skillSeq: seq })],
+        );
+    };
+    add('16.23', 20, 'QWEQQRQWQWRWWEEREE');
+    add('16.23', 6, 'QEWQQRQEQEREEWWRWW');
+    add('16.22', 12, null);
+    store.aggregateAll();
+    const ex = new ChampionExplorer(store, () => '16.23');
+    const path = ex.detail(777, 'MIDDLE', 'standard').skillPath!;
+    expect(path.map((s) => s.letter).join('')).toBe('QWEQQRQWQWRWWEEREE');
+    expect(path[0]).toMatchObject({ level: 1, games: 26 });
+    expect(path[1]).toMatchObject({ level: 2, letter: 'W', games: 20, winrate: 0.5 });
+    // El parche anterior no tiene secuencias: no inventa nada.
+    expect(ex.detail(777, 'MIDDLE', 'standard', 'previous').skillPath).toBeNull();
+  });
+
+  it('parche anterior: lista los dos y filtra la tier list con los agregados conservados', () => {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    let n = 0;
+    for (const [patch, wins] of [
+      ['16.22', 10],
+      ['16.23', 20],
+    ] as const)
+      for (let i = 0; i < 30; i++)
+        store.insertMatch(
+          {
+            matchId: `p${n++}`,
+            platform: 'la2',
+            patch,
+            queue: 420,
+            duration: 1800,
+            hasTimeline: true,
+          },
+          [row(777, 'MIDDLE', i < wins)],
+        );
+    store.aggregateAll();
+    const ex = new ChampionExplorer(store, () => '16.23');
+    expect(ex.patchOptions('standard')).toEqual([
+      { id: 'current', patch: '16.23' },
+      { id: 'previous', patch: '16.22' },
+    ]);
+    expect(ex.tierList('standard', null, 'current').rows[0]!.winrate).toBeCloseTo(20 / 30, 5);
+    const prev = ex.tierList('standard', null, 'previous');
+    expect(prev.patch).toBe('16.22');
+    expect(prev.rows[0]!.winrate).toBeCloseTo(10 / 30, 5);
+    expect(ex.detail(777, 'MIDDLE', 'standard', 'previous').patch).toBe('16.22');
+  });
 });

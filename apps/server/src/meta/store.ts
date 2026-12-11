@@ -16,6 +16,8 @@ export type MetaCategory =
   | 'first3'
   | 'skill_order'
   | 'skill_start'
+  /** Prefijos del orden de subida (`Q`, `QW`, `QWE`… hasta 18 niveles): el camino más común sale de recorrer el árbol de prefijos. */
+  | 'skill_seq'
   /** Core de la meta ya calculado (un paso por fila: `1:3031`, `2:3036`…) para poder publicarlo sin las filas de participantes. */
   | 'core_step'
   /** Qué ítem se completó en la ranura 4, 5 o 6 (`4:6694`), con su winrate (y según la composición enemiga en `ctx`): lo que muestra MetaSRC por ranura. */
@@ -219,8 +221,8 @@ export class MetaStore {
       'INSERT INTO meta_matches (match_id, platform, patch, queue, duration, collected_at, has_timeline, skipped, profiles) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     const insPart = this.db.prepare(
-      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first, augments)
-       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @profile, @tier, @opponent, @partner, @jgRoute, @jgFirst, @augments)`,
+      `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, skill_seq, platform, profile, tier, opponent, partner, jg_route, jg_first, augments)
+       VALUES (@matchId, @patch, @championId, @role, @win, @runePage, @keystone, @shards, @spells, @boots, @itemsFinal, @enemyTags, @startItems, @first3, @skillOrder, @skillStart, @skillSeq, @platform, @profile, @tier, @opponent, @partner, @jgRoute, @jgFirst, @augments)`,
     );
     const touched = new Map<string, Group>();
     this.db.transaction(() => {
@@ -255,6 +257,8 @@ export class MetaStore {
             first3: p.first3,
             skillOrder: p.skillOrder,
             skillStart: p.skillStart,
+            skillSeq: p.skillSeq ?? null,
+            platform: m.platform,
             opponent: p.opponent ?? 0,
             partner: p.partner ?? 0,
             jgRoute: p.jgRoute ?? null,
@@ -451,8 +455,8 @@ export class MetaStore {
       for (const profile of missing) {
         this.db
           .prepare(
-            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, profile, tier, opponent, partner, jg_route, jg_first, augments)
-             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, ?, ?, opponent, partner, jg_route, jg_first, augments
+            `INSERT INTO meta_participants (match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, skill_seq, platform, profile, tier, opponent, partner, jg_route, jg_first, augments)
+             SELECT match_id, patch, champion_id, role, win, rune_page, keystone, shards, spells, boots, items_final, enemy_tags, start_items, first3, skill_order, skill_start, skill_seq, platform, ?, ?, opponent, partner, jg_route, jg_first, augments
              FROM meta_participants WHERE match_id = ? AND profile = ?`,
           )
           .run(profile, tier, matchId, from);
@@ -575,6 +579,9 @@ export class MetaStore {
         // `first3` es la clave del core (3 ítems); el orden completo (hasta 6) se usa abajo para las ranuras 4–6.
         add(k, k === 'first3' ? v.split('>').slice(0, 3).join('>') : v, win);
       }
+      if (typeof r.skill_seq === 'string' && r.skill_seq.length >= 3)
+        for (let n = 1; n <= r.skill_seq.length; n++)
+          add('skill_seq', r.skill_seq.slice(0, n), win);
       const order =
         typeof r.first3 === 'string' && r.first3 !== '' ? (r.first3 as string).split('>') : [];
       const rowTags = JSON.parse(r.enemy_tags as string) as string[];
@@ -610,6 +617,8 @@ export class MetaStore {
         wins: st.wins,
       });
     });
+    // Del árbol de prefijos solo sirven los nodos repetidos (los únicos inflarían la base sin aportar al camino más común).
+    for (const [id, e] of acc) if (e.category === 'skill_seq' && e.games < 3) acc.delete(id);
     const del = this.db.prepare(
       'DELETE FROM meta_agg WHERE patch = ? AND profile = ? AND champion_id = ? AND role = ?',
     );
@@ -988,6 +997,14 @@ export class MetaStore {
         .sort(comparePatches)
         .at(-1) ?? null
     );
+  }
+
+  /** Todos los parches con agregados de un perfil, del más nuevo al más viejo. */
+  patchesWithData(profile: MetaProfile = DEFAULT_PROFILE): string[] {
+    const rows = this.db
+      .prepare("SELECT DISTINCT patch FROM meta_agg WHERE profile = ? AND category = 'total'")
+      .all(profile) as Array<{ patch: string }>;
+    return rows.map((r) => r.patch).sort((a, b) => comparePatches(b, a));
   }
 
   /** Parches con datos de ese campeón/rol, del más nuevo al más viejo. */

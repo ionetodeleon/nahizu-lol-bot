@@ -398,6 +398,14 @@ export const MIGRATIONS: ReadonlyArray<{ id: number; sql: string }> = [
       );
     `,
   },
+  {
+    id: 16,
+    sql: `
+      -- Orden de subida de habilidades de los primeros 18 niveles (letras Q/W/E/R) y plataforma de la partida (región), para filtrar después por región.
+      ALTER TABLE meta_participants ADD COLUMN skill_seq TEXT;
+      ALTER TABLE meta_participants ADD COLUMN platform TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 export function migrate(db: Db, migrations = MIGRATIONS): number[] {

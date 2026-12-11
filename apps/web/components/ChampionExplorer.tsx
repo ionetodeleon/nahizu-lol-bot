@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { PROFILE_NAME, type ClientCommand, type MetaProfile } from '@lolcoach/shared';
 import { POSITION_LABEL, num, pct } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
-import { useTierList, type TierRow } from '@/lib/useExplorer';
+import { useTierList, type PatchChoice, type TierRow } from '@/lib/useExplorer';
 import { TIER_CLASS } from '@/components/ui/kit/tone';
-import { FilterBar, ModeFilter, RoleFilter, SelectFilter } from '@/components/ui/kit/FilterBar';
+import { FilterBar, ProfileFilters, RoleFilter } from '@/components/ui/kit/FilterBar';
 import { RoleIcon } from '@/components/ui/kit/RoleIcon';
 import { WinRateCell } from '@/components/ui/kit/WinRateCell';
 import { ChampionAvatar } from '@/components/ui/kit/ChampionAvatar';
@@ -56,7 +56,8 @@ export function ChampionExplorer({
   const [view, setView] = useState<'tabla' | 'grilla'>('tabla');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'winrate', dir: -1 });
   const [sel, setSel] = useState<{ championId: number; role: string } | null>(null);
-  const { profiles, tier } = useTierList(profile, role);
+  const [patch, setPatch] = useState<PatchChoice>('current');
+  const { profiles, tier } = useTierList(profile, role, patch);
   const modeProfile = profile === 'aram' || profile === 'mayhem' || profile === 'urf';
 
   const rows = useMemo(() => {
@@ -88,6 +89,8 @@ export function ChampionExplorer({
           onRole={(r) => setSel({ championId: sel.championId, role: r })}
           onProfile={setProfile}
           profiles={profiles ?? [{ profile: 'standard' }]}
+          patch={patch}
+          onPatch={setPatch}
         />
       </div>
     );
@@ -109,41 +112,19 @@ export function ChampionExplorer({
   return (
     <div className="flex flex-col gap-4 p-3 sm:p-6" data-testid="explorer">
       <FilterBar testId="exp-filters">
-        <ModeFilter
-          value={profile}
-          onChange={(v) => {
+        <ProfileFilters
+          profile={profile}
+          onProfile={(v) => {
             setProfile(v);
             if (['aram', 'mayhem', 'urf', 'arena'].includes(v)) setRole('');
           }}
-          options={(profiles ?? [{ profile: 'standard', patch: '', games: 0 }]).map((p) => ({
-            id: p.profile,
-            label: PROFILE_NAME[p.profile as MetaProfile] ?? p.profile,
-          }))}
+          profiles={profiles ?? [{ profile: 'standard' }]}
+          patch={patch}
+          onPatch={setPatch}
+          patches={profiles?.find((p) => p.profile === profile)?.patches ?? []}
+          modeLabel={(p) => PROFILE_NAME[p as MetaProfile] ?? p}
         />
         {!modeProfile && <RoleFilter value={role} onChange={setRole} />}
-        <SelectFilter
-          label="Rango"
-          value="all"
-          onChange={() => {}}
-          disabled
-          hint="Por ahora la meta junta todos los rangos de la liga elegida en Configuración."
-          options={[{ id: 'all', label: 'Todos' }]}
-        />
-        <SelectFilter
-          label="Región"
-          value="all"
-          onChange={() => {}}
-          disabled
-          hint="Por ahora la meta junta las regiones configuradas, sin separarlas."
-          options={[{ id: 'all', label: 'Todas' }]}
-        />
-        <SelectFilter
-          label="Parche"
-          value="cur"
-          onChange={() => {}}
-          disabled
-          options={[{ id: 'cur', label: tier?.patch ? tier.patch : '—' }]}
-        />
         <input
           type="search"
           value={q}

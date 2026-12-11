@@ -166,6 +166,7 @@ describe('timeline de un participante', () => {
       first3: '',
       skillOrder: '',
       skillStart: '',
+      skillSeq: '',
     });
   });
 

@@ -35,7 +35,8 @@ export function capturePreview(e: ModsLike): string {
 
 /** Se apretó una tecla. */
 export function captureKeyDown(e: KeyEventLike): CaptureStep {
-  if (e.code === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return { kind: 'cancel' };
+  if (e.code === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey)
+    return { kind: 'cancel' };
   if (isModifierCode(e.code)) return { kind: 'preview', text: capturePreview(e) };
   const accel = accelFromEvent(e);
   return accel ? { kind: 'accel', accel } : { kind: 'none' };
@@ -53,13 +54,15 @@ export function captureMouseDown(button: number, e: ModsLike): CaptureStep {
  */
 export function captureKeyUp(e: KeyEventLike, peak: ModsLike): CaptureStep {
   if (!isModifierCode(e.code)) return { kind: 'none' };
-  if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return { kind: 'preview', text: capturePreview(e) };
+  if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey)
+    return { kind: 'preview', text: capturePreview(e) };
   const accel = accelFromMods(modsOnly(peak));
   return accel ? { kind: 'accel', accel } : { kind: 'none' };
 }
 
 /** El máximo de modificadores apretados a la vez (para el atajo de solo modificadores). */
 export function mergePeak(peak: ModsLike, e: ModsLike): ModsLike {
-  const count = (m: ModsLike) => [m.ctrlKey, m.altKey, m.shiftKey, m.metaKey].filter(Boolean).length;
+  const count = (m: ModsLike) =>
+    [m.ctrlKey, m.altKey, m.shiftKey, m.metaKey].filter(Boolean).length;
   return count(modsOnly(e)) >= count(peak) ? modsOnly(e) : peak;
 }

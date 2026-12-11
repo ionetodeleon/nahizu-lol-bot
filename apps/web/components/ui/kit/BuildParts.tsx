@@ -191,11 +191,18 @@ export function SkillPriorityIcons({
 export function SkillPathGrid({
   priority,
   abilities,
+  real = null,
 }: {
   priority: ReadonlyArray<'Q' | 'W' | 'E'>;
   abilities: ReadonlyArray<Ability>;
+  /** Camino real de la meta (letra por nivel); si falta, se deriva de la prioridad. */
+  real?: ReadonlyArray<{ level: number; letter: string }> | null;
 }) {
-  const levels = deriveSkillLevels(priority);
+  const realLevels =
+    real && real.length >= 3
+      ? Array.from({ length: 18 }, (_, i) => real.find((s) => s.level === i + 1)?.letter ?? '')
+      : null;
+  const levels = realLevels ?? deriveSkillLevels(priority);
   const rows = ['Q', 'W', 'E', 'R'] as const;
   return (
     <div className="flex flex-col gap-2" data-testid="skill-path">
@@ -231,8 +238,10 @@ export function SkillPathGrid({
           })}
         </div>
       </div>
-      <p className="text-xs text-dim">
-        Orden derivado de la prioridad de la meta (R en 6, 11 y 16).
+      <p className="text-xs text-dim" data-testid="skill-path-note">
+        {realLevels
+          ? `Camino más común de la meta, nivel por nivel${real!.length < 18 ? ` (hasta el nivel ${real!.length}: después no hay muestra)` : ''}.`
+          : 'Orden derivado de la prioridad de la meta (R en 6, 11 y 16): todavía no hay muestra del orden real.'}
       </p>
     </div>
   );

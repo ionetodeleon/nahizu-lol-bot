@@ -574,20 +574,42 @@ export async function buildApp(
     (PROFILES as readonly string[]).includes(q ?? '')
       ? (q as (typeof PROFILES)[number])
       : 'standard';
-  app.get('/api/champions/profiles', async () => ({ profiles: deps.explorer?.profiles() ?? [] }));
-  app.get<{ Querystring: { profile?: string; role?: string } }>('/api/champions', async (req) => {
-    const role = req.query.role ? req.query.role.toUpperCase() : null;
-    return deps.explorer?.tierList(profileOf(req.query.profile), role) ?? { patch: '', rows: [] };
+  const patchOf = (q: string | undefined) => (q === 'previous' ? 'previous' : 'current');
+  app.get('/api/champions/profiles', async () => {
+    const profiles = deps.explorer?.profiles() ?? [];
+    return {
+      profiles: profiles.map((p) => ({
+        ...p,
+        patches: deps.explorer?.patchOptions(p.profile) ?? [],
+      })),
+    };
   });
-  app.get<{ Params: { id: string; role: string }; Querystring: { profile?: string } }>(
-    '/api/champions/:id/:role',
-    async (req, reply) => {
-      const id = Number(req.params.id);
-      if (!deps.explorer || !Number.isInteger(id) || id <= 0)
-        return reply.code(404).send({ error: 'No tengo datos de ese campeón.' });
-      return deps.explorer.detail(id, req.params.role.toUpperCase(), profileOf(req.query.profile));
+  app.get<{ Querystring: { profile?: string; role?: string; patch?: string } }>(
+    '/api/champions',
+    async (req) => {
+      const role = req.query.role ? req.query.role.toUpperCase() : null;
+      return (
+        deps.explorer?.tierList(profileOf(req.query.profile), role, patchOf(req.query.patch)) ?? {
+          patch: '',
+          rows: [],
+        }
+      );
     },
   );
+  app.get<{
+    Params: { id: string; role: string };
+    Querystring: { profile?: string; patch?: string };
+  }>('/api/champions/:id/:role', async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!deps.explorer || !Number.isInteger(id) || id <= 0)
+      return reply.code(404).send({ error: 'No tengo datos de ese campeón.' });
+    return deps.explorer.detail(
+      id,
+      req.params.role.toUpperCase(),
+      profileOf(req.query.profile),
+      patchOf(req.query.patch),
+    );
+  });
 
   // Cara a cara: mi campeón contra cada rival (de la meta guardada). `?opponents=1,2,3`.
   app.get<{

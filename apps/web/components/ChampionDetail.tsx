@@ -12,6 +12,7 @@ import { POSITION_LABEL, num, pct } from '@/lib/format';
 import type { DdragonMaps } from '@/lib/useDdragon';
 import {
   useChampionDetail,
+  type PatchChoice,
   useTierList,
   type ChampionDetail as Detail,
   type ExplorerRow,
@@ -24,7 +25,7 @@ import { Panel } from '@/components/ui/kit/Panel';
 import { PillTabs } from '@/components/ui/kit/Tabs';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
-import { FilterBar, ModeFilter, RoleFilter } from '@/components/ui/kit/FilterBar';
+import { FilterBar, ProfileFilters, RoleFilter } from '@/components/ui/kit/FilterBar';
 import { WinRateCell } from '@/components/ui/kit/WinRateCell';
 import { ChampionAvatar } from '@/components/ui/kit/ChampionAvatar';
 import { GameIcon } from '@/components/ui/kit/GameIcon';
@@ -75,6 +76,8 @@ export function ChampionDetail({
   onRole,
   onProfile,
   profiles,
+  patch,
+  onPatch,
 }: {
   sel: { championId: number; role: string };
   profile: string;
@@ -84,10 +87,15 @@ export function ChampionDetail({
   onBack: () => void;
   onRole: (role: string) => void;
   onProfile: (profile: string) => void;
-  profiles: ReadonlyArray<{ profile: string }>;
+  profiles: ReadonlyArray<{
+    profile: string;
+    patches?: ReadonlyArray<{ id: PatchChoice; patch: string }>;
+  }>;
+  patch: PatchChoice;
+  onPatch: (p: PatchChoice) => void;
 }) {
-  const d = useChampionDetail(sel, profile);
-  const { tier } = useTierList(profile, sel.role);
+  const d = useChampionDetail(sel, profile, patch);
+  const { tier } = useTierList(profile, sel.role, patch);
   const champ = maps.champions.get(sel.championId);
   const abilities = useAbilities(sel.championId);
   const { table } = usePersonal(false);
@@ -210,13 +218,14 @@ export function ChampionDetail({
       </div>
 
       <FilterBar testId="detail-filters">
-        <ModeFilter
-          value={profile}
-          onChange={onProfile}
-          options={profiles.map((p) => ({
-            id: p.profile,
-            label: PROFILE_NAME[p.profile as MetaProfile] ?? p.profile,
-          }))}
+        <ProfileFilters
+          profile={profile}
+          onProfile={onProfile}
+          profiles={profiles}
+          patch={patch}
+          onPatch={onPatch}
+          patches={profiles.find((p) => p.profile === profile)?.patches ?? []}
+          modeLabel={(p) => PROFILE_NAME[p as MetaProfile] ?? p}
         />
         {!modeProfile && <RoleFilter value={sel.role} onChange={(r) => r && onRole(r)} />}
       </FilterBar>
@@ -510,8 +519,15 @@ export function ChampionDetail({
           </div>
 
           {priority.length === 3 && (
-            <Panel title="Orden de subida">
-              <SkillPathGrid priority={priority} abilities={abilities} />
+            <Panel
+              title="Orden de subida"
+              aside={
+                d.skillPath && d.skillPath[0]
+                  ? `${pct(d.skillPath[0].winrate, 1)} WR (${count(d.skillPath[0].games, 'partida', 'partidas', num(d.skillPath[0].games))})`
+                  : undefined
+              }
+            >
+              <SkillPathGrid priority={priority} abilities={abilities} real={d.skillPath ?? null} />
             </Panel>
           )}
 
