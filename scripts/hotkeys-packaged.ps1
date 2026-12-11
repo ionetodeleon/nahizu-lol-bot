@@ -40,6 +40,9 @@ public static class Sender {
     return found;
   }
   public static bool Alive(IntPtr h) { return IsWindow(h); }
+  public static string ForegroundTitle() {
+    var sb = new System.Text.StringBuilder(256); GetWindowText(GetForegroundWindow(), sb, 256); return sb.ToString();
+  }
   public static bool Focus(IntPtr h) {
     ShowWindow(h, 9);
     Key(0x12, true); Key(0x12, false); // truco: una tecla Alt suelta permite SetForegroundWindow
@@ -214,7 +217,14 @@ try {
       3 { [Sender]::ClickX($h) }
     }
     $t0 = Get-Date
-    while (((Get-Date) - $t0).TotalSeconds -lt 12 -and (Count (MetaText) 'ventana cerrada') -lt $i) { Start-Sleep -Milliseconds 200 }
+    while (((Get-Date) - $t0).TotalSeconds -lt 5 -and (Count (MetaText) 'ventana cerrada') -lt $i) { Start-Sleep -Milliseconds 200 }
+    if ((Count (MetaText) 'ventana cerrada') -lt $i -and $i -lt 3) {
+      Write-Host "info NO · cierre ${i}/3: la tecla no llegó en 5 s (primer plano: $([Sender]::ForegroundTitle())); se reintenta una vez"
+      [void][Sender]::Focus($h)
+      if ($i -eq 1) { [Sender]::Key(0x1B, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x1B, $false) }
+      else { [Sender]::Key(0x12, $true); [Sender]::Key(0x73, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x73, $false); [Sender]::Key(0x12, $false) }
+    }
+    while (((Get-Date) - $t0).TotalSeconds -lt 15 -and (Count (MetaText) 'ventana cerrada') -lt $i) { Start-Sleep -Milliseconds 200 }
     if (-not $fg -and $i -lt 3) {
       # Sin primer plano las teclas no llegan a la ventana: se anota y se cierra con la X para seguir.
       Write-Host "info NO · cierre $i/3: sin primer plano no se pudo probar $way con teclas; se usa la X"
@@ -242,6 +252,12 @@ Start-Sleep -Seconds 2
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
 $app4 = Start-Process -FilePath $exe.FullName -PassThru
 try {
+  Start-Sleep -Seconds 25
+  $wv = Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -ErrorAction SilentlyContinue
+  Write-Host "--- diagnóstico WebView2 ($(@($wv).Count) procesos) ---"
+  $wv | Select-Object -First 3 | ForEach-Object { Write-Host ($_.CommandLine.Substring(0, [Math]::Min(500, $_.CommandLine.Length))) }
+  Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -ge 9000 -and $_.LocalPort -le 9300 } | ForEach-Object { Write-Host "escucha: $($_.LocalAddress):$($_.LocalPort) pid $($_.OwningProcess)" }
+  try { Write-Host ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version -TimeoutSec 5).Content) } catch { Write-Host "json/version: $($_.Exception.Message)" }
   $cdpOut = (node scripts/cdp-check.mjs 9222 2>&1 | Out-String)
 }
 finally {

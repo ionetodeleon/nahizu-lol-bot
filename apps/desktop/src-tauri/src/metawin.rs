@@ -329,12 +329,15 @@ fn close_on_escape(app: &AppHandle, win: &tauri::WebviewWindow) {
                 let (mut kind, mut vk) = (Default::default(), 0u32);
                 let _ = a.KeyEventKind(&mut kind);
                 let _ = a.VirtualKey(&mut vk);
-                // 0 = tecla abajo, 2 = tecla de sistema abajo.
-                if vk == 0x1B && (kind.0 == 0 || kind.0 == 2) {
+                // 0 = tecla abajo, 2 = tecla de sistema abajo (con Alt apretada). Esc y Alt+F4 cierran SIEMPRE, aunque la página no haya cargado.
+                let down = kind.0 == 0 || kind.0 == 2;
+                let esc = vk == 0x1B && down;
+                let alt_f4 = vk == 0x73 && kind.0 == 2;
+                if esc || alt_f4 {
                     let _ = a.SetHandled(true);
                     let app2 = app.clone();
                     std::thread::spawn(move || {
-                        meta_log(&app2, "Esc: cierro la ventana");
+                        meta_log(&app2, if esc { "Esc: cierro la ventana" } else { "Alt+F4: cierro la ventana" });
                         if let Some(w) = app2.get_webview_window(LABEL) {
                             let _ = w.close();
                         }
