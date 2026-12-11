@@ -3,7 +3,7 @@ import { EventAudit } from '../src/liveclient/event-audit';
 
 const snap = (
   gameTime: number,
-  events: { id: number; name: string; time: number; data?: object }[],
+  events: { id: number; name: string; time: number; data?: Record<string, unknown> }[],
 ) => ({
   gameTime,
   gameMode: 'CLASSIC',
