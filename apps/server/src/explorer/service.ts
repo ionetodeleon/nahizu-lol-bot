@@ -103,6 +103,33 @@ export class ChampionExplorer {
     return steps.length >= 3 ? steps : null;
   }
 
+  /** Un camino «tiene muestra» si al menos 3 niveles seguidos llegan a la muestra mínima del colector. */
+  private pathHasSample(path: SkillStep[] | null): path is SkillStep[] {
+    if (!path) return false;
+    return path.filter((s) => s.games >= this.store.opts.minSample).length >= 3;
+  }
+
+  /**
+   * Camino que se muestra: el del perfil; en High elo, si no tiene 3+ niveles con muestra, el de Estándar (mismo campeón y rol)
+   * con `source: 'standard'` para rotularlo «orden de Esmeralda+».
+   */
+  skillPathFor(
+    g: { patch: string; championId: number; role: string; profile: MetaProfile },
+    choice: PatchChoice,
+  ): { path: SkillStep[] | null; source: 'profile' | 'standard' } {
+    const own = this.skillPath(g);
+    if (g.profile !== 'high_elo' || this.pathHasSample(own))
+      return { path: own, source: 'profile' };
+    const std = this.skillPath({
+      ...g,
+      profile: 'standard',
+      patch: this.patchChoice('standard', choice),
+    });
+    return this.pathHasSample(std)
+      ? { path: std, source: 'standard' }
+      : { path: own, source: 'profile' };
+  }
+
   /** Perfiles con datos (para mostrar solo los que sirven). */
   profiles(): Array<{ profile: MetaProfile; patch: string; games: number }> {
     const out: Array<{ profile: MetaProfile; patch: string; games: number }> = [];
@@ -209,6 +236,7 @@ export class ChampionExplorer {
     const byWr = [...matchups].sort((a, b) => b.winrate - a.winrate);
     const tl = this.tierList(profile, role, choice);
     const me = tl.rows.find((r) => r.championId === championId);
+    const sk = this.skillPathFor(g, choice);
     return {
       patch,
       profile,
@@ -230,7 +258,8 @@ export class ChampionExplorer {
       boots: top('boots', 3),
       slots,
       skillOrder: top('skill_order', 3),
-      skillPath: this.skillPath(g),
+      skillPath: sk.path,
+      skillPathSource: sk.source,
       bestMatchups: byWr.slice(0, 5),
       worstMatchups: byWr.slice(-5).reverse(),
     };

@@ -801,3 +801,8 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **«70 imágenes sin cargar» a 390 px:** no eran rotas: son las `<img>` de los ítems del historial que a ese ancho están `display:none` (`hidden md:flex`) y, con carga diferida, el navegador no las descarga. `ugg-qa.cjs` cuenta solo las visibles (0 rotas en 24 capturas).
 - **Comparación con U.GG:** las capturas de U.GG no se descargan (no se consulta ni se scrapea): `docs/redesign-shots/ugg/comparacion/` trae las nuestras, una tabla de elementos y `scripts/ugg-compare.cjs` arma el lado a lado cuando se guardan los `ugg-*.png`.
 - **Pruebas:** vitest (camino de habilidades, parche anterior, ida y vuelta de `skill_seq` en el archivo público, `playedWith`, summoner-v4, ruta del proxy, nombres sin números), `sim-verify` sección 21 y perfil ajeno, `scripts/ugg-qa.cjs` (4 resoluciones × 6 pantallas).
+
+## 270. Orden de subida en High elo: respaldo al de Estándar
+
+- Si un campeón/rol de High elo no tiene 3+ niveles del camino con la muestra mínima del colector, la ficha usa el camino de Estándar (mismo campeón, rol y parche elegido) y lo rotula «Orden de Esmeralda+ (en Master+ todavía no hay muestra)». La API lo marca con `skillPathSource: 'standard'`.
+- Estándar nunca usa respaldo; si tampoco Estándar tiene muestra, se queda la grilla derivada de la prioridad. No se mezclan números de los dos perfiles. Sin release hasta que el usuario lo pida (va con la revisión de capturas).

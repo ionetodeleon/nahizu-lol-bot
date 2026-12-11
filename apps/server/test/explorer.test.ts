@@ -142,6 +142,52 @@ describe('ChampionExplorer', () => {
     expect(ex.detail(777, 'MIDDLE', 'standard', 'previous').skillPath).toBeNull();
   });
 
+  it('High elo sin 3+ niveles con muestra: usa el orden de Estándar y lo avisa; con muestra, el propio', () => {
+    const store = new MetaStore(openMemoryDb(), { minSample: 10 });
+    let n = 0;
+    const add = (
+      champ: number,
+      games: number,
+      seq: string,
+      profiles: Array<'standard' | 'high_elo'>,
+    ) => {
+      for (let i = 0; i < games; i++)
+        store.insertMatch(
+          {
+            matchId: `h${n++}`,
+            platform: 'la2',
+            patch: '16.23',
+            queue: 420,
+            duration: 1800,
+            hasTimeline: true,
+          },
+          [row(champ, 'MIDDLE', i % 2 === 0, { skillSeq: seq })],
+          { profiles },
+        );
+    };
+    // 777: Estándar con muestra (20), High elo con apenas 4 partidas (hay camino, pero sin muestra).
+    add(777, 20, 'QWEQQRQWQWRWWEEREE', ['standard']);
+    add(777, 4, 'WQEWWRWQWQRQQEERE', ['high_elo']);
+    // 134: High elo con muestra propia (12) y Estándar con otro orden.
+    add(134, 12, 'EQWEERE', ['high_elo']);
+    add(134, 20, 'QWEQQRQ', ['standard']);
+    store.aggregateAll();
+    const ex = new ChampionExplorer(store, () => '16.23');
+    const fb = ex.detail(777, 'MIDDLE', 'high_elo');
+    expect(fb.skillPathSource).toBe('standard');
+    expect(
+      fb
+        .skillPath!.map((x) => x.letter)
+        .join('')
+        .slice(0, 6),
+    ).toBe('QWEQQR');
+    const own = ex.detail(134, 'MIDDLE', 'high_elo');
+    expect(own.skillPathSource).toBe('profile');
+    expect(own.skillPath!.map((x) => x.letter).join('')).toBe('EQWEERE');
+    // Estándar nunca usa el respaldo.
+    expect(ex.detail(777, 'MIDDLE', 'standard').skillPathSource).toBe('profile');
+  });
+
   it('parche anterior: lista los dos y filtra la tier list con los agregados conservados', () => {
     const store = new MetaStore(openMemoryDb(), { minSample: 10 });
     let n = 0;

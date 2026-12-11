@@ -192,11 +192,14 @@ export function SkillPathGrid({
   priority,
   abilities,
   real = null,
+  fromStandard = false,
 }: {
   priority: ReadonlyArray<'Q' | 'W' | 'E'>;
   abilities: ReadonlyArray<Ability>;
   /** Camino real de la meta (letra por nivel); si falta, se deriva de la prioridad. */
   real?: ReadonlyArray<{ level: number; letter: string }> | null;
+  /** El camino viene de Estándar porque High elo no tiene muestra. */
+  fromStandard?: boolean;
 }) {
   const realLevels =
     real && real.length >= 3
@@ -240,7 +243,7 @@ export function SkillPathGrid({
       </div>
       <p className="text-xs text-dim" data-testid="skill-path-note">
         {realLevels
-          ? `Camino más común de la meta, nivel por nivel${real!.length < 18 ? ` (hasta el nivel ${real!.length}: después no hay muestra)` : ''}.`
+          ? `${fromStandard ? 'Orden de Esmeralda+ (en Master+ todavía no hay muestra). ' : ''}Camino más común de la meta, nivel por nivel${real!.length < 18 ? ` (hasta el nivel ${real!.length}: después no hay muestra)` : ''}.`
           : 'Orden derivado de la prioridad de la meta (R en 6, 11 y 16): todavía no hay muestra del orden real.'}
       </p>
     </div>

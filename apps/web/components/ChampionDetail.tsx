@@ -527,7 +527,12 @@ export function ChampionDetail({
                   : undefined
               }
             >
-              <SkillPathGrid priority={priority} abilities={abilities} real={d.skillPath ?? null} />
+              <SkillPathGrid
+                priority={priority}
+                abilities={abilities}
+                real={d.skillPath ?? null}
+                fromStandard={d.skillPathSource === 'standard'}
+              />
             </Panel>
           )}
 

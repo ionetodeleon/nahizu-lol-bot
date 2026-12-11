@@ -53,6 +53,8 @@ export interface ChampionDetail {
   skillOrder: ExplorerRow[];
   /** Camino de habilidades más común nivel por nivel; `null` mientras no haya muestra. */
   skillPath?: SkillStep[] | null;
+  /** `standard`: en High elo no había muestra y se usa el orden de Esmeralda+. */
+  skillPathSource?: 'profile' | 'standard';
   bestMatchups: ExplorerRow[];
   worstMatchups: ExplorerRow[];
 }
