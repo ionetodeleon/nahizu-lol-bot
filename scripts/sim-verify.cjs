@@ -439,9 +439,9 @@ async function layout(page, label, { vertical }) {
   );
   ok(
     '8 · Cara a cara: cada tarjeta dice el matchup o que no hay datos (nunca en blanco)',
-    (await p.$$eval('[data-testid="face-vs"]', (els) =>
+    await p.$$eval('[data-testid="face-vs"]', (els) =>
       els.every((e) => /contra|Sin datos|Buscando/.test(e.textContent ?? '')),
-    )),
+    ),
     '',
   );
   await T(p, 'side-tabs').getByRole('tab', { name: 'Build' }).click();
@@ -487,6 +487,41 @@ async function layout(page, label, { vertical }) {
       (await p.locator('[data-testid="history-row"]').count()) === 10,
     (await text(p, 'profile-rank'))?.slice(0, 100) ?? '',
   );
+  // v0.11.0: perfil completo de otro jugador (pestañas, 10 jugadores por partida, «Jugaste con»).
+  ok(
+    '9 · Perfil ajeno: pestañas Resumen · Estadísticas de campeones · Partida en vivo',
+    (await T(p, 'profile-tabs').locator('[role="tab"]').count()) === 3,
+    '',
+  );
+  ok(
+    '9 · Perfil ajeno: ícono de invocador (o su inicial)',
+    (await T(p, 'profile-icon').count()) > 0,
+    '',
+  );
+  await p.locator('[data-testid="history-row"] button').first().click();
+  await p.waitForSelector('[data-testid="match-player"]', { timeout: 8000 });
+  ok(
+    '9 · Perfil ajeno: la partida expandida muestra los 10 jugadores',
+    (await p.locator('[data-testid="match-player"]').count()) === 10,
+    String(await p.locator('[data-testid="match-player"]').count()),
+  );
+  ok(
+    '9 · Perfil ajeno: «Jugaste con» lista a los compañeros repetidos',
+    (await p.locator('[data-testid="profile-duos"] [data-testid="duo-row"]').count()) >= 2,
+    '',
+  );
+  await T(p, 'profile-tabs-campeones').click();
+  ok(
+    '9 · Perfil ajeno: pestaña de campeones con su tabla',
+    (await p.locator('[data-testid="champ-row"]').count()) >= 3,
+    '',
+  );
+  await T(p, 'profile-tabs-vivo').click();
+  ok(
+    '9 · Perfil ajeno: «Partida en vivo» explica que solo ve la tuya',
+    /solo veo la tuya/.test((await text(p, 'live-empty')) ?? ''),
+    '',
+  );
   await T(p, 'lookup-back').click();
   await T(p, 'global-search').fill('Nadie#0000');
   await T(p, 'search-player').locator('button').click();
@@ -527,6 +562,18 @@ async function layout(page, label, { vertical }) {
   );
   await p.locator('[data-testid="history-row"] button').first().click();
   ok('9 · Lobby: detalle expandible', (await T(p, 'history-detail').count()) === 1, '');
+  await p.waitForSelector('[data-testid="match-player"]', { timeout: 8000 });
+  ok(
+    '9 · Lobby: detalle con los 10 jugadores (retrato, KDA, ítems, daño y CS)',
+    (await p.locator('[data-testid="match-player"]').count()) === 10,
+    String(await p.locator('[data-testid="match-player"]').count()),
+  );
+  ok(
+    '9 · Lobby: tarjetas Solo/Dúo y Flex y «Jugaste con»',
+    (await T(p, 'profile-queues').count()) === 1 && (await T(p, 'profile-duos').count()) === 1,
+    '',
+  );
+  ok('9 · Lobby: botón Actualizar', (await T(p, 'profile-refresh').count()) === 1, '');
   ok(
     '9 · Lobby: "Últimas 20 partidas" fijo',
     /ltimas 20 partidas/i.test(
@@ -1311,6 +1358,33 @@ async function layout(page, label, { vertical }) {
     await put({ hudPreset: 'simple' });
     await r.ctx.close();
   }
+
+  // 21 · v0.11.0: filtros de la tier list y camino de habilidades real
+  await post({ action: 'phase', phase: 'Lobby' });
+  await settle(p, 800);
+  await T(p, 'tab-champions').click();
+  await p.waitForSelector('[data-testid="exp-table"]', { timeout: 10000 });
+  ok(
+    '21 · Tier list: Rango Esmeralda+ / Master+, región deshabilitada y parche',
+    (await T(p, 'filter-rank').locator('option').allInnerTexts()).join(',') ===
+      'Esmeralda+,Master+' &&
+      (await T(p, 'filter-region').isDisabled()) &&
+      (await T(p, 'filter-patch').count()) === 1,
+    (await T(p, 'filter-rank').locator('option').allInnerTexts()).join(','),
+  );
+  await p.locator('[data-testid="exp-champ"]').first().click();
+  await p.waitForSelector('[data-testid="skill-path"]', { timeout: 10000 });
+  ok(
+    '21 · Ficha: «Orden de subida» con el camino real de la meta (no derivado)',
+    /Camino más común de la meta/.test((await text(p, 'skill-path-note')) ?? ''),
+    (await text(p, 'skill-path-note')) ?? '',
+  );
+  const pageText = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+  ok(
+    '21 · Sin «Campeón 123», «#123» ni ids sueltos en la ficha',
+    !/Campe[oó]n \d+|(^|\s)#\d{2,}\b/.test(pageText),
+    (pageText.match(/Campe[oó]n \d+|(^|\s)#\d{2,}\b/) ?? [''])[0],
+  );
 
   await big.ctx.close();
 

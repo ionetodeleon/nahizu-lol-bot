@@ -1,8 +1,8 @@
 # Verificación del simulador
 
-Corrida: 2026-12-11T13:59:56.842Z
+Corrida: 2026-12-11T14:37:13.189Z
 
-**186/186 comprobaciones OK**
+**198/198 comprobaciones OK**
 
 | | Comprobación | Detalle |
 |---|---|---|
@@ -68,11 +68,17 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 8 · 1920×1080 Champ select: sin scroll vertical | 1080/1080 |
 | ✅ | 8 · 1920×1080 Champ select: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 1920×1080 Champ select: sin texto cortado |  |
-| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | S 100 TU PERFIL Simulador#LAS Nivel 100 Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mejor rango: |
+| ✅ | 9 · Lobby: muestra el rango (Platino IV · 38 PL) | 100 TU PERFIL Simulador#LAS Nivel 100 Actualizar Solo/Dúo Platino IV 38 PL 71V 63D · 53 % de victorias 🔥 En racha · Mej |
 | ✅ | 9 · Lobby: gráfico de LP |  |
 | ✅ | 9 · Historial: hechizos y runas por partida |  |
 | ✅ | 9 · Buscador: ofrece «Ver el perfil de» |  |
-| ✅ | 9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas) | H PERFIL DE JUGADOR Hide on bush#KR1 ← Volver a mi perfil Solo/Dúo Diamante II 47 PL 142V 118D · 55  |
+| ✅ | 9 · Buscador: perfil de otro jugador (Diamante II, 10 partidas) | 612 PERFIL DE JUGADOR Hide on bush#KR1 Nivel 612 ← Volver a mi perfil Solo/Dúo Diamante II 47 PL 142 |
+| ✅ | 9 · Perfil ajeno: pestañas Resumen · Estadísticas de campeones · Partida en vivo |  |
+| ✅ | 9 · Perfil ajeno: ícono de invocador (o su inicial) |  |
+| ✅ | 9 · Perfil ajeno: la partida expandida muestra los 10 jugadores | 10 |
+| ✅ | 9 · Perfil ajeno: «Jugaste con» lista a los compañeros repetidos |  |
+| ✅ | 9 · Perfil ajeno: pestaña de campeones con su tabla |  |
+| ✅ | 9 · Perfil ajeno: «Partida en vivo» explica que solo ve la tuya |  |
 | ✅ | 9 · Buscador: cuenta inexistente → mensaje claro | Nadie#0000 No encontré a Nadie#0000 en esta región. Revisá el nombre, la etiqueta y la región. ← Volver a mi perfil |
 | ✅ | 9 · Lobby: resumen de las últimas 20 |  |
 | ✅ | 9 · Lobby: radar de desempeño |  |
@@ -80,14 +86,17 @@ Ya tenés partes de Recordatorio Mortal, pero primero termin |
 | ✅ | 9 · Lobby: 10 partidas en la primera página | 10 |
 | ✅ | 9 · Lobby: puntaje 0–10 en cada partida | 9,4 |
 | ✅ | 9 · Lobby: detalle expandible |  |
+| ✅ | 9 · Lobby: detalle con los 10 jugadores (retrato, KDA, ítems, daño y CS) | 10 |
+| ✅ | 9 · Lobby: tarjetas Solo/Dúo y Flex y «Jugaste con» |  |
+| ✅ | 9 · Lobby: botón Actualizar |  |
 | ✅ | 9 · Lobby: "Últimas 20 partidas" fijo |  |
 | ✅ | 9 · Lobby: singular/plural ("2 victorias", nunca "1 victorias") |  · KDA 4,6 50 % · 4 part. · KDA 2,0 67 % · 3 part. · KDA 4,5 |
 | ✅ | 9 · Lobby: ninguna derrota lleva el badge "Carry" |  |
-| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | DA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 12600 partidas de la meta). |
+| ✅ | 9 · Lobby: radar contra la referencia real de tu liga | KDA) Farmeo Supervivencia Visión Victorias ■ Vos (últimas 20) · ▭ tu liga (Platino, 2100 partidas de la meta). |
 | ✅ | 9 · Lobby: "Foco para la próxima" con consejos | 1 |
 | ✅ | 9 · Lobby: maestrías (5) |  |
 | ✅ | 9 · Lobby: "Jugaste con" (Aiko primero) | JUGASTE CON Aiko#LAS 14 partidas · 71 % Bruno#LAS 10 partidas · 70 % Dante#LAS 10 partidas |
-| ✅ | 9 · Lobby: detalle con el rival de línea | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). RIVAL DE LÍNEA · JINX (GALA#NA1) Vos Rival KDA 11/2/8  |
+| ✅ | 9 · Lobby: detalle con el rival de línea | VICTORIA · TU EQUIPO 16 Simulador#LAS 11/2/8 27.380 daño 244 súbditos 12 Aiko#LAS 3/4/8 13.500 daño 150 súbditos 12 Brun |
 | ✅ | 9 · Lobby: participación en los asesinatos | Participaste en el 73% de los asesinatos de tu equipo (19 de 26). |
 | ✅ | 9 · Lobby: paginado (página 2 de 2, 10 filas) | Página 2 de 2 |
 | ✅ | 9 · 1920×1080 Lobby: sin scroll horizontal | 1920/1920 |
@@ -140,7 +149,7 @@ n=13 · uso 10,8 % |
 | ✅ | 15 · Acerca de: «Meta: parche X · N partidas · …» | Meta: parche 16.23 · 1.188 partidas · datos de esta PC |
 | ✅ | 16 · Aviso de «Importé…» aparece | 1 |
 | ✅ | 16 · Avisos seguidos: nunca se apilan | 1 |
-| ✅ | 16 · Se cierra solo a los ~3 s | 2813 ms tras el último click |
+| ✅ | 16 · Se cierra solo a los ~3 s | 2810 ms tras el último click |
 | ✅ | 16 · Con el mouse encima no se cierra |  |
 | ✅ | 16 · Al sacar el mouse se cierra solo |  |
 | ✅ | 16 · Un click lo cierra antes |  |
@@ -185,6 +194,9 @@ n=13 · uso 10,8 % |
 | ✅ | 20 · Completo: otro click abre corregir/borrar |  |
 | ✅ | 20 · Completo: «Borrar» lo quita |  |
 | ✅ | 20 · Timers a mano: sin errores de consola |  |
+| ✅ | 21 · Tier list: Rango Esmeralda+ / Master+, región deshabilitada y parche | Esmeralda+,Master+ |
+| ✅ | 21 · Ficha: «Orden de subida» con el camino real de la meta (no derivado) | Camino más común de la meta, nivel por nivel. |
+| ✅ | 21 · Sin «Campeón 123», «#123» ni ids sueltos en la ficha |  |
 | ✅ | 8 · 390×844 En juego: sin scroll horizontal | 390/390 |
 | ✅ | 8 · 390×844 En juego: 0 imágenes rotas ni de reemplazo | rotas 0 · reemplazo 0 |
 | ✅ | 8 · 390×844 En juego: sin texto cortado |  |

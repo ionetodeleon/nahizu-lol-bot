@@ -13,6 +13,33 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.11.0',
+    version: '0.11.0',
+    headline: 'Estilo U.GG completo: filtros, orden de subida real y perfil completo',
+    items: [
+      {
+        kind: 'Nuevo',
+        title: 'Tier list y ficha renovadas',
+        text: 'Filtros de rango (Esmeralda+ / Master+) y parche (vigente o anterior), vista tabla o grilla, habilidades con tooltip y el color de win rate unificado.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Orden de subida real',
+        text: 'La ficha muestra el camino de habilidades más común nivel por nivel, con su win rate y partidas, apenas haya muestra.',
+      },
+      {
+        kind: 'Nuevo',
+        title: 'Perfil completo',
+        text: 'Ícono de invocador, pestañas, «Jugaste con» y, al abrir una partida, los 10 jugadores con KDA, ítems, daño y súbditos.',
+      },
+      {
+        kind: 'Arreglo',
+        title: 'Nombres siempre visibles',
+        text: 'Nunca más un número en lugar del nombre: si falta el catálogo se reintenta solo.',
+      },
+    ],
+  },
+  {
     id: '0.10.7',
     version: '0.10.7',
     headline: 'MetaSRC/U.GG carga y se cierra, y runas y picks más sensatos',

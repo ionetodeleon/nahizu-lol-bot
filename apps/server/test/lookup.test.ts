@@ -23,7 +23,7 @@ describe('LookupService', () => {
       primaryStyleId: 8100,
       subStyleId: 8300,
     });
-    expect(r.profile.masteries[0]).toMatchObject({ championId: 157, points: 812_345 });
+    expect(r.profile.masteries[0]).toMatchObject({ championId: 103, points: 812_345 });
   });
 
   it('sin etiqueta → invalid (no consulta a Riot)', async () => {

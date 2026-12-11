@@ -545,6 +545,7 @@ Registro de decisiones tomadas con criterio propio (más reciente abajo).
 ## 236 · Tecla para hablar: motor siempre montado, alternar, grabación desde Rust y log por etapa (v0.9.5)
 
 Causas encontradas (la v0.9.3 solo había movido el registro a Rust y no las tocó):
+
 - **El registro dependía de la pestaña Voz**: el hook vivía dentro de `VoiceCommands`, que solo se monta si la pestaña Voz está activa; en el HUD Simple no existe. Ahora hay un motor de voz (`VoiceCommands engine`) siempre montado en la partida, con aviso flotante (escuchando, respuesta, «¿X gastó Y?»); la pestaña Voz ya no registra teclas.
 - **Registros que se pisaban** (regresión de la 0.9.3): `register_hotkeys` hacía `unregister_all`, así que confirmar/descartar borraban la tecla para hablar. Ahora cada «dueño» reemplaza solo lo suyo.
 - **Sin evento de soltar** (`RegisterHotKey`): modo **Alternar** por defecto (una vez empieza, otra termina) y, para las teclas F, Rust mira el estado de la tecla (`GetAsyncKeyState`, solo lectura, sin hooks ni inyección) para avisar «soltada» y permitir «Mantener».
@@ -560,7 +561,7 @@ Causas encontradas (la v0.9.3 solo había movido el registro a Rust y no las toc
 - **Fuente siempre visible** en la tarjeta (`core-source`): «Core de la meta (perfil · parche) · n=…» o «Core de la plantilla (arquetipo) · la meta tiene X de Y partidas».
 - **Auditoría automática** (`apps/server/src/meta/core-audit.ts`): para los N campeones más jugados compara el core usado con el más comprado (`MetaStore.popularCore`) y marca `sin_muestra`, `difiere_de_lo_mas_comprado` o `fuera_de_la_plantilla`. Test en `apps/server/test/core-audit.test.ts`.
 - **Scouting «No encontré la cuenta»**: el 404 ahora se registra con host, ruta y motivo (`Riot API: 404`, `Scouting: cuenta por Riot ID`) y la fila dice quién lo rechazó (el proxy → «actualizá la app»; Riot → «no encontró X#tag en tu región»; sin `#tag` → lo avisa). La ruta por el proxy (región `americas`, nombre y tag codificados) está verificada contra la tabla de rutas del proxy; la causa real hay que confirmarla con el log de una partida real.
-- **«Tu pico»**: es el *próximo* pico, no el nivel actual. Ahora dice «Tu próximo pico: ninguno · Lucian: nivel 16 (hoy 12)».
+- **«Tu pico»**: es el _próximo_ pico, no el nivel actual. Ahora dice «Tu próximo pico: ninguno · Lucian: nivel 16 (hoy 12)».
 
 ## 238 · Core por popularidad + win rate y HUD con la build en una fila (v0.9.7)
 
@@ -573,7 +574,7 @@ Causas encontradas (la v0.9.3 solo había movido el registro a Rust y no las toc
 - `norm` = min-max entre los candidatos del paso (peor = 0, mejor = 1; si todos valen igual o hay uno solo, 1);
 - `w` = `popularityWeight`, 0,5 por defecto (`DEFAULT_CORE_POPULARITY_WEIGHT`), configurable por llamada (`coreSlots(g, { popularityWeight })`);
 - gana el mayor puntaje; empate → más partidas → menor id. El paso siguiente sale de quienes compraron al ganador.
-Con solo dos candidatos y uno que gana en una cosa y pierde en la otra, el puntaje empata en 0,5 y decide la cantidad de partidas (el más comprado). Tests en `apps/server/test/core-score.test.ts` (cuentas a mano, pesos 0/0,3/0,7/1, descarte de muestra chica, desempates, caso Zed). El tooltip de cada ítem muestra «% de compra · % de victorias · n» (`itemStatsText`).
+  Con solo dos candidatos y uno que gana en una cosa y pierde en la otra, el puntaje empata en 0,5 y decide la cantidad de partidas (el más comprado). Tests en `apps/server/test/core-score.test.ts` (cuentas a mano, pesos 0/0,3/0,7/1, descarte de muestra chica, desempates, caso Zed). El tooltip de cada ítem muestra «% de compra · % de victorias · n» (`itemStatsText`).
 
 **HUD en partida.** Se saca la tarjeta grande del próximo ítem (barra de oro, «te faltan X», «Comprá ahora») y el panel «Resto de la build». En su lugar, `BuildRow`: una fila con los seis ítems y las botas (comprados llenos, siguiente resaltado, pendientes punteados), con la etapa, el siguiente y la fuente del core (meta o plantilla, con n) y una línea de «nombre — por qué» que cambia al pasar el mouse. Un ⇄ chico marca un ítem que la composición enemiga cambió (la meta pone otro) o, con la build completa, el que conviene vender. Los avisos (desvíos, venta, botas, visión, IA) siguen en la superposición temporal y en la pestaña «Avisos»; el detalle de la meta en «Detalle de la build». Lo que ya no se muestra: oro faltante, «Comprá ahora» y la barra de oro (decisión del usuario).
 
@@ -584,6 +585,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 **Parte 0.** Tokens en `app/globals.css`: fondo azul noche `#0E0F1C`, panel `#171A2E`, panel2 `#1D2140`, bordes `#2A2F4D`, texto `#F4F6FF` / gris azulado `#8F98BA`. Colores con significado: azul `ally` (mi equipo, acción principal, WR alto ≥ 52 %), rojo `bad` (rivales, amenaza, WR bajo ≤ 48 %), dorado `accent` `#F5B841` (marca, «lo recomendado», yo), verde `ok` (ventaja/disponible). Componentes en `components/ui/kit` (catálogo en `/dev/ui`): `Panel`/`SectionTitle` (barra vertical de acento), `PillTabs`, `Chip`, `StatRow`/`WinrateRow`/`StatValue` (barra y «N partidas»), `GameIcon` (estados hecho/siguiente/pendiente/apagado), `Select`, `DataTable` ordenable, `ItemChain` (flechas, ⇄), `SlotOptionsGrid` (cuarta/quinta/sexta opción), `SkillPriority`/`SkillGrid` (niveles 1–18; la Live API no trae íconos de habilidades, así que se usan letras; la grilla solo conoce el orden por nivel si el dato existe: sin eso marca solo la definitiva en 6/11/16), `RuneTree` (principal + secundaria + fragmentos, elegidas resaltadas), `PlayerRow`, `PlayerCard`, `ImportBar`.
 
 ## 240. Rediseño Parte 1: shell con barra lateral, barra superior y encabezado de página
+
 - Barra lateral de íconos (Partida actual, Inicio, Campeones, Parche, Historial; Configuración y Acerca de abajo) con tooltip; en pantallas chicas pasa abajo como barra horizontal. El ítem de la fase actual se resalta solo, pero se puede ir a cualquier sección y volver (`section` se reinicia al cambiar la fase del cliente).
 - Barra superior: búsqueda con región, novedades, reporte, configuración, sonido, ayuda, avatar con Riot ID + estado en vivo y 4 puntos de conexión.
 - «Mi perfil» y «Builds» quedan para las Partes 4 y 5; el encabezado de champ select con círculos de bans/picks y timer llega con la Parte 2.
@@ -591,84 +593,102 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - BuildRow: tope de caracteres bajado (88/62) porque la columna es más angosta con la barra lateral.
 
 ## 241. Rediseño Parte 2: champ select en tres columnas con pestañas Bans · Pick · Equipamiento
+
 - Cabecera con los bans (círculos grises), tu campeón y el rival de línea; columna izquierda con los dos equipos en filas (azul/rojo); centro con pestañas. La pestaña sigue la fase del coach de draft (`ban` → Bans, `pick` → Pick, resto → Equipamiento) hasta que el usuario elige una a mano.
 - Los rivales siguen como «Rival 1…5»: se muestra el campeón (visible en el juego), nunca el invocador.
 - No hay temporizador: el estado de la LCU que leemos no trae el tiempo restante y no lo inventamos.
 - Pendiente de esta parte (se hace con datos nuevos del server): tabla de mejores picks, lobby insights, comparador Recomendado/High elo en columnas, orden de habilidades y cadena de core dentro de la pestaña (hoy reutiliza PreGameCard).
 
 ## 242. Rediseño Parte 2 (cierre): temporizador, mejores picks, lectura del lobby y Equipamiento nuevo
+
 - `ChampSelectState.timer` (`leftMs`, `totalMs`) sale de `timer.adjustedTimeLeftInPhase` / `totalTimeInPhase` de la sesión de la LCU. La web cuenta hacia atrás sola desde que llega el dato; en rojo con ≤ 5 s.
 - Columna derecha: tabla de mejores picks (los del coach de draft, ordenable por win rate, partidas y puntaje) y «Lectura del lobby» (reparto mágico/físico estimado con el perfil de Data Dragon, tanques y asesinos de lo que ya es visible). Estimación, no cálculo de daño; solo campeones visibles, nunca invocadores.
 - Equipamiento reescrito con el kit: árbol de runas completo con las elegidas resaltadas, prioridad + grilla de habilidades (solo los 3 primeros niveles y la R, sin inventar el resto), hechizos, y el item set en cadenas (Iniciales, Core con flechas, Botas, Situacionales). Recomendado/High elo sigue en el selector de perfil de la meta.
 - Pendiente real (necesita datos nuevos del server): comparación lado a lado Recomendado vs High elo y opciones 4.º/5.º/6.º con WR en el champ select.
 
 ## 243. Rediseño Parte 3: partida en vivo con panel «BUILD: <ROL>» y tu equipo
+
 - En pantallas grandes (no compacto) el HUD se divide: izquierda, tu equipo (nivel, KDA, 3 ítems) y los rivales con sus hechizos clickeables (timers manuales sin cambios) más el dock de avisos/voz; derecha, panel «BUILD: <ROL>» con pestañas Build (prioridad de habilidades, grilla 1–18 con el nivel actual y «Subí la X», core y opciones) y Cara a cara (ficha del matchup).
 - En compacto (1366×768, 1280×720 o ventana angosta) todo sigue como antes: build y matchup en las pestañas del dock, sin panel lateral ni fila de aliados, para no romper «sin scroll».
 - La grilla de habilidades solo marca lo que se sabe (la R en 6/11/16): la Live API no da el orden por nivel ni los íconos de habilidades.
 - Pendiente (necesita datos que hoy no llegan): rango/WR/partidas de cada jugador en las tarjetas, «Cara a cara» por jugador y reordenar roles arrastrando; toasts de 3 s y voz flotante ya existen.
 
 ## 244. Rediseño Parte 4: perfil con el lenguaje del kit
+
 - Las tarjetas del perfil usan `Panel` (mismo título con barra dorada), las filas del historial muestran victoria en azul y derrota en rojo con los ítems en la fila (el detalle sigue al abrir). Todo lo que ya existía (LP, últimas 20, radar, campeones, maestrías, objetivos, foco, «Jugaste con») se mantiene.
 - Abrir el perfil de cualquier jugador desde el buscador y los hechizos/runas por partida necesitan datos que el recolector no guarda hoy; quedan anotados en STATUS.
 
 ## 245. Rediseño Parte 5: campeones con el kit
+
 - Tier list: tabla con encabezado fijo y colores de win rate del kit (azul ≥ 52 %, rojo ≤ 48 %); filtros por rol y perfil/modo y búsqueda se mantienen. Ficha del campeón con el layout de Equipamiento: árbol de runas de la página más jugada, cadena del core con flechas, prioridad de habilidades; «Tu build personal» sigue comparando con la meta.
 - Sin letras de tier (S/A/B…): no hay un criterio medible detrás y no lo inventamos. «Aprender el campeón» queda para una versión posterior (necesita contenido propio, no datos de la meta).
 
 ## 246. Rediseño Partes 6 y 7: resumen de partida, configuración y paleta común
+
 - El resumen de fin de partida usa `Panel` (sigue hasta que el usuario lo cierra). Configuración: mismo diálogo con encabezados de grupo (General, HUD en partida, Privacidad y bienestar, Voz/avisos/atajos, Conexión y datos, Diagnóstico) y cada opción conserva su línea de ayuda; los `data-testid` no cambian.
 - Paleta única (`#0e0f1c`, dorado `#f5b841`, azul `#4d8dff`) también en el panel de admin, el sitio público, el manifiesto y la tarjeta para compartir. El tour con spotlight ya cubría las pantallas nuevas (356/356).
 - Las pestañas de Configuración como paneles separados y la «Novedades» rehecha quedan para después: cambiarían el orden en que el sim y el tour llegan a cada opción.
 
 ## 247. Rediseño Parte 8: celular y sitio público
+
 - Celular: la fila de build deja el texto a todo el ancho (la lista de ítems arriba, el «por qué» abajo) y los rivales van en una columna (dos columnas partían los nombres letra por letra). La barra lateral pasa abajo como barra horizontal.
 - Sitio público con la misma paleta; capturas de la web y de `docs/riot-screenshots` regeneradas con la interfaz nueva (`scripts/site-shots.cjs`).
 
 ## 248. Rediseño Parte 9: calidad y cierre
+
 - Capturas de cada pantalla/fase en 1280×720, 1366×768, 1920×1080, 2560×1440 y 390×844 (`docs/redesign-shots/despues`, con `antes` de referencia): 0 imágenes rotas, 0 errores de consola, sin scroll horizontal. El script marca con «~» los íconos que solo faltan en el simulador (runas y aumentos de mentira), que con Data Dragon real existen.
 - Accesibilidad: foco visible global, navegación por teclado en la barra lateral (botones con `aria-label`/`aria-current` y tooltip), pestañas con `role="tab"`, tablas con `aria-sort`.
 - Release: notas de v0.10.0 listas; no se publica hasta que el usuario lo autorice (el despacho de `release.yml` ya fue denegado una vez).
 
 ## 249. Scouting: causa probable del «No encontré la cuenta» y qué se corrigió
+
 - El proxy validaba el tag del Riot ID con `\w` (solo ASCII): un tag con tilde, ñ o de otro alfabeto daba 400 y la app lo mostraba como cuenta no encontrada. Ahora acepta letras y números Unicode (2–16). El nombre con espacios ya pasaba (se codifica `%20` y el proxy lo reenvía sin tocar).
 - `splitRiotId` normaliza (NFC), quita marcas invisibles (bidi, ancho cero, NBSP) y recorta espacios: la Live API a veces las trae y Riot contesta 404.
 - Tests: Riot ID con espacio, con tilde, con tag con ñ y con marcas invisibles, de punta a punta por el proxy (la URL que llega a Riot lleva `Hide%20on%20bush`). Sigue sin confirmarse contra Riot real: la causa exacta del 404 original se confirma con el log de la próxima partida (el diagnóstico 404 de v0.9.6 distingue proxy de Riot).
 
 ## 250. Letras de tier y ban rate
+
 - La API de Riot sí trae los bans de cada equipo en match-v5 (`info.teams[].bans`): el colector ahora los guarda (tablas `meta_bans` y `meta_ban_matches`, por parche y perfil, solo clasificatoria). Hasta juntar 30 partidas con bans el ban rate es `null` y la tabla muestra «—».
 - Letra de tier por percentil del puntaje dentro de cada rol: 5 % S+, 15 % S, 25 % A, 30 % B, 25 % C. Puntaje = 50 % win rate (límite inferior de Wilson, normalizado entre los campeones del rol) + 30 % pick rate + 20 % ban rate; sin bans, 65 % / 35 %. Con menos de 10 campeones en el rol no se reparten letras. La tabla lo explica al pie y marca cuándo la letra no usó bans.
 - La meta ya publicada (seeds) no trae bans: se llenan solos con las partidas nuevas del colector. Tests: `tier.test.ts`, `bans.test.ts`.
 
 ## 251. Equipamiento: «Recomendado vs High elo» lado a lado
+
 - Pestaña nueva en la tarjeta de pre-partida (`pregame-view`): «Mi recomendación» / «Recomendado vs High elo». La segunda lee los dos perfiles ya guardados en la meta (`standard`, `high_elo`) con `useChampionDetail` y los muestra en dos columnas (runas, hechizos, iniciales, core+botas, habilidades), marcando «distinto» donde difieren.
 - Solo informa: no cambia el perfil activo (eso sigue en el selector). Si un perfil no tiene muestra, dice «todavía no hay muestra» en vez de inventar. Sin winrate de aumentos/ítems de Arena.
 
 ## 252. Ítems 4.º–6.º en el champ select
+
 - Panel «Ítems 4.º a 6.º» (`LateItems`) en la tarjeta de pre-partida: las 4 mejores opciones por ranura de la meta (`slot_item`) con win rate y n (marca «muestra chica» si no es fiable). Con `usageOnly` (Arena/aumentos) muestra solo «% de uso», sin win rate, por la política de Riot.
 
 ## 253. Corregir roles rivales arrastrando
+
 - En «Equipo rival» (champ select) cada fila sin rol confirmado se puede arrastrar sobre otra (o usar ▲/▼, que sirve en celular y con teclado) para intercambiar los roles mostrados. Lógica pura en `lib/roleSwap.ts` (con test). Deshacer el intercambio borra la corrección. Se marca «(corregido)».
 - Solo cambia lo que ves; las recomendaciones del servidor siguen usando lo inferido. Se descarta al terminar la selección. Los rivales siguen como «Rival 1…5».
 
 ## 254. Historial con hechizos y runas por partida
+
 - `ProfileMatch` suma `spells` (ids D/F) y `runes` (`keystoneId`, `primaryStyleId`, `subStyleId`), leídos de la LCU (`spell1Id/2Id`, `perk0`, `perkPrimaryStyle/SubStyle`); `null`/vacío si el origen no los trae. Solo ids: nombres e íconos salen de Data Dragon. Cada fila del historial muestra los dos hechizos y la runa clave + árbol secundario.
 - Las partidas siguen pidiéndose al cliente (y cacheándose en el servicio), no se persisten en la base: no hay datos nuevos en disco.
 
 ## 255. Buscador de jugadores por Riot ID
+
 - La barra de búsqueda reconoce «Nombre#TAG» y ofrece «Ver el perfil de…»; abre la misma `ProfileScreen` con `lookupId`. Servidor: `GET /api/lookup?riotId=` → `LookupService` (account-v1 → league-v4 + maestría + match-v5 de las últimas 10 partidas solo/dúo; 12–13 pedidos, con caché de 5 min). Reutiliza `splitRiotId` (espacios, tildes, invisibles).
 - Muestra rango, resumen, historial (con hechizos/runas/ítems), campeones, roles y maestría. Oculta lo que es solo del dueño (LP histórico, metas, foco, dúos). Nivel desconocido → no se muestra.
 - «No encontré la cuenta» responde 200 con `{error, code}` (resultado normal, no falla). Sin key de Riot: «hace falta la conexión con Riot». Solo datos públicos; en el simulador usa `sim/fake-lookup.ts` (Hide on bush#KR1).
 
 ## 256. Cara a cara por jugador (scouting + meta)
+
 - Pestaña «Cara a cara» del panel BUILD: debajo de la ficha del rival de línea, una tarjeta por rival (`FaceToFace`): campeón, Riot ID si el juego lo muestra, rango y win rate de clasificatoria (scouting) y cómo le va a MI campeón contra el suyo en la meta guardada (`GET /api/champions/:id/:role/vs?opponents=`, categoría `matchup`).
 - No hay datos de enfrentamientos de jugadores concretos: solo campeón contra campeón con n. Si la meta no lo tiene, lo dice («Sin datos de X contra Y»); con muestra menor al mínimo de la meta, aviso «muestra chica». Sin rango (sin key de Riot) dice «Rango no disponible». Nada de win rate de aumentos/ítems de Arena.
 
 ## 257. Configuración en pestañas y «Novedades» nueva
+
 - Configuración: seis pestañas (General, HUD en partida, Privacidad y bienestar, Voz y atajos, Conexión y datos, Diagnóstico), cada una un `role="tabpanel"`. Todos los paneles quedan montados y solo el activo se ve (`hidden`), así los campos no pierden lo escrito. Mensajes, «Guardar» y «Reiniciar» quedan fuera de los paneles, siempre visibles. El tour abre solo la pestaña que contiene el objetivo; `sim-verify` usa el helper `tab()`.
 - Novedades: `lib/news.ts` (`WHATS_NEW`, lo más nuevo primero, con tipo Nuevo/Mejora/Arreglo) y `NewsDialog`. La campana y «Ver novedades» abren el diálogo (ya no un mini-tour) y lo marcan como visto. Una instalación nueva no recibe el aviso. Los mini-tours de `NEWS` siguen disponibles desde Ayuda.
 
 ## 258. Auditoría de builds: piso por paso, 2 parches máximo, botas por timeline
+
 - Core: cada paso exige la muestra mínima (30), no 3 partidas. Un paso sin muestra no se recomienda (el core puede tener 2 legendarios).
 - Parche: el vigente; si falta muestra, se suman los dos últimos parches con datos (`MetaInfo.alsoPatch`, aviso «sumo el X y el Y»); si tampoco alcanza no hay recomendación. Nunca se baja a un parche más viejo.
 - Botas: respaldo desde el timeline (nivel 2+ comprada) cuando el inventario final no las trae (los tiradores salían ~100 % sin botas). Lo ya guardado no se recalcula.
@@ -676,11 +696,13 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - No se pudo comparar contra U.GG/MetaSRC (Cloudflare bloquea clientes automáticos; no se evade ni se scrapea desde la app/proxy). Detalle y límites en `docs/AUDITORIA-BUILDS.md`.
 
 ## 259. Parche «26.24» = 16.24; v0.10.1
+
 - Riot llama al parche «26.24»; Data Dragon y `gameVersion` dicen 16.24. El colector ya estaba en 16.24 (manifest: 28.070 partidas Estándar, corridas cada 6 h); lo que auditamos en 16.23 era el `meta-seed` viejo. No hay bug de parche.
 - Comparación real con MetaSRC (6 campeones): 71 % antes y después (los datos publicados los generó el colector viejo). Ver `docs/AUDITORIA-BUILDS.md`.
 - v0.10.1 publica los arreglos de la decisión 258. Las botas de tiradores mejoran solo con partidas nuevas.
 
 ## 260. Iniciales de apoyo/jungla, botas con muestra chica, compactar la base, eval sin clave
+
 - Iniciales: el inicial ya salía del timeline del primer minuto (no del inventario final). Aun así el Mapamundi no aparecía (Lux 87 y Nautilus 470 partidas sin él). Ahora la cadena de apoyo (3865 Mapamundi → 3866 Brújula Rúnica → 3867 Recompensa Mundial → 3869/3870/3871/3876/3877) y las crías de jungla variantes (1105–1107 → 1103/1102/1101) se llevan a su ítem base; y si el jugador tocó cualquier ítem de la cadena en la partida (aunque no haya una compra visible en el primer minuto), se cuenta el Mapamundi. Solo aplica a partidas nuevas (las guardadas no se recalculan).
 - Botas con menos de 30 partidas detectadas, en orden: (1) las propias (≥ 5 partidas → «muestra chica»), (2) las del perfil High elo si hay ≥ 30 (aviso «muestra chica · del perfil High elo»), (3) plantilla por clase (tirador → Grebas del Berserker, mago → Botas del Hechicero, tanque → Mercurio con ≥ 60 % de daño mágico rival, si no Punteras de acero). Propias <5 no se usan (ruido).
 - Base de la meta: ya se conservaban solo los 2 últimos parches de filas por participante (los agregados quedan). No subí a 3 porque agranda la base (118 MB de 189 MB son esas filas) y `resolvePatch` nunca usa más de 2. Nuevo paso del workflow «Podar y compactar» (`pnpm meta:prune`, ahora con `VACUUM` siempre) antes de guardar la caché y publicar; el tamaño queda en el Summary de la corrida.
@@ -725,6 +747,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 ## 265 · v0.10.5 — Un solo conjunto de teclas, gancho desde el arranque, sondeo de respaldo, y temporizadores de objetivos del parche 26.24
 
 **Teclas (el problema que reportó el usuario con la 0.10.4):** con F11 como tecla para hablar no aparecía ningún `tecla ↓` en `hotkeys.log` ni la línea del gancho, y convivían registros viejos (F9 era «hablar» en un dueño y «confirmar» en otro; F11 estaba en tres).
+
 - **Causa del desorden:** el modelo de «dueños» (una suscripción de la web = un registro en Rust) se unía en Rust y nada desregistraba al dueño anterior al cambiar una tecla. Se **eliminó**: Rust tiene **UN conjunto** `{ptt, confirm, discard}` (`HotkeySet`), guardado en `hotkeys.json` (carpeta de configuración de la app) y cargado al abrir. El comando `set_hotkeys(ptt, confirm, discard)` lo **reemplaza entero** (valida que se entienda y no se repita; lo que estaba apretado se da por soltado). La web ya no registra nada por pantalla: `syncHotkeys` manda el conjunto completo al guardar y las pantallas solo se suscriben a un bus con un único oyente de `nahizu-hotkey`. Se quitaron `register_hotkeys`/`unregister_hotkeys`, el plugin `tauri-plugin-global-shortcut` (Rust y JS) y sus permisos.
 - **Gancho desde el arranque:** `start_hotkeys` corre en `setup` (no al primer pedido de la web). El log arranca con `=== Nahizu Sensei v0.10.5 · app elevada: sí/no ===`, luego `gancho instalado: ok` o `gancho instalado: ERROR <texto con el código de Windows>` y `teclas activas: …`. El error se ve también en Configuración → Voz (`hotkeys_status`). La rotación del log ahora **conserva el final** en vez de borrar todo (antes la línea de arranque podía desaparecer).
 - **¿El gancho tiene bucle de mensajes?** Sí: `kbhook.rs` instala `WH_KEYBOARD_LL`/`WH_MOUSE_LL` en un hilo propio que hace `GetMessageW` (el gancho de bajo nivel lo necesita); la rutina solo encola en un canal y otro hilo procesa. Se comprobó con tests reales de `SendInput` en CI.
@@ -734,6 +757,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **Pruebas:** Rust (`hotkeys.rs`: cambiar la tecla 5 veces seguidas deja un solo registro sin restos ni repetidas; conjunto con repetidas/teclas inválidas; modificador trabado; sondeo con y sin gancho; modificadores exactos en el sondeo), `hotkeys_e2e.rs` (sondeo con `SendInput` y sin gancho), vitest (`globalHotkeys.test.ts`: 5 cambios seguidos = 5 conjuntos completos en orden y queda el último) y un **job de CI nuevo `hotkeys-packaged`**: arma el instalador NSIS igual que `release.yml`, lo instala en silencio, escribe `hotkeys.json`, abre la app instalada, espera `gancho instalado: ok` y le manda teclas reales (`SendInput` desde `scripts/hotkeys-packaged.ps1`; la app no envía nada) comprobando `tecla ↓ F11 → ptt`, `↑`, `Ctrl+Space → confirm` y `Mouse4 → discard`. Sigue sin probarse contra el LoL/Vanguard reales.
 
 **Temporizadores de objetivos (bug: «Heraldo en 60 s» al inicio, pero salían las Larvas del Vacío):** `objective-timers.json` tenía los tiempos del Heraldo viejo (8:00) y ninguna entrada para las Larvas. Verificado contra las **notas oficiales de Riot** (descargadas y leídas, no de memoria):
+
 - **Larvas del Vacío:** 14.1 las introduce (3, en el foso del Barón, ocupan el lugar del primer Heraldo); **25.09: aparecen a las 8:00 (antes 6:00) y ya no reaparecen**; se retiran para dejar el foso al Heraldo. Evento de la Live API: `HordeKill` (una por larva; con 3 muertas la fila desaparece).
 - **Heraldo de la Grieta:** **25.09: aparece a las 15:00**. Con el Barón a las 20:00 y 6 min de espera, no alcanza a reaparecer; si nadie lo mata, el foso pasa al Barón (se oculta a las 19:45, valor que ya usaba la app: **no encontré el número en las notas**, queda como suposición marcada).
 - **Atakhan:** 25.S1.1 lo añade (20:00; Heraldo 16:00, Barón 25:00), 25.09 lo reduce a una forma, **26.1 lo elimina** y devuelve el Barón a las **20:00** (26.2 lo confirma). No hay fila de Atakhan.
@@ -751,7 +775,6 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **Direcciones:** `lib/metaSites.ts`. Se usa el id de Data Dragon (o el nombre en pantalla) en minúsculas sin tildes ni signos: `kaisa`, `leesin`; con excepciones `MonkeyKing`→`wukong`, «Nunu y Willump»→`nunu`, «Renata Glasc»→`renata`. Roles: top/jungle/mid/adc y `support` en MetaSRC, `supp` en U.GG. **No verifiqué contra los sitios que cada nombre exista tal cual** (no se scrapean ni se consultan desde la app); si alguno da 404 se corrige en `SLUG_OVERRIDE`.
 - **Pruebas:** vitest `metaSites.test.ts` (Kai'Sa, Lee Sin, Nunu y Willump, Renata Glasc, Wukong con id y con nombre; roles; sin rol; y que ninguna capability nombra la ventana, no hay `remote`, no hay `initialization_script`/`eval`) y Rust `metawin.rs` (lista blanca de dominios con casos de engaño, geometría guardada). Sin probar la ventana real en Windows (solo compila para el target Windows y pasa los tests puros).
 
-
 ## 267 · v0.10.7 — Ventana MetaSRC/U.GG (en blanco y sin cerrar), catálogo con reintentos, runas y picks
 
 - **Ventana en blanco:** causa más probable (no medible desde acá sin el equipo del usuario): `open_meta_window` era un comando **síncrono**, que Tauri corre en el hilo principal; crear una ventana ahí puede trabarse en Windows. Ahora es `async`. Además `nav_allowed` (solo para la navegación de esa ventana) deja pasar `about:blank`, http/https a los dos dominios, `cloudflare.com` y sus subdominios (el desafío), con los mismos rechazos de engaño (usuario en la URL, `cloudflare.com.evil.com`, otros esquemas); el resto va al navegador. Los comandos que abren siguen aceptando solo https a MetaSRC/U.GG. La ventana usa su propia carpeta de datos (`meta-webview`), devtools solo en debug, y escribe `meta-window.log` (se trunca a los 200 KB). **Verificado en CI (Windows, app empaquetada):** MetaSRC y U.GG cargan y muestran su título (Cloudflare frena al runner con «Just a moment…», que cuenta como carga: no queda en blanco); WebView2 informa «éxito: false, código 0» por el 403 del desafío.
@@ -759,7 +782,6 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **Catálogo sin nombres / imágenes (reporte del usuario):** **no lo pude reproducir**. La CSP es `null` y las capabilities no cambiaron entre la 0.10.5 y la 0.10.6 (solo `main`); Data Dragon 16.24.1 y la normalización andan; y en CI la app empaquetada (v0.10.6) cargó 173 campeones, `81 → Ezreal` y las imágenes. Lo que sí era frágil: `useDdragon` pedía el catálogo una sola vez (si fallaba, quedaba vacío hasta cambiar de parche); ahora reintenta con espera creciente (`DDRAGON_RETRY_MS`). Si vuelve a pasar: revisar `server.log` («Data Dragon listo» o el error) y `GET /api/ddragon/status`. **Prueba nueva:** el job `hotkeys-packaged` abre la app instalada con `NAHIZU_CDP_PORT=9222` (solo CI: abre el puerto de depuración local de WebView2 de la ventana principal; sin esa variable no hace nada), se conecta por CDP y comprueba catálogo (>100 campeones, `81 = Ezreal`, ítems/runas/hechizos), que 4 imágenes de Data Dragon carguen de verdad, 0 imágenes rotas y 0 ids tipo `#123` en pantalla. `scripts/sim-verify.cjs` suma lo mismo para el champ select del simulador.
 - **Runas:** `rankRunePages` (`apps/server/src/meta/core-score.ts`) usa `scoreCoreCandidates` (w = 0,5, Wilson) sobre las páginas con muestra: cuenta una página con ≥10 % del total **o** ≥30 partidas; las de ≥10 % van siempre antes que las que solo llegan por las 30 partidas; si ninguna llega, queda la más jugada. Antes se ordenaba solo por Wilson. El prompt del LLM de runas lo refleja. Tests en `core-score.test.ts`.
 - **Mejores picks:** `draftAdvice` ya no mete al pool sin meta con puntaje fijo (+4/+2, 0 partidas): van a `noData` (nuevo campo, por defecto `[]`) y la tabla los lista aparte («Sin datos de la meta en este rol»).
-
 
 ## 268 · Pulido visual estilo U.GG (sin release)
 
@@ -769,3 +791,13 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 - **Sin ícono de habilidad** (sin Data Dragon) se muestra la letra, nunca una imagen de reemplazo. Los `#id` de campeón se reemplazaron por «Campeón N».
 - **Falta de datos (no se inventan):** filtros de rango, región y parche (deshabilitados con aviso), «puesto» por rango (se calcula del orden por tier/win rate dentro del rol), orden de subida nivel a nivel (se deriva de la prioridad y está rotulado), variantes de build que solo cambian la runa clave, íconos de nivel/retrato de invocador y los 10 jugadores por partida en el historial del perfil (el detalle por partida solo trae lo que da la LCU).
 - **Verificación:** typecheck, lint, vitest (1178), `sim-verify` (0 ✗), `tour-verify` (356/356), `hud-fit` (191/191); capturas a 1280×720, 1920×1080, 2560×1440 y 390×844 en `docs/redesign-shots/ugg/`.
+
+## 269 · v0.11.0 — Pulido estilo U.GG completo: filtros con datos, orden de subida real, perfil completo
+
+- **Filtros (tier list y ficha):** _Rango_ = el perfil de clasificatoria (Esmeralda+ = estándar, Master+ = alto elo; los modos ARAM/Caos/URF siguen como «modo»). _Parche_ = el vigente o el anterior (`?patch=current|previous`), con los agregados que ya se conservan (la poda solo borra filas de participantes, no agregados); si hay uno solo, el filtro queda deshabilitado con su aviso. _Región_: el colector ahora guarda la **plataforma de cada participante** (`meta_participants.platform`, migración 16), pero los agregados publicados **no** se separan por región, así que el filtro queda **deshabilitado** hasta que haya agregados por región con muestra (hace falta una categoría nueva en el archivo público; no se hizo para no inflar el archivo ni romper clientes).
+- **Orden de subida real:** el colector guarda las primeras 18 subidas normales (`SKILL_LEVEL_UP`, `skill_seq`, migración 16) y agrega **prefijos** (`Q`, `QW`, `QWE`…) descartando los de menos de 3 partidas. La API recorre el árbol: en cada nivel gana la letra más jugada entre quienes siguieron el camino anterior, con partidas y win rate; se corta cuando la muestra baja de 3. **Compatibilidad:** en el archivo de la meta viaja como `skill_order` con `ctx = 'seq'` (los clientes viejos solo leen `ctx = ''` y lo ignoran: el archivo sigue siendo válido). Mientras no haya muestra de un campeón (los parches anteriores no la tienen) se muestra el orden derivado de la prioridad con su rótulo.
+- **Perfil completo:** `ProfileData.summoner.profileIconId` (LCU `current-summoner`; para otros jugadores, **summoner-v4** nuevo en el cliente de Riot y en la lista cerrada del proxy `summoner/by-puuid`, TTL 1 h), pestañas Resumen / Estadísticas de campeones / Partida en vivo (el scouting existente; para otro jugador no se consulta su partida), detalle de partida con los **10 jugadores** (`MatchPlayer`: retrato, nivel, KDA, ítems, daño y CS; vienen en `ProfileMatch.players` para otro jugador y de `MatchDetail.players` de la LCU para el propio), y «Jugaste con» para otros jugadores (`ProfileData.playedWith`, compañeros con ≥ 2 partidas en las leídas). Son partidas ya terminadas: en champ select los rivales siguen siendo «Rival 1…5».
+- **Nunca un número pelado:** `championName/itemName/spellName/runeName/treeName` devuelven «Cargando…» con el catálogo vacío (que reintenta solo) y «Campeón nuevo» / «Ítem nuevo» si el catálogo ya cargó y no conoce el id. Se acabaron «Campeón 123», «#123» e «ítem desconocido (id)». `sim-verify` (sección 21) y `scripts/ugg-qa.cjs` lo verifican.
+- **«70 imágenes sin cargar» a 390 px:** no eran rotas: son las `<img>` de los ítems del historial que a ese ancho están `display:none` (`hidden md:flex`) y, con carga diferida, el navegador no las descarga. `ugg-qa.cjs` cuenta solo las visibles (0 rotas en 24 capturas).
+- **Comparación con U.GG:** las capturas de U.GG no se descargan (no se consulta ni se scrapea): `docs/redesign-shots/ugg/comparacion/` trae las nuestras, una tabla de elementos y `scripts/ugg-compare.cjs` arma el lado a lado cuando se guardan los `ugg-*.png`.
+- **Pruebas:** vitest (camino de habilidades, parche anterior, ida y vuelta de `skill_seq` en el archivo público, `playedWith`, summoner-v4, ruta del proxy, nombres sin números), `sim-verify` sección 21 y perfil ajeno, `scripts/ugg-qa.cjs` (4 resoluciones × 6 pantallas).

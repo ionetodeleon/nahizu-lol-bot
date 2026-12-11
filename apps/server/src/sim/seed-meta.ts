@@ -213,6 +213,7 @@ export function seedSimMeta(store: MetaStore, patch: string): boolean {
             first3: '6692>3111>3071',
             skillOrder: 'Q>W>E',
             skillStart: 'QWE',
+            skillSeq: 'EQWEEREQEQRQQWWRWW',
             jgRoute: route,
             jgFirst: first + (i % 2),
           },

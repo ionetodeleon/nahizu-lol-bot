@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   PROFILE_MATCH_LIMIT,
   RADAR_AXES,
@@ -734,6 +734,7 @@ export function ProfileScreen({
 }) {
   const own = useProfile(!lookupId);
   const [tab, setTab] = useState<'resumen' | 'campeones' | 'vivo'>('resumen');
+  useEffect(() => setTab('resumen'), [lookupId]);
   const other = useLookup(lookupId);
   const external = lookupId !== null;
   const data = external ? other.data : own.data;

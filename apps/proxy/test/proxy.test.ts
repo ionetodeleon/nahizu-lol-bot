@@ -170,6 +170,9 @@ describe('Riot: lista cerrada, validación y caché', () => {
       route: { name: 'match/timeline' },
     });
     expect(resolveRiot('la2', '/lol/summoner/v4/summoners/me', q)).toBeNull();
+    expect(resolveRiot('la2', '/lol/summoner/v4/summoners/by-puuid/' + PUUID, q)).toMatchObject({
+      route: { name: 'summoner/by-puuid' },
+    });
     expect(resolveRiot('la2', '/lol/league/v4/entries/by-puuid/corto', q)).toHaveProperty('error');
     expect(resolveRiot('americas', '/lol/league/v4/entries/by-puuid/' + PUUID, q)).toHaveProperty(
       'error',

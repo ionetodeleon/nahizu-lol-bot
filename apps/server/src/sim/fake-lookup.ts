@@ -4,7 +4,7 @@ import type { LeagueEntries, Match } from '../riot/endpoints';
 
 /** Jugadores del simulador: cualquier otro Riot ID da «no encontré». Sin red ni key. */
 const KNOWN = new Map([['hide on bush#kr1', 'puuid-hob']]);
-const CHAMPS = [157, 238, 103, 18, 51, 64, 22, 412, 222, 99];
+const CHAMPS = [103, 238, 51, 64, 99, 412, 222, 134, 777, 360];
 
 function fakeMatch(puuid: string, i: number): Match {
   const win = i % 3 !== 1;
@@ -116,7 +116,7 @@ export const fakeLookupApi: LookupApi = {
   },
   async masteryTop() {
     return [
-      { championId: 157, championPoints: 812_345 },
+      { championId: 103, championPoints: 812_345 },
       { championId: 238, championPoints: 402_110 },
     ];
   },
