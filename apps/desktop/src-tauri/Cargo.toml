@@ -24,6 +24,7 @@ serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 cpal = "0.15"
+webview2-com = "0.39"
 
 [profile.release]
 codegen-units = 1

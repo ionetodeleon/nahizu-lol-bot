@@ -156,6 +156,8 @@ jobs:
         run: |
           $log = Join-Path $env:LOCALAPPDATA 'uy.nahizu.sensei\logs\hotkeys.log'
           if (Test-Path $log) { Get-Content $log -Tail 80 } else { Write-Output 'No hay hotkeys.log' }
+          $m = Join-Path $env:LOCALAPPDATA 'uy.nahizu.sensei\logs\\meta-window.log'
+          if (Test-Path $m) { Get-Content $m -Tail 80 } else { Write-Output 'No hay meta-window.log' }
 
   desktop-checks:
     # Fija la imagen: `ubuntu-latest` a veces cae en la 26.04, que no trae el paquete `nsis` (falló dos veces por eso, ajeno al código).

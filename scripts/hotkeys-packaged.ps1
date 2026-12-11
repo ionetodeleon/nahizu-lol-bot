@@ -125,5 +125,37 @@ finally {
   Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
   Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
+
+# --- Ventana de MetaSRC / U.GG con la app empaquetada: abre las dos páginas de verdad y comprueba que la página tenga título (si Cloudflare frena
+# al runner alcanza con ver su página de desafío: tiene título). La app solo carga la página; el título lo avisa WebView2, no se lee el contenido. ---
+$metaLog = Join-Path $env:LOCALAPPDATA 'uy.nahizu.sensei\logs\meta-window.log'
+Remove-Item $metaLog -ErrorAction SilentlyContinue
+$env:NAHIZU_META_TEST_URLS = 'https://www.metasrc.com/lol/build/ahri/mid,https://u.gg/lol/champions/ahri/build/mid'
+$app2 = Start-Process -FilePath $exe.FullName -PassThru
+try {
+  $deadline = (Get-Date).AddSeconds(150)
+  while ((Get-Date) -lt $deadline) {
+    if ((Test-Path $metaLog) -and ((Get-Content $metaLog -Raw) -match 'autoprueba: fin')) { break }
+    Start-Sleep -Seconds 1
+  }
+}
+finally {
+  Remove-Item Env:\NAHIZU_META_TEST_URLS -ErrorAction SilentlyContinue
+  Stop-Process -Id $app2.Id -Force -ErrorAction SilentlyContinue
+  Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir) } | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+$mt = if (Test-Path $metaLog) { Get-Content $metaLog -Raw } else { '' }
+Write-Host "--- meta-window.log ---`n$mt"
+Check ($mt -match 'creo la ventana con WebviewUrl::External\(https://www\.metasrc\.com') 'la ventana se crea directo con la URL de MetaSRC (WebviewUrl::External)'
+Check ($mt -match 'ventana creada') 'la ventana se creó sin error'
+$blocks = $mt -split 'autoprueba: abro '
+foreach ($b in $blocks | Select-Object -Skip 1) {
+  $site = if ($b -match '^https://www\.metasrc\.com') { 'MetaSRC' } elseif ($b -match '^https://u\.gg') { 'U.GG' } else { 'otra' }
+  Check ($b -match 'navegación PERMITIDA https?://') "$site: la navegación inicial se permitió"
+  Check ($b -match 'carga empezó') "$site: la carga empezó"
+  Check ($b -match 'título «[^»]+»') "$site: la página tiene título (no quedó en blanco)"
+}
+Check ($blocks.Count -ge 3) 'se probaron las dos páginas (MetaSRC y U.GG)'
+
 if ($fail.Count -gt 0) { Write-Host "::error::Fallaron $($fail.Count): $($fail -join ' | ')"; exit 1 }
 Write-Host 'Todo bien: la app empaquetada escucha las teclas.'

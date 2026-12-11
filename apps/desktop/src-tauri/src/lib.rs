@@ -691,6 +691,7 @@ pub fn run() {
             let spawn = !cfg!(debug_assertions) || std::env::var("NAHIZU_SPAWN_SERVER").is_ok();
             let port = if spawn { ports::pick_port(ports::OWN_PORT) } else { DEV_PORT };
             start_hotkeys(app.handle());
+            metawin::autotest(app.handle());
             sup_setup.port.store(port, Ordering::SeqCst);
             *sup_setup.token.lock().unwrap() = random_token();
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

@@ -24,6 +24,34 @@ pub fn parse_allowed(url: &str) -> Result<Url, String> {
     if url_allowed(&u) { Ok(u) } else { Err("Solo se pueden abrir MetaSRC y U.GG en esta ventana.".to_string()) }
 }
 
+/// ¿Puede la ventana NAVEGAR a esta dirección? Más amplio que `url_allowed` porque los sitios redirigen: `about:blank` (carga inicial), http→https,
+/// sin www→www y el desafío de Cloudflare (`challenges.cloudflare.com`, `/cdn-cgi/`). Lo que queda afuera (un enlace a otro sitio) va al navegador.
+pub fn nav_allowed(u: &Url) -> bool {
+    if u.scheme() == "about" {
+        return u.as_str() == "about:blank";
+    }
+    if !matches!(u.scheme(), "https" | "http") || !u.username().is_empty() {
+        return false;
+    }
+    let Some(h) = u.host_str().map(|h| h.to_ascii_lowercase()) else { return false };
+    HOSTS.contains(&h.as_str()) || h == "cloudflare.com" || h.ends_with(".cloudflare.com")
+}
+
+/// Una línea en `meta-window.log` (junto a `hotkeys.log`): cada navegación (permitida o rechazada), cada carga, cada título y cada error.
+pub fn meta_log(app: &AppHandle, line: &str) {
+    use std::io::Write;
+    let Ok(dir) = app.path().app_log_dir() else { return };
+    let _ = fs::create_dir_all(&dir);
+    let f = dir.join("meta-window.log");
+    if fs::metadata(&f).map(|m| m.len() > 200_000).unwrap_or(false) {
+        let _ = fs::remove_file(&f);
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(f) {
+        let _ = writeln!(file, "[{now}] {line}");
+    }
+}
+
 /// Abre una dirección en el navegador del sistema (sin pasar por una shell: la dirección va como argumento).
 pub fn open_in_system_browser(url: &str) {
     if !matches!(Url::parse(url).map(|u| u.scheme().to_string()).as_deref(), Ok("https") | Ok("http")) {
@@ -58,6 +86,8 @@ pub struct MetaWin {
     generation: AtomicU64,
     loaded: Arc<AtomicBool>,
     last_save: Mutex<Option<Instant>>,
+    /// La página ya mandó un título (para la autoprueba de CI).
+    pub titled: AtomicBool,
 }
 
 fn geometry_file(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -87,39 +117,82 @@ fn status(app: &AppHandle, state: &str) {
     let _ = app.emit_to("main", "meta-site-status", serde_json::json!({ "state": state }));
 }
 
-/// Abre (o reutiliza) la ventana en `url`. `always_on_top`: «Siempre visible».
+/// Abre (o reutiliza) la ventana en `url`. `always_on_top`: «Siempre visible». Es `async` a propósito: en Windows, crear una ventana desde un
+/// comando síncrono (que corre en el hilo principal) puede trabarse y dejar la ventana en blanco.
 #[tauri::command]
-pub fn open_meta_window(app: AppHandle, url: String, always_on_top: bool, state: tauri::State<'_, MetaWin>) -> Result<(), String> {
-    let target = parse_allowed(&url)?;
+pub async fn open_meta_window(app: AppHandle, url: String, always_on_top: bool) -> Result<(), String> {
+    open_impl(&app, &url, always_on_top)
+}
+
+/// Prueba en CI con la app empaquetada: si `NAHIZU_META_TEST_URLS` trae direcciones (separadas por coma), las abre una tras otra (solo MetaSRC/U.GG)
+/// y deja en `meta-window.log` qué pasó con cada una. Sin esa variable no hace nada.
+pub fn autotest(app: &AppHandle) {
+    let Ok(list) = std::env::var("NAHIZU_META_TEST_URLS") else { return };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(4));
+        for u in list.split(',').map(str::trim).filter(|u| !u.is_empty()) {
+            meta_log(&app, &format!("autoprueba: abro {u}"));
+            app.state::<MetaWin>().titled.store(false, Ordering::SeqCst);
+            if let Err(e) = open_impl(&app, u, false) {
+                meta_log(&app, &format!("autoprueba: ERROR {e}"));
+                continue;
+            }
+            let t0 = Instant::now();
+            while t0.elapsed() < Duration::from_secs(45) && !app.state::<MetaWin>().titled.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(250));
+            }
+        }
+        meta_log(&app, "autoprueba: fin");
+    });
+}
+
+fn open_impl(app: &AppHandle, url: &str, always_on_top: bool) -> Result<(), String> {
+    let target = match parse_allowed(url) {
+        Ok(t) => t,
+        Err(e) => {
+            meta_log(app, &format!("abrir RECHAZADO {url} · {e}"));
+            return Err(e);
+        }
+    };
+    let state = app.state::<MetaWin>();
     state.loaded.store(false, Ordering::SeqCst);
     let gen = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    status(&app, "loading");
+    status(app, "loading");
 
     if let Some(w) = app.get_webview_window(LABEL) {
+        meta_log(app, &format!("reutilizo la ventana → {target}"));
         let _ = w.set_always_on_top(always_on_top);
         let _ = w.unminimize();
         let _ = w.show();
         w.navigate(target).map_err(|e| e.to_string())?;
         let _ = w.set_focus();
     } else {
+        meta_log(app, &format!("creo la ventana con WebviewUrl::External({target})"));
         let handle_new = app.clone();
+        let handle_nav = app.clone();
         let handle_load = app.clone();
         let loaded = state.loaded.clone();
-        let mut b = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(target))
+        let started = Instant::now();
+        let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::External(target))
             .title("MetaSRC / U.GG · Nahizu Sensei")
             .always_on_top(always_on_top)
             .min_inner_size(480.0, 360.0)
+            // Herramientas de desarrollo solo en las compilaciones de debug.
+            .devtools(cfg!(debug_assertions))
             .on_navigation(move |u| {
-                if url_allowed(u) {
-                    true
-                } else {
-                    // Cualquier otro enlace va al navegador del sistema y esta ventana no se mueve.
+                let ok = nav_allowed(u);
+                meta_log(&handle_nav, &format!("navegación {} {}", if ok { "PERMITIDA" } else { "RECHAZADA (se abre en el navegador)" }, u));
+                if !ok {
+                    // Un enlace a otro sitio va al navegador del sistema y esta ventana no se mueve.
                     open_in_system_browser(u.as_str());
-                    false
                 }
+                ok
             })
             .on_new_window(move |u, _| {
-                if url_allowed(&u) {
+                let ok = nav_allowed(&u) && u.scheme() != "about";
+                meta_log(&handle_new, &format!("ventana nueva pedida {} {}", if ok { "→ misma ventana" } else { "→ navegador" }, u));
+                if ok {
                     if let Some(w) = handle_new.get_webview_window(LABEL) {
                         let _ = w.navigate(u);
                     }
@@ -128,18 +201,40 @@ pub fn open_meta_window(app: AppHandle, url: String, always_on_top: bool, state:
                 }
                 NewWindowResponse::Deny
             })
-            .on_page_load(move |_, p| {
+            .on_document_title_changed(|w, title| {
+                meta_log(w.app_handle(), &format!("título «{title}»"));
+                if !title.trim().is_empty() {
+                    w.app_handle().state::<MetaWin>().titled.store(true, Ordering::SeqCst);
+                }
+            })
+            .on_page_load(move |w, p| {
+                let ev = match p.event() {
+                    PageLoadEvent::Started => "empezó",
+                    PageLoadEvent::Finished => "terminó",
+                };
+                meta_log(&handle_load, &format!("carga {ev}: {} (+{} ms)", p.url(), started.elapsed().as_millis()));
                 if matches!(p.event(), PageLoadEvent::Finished) {
                     loaded.store(true, Ordering::SeqCst);
                     status(&handle_load, "loaded");
+                    let _ = w;
                 }
             });
-        let saved = geometry_file(&app).and_then(|f| fs::read_to_string(f).ok()).and_then(|r| parse_geometry(&r));
+        // Carpeta de datos de WebView2 propia: sin cookies ni caché compartidas con la ventana principal.
+        if let Ok(d) = app.path().app_local_data_dir() {
+            b = b.data_directory(d.join("meta-webview"));
+        }
+        let saved = geometry_file(app).and_then(|f| fs::read_to_string(f).ok()).and_then(|r| parse_geometry(&r));
         b = match saved {
             Some(g) => b.inner_size(g.w as f64, g.h as f64).position(g.x as f64, g.y as f64),
             None => b.inner_size(1100.0, 800.0).center(),
         };
-        let win = b.build().map_err(|e| e.to_string())?;
+        let win = b.build().map_err(|e| {
+            meta_log(app, &format!("no se pudo crear la ventana: {e}"));
+            e.to_string()
+        })?;
+        meta_log(app, "ventana creada");
+        #[cfg(windows)]
+        log_navigation_errors(app, &win);
         let app2 = app.clone();
         win.on_window_event(move |ev| match ev {
             WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -160,10 +255,32 @@ pub fn open_meta_window(app: AppHandle, url: String, always_on_top: bool, state:
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(15));
         if !loaded.load(Ordering::SeqCst) && app3.state::<MetaWin>().generation.load(Ordering::SeqCst) == cur {
+            meta_log(&app3, "a los 15 s sigue sin terminar de cargar");
             status(&app3, "timeout");
         }
     });
     Ok(())
+}
+
+/// Windows: anota el resultado de cada navegación de WebView2 (éxito o el código de error: sin conexión, certificado, bloqueo…).
+#[cfg(windows)]
+fn log_navigation_errors(app: &AppHandle, win: &tauri::WebviewWindow) {
+    let app = app.clone();
+    let _ = win.with_webview(move |wv| unsafe {
+        use webview2_com::NavigationCompletedEventHandler;
+        let Ok(core) = wv.controller().CoreWebView2() else { return };
+        let mut token = Default::default();
+        let handler = NavigationCompletedEventHandler::create(Box::new(move |_, args| {
+            if let Some(a) = args {
+                let (mut ok, mut status) = (Default::default(), Default::default());
+                let _ = a.IsSuccess(&mut ok);
+                let _ = a.WebErrorStatus(&mut status);
+                meta_log(&app, &format!("navegación completada · éxito: {} · código de error WebView2: {}", ok.as_bool(), status.0));
+            }
+            Ok(())
+        }));
+        let _ = core.add_NavigationCompleted(&handler, &mut token);
+    });
 }
 
 /// «Siempre visible» con la ventana ya abierta.
@@ -206,6 +323,24 @@ mod tests {
         assert!(!ok("tauri://localhost/"));
         assert!(!ok("javascript:alert(1)"));
         assert!(!ok("no es una dirección"));
+    }
+
+    #[test]
+    fn la_navegacion_deja_pasar_redirecciones_y_el_desafio_de_cloudflare_pero_no_otros_sitios() {
+        let n = |s: &str| nav_allowed(&Url::parse(s).unwrap());
+        assert!(n("about:blank"), "carga inicial");
+        assert!(n("http://metasrc.com/lol"), "http→https lo redirige el sitio");
+        assert!(n("https://metasrc.com/lol/build/ahri"), "sin www");
+        assert!(n("https://www.u.gg/lol/champions/ahri/build"));
+        assert!(n("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/orchestrate"));
+        assert!(n("https://www.metasrc.com/cdn-cgi/l/chk_jschl?x=1"));
+        assert!(!n("about:srcdoc"));
+        assert!(!n("https://google.com/"));
+        assert!(!n("https://cloudflare.com.evil.com/"));
+        assert!(!n("https://evilcloudflare.com/"));
+        assert!(!n("https://user@u.gg/"));
+        assert!(!n("file:///C:/x"));
+        assert!(!n("javascript:alert(1)"));
     }
 
     #[test]
