@@ -13,6 +13,18 @@ export interface NewsRelease {
 
 export const WHATS_NEW: NewsRelease[] = [
   {
+    id: '0.10.6',
+    version: '0.10.6',
+    headline: 'MetaSRC y U.GG a un clic',
+    items: [
+      {
+        kind: 'Nuevo',
+        title: 'Botones MetaSRC y U.GG',
+        text: 'En Equipamiento y en la ficha del campeón: abren la página de tu campeón y rol en una ventana aparte, que recuerda tamaño y posición y puede quedar siempre visible. Si no carga, hay un botón para abrirla en el navegador.',
+      },
+    ],
+  },
+  {
     id: '0.10.5',
     version: '0.10.5',
     headline: 'Teclas más confiables y objetivos al día',

@@ -11,6 +11,7 @@ mod elevation;
 mod hotkeys;
 #[allow(dead_code, unused_imports)] // partes usadas solo en Windows o en las pruebas
 mod kbhook;
+mod metawin;
 mod mic;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod recorder;
@@ -669,7 +670,8 @@ pub fn run() {
         .manage(exit_install.clone())
         .manage(Hotkeys::default())
         .manage(mic::Mic::default())
-        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, set_hotkeys, hotkeys_status, rawkey_probe, ptt_log, mic_start, mic_stop, elevation_status, relaunch_elevated, set_run_as_admin])
+        .manage(metawin::MetaWin::default())
+        .invoke_handler(tauri::generate_handler![prepare_update, resume_server, set_install_on_exit, server_status, open_log_dir, set_hotkeys, hotkeys_status, metawin::open_meta_window, metawin::set_meta_window_on_top, metawin::open_meta_in_browser, rawkey_probe, ptt_log, mic_start, mic_stop, elevation_status, relaunch_elevated, set_run_as_admin])
         // Una sola instancia: dos servers pelearían por el puerto. Al abrir otra vez, se trae la ventana existente al frente.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {

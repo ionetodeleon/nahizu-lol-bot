@@ -18,6 +18,7 @@ import { Panel } from '@/components/ui/kit/Panel';
 import { RuneTree } from '@/components/ui/kit/RuneTree';
 import { SkillPriority, type SkillKey } from '@/components/ui/kit/SkillGrid';
 import { ItemChain } from '@/components/ui/kit/ItemChain';
+import { MetaLinks } from '@/components/ui/MetaLinks';
 import { TEXT, TIER_CLASS, wrTone } from '@/components/ui/kit/tone';
 
 const ROLES = ['', 'TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
@@ -145,6 +146,7 @@ function Detail({
             </p>
           )}
         </div>
+        {champ && <MetaLinks champion={champ} position={sel.role} />}
         {inChampSelect === sel.championId && (
           <button
             type="button"

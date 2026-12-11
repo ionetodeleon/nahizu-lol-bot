@@ -15,6 +15,7 @@ import { GameImage } from '@/components/ui/GameImage';
 import { useEffect, useRef, useState } from 'react';
 import { BestPicksTable, LobbyInsights } from './ChampSelectSide';
 import { PillTabs } from '@/components/ui/kit/Tabs';
+import { MetaLinks } from '@/components/ui/MetaLinks';
 import { effectiveRole, swapRoles, type RoleOverrides } from '@/lib/roleSwap';
 
 type CsTab = 'bans' | 'pick' | 'loadout';
@@ -407,6 +408,12 @@ export function ChampSelectPanel({
               )}
               {pregame}
               {hud.has('sel-matchup') && matchup}
+              {maps && state.myChampionId > 0 && maps.champions.get(state.myChampionId) && (
+                <MetaLinks
+                  champion={maps.champions.get(state.myChampionId)!}
+                  position={state.myPosition}
+                />
+              )}
             </>
           )}
         </div>
