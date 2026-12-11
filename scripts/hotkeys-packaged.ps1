@@ -79,7 +79,11 @@ try {
   [Sender]::Key(0xA2, $true); Start-Sleep -Milliseconds 80; [Sender]::Key(0x20, $true); Start-Sleep -Milliseconds 200
   [Sender]::Key(0x20, $false); Start-Sleep -Milliseconds 80; [Sender]::Key(0xA2, $false); Start-Sleep -Milliseconds 300
   # Descartar: botón lateral del mouse
-  [Sender]::XButton($true); Start-Sleep -Milliseconds 200; [Sender]::XButton($false)
+  # El clic lateral se reintenta hasta 3 veces (una vez, en CI, el gancho de mouse perdió el primero: se anota como aviso, no como falla de teclas).
+  for ($i = 1; $i -le 3; $i++) {
+    [Sender]::XButton($true); Start-Sleep -Milliseconds 250; [Sender]::XButton($false); Start-Sleep -Milliseconds 600
+    if ((Get-Content $log -Raw) -match 'tecla ↓ Mouse4 → discard') { if ($i -gt 1) { Write-Host "aviso: el clic lateral hizo falta mandarlo $i veces" }; break }
+  }
   # Una tecla que NO es un atajo no debe disparar nada
   [Sender]::Key(0x75, $true); Start-Sleep -Milliseconds 100; [Sender]::Key(0x75, $false)
   Start-Sleep -Seconds 2
