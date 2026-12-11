@@ -1,5 +1,6 @@
 import path from 'node:path';
 import cors from '@fastify/cors';
+import type { ChampionAbilities } from './ddragon/abilities';
 import websocket from '@fastify/websocket';
 import { scrub } from './telemetry/scrub';
 import type { Telemetry } from './telemetry/telemetry';
@@ -34,6 +35,8 @@ import type { AssistantReply } from './assistant/run';
 import { spawn } from 'node:child_process';
 
 export interface AppDeps {
+  /** Pasiva y Q/W/E/R de cada campeón (íconos y descripciones). Sin esto el endpoint devuelve vacío. */
+  abilities?: ChampionAbilities;
   config: Config;
   log: Logger;
   ddragon: DdragonService;
@@ -643,6 +646,18 @@ export async function buildApp(
     if (kind) list = list.filter((i) => i.kind === kind);
     return lite === '1' ? list.map(toItemLite) : list;
   });
+
+  // Pasiva y habilidades de un campeón (por su clave numérica): íconos y descripciones de Data Dragon, para los tooltips y el orden de subida.
+  app.get<{ Params: { locale: string; key: string } }>(
+    '/api/ddragon/:locale/abilities/:key',
+    async (req, reply) => {
+      const data = ddragon.get(req.params.locale);
+      if (!data) return reply.code(404).send({ error: 'locale no disponible' });
+      const champ = data.champions.find((c) => c.key === Number(req.params.key));
+      if (!champ) return reply.code(404).send({ error: 'campeón desconocido' });
+      return (await deps.abilities?.get(champ.id)) ?? [];
+    },
+  );
 
   for (const resource of ['champions', 'runes', 'spells'] as const) {
     app.get<{ Params: { locale: string } }>(

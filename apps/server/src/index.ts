@@ -37,6 +37,7 @@ import {
 } from './access/store';
 import OpenAI from 'openai';
 import { ChampionSpells } from './matchup/spells';
+import { ChampionAbilities } from './ddragon/abilities';
 import { MatchupService } from './matchup/service';
 import { DraftService } from './draft/service';
 import { ChampionExplorer } from './explorer/service';
@@ -375,6 +376,17 @@ const { app } = await buildApp({
   config,
   log,
   ddragon,
+  abilities: new ChampionAbilities({
+    dataDir: config.dataDir,
+    client: new DdragonClient(
+      config.ddragonOffline
+        ? { fetch: offlineFetch(path.join(config.fixturesDir, 'ddragon')) }
+        : {},
+    ),
+    version: () => ddragon.status().version,
+    locale: config.ddragonLocale,
+    log,
+  }),
   state,
   settings,
   secrets,

@@ -26,13 +26,13 @@ export function RuneTree({
     tree: RuneTreeData | undefined;
     skipKeystone?: boolean;
   }) => (
-    <div className="flex flex-col gap-2" data-testid="rune-tree">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+    <div className="flex flex-col gap-3.5" data-testid="rune-tree">
+      <div className="flex items-center gap-2 rounded-lg bg-panel2 px-3 py-2 text-sm font-semibold text-ink">
         {tree && <GameIcon src={tree.icon} name={tree.name} size="xs" shape="round" />}
         {tree?.name ?? '—'}
       </div>
       {(tree?.slots ?? []).slice(skipKeystone ? 1 : 0).map((row, i) => (
-        <div key={i} className="flex items-center gap-2">
+        <div key={i} className="flex items-center gap-3.5">
           {row.map((r) => (
             <GameIcon
               key={r.id}
@@ -48,12 +48,12 @@ export function RuneTree({
     </div>
   );
   return (
-    <div className="flex flex-wrap items-start gap-x-8 gap-y-3" data-testid="rune-page">
+    <div className="flex flex-wrap items-start gap-x-12 gap-y-5" data-testid="rune-page">
       <Tree tree={primary} />
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Tree tree={secondary} skipKeystone />
         {shards.length > 0 && (
-          <div className="flex items-center gap-2" data-testid="shards">
+          <div className="flex items-center gap-3.5 border-t border-line pt-3" data-testid="shards">
             {shards.map((id, i) => (
               <GameIcon
                 key={`${id}-${i}`}

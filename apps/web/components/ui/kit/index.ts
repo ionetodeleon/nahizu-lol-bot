@@ -16,3 +16,4 @@ export * from './RoleIcon';
 export * from './FilterBar';
 export * from './WinRateCell';
 export * from './ChampionAvatar';
+export * from './BuildParts';

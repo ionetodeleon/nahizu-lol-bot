@@ -1,0 +1,299 @@
+'use client';
+
+import type { ItemLite, SummonerSpell } from '@lolcoach/shared';
+import { count } from '@lolcoach/shared';
+import type { ReactNode } from 'react';
+import { num, pct } from '@/lib/format';
+import { abilityTip, deriveSkillLevels, type Ability } from '@/lib/useAbilities';
+import { GameImage } from '../GameImage';
+import { GameIcon } from './GameIcon';
+import { TEXT, wrTone } from './tone';
+import { WinRateCell } from './WinRateCell';
+
+/** Tooltip de un ítem: nombre y costo. */
+export const itemTip = (it: ItemLite | undefined, id: number): string =>
+  it
+    ? `${it.name}${it.goldTotal ? ` · ${num(it.goldTotal)} de oro` : ''}`
+    : `ítem desconocido (${id})`;
+
+/** Tooltip de un hechizo de invocador: nombre, enfriamiento y descripción corta. */
+export const spellTip = (s: SummonerSpell | undefined, id: number | string): string =>
+  s
+    ? `${s.name} · enfriamiento ${s.cooldown} s — ${s.description
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()}`
+    : `hechizo ${id}`;
+
+/** Ícono de ítem con tooltip (nombre y costo). */
+export function ItemIcon({
+  id,
+  items,
+  size = 'md',
+  badge,
+}: {
+  id: number;
+  items: ReadonlyMap<number, ItemLite>;
+  size?: 'sm' | 'md' | 'lg';
+  badge?: ReactNode;
+}) {
+  const it = items.get(id);
+  return (
+    <span className="relative inline-block shrink-0" title={itemTip(it, id)}>
+      <GameIcon src={it?.icon} name={itemTip(it, id)} size={size} />
+      {badge && (
+        <span className="num absolute -bottom-1 -right-1 rounded bg-bg px-1 text-[10px] font-bold ring-1 ring-line">
+          {badge}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Fila P Q W E R con íconos y tooltip (nombre, enfriamiento, costo y descripción). Sin datos: letras. */
+export function AbilityStrip({ abilities }: { abilities: ReadonlyArray<Ability> }) {
+  const keys = ['P', 'Q', 'W', 'E', 'R'] as const;
+  return (
+    <div className="flex items-center gap-2" data-testid="ability-strip">
+      {keys.map((k) => {
+        const a = abilities.find((x) => x.key === k);
+        return (
+          <span
+            key={k}
+            className="relative inline-block"
+            title={a ? abilityTip(a) : `Habilidad ${k}`}
+          >
+            <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="md" />
+            <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-bg text-[10px] font-bold ring-1 ring-line">
+              {k}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Dos hechizos de invocador grandes con su win rate y partidas. */
+export function SpellPair({
+  ids,
+  spells,
+  winrate,
+  games,
+}: {
+  ids: ReadonlyArray<number>;
+  spells: ReadonlyMap<number, SummonerSpell>;
+  winrate?: number | undefined;
+  games?: number | undefined;
+}) {
+  return (
+    <div className="flex items-center gap-3" data-testid="spell-pair">
+      <div className="flex gap-2">
+        {ids.map((id) => {
+          const s = spells.get(id);
+          return <GameIcon key={id} src={s?.icon} name={spellTip(s, id)} size="xl" />;
+        })}
+      </div>
+      {winrate !== undefined && (
+        <div className="num flex flex-col leading-tight">
+          <WinRateCell value={winrate} />
+          {games !== undefined && (
+            <span className="text-xs text-dim">
+              {count(games, 'partida', 'partidas', num(games))}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type SkillKey = 'Q' | 'W' | 'E' | 'R';
+
+/** «Prioridad»: Q → W → E con el ícono de cada habilidad, y debajo el win rate y las partidas. */
+export function SkillPriorityIcons({
+  order,
+  abilities,
+  winrate,
+  games,
+}: {
+  order: ReadonlyArray<SkillKey>;
+  abilities: ReadonlyArray<Ability>;
+  winrate?: number | undefined;
+  games?: number | undefined;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-1.5" data-testid="skill-priority">
+      <ol className="flex items-center gap-2" aria-label="Prioridad de habilidades">
+        {order.map((k, i) => {
+          const a = abilities.find((x) => x.key === k);
+          return (
+            <li key={k} className="flex items-center gap-2">
+              <span className="relative inline-block" title={a ? abilityTip(a) : `Habilidad ${k}`}>
+                <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="lg" />
+                <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-bg text-[10px] font-bold ring-1 ring-line">
+                  {k}
+                </span>
+              </span>
+              {i < order.length - 1 && (
+                <span className="text-dim" aria-hidden>
+                  →
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {winrate !== undefined && (
+        <div className="num leading-tight">
+          <WinRateCell value={winrate} />
+          {games !== undefined && (
+            <div className="text-xs text-dim">
+              {count(games, 'partida', 'partidas', num(games))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «Orden de subida»: grilla de 18 niveles con el ícono y el nombre de cada habilidad a la izquierda y el nivel dentro de la celda marcada.
+ * La meta guarda la prioridad, no cada nivel: el orden se deriva de ella (R en 6/11/16) y se aclara abajo.
+ */
+export function SkillPathGrid({
+  priority,
+  abilities,
+}: {
+  priority: ReadonlyArray<'Q' | 'W' | 'E'>;
+  abilities: ReadonlyArray<Ability>;
+}) {
+  const levels = deriveSkillLevels(priority);
+  const rows = ['Q', 'W', 'E', 'R'] as const;
+  return (
+    <div className="flex flex-col gap-2" data-testid="skill-path">
+      <div className="overflow-x-auto">
+        <div className="flex min-w-max flex-col gap-1.5">
+          {rows.map((k) => {
+            const a = abilities.find((x) => x.key === k);
+            return (
+              <div key={k} className="flex items-center gap-2">
+                <span
+                  className="flex w-44 shrink-0 items-center gap-2"
+                  title={a ? abilityTip(a) : `Habilidad ${k}`}
+                >
+                  <GameIcon src={a?.icon} name={a ? abilityTip(a) : `Habilidad ${k}`} size="sm" />
+                  <span className="truncate text-xs text-dim">
+                    <b className="text-ink">{k}</b> {a?.name ?? ''}
+                  </span>
+                </span>
+                <div className="flex gap-1">
+                  {levels.map((l, i) => (
+                    <span
+                      key={i}
+                      className={`num grid size-6 place-items-center rounded text-[11px] ${
+                        l === k ? 'bg-ally/80 font-bold text-white' : 'bg-panel2 text-transparent'
+                      }`}
+                    >
+                      {l === k ? i + 1 : '·'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <p className="text-xs text-dim">
+        Orden derivado de la prioridad de la meta (R en 6, 11 y 16).
+      </p>
+    </div>
+  );
+}
+
+export interface ItemOpt {
+  itemId: number;
+  winrate: number | null;
+  games: number;
+  reliable?: boolean;
+}
+
+/** Columna de opciones de ítems: cada una con ícono, win rate y partidas (con * si la muestra es chica). */
+export function ItemColumn({
+  title,
+  options,
+  items,
+  hint,
+}: {
+  title: string;
+  options: ReadonlyArray<ItemOpt>;
+  items: ReadonlyMap<number, ItemLite>;
+  hint?: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5" data-testid="item-column">
+      <h4 className="border-l-[3px] border-accent pl-2 text-xs font-semibold uppercase tracking-[0.12em]">
+        {title}
+      </h4>
+      {options.length === 0 ? (
+        <p className="text-xs text-dim">{hint ?? 'Sin muestra suficiente.'}</p>
+      ) : (
+        options.slice(0, 3).map((o) => (
+          <div key={o.itemId} className="flex items-center gap-2.5">
+            <ItemIcon id={o.itemId} items={items} size="lg" />
+            <div className="num flex flex-col leading-tight">
+              <span
+                className={`text-sm font-semibold ${o.winrate === null ? '' : TEXT[wrTone(o.winrate)]}`}
+              >
+                {o.winrate === null ? '—' : pct(o.winrate)}
+              </span>
+              <span
+                className="text-xs text-dim"
+                data-tip={o.reliable === false ? 'Muestra chica: dato preliminar' : undefined}
+              >
+                {count(o.games, 'partida', 'partidas', num(o.games))}
+                {o.reliable === false ? '*' : ''}
+              </span>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+/** Una imagen de un campeón con nombre debajo (tarjeta de enfrentamiento). */
+export function MatchupCard({
+  icon,
+  name,
+  winrate,
+  games,
+  reliable = true,
+}: {
+  icon: string | undefined;
+  name: string;
+  winrate: number;
+  games: number;
+  reliable?: boolean;
+}) {
+  return (
+    <div
+      className="flex w-28 flex-col items-center gap-1 rounded-lg border border-line bg-panel2 p-2.5 text-center"
+      data-testid="matchup-card"
+    >
+      <GameImage src={icon} alt={name} className="size-12 rounded-lg border border-line" />
+      <span className="w-full truncate text-sm font-semibold" title={name}>
+        {name}
+      </span>
+      <WinRateCell value={winrate} />
+      <span
+        className="num text-xs text-dim"
+        data-tip={reliable ? undefined : 'Muestra chica: dato preliminar'}
+      >
+        {count(games, 'partida', 'partidas', num(games))}
+        {reliable ? '' : '*'}
+      </span>
+    </div>
+  );
+}
