@@ -80,6 +80,14 @@ const displayName = (p: { riotId: string; summonerName: string; championName: st
   p.riotId || p.summonerName || p.championName;
 
 /** `game_character_displayname_MonkeyKing` → `MonkeyKing` */
+const POSITIONS = new Set(['top', 'jungle', 'middle', 'bottom', 'utility']);
+
+/** La Live API manda «NONE» (o vacío) cuando el modo no tiene líneas: eso no es un rol, queda `''` para que la meta use el rol más jugado. */
+export function normalizePosition(raw: string): string {
+  const v = raw.trim().toLowerCase();
+  return POSITIONS.has(v) ? v : '';
+}
+
 export function internalChampionName(raw: string, fallback: string): string {
   const i = raw.lastIndexOf('_');
   return i >= 0 && i < raw.length - 1 ? raw.slice(i + 1) : fallback;
@@ -109,7 +117,7 @@ export function parseAllGameData(
       championName: p.championName,
       team: p.team,
       level: p.level,
-      position: p.position.toLowerCase(),
+      position: normalizePosition(p.position),
       kills: p.scores.kills,
       deaths: p.scores.deaths,
       assists: p.scores.assists,

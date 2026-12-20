@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
-import { internalChampionName, parseAllGameData } from '../src/liveclient/parse';
+import { internalChampionName, normalizePosition, parseAllGameData } from '../src/liveclient/parse';
 
 const fixture = JSON.parse(
   fs.readFileSync(path.join(loadConfig({}).fixturesDir, 'livegame', 'yone-mid-vs-ap.json'), 'utf8'),
@@ -27,6 +27,13 @@ describe('parseAllGameData', () => {
     const active = s.players.filter((p) => p.isActive);
     expect(active).toHaveLength(1);
     expect(active[0]).toMatchObject({ championName: 'Yone', position: 'middle', team: 'ORDER' });
+  });
+
+  it('posición «NONE» o vacía no es un rol: queda vacía', () => {
+    expect(normalizePosition('NONE')).toBe('');
+    expect(normalizePosition('')).toBe('');
+    expect(normalizePosition('UTILITY')).toBe('utility');
+    expect(normalizePosition('Middle')).toBe('middle');
   });
 
   it('resuelve championId desde el nombre interno (MonkeyKing ≠ Wukong)', () => {

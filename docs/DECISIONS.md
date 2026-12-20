@@ -806,3 +806,7 @@ Se toma de la referencia la estructura, la densidad y los patrones de interacci�
 
 - Si un campeón/rol de High elo no tiene 3+ niveles del camino con la muestra mínima del colector, la ficha usa el camino de Estándar (mismo campeón, rol y parche elegido) y lo rotula «Orden de Esmeralda+ (en Master+ todavía no hay muestra)». La API lo marca con `skillPathSource: 'standard'`.
 - Estándar nunca usa respaldo; si tampoco Estándar tiene muestra, se queda la grilla derivada de la prioridad. No se mezclan números de los dos perfiles. Sin release hasta que el usuario lo pida (va con la revisión de capturas).
+
+## 271. Posición «NONE» de la Live API no es un rol
+
+- En partidas sin líneas definidas la Live API manda `position: "NONE"`. La app lo trataba como rol: el panel decía «BUILD: NONE» y la meta buscaba el rol `NONE` (0 partidas, «0/30»). Ahora `normalizePosition` deja vacío todo lo que no sea top/jungle/middle/bottom/utility, y la meta usa el rol más jugado del campeón. Test en `live-parse.test.ts`. Va en la próxima release.
